@@ -19,5 +19,13 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Session", "Library"] }
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        { "name": "SESSION", "class_name": "Session" },
+        { "name": "LIBRARY", "class_name": "Library" }
+      ]
+    }
+  }
 }
