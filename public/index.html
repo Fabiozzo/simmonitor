@@ -9,6 +9,9 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="SimMonitor">
+<meta name="application-name" content="SimMonitor">
 <style>*,*::before,*::after{box-sizing:border-box}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -51,6 +54,15 @@ button{font:inherit;color:inherit}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .codeinput{flex:1;min-width:0;font:700 22px var(--f-mon);letter-spacing:.3em;text-align:center;background:#000;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px}
 .note{font-size:12.5px;color:var(--muted);line-height:1.5}
+.appinfo{background:var(--ui-card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.appinfo .ver{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--muted)}
+.appinfo .ver b{color:var(--text)}
+.appinfo .upd{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0f2a16;border:1px solid var(--ui-accent);border-radius:10px;padding:10px 12px;font-weight:600}
+.appinfo .upd .btn{padding:8px 14px;font-size:14px;white-space:nowrap}
+.appinfo .inst{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.appinfo .inst p{margin:0;color:var(--muted);line-height:1.45}
+.appinfo .inst .btn{align-self:flex-start}
+.appinfo [hidden]{display:none!important}
 
 /* ---------- Monitor (shared structure; each skin sets grid + colours) ---------- */
 #monitor{position:fixed;inset:0;background:#000;color:#fff;display:grid;user-select:none;-webkit-user-select:none;overflow:hidden;
@@ -324,6 +336,14 @@ details.card[open] summary{margin-bottom:10px}
       <h2>Monitor (iPad)</h2>
       <p>Inserisci il codice mostrato sul telefono.</p>
       <div class="row"><input class="codeinput" id="codeMon" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Codice sessione"><button class="btn primary" id="btnMon" type="button">Apri monitor</button></div>
+    </div>
+    <div class="appinfo" id="appInfo">
+      <div class="ver"><span>Versione <b id="appVer"></b></span><span id="appVerState"></span></div>
+      <div class="upd" id="updBox" hidden><span id="updTxt">È disponibile una nuova versione</span><button class="btn primary" id="btnUpd" type="button">Aggiorna</button></div>
+      <div class="inst" id="instBox" hidden>
+        <p id="instTxt"></p>
+        <button class="btn" id="btnInst" type="button" hidden>Installa app</button>
+      </div>
     </div>
     <p class="note">Strumento didattico. Non è un dispositivo medico e non riproduce marchi commerciali. <span id="homeNote">Telefono e iPad devono avere accesso a questa pagina con il proprio account.</span></p>
   </div>
@@ -799,6 +819,9 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
    3. BroadcastChannel: same device / tabs (fallback for testing) */
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
+/* App version: bump it on every release. The home page compares it with the one on the server. */
+const APP_VERSION = '1.3';
+const APP_DATE = '28/11/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
   dbOk:false, roomOk:false, writing:false, pending:null, lastEmit:0, emitTimer:null, latest:null,
@@ -1720,6 +1743,47 @@ const Regia = {
   }
 };
 
+/* ================= Version, updates, install as app ================= */
+const AppShell = {
+  deferred:null,
+  init(){
+    const $=id=>document.getElementById(id);
+    $('appVer').textContent=APP_VERSION+' · '+APP_DATE;
+    if(TRANSPORT!=='ws') return; // the claude.ai artifact updates itself; no install there
+    if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+    $('btnUpd').onclick=()=>this.update();
+    this.check(); setInterval(()=>this.check(), 10*60*1000);
+    document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') this.check(); });
+    // install
+    const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone===true;
+    const ua=navigator.userAgent, ios=/iPad|iPhone|iPod/.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+    const box=$('instBox'), txt=$('instTxt'), btn=$('btnInst');
+    if(standalone){ $('appVerState').textContent='App installata'; return; }
+    box.hidden=false;
+    if(ios) txt.textContent='Per installarla su iPhone o iPad: apri questa pagina in Safari, tocca Condividi (il quadrato con la freccia) e poi «Aggiungi alla schermata Home».';
+    else txt.textContent='Puoi installarla come app: dal menu del browser scegli «Installa app» oppure «Aggiungi a schermata Home».';
+    window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); this.deferred=e; txt.textContent='Installala come app: si apre a schermo pieno, con la sua icona, come un programma.'; btn.hidden=false; });
+    btn.onclick=async()=>{ const e=this.deferred; if(!e) return; this.deferred=null; btn.hidden=true; e.prompt(); try{ const r=await e.userChoice; if(r&&r.outcome==='accepted'){ txt.textContent='App installata. La trovi tra le app del dispositivo.'; } }catch(_){} };
+    window.addEventListener('appinstalled',()=>{ box.hidden=true; $('appVerState').textContent='App installata'; });
+  },
+  async check(){
+    try{
+      const r=await fetch('/?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return;
+      const m=/const APP_VERSION = '([^']{1,20})';/.exec(await r.text()); if(!m) return;
+      const remote=m[1], newer=this.cmp(remote,APP_VERSION)>0;
+      document.getElementById('updBox').hidden=!newer;
+      document.getElementById('updTxt').textContent='È disponibile la versione '+remote;
+      document.getElementById('appVerState').textContent=newer?'':'Aggiornata';
+    }catch(e){}
+  },
+  cmp(a,b){ const x=a.split('.').map(Number), y=b.split('.').map(Number); for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d; } return 0; },
+  async update(){
+    try{ if('serviceWorker' in navigator){ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.update().catch(()=>{}))); } }catch(e){}
+    try{ if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){}
+    location.reload();
+  }
+};
+AppShell.init();
 if(TRANSPORT==='ws'){ const hn=document.getElementById('homeNote'); if(hn) hn.textContent='Telefono e iPad devono essere connessi a internet.'; }
 route();
 </script>
