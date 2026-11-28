@@ -27,6 +27,10 @@ Aumentare `APP_VERSION` e `APP_DATE` in `public/index.html`. Chi ha l'app aperta
 
 Facoltativo: per proteggere il salvataggio dei casi imposta un PIN in Settings → Variables and Secrets, come secret `EDIT_PIN`. In regia il PIN si inserisce nella scheda Casi.
 
+## Lingue
+
+Italiano, tedesco, francese e inglese. La lingua si sceglie in prima pagina (ricordata sul dispositivo); alla prima apertura segue la lingua del browser. Ogni testo dell'interfaccia passa da `T('testo italiano')`: le traduzioni sono nell'oggetto `TRD` (testo italiano → [de, fr, en]) e quelle dei casi precaricati in `CASE_TR`, entrambi in `public/index.html`. Un testo nuovo senza traduzione compare in italiano.
+
 ## Sviluppo locale
 
 ```
