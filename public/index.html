@@ -1,0 +1,1414 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>*,*::before,*::after{box-sizing:border-box}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>SimMonitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Roboto+Condensed:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one-screen app. Monitor = black device screen (status bar, traces left, numerics right, NIBP/FR row, softkeys).
+   Regia = phone control panel, dark, single column. Deliberately single dark theme. */
+:root{
+  color-scheme: dark;
+  --bg:#000; --panel:#0b0f0d; --line:#2a2f2c; --text:#e8ece9; --muted:#8a948e;
+  --ecg:#27f04a; --spo2:#36d1ff; --nibp:#f2f2f2; --resp:#ffe04d; --co2:#ff5fb0; --art:#ff5a5a; --temp:#f2f2f2;
+  --alarm-hi:#e8202a; --alarm-med:#f5c400; --alarm-low:#2fb7e6;
+  --ui-bg:#101412; --ui-card:#181d1a; --ui-card2:#202622; --ui-accent:#27f04a; --ui-danger:#ff4d4d;
+  --f-mon:"Roboto Condensed","Arial Narrow",Arial,sans-serif;
+  --f-ui:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--text);font-family:var(--f-ui);margin:0;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}
+
+/* ---------- Home ---------- */
+#home{min-height:100%;display:flex;align-items:center;justify-content:center;background:var(--ui-bg);
+  padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-sizing:border-box}
+.home-card{width:100%;max-width:460px;display:flex;flex-direction:column;gap:20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{flex:none}
+.brand h1{font-family:var(--f-mon);font-size:30px;margin:0;letter-spacing:.02em}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.choice{background:var(--ui-card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.choice h2{margin:0;font-size:17px}
+.choice p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+.btn{appearance:none;border:1px solid var(--line);background:var(--ui-card2);border-radius:10px;padding:12px 14px;font-weight:600;cursor:pointer;font-size:15px}
+.btn.primary{background:var(--ui-accent);color:#04210b;border-color:var(--ui-accent)}
+.btn:active{transform:translateY(1px)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.codeinput{flex:1;min-width:0;font:700 22px var(--f-mon);letter-spacing:.3em;text-align:center;background:#000;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px}
+.note{font-size:12.5px;color:var(--muted);line-height:1.5}
+
+/* ---------- Monitor (shared structure; each skin sets grid + colours) ---------- */
+#monitor{position:fixed;inset:0;background:#000;color:#fff;display:grid;user-select:none;-webkit-user-select:none;overflow:hidden;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);box-sizing:border-box}
+.sbar{grid-area:sbar;display:flex;align-items:center;gap:.8vw;padding:0 .6vw;min-width:0}
+.sbar>div{display:flex;align-items:center;white-space:nowrap}
+.pt{flex:1;justify-content:center}
+.bell{gap:.3vw;font-variant-numeric:tabular-nums}.bell svg{height:2.6vh;width:2.6vh}
+.link{width:1vh;height:1vh;border-radius:50%;background:#555}.link.ok{background:#3c3}.link.warn{background:#f5c400}
+.elapsed{font-variant-numeric:tabular-nums}
+.bedlbl{display:none!important}
+.abar{grid-area:abar;display:grid;align-items:center;min-width:0}
+.dash{display:none}
+.amsg{height:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:.03em;text-transform:uppercase;overflow:hidden;white-space:nowrap}
+.amsg.hi{background:var(--alarm-hi);color:#fff}.amsg.med{background:var(--alarm-med);color:#000}.amsg.low{background:var(--alarm-low);color:#000}
+.keys{grid-area:keys;display:flex;min-height:0}
+.key{appearance:none;cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;gap:.4vw;padding:0;font:inherit}
+.key svg{flex:none}
+.traces{grid-area:traces;display:flex;flex-direction:column;min-height:0;min-width:0}
+.trace{position:relative;flex:1;min-height:0}
+.trace canvas{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.tlabel{position:absolute;left:.4vw;top:.2vh;z-index:2;display:flex;gap:6vw;white-space:nowrap}
+.tmsg{position:absolute;left:0;right:0;top:42%;text-align:center;font-weight:700;letter-spacing:.05em;z-index:2}
+.tick{position:absolute;left:0;right:0;height:0;border-top:1px dotted currentColor;z-index:0}
+.tick b{position:absolute;left:.4vw;top:-1.1em;font-weight:400;font-size:1.9vh;opacity:1}
+.side{grid-area:side;display:flex;flex-direction:column;min-height:0}
+.box{position:relative;color:var(--c);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.box .hd{display:flex;justify-content:space-between;align-items:baseline;white-space:nowrap}
+.box .u{font-size:.72em}
+.box .val{font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.box .lim{position:absolute;right:.6vw;top:3.6vh;font-size:1.8vh;line-height:1.15;text-align:right;font-variant-numeric:tabular-nums}
+.heart{position:absolute;width:2.8vh;height:2.8vh;opacity:0;transition:opacity .12s}
+.heart.on{opacity:1;transition:none}
+.box.flash-hi{animation:fhi 1s steps(1) infinite}.box.flash-med{animation:fmed 1s steps(1) infinite}
+@keyframes fhi{0%{background:var(--alarm-hi);color:#fff}50%{background:transparent;color:var(--c)}}
+@keyframes fmed{0%{background:var(--alarm-med);color:#000}50%{background:transparent;color:var(--c)}}
+.nibpv{display:grid;grid-template-columns:auto auto;align-items:end;font-variant-numeric:tabular-nums}
+.nibpv .slash{display:none}
+.nmeta{font-size:1.8vh;opacity:.9;font-variant-numeric:tabular-nums}
+.pbar{grid-area:pbar;display:grid;min-width:0}
+.ptile{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;text-align:center}
+.pval{display:flex;align-items:baseline;gap:.6vw;font-variant-numeric:tabular-nums}
+.bar{position:absolute;border:2px solid var(--c);overflow:hidden}
+.bar i{position:absolute;left:0;right:0;bottom:0;background:var(--c);height:0}
+
+/* ===== Skin: defibrillator / monitor (default) ===== */
+#monitor.skin-defib{
+  --ecg:#8fd14f;--art:#ff2b2b;--co2:#e8178a;--spo2:#f4ec00;--nibp:#2aa9e0;--temp:#ffffff;--resp:#e8e8e8;--rr:#e8178a;
+  font-family:Arimo,Arial,Helvetica,sans-serif;
+  grid-template-columns:7.2vw 1fr 19.5vw;grid-template-rows:5.6vh 4.4vh 1fr 12vh;
+  grid-template-areas:"sbar sbar sbar" "abar abar abar" "keys traces side" "keys pbar side";
+  border:.5vh solid #2a2a2a;border-radius:1vh}
+.skin-defib .sbar{font-size:2.6vh}
+.skin-defib .dt{background:#1d3df0;color:#fff;padding:0 .8vw;height:4vh;font-size:2.5vh}
+.skin-defib .bell{color:#fff}
+.skin-defib .batt{border:1.5px solid #fff;background:#33a532;color:#fff;padding:0 .6vw;height:3.2vh;font-size:2.2vh}
+.skin-defib .elapsed{font-size:3vh;font-weight:700;min-width:12vw;justify-content:flex-end}
+.skin-defib .abar{grid-template-columns:7.2vw 1fr 19.5vw;padding-bottom:.6vh}
+.skin-defib .dash{display:flex;align-items:center;justify-content:center;background:#3f9b48;color:#fff;margin:0 .6vw;height:2.6vh;border-radius:2px;font-weight:700}
+.skin-defib .amsg{border:1px solid #fff;height:3vh;font-size:2.3vh;border-radius:2px}
+.skin-defib .keys{flex-direction:column;gap:1.1vh;padding:.4vh .6vw 1vh}
+.skin-defib .key{flex:1;max-height:8.6vh;background:#000;border:2px solid #fff;border-radius:.8vh;font-size:2.1vh;font-weight:700;line-height:1.05;flex-direction:column;gap:0}
+.skin-defib .key svg{width:4.6vh;height:4.6vh}
+.skin-defib .key .kl{display:none}
+.skin-defib .key .kt{display:block}
+.skin-defib .key[aria-pressed="false"]{opacity:.45}
+.skin-defib .tlabel{font-size:2.3vh}
+.skin-defib .tmsg{font-size:2.6vh}
+.skin-defib .side{padding-right:.4vw}
+.skin-defib .box .hd{background:var(--c);color:#000;font-size:2.5vh;padding:0 .3vw;line-height:1.25}
+.skin-defib .box.co2 .hd,.skin-defib .box.art .hd{color:#fff}
+.skin-defib .box .lim{display:none}
+.skin-defib .box.hr{flex:1}
+.skin-defib .box.hr .val{font-size:8.6vh;margin-top:.6vh}
+.skin-defib .heart{right:.6vw;top:5vh}
+.skin-defib .box.nibp{flex:1.5}
+.skin-defib .nibpv{font-size:6.6vh;font-weight:700;margin-top:.4vh;grid-template-columns:1fr}
+.skin-defib .nibpv .s{text-decoration:underline;text-decoration-thickness:.4vh;text-underline-offset:.6vh}
+.skin-defib .nibpv .m{font-size:5vh;justify-self:end;padding-right:1.6vw;font-weight:400}
+.skin-defib .nmeta{position:absolute;left:.4vw;bottom:.4vh}
+.skin-defib .box.co2{flex:1.25}
+.skin-defib .box.co2 .val{font-size:8vh;text-align:center;margin-top:.8vh}
+.skin-defib .frline{display:flex;align-items:baseline;gap:.6vw;padding-left:.4vw;font-weight:700}
+.skin-defib .frline span{font-size:3vh}.skin-defib .frline b{font-size:5vh;font-variant-numeric:tabular-nums}
+.skin-defib .box.spo2{flex:1}
+.skin-defib .box.spo2 .val{font-size:8vh;padding-left:.4vw;margin-top:.4vh}
+.skin-defib .bar{right:1vw;top:4.6vh;width:2vw;height:6.6vh}
+.skin-defib .box.temp{flex:.62}
+.skin-defib .box.temp .val{font-size:4.4vh;text-align:center;font-weight:400;margin-top:.8vh}
+.skin-defib .box.rr{display:none}
+.skin-defib .pbar{grid-template-columns:auto 1fr auto 1fr auto 1fr;align-items:center;gap:.6vw;padding:0 .4vw 0 0}
+.skin-defib .ptile{height:9.6vh;padding:0 .7vw;font-size:2.4vh}
+.skin-defib .ptile small{font-size:2vh}
+.skin-defib .ptile.art{background:var(--art);color:#fff}.skin-defib .ptile.p2{background:#20b2ee;color:#000}.skin-defib .ptile.p3{background:#8ed0ef;color:#000}
+.skin-defib .pval{color:var(--art);font-size:6.6vh}
+.skin-defib .pval small{font-size:2.6vh;align-self:flex-end}
+
+/* ===== Skin: bedside ICU monitor ===== */
+#monitor.skin-icu{
+  --ecg:#27f04a;--art:#ff5050;--co2:#e6e6e6;--spo2:#36d1ff;--nibp:#ff8a8a;--temp:#ffffff;--resp:#ffe04d;--rr:#ffe04d;
+  font-family:var(--f-mon);
+  grid-template-columns:1fr 31vw;grid-template-rows:5.5vh 4vh 1fr 6.5vh;
+  grid-template-areas:"sbar sbar" "abar abar" "traces side" "keys keys"}
+.skin-icu .sbar{background:#152131;border-bottom:1px solid #2b3a4f;font-size:2.4vh}
+.skin-icu .bedlbl{display:flex!important;color:#cfe0f5;font-weight:700;letter-spacing:.04em}
+.skin-icu .pt{flex:0 0 auto;border:1px solid #5d6f86;padding:0 .7vw}
+.skin-icu .dt{order:5;color:#ddd}.skin-icu .batt{display:none!important}
+.skin-icu .elapsed{color:#aab;order:4}
+.skin-icu .abar{padding:.4vh .5vw}
+.skin-icu .amsg{border-radius:3px;font-size:2.4vh}
+.skin-icu .traces{border-right:1px solid #2b3a4f}
+.skin-icu .trace{border-bottom:1px solid #1b2532}
+.skin-icu .tlabel{font-size:2.2vh}.skin-icu .tmsg{font-size:2.5vh}
+.skin-icu .box{flex:1;border-bottom:1px solid #1b2532;padding:.6vh 1vw}
+.skin-icu .box .hd{font-size:2.3vh;font-weight:500}
+.skin-icu .box .val{font-weight:400;font-size:10.5vh;text-align:right;margin:auto 0}
+.skin-icu .heart{left:1vw;top:45%}
+.skin-icu .box .lim{left:1vw;right:auto;top:3.4vh;text-align:left}
+.skin-icu .box.hr{order:1}.skin-icu .box.spo2{order:2}.skin-icu .box.nibp{order:3}.skin-icu .box.rr{order:4}.skin-icu .box.co2{order:5}.skin-icu .box.temp{order:6;flex:.6}
+.skin-icu .box.temp .val{font-size:5vh}
+.skin-icu .box.co2 .frline{display:none}
+.skin-icu .nibpv{display:flex;justify-content:flex-end;align-items:baseline;gap:.4vw;margin:auto 0;font-size:7vh}
+.skin-icu .nibpv .slash{display:inline}
+.skin-icu .nibpv .m{font-size:4.4vh;margin-left:.6vw}
+.skin-icu .nmeta{position:absolute;left:1vw;bottom:.6vh}
+.skin-icu .bar{display:none}
+.skin-icu .pbar{display:none}
+.skin-icu .keys{display:grid;grid-template-columns:repeat(6,1fr);gap:.5vw;padding:.7vh .5vw;background:#0d1520;border-top:1px solid #2b3a4f}
+.skin-icu .key{background:#22303f;border:1px solid #3a4c62;border-radius:8px;font-size:2.2vh}
+.skin-icu .key svg{width:2.6vh;height:2.6vh}
+.skin-icu .key .kt{display:none}
+.skin-icu .key[aria-pressed="true"]{background:#3a4c62}
+
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;z-index:20;font-family:var(--f-ui)}
+.overlay .ov{max-width:420px;text-align:center;padding:24px;display:flex;flex-direction:column;gap:14px}
+.overlay h2{margin:0;font-size:22px}
+.overlay p{margin:0;color:#bbb;line-height:1.5}
+
+/* ---------- Regia (controller) ---------- */
+#regia{min-height:100%;background:var(--ui-bg);box-sizing:border-box;padding-block:0 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.rhead{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--ui-bg);padding:12px 0 10px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.rhead .code{font:700 26px var(--f-mon);letter-spacing:.18em}
+.rhead .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.status{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);text-align:right}
+.status i{width:9px;height:9px;border-radius:50%;background:#555;flex:none}
+.status.ok i{background:var(--ui-accent)}.status.warn i{background:var(--alarm-med)}
+.mini{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0 4px;font-family:var(--f-mon)}
+.mini div{background:#000;border-radius:8px;padding:6px 4px;text-align:center;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.mini small{display:block;font-size:10px;font-weight:400;opacity:.8;letter-spacing:.06em}
+.sec{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+.sec h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:600}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rbtn{appearance:none;background:var(--ui-card);border:1px solid var(--line);border-radius:10px;padding:12px 10px;text-align:left;cursor:pointer;font-size:14px;font-weight:600;line-height:1.2}
+.rbtn small{display:block;font-weight:400;color:var(--muted);font-size:12px;margin-top:2px}
+.rbtn.on{border-color:var(--ui-accent);background:#0f2a16;box-shadow:inset 0 0 0 1px var(--ui-accent)}
+.rbtn.danger.on{border-color:var(--ui-danger);background:#2e1010;box-shadow:inset 0 0 0 1px var(--ui-danger)}
+.param{background:var(--ui-card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center}
+.param .nm{font-weight:600;font-size:14px}
+.param .nm small{color:var(--muted);font-weight:400;margin-left:4px}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--ui-card2);font-size:20px;font-weight:600;cursor:pointer}
+.step output{min-width:52px;text-align:center;font:700 24px var(--f-mon);font-variant-numeric:tabular-nums}
+.param input[type=range]{grid-column:1/3;width:100%;accent-color:var(--ui-accent);height:28px}
+.seg{display:flex;background:var(--ui-card);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;appearance:none;border:0;background:transparent;border-radius:8px;padding:9px 4px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--ui-card2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ui-card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.tog span{font-size:14px;font-weight:500}
+.tog span small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.sw{appearance:none;width:48px;height:28px;border-radius:14px;background:#3a403c;position:relative;cursor:pointer;flex:none;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.sw:checked{background:var(--ui-accent)}.sw:checked::after{left:23px}
+.lims{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lims label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.lims input{background:#000;border:1px solid var(--line);border-radius:8px;color:var(--text);font:600 17px var(--f-mon);padding:8px;width:100%;box-sizing:border-box}
+details.card{background:var(--ui-card);border:1px solid var(--line);border-radius:12px;padding:12px}
+details.card summary{cursor:pointer;font-weight:600;font-size:14px}
+details.card[open] summary{margin-bottom:10px}
+.share{background:var(--ui-card);border:1px dashed var(--line);border-radius:12px;padding:12px;font-size:13px;color:var(--muted);line-height:1.5}
+.share b{color:var(--text)}
+.warnbox{background:#2b2408;border:1px solid #6b5a10;color:#f3dc84;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
+/* Regia tabs, case bar, library, editor */
+.tabs{display:flex;gap:4px;margin-top:12px;background:var(--ui-card);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs button{flex:1;appearance:none;border:0;background:transparent;border-radius:9px;padding:10px 4px;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer}
+.tabs button.on{background:var(--ui-card2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.casebar{margin-top:14px;background:#0d1f14;border:1px solid #1f5a31;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.casebar .ct{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.casebar .ct b{font-size:15px}
+.casebar .ct span{font:600 14px var(--f-mon);color:var(--ui-accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.phases{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.phases button{flex:none;appearance:none;border:1px solid var(--line);background:var(--ui-card);border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:600;cursor:pointer;color:var(--muted)}
+.phases button.done{color:var(--text)}
+.phases button.on{background:var(--ui-accent);color:#04210b;border-color:var(--ui-accent)}
+.pnote{font-size:13.5px;line-height:1.5;background:#000;border-radius:10px;padding:10px 12px;white-space:pre-wrap}
+.pnote .pn{display:block;font-weight:700;margin-bottom:4px}
+.navrow{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+.lib{display:flex;flex-direction:column;gap:8px}
+.ccard{background:var(--ui-card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ccard .cat{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.ccard h4{margin:0;font-size:15px}
+.ccard p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
+.ccard .row .btn{padding:9px 12px;font-size:13.5px}
+.mcard{display:flex;gap:12px;align-items:center;text-align:left;width:100%}
+.mcard svg{flex:none;border-radius:6px}
+.mcard.on{border-color:var(--ui-accent);box-shadow:inset 0 0 0 1px var(--ui-accent)}
+.ed{display:flex;flex-direction:column;gap:10px}
+.ed label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+.ed input,.ed textarea,.ed select{background:#000;border:1px solid var(--line);border-radius:9px;color:var(--text);font:15px var(--f-ui);padding:9px 10px;width:100%;box-sizing:border-box}
+.ed textarea{min-height:70px;resize:vertical}
+.fcard{background:var(--ui-card);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.fcard .fsum{font:500 13px var(--f-mon);color:var(--text);background:#000;border-radius:8px;padding:7px 9px}
+.fcard .row{gap:6px}
+.fcard .row .btn{padding:8px 10px;font-size:13px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#e8ece9;color:#000;padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;z-index:30}
+
+@media (prefers-reduced-motion: reduce){.box.flash-hi,.box.flash-med{animation-duration:2s}}
+</style>
+
+<!-- ================= HOME ================= -->
+<section id="home" hidden>
+  <div class="home-card">
+    <div class="brand">
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#000" stroke="#2a2f2c"/><polyline points="4,26 13,26 16,22 19,26 22,26 24,8 27,34 29,26 40,26" fill="none" stroke="#27f04a" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      <div><h1>SimMonitor</h1><p>Monitor multiparametrico per simulazione didattica</p></div>
+    </div>
+    <div class="choice">
+      <h2>Regia (telefono del formatore)</h2>
+      <p>Crea una sessione e controlla ritmo e parametri in tempo reale.</p>
+      <button class="btn primary" id="btnNew" type="button">Crea nuova sessione</button>
+      <div class="row"><input class="codeinput" id="codeRegia" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Codice sessione esistente"><button class="btn" id="btnResume" type="button">Riprendi</button></div>
+    </div>
+    <div class="choice">
+      <h2>Monitor (iPad)</h2>
+      <p>Inserisci il codice mostrato sul telefono.</p>
+      <div class="row"><input class="codeinput" id="codeMon" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Codice sessione"><button class="btn primary" id="btnMon" type="button">Apri monitor</button></div>
+    </div>
+    <p class="note">Strumento didattico. Non è un dispositivo medico e non riproduce marchi commerciali. <span id="homeNote">Telefono e iPad devono avere accesso a questa pagina con il proprio account.</span></p>
+  </div>
+</section>
+
+<!-- ================= MONITOR ================= -->
+<section id="monitor" class="skin-defib" hidden>
+  <div class="sbar">
+    <div class="dt" id="mClock"></div>
+    <div class="bedlbl" id="mBed">LETTO 1</div>
+    <div class="pt" id="mPt">Adulto</div>
+    <div class="bell" id="mBell" title="Stato audio allarmi"></div>
+    <div class="link" id="mLink" title="Collegamento con la regia"></div>
+    <div class="batt">100%</div>
+    <div class="elapsed" id="mElapsed">00:00:00</div>
+  </div>
+  <div class="abar"><span class="dash">–</span><div class="amsg" id="mAlarmMsg"></div></div>
+  <div class="keys">
+    <button class="key" id="kLead" type="button"><span class="kt" id="kLeadTxt">I, II,<br>III…</span><span class="kl">Derivazione</span></button>
+    <button class="key" id="kNibp" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="13" height="8" rx="2"/><path d="M16 12h3a2 2 0 0 0 2-2V7"/></svg><span class="kt">NIBP</span><span class="kl">NIBP</span></button>
+    <button class="key" id="kSil" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/><path d="M3 3l18 18"/></svg><span class="kl">Sospendi allarmi</span></button>
+    <button class="key" id="kBeep" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg><span class="kl">Tono QRS</span></button>
+    <button class="key" id="kFull" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="kl">Schermo intero</span></button>
+    <button class="key" id="kExit" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 7H4V2"/><path d="M4.6 7.2A8 8 0 1 1 6 18"/></svg><span class="kl">Esci</span></button>
+  </div>
+  <div class="traces" id="mTraces"></div>
+  <div class="side">
+    <div class="box hr" id="bHr" style="--c:var(--ecg)">
+      <div class="hd"><span>FC</span><span class="u">bpm</span></div><div class="lim" id="lHr"></div>
+      <svg class="heart" id="mHeart" viewBox="0 0 24 24"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z"/></svg>
+      <div class="val" id="vHr">---</div>
+    </div>
+    <div class="box nibp" id="bNibp" style="--c:var(--nibp)">
+      <div class="hd"><span>NIBP</span><span class="u">mmHg</span></div><div class="lim" id="lNibp"></div>
+      <div class="nibpv"><span class="s" id="vNs">---</span><span class="slash">/</span><span class="d" id="vNd">---</span><span class="m" id="vMap">(---)</span></div>
+      <div class="nmeta" id="vNibpMeta"></div>
+    </div>
+    <div class="box co2" id="bEtco2" style="--c:var(--co2)">
+      <div class="hd"><span>EtCO2</span><span class="u">mmHg</span></div><div class="lim" id="lCo2"></div>
+      <div class="val" id="vEtco2">---</div>
+      <div class="frline" style="color:var(--rr)"><span>FR</span><b id="vBr">--</b></div>
+    </div>
+    <div class="box spo2" id="bSpo2" style="--c:var(--spo2)">
+      <div class="hd"><span>SpO2</span><span class="u">%</span></div><div class="lim" id="lSpo2"></div>
+      <div class="val" id="vSpo2">---</div><div class="bar"><i id="mPerf"></i></div>
+    </div>
+    <div class="box rr" id="bRr" style="--c:var(--resp)">
+      <div class="hd"><span>FR</span><span class="u">rpm</span></div><div class="lim" id="lRr"></div>
+      <div class="val" id="vRr">---</div>
+    </div>
+    <div class="box temp" id="bTemp" style="--c:var(--temp)">
+      <div class="hd"><span>Temp</span><span class="u">°C</span></div>
+      <div class="val" id="vTemp">--.-</div>
+    </div>
+  </div>
+  <div class="pbar">
+    <div class="ptile art">ART<small>mmHg</small></div>
+    <div class="pval" id="vArt"></div>
+    <div class="ptile p2">P2<small>mmHg</small></div><div></div>
+    <div class="ptile p3">P3<small>mmHg</small></div><div></div>
+  </div>
+  <div class="overlay" id="mStart">
+    <div class="ov">
+      <h2>Monitor pronto</h2>
+      <p>Sessione <b id="mCode" style="color:#fff;letter-spacing:.15em"></b>. Tocca per avviare audio e allarmi.</p>
+      <button class="btn primary" id="mStartBtn" type="button">Avvia monitor</button>
+      <p style="font-size:13px">Consiglio: iPad in orizzontale, luminosità alta, modalità silenziosa disattivata.</p>
+    </div>
+  </div>
+</section>
+
+
+<!-- ================= REGIA ================= -->
+<section id="regia" hidden>
+  <div class="rhead">
+    <div><div class="lbl">Sessione</div><div class="code" id="rCode">----</div></div>
+    <div class="status" id="rStatus"><span id="rStatusTxt">Connessione…</span><i></i></div>
+  </div>
+  <div class="mini" id="rMini">
+    <div style="color:var(--ecg)"><small>FC</small><span id="mmHr">78</span></div>
+    <div style="color:var(--spo2)"><small>SpO2</small><span id="mmSpo2">97</span></div>
+    <div style="color:var(--nibp);grid-column:span 2"><small>PA</small><span id="mmPa">125/78</span></div>
+    <div style="color:var(--resp)"><small>FR</small><span id="mmRr">14</span></div>
+    <div style="color:var(--co2)"><small>EtCO2</small><span id="mmCo2">36</span></div>
+  </div>
+  <div id="rWarn" class="warnbox" hidden></div>
+  <div class="tabs" id="rTabs" role="tablist">
+    <button type="button" data-t="comandi" class="on">Comandi</button>
+    <button type="button" data-t="casi">Casi</button>
+    <button type="button" data-t="monitor">Monitor</button>
+  </div>
+
+  <div class="tab" data-tab="comandi">
+  <div class="casebar" id="rCase" hidden>
+    <div class="ct"><b id="rCaseTitle"></b><span id="rCaseTimer">00:00</span></div>
+    <div class="phases" id="rPhases"></div>
+    <div class="pnote" id="rPhaseNote"></div>
+    <div class="navrow"><button class="btn" id="rPrev" type="button">◀ Indietro</button><button class="btn primary" id="rNext" type="button">Fase successiva ▶</button></div>
+    <button class="btn" id="rCaseClose" type="button" style="font-size:13px;padding:8px">Chiudi caso</button>
+  </div>
+
+  <div class="sec"><h3>Scenari rapidi</h3>
+    <div class="rgrid" id="rPresets"></div>
+  </div>
+
+  <div class="sec"><h3>Ritmo ECG</h3>
+    <div class="rgrid" id="rRhythms"></div>
+    <label class="tog" id="rVtPulseRow"><span>TV con polso<small>Se attivo: pletismografia e SpO2 presenti</small></span><input type="checkbox" class="sw" id="rVtPulse"></label>
+  </div>
+
+  <div class="sec"><h3>Parametri</h3>
+    <div id="rParams" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+
+  <div class="sec"><h3>Pressione non invasiva</h3>
+    <button class="btn primary" id="rNibp" type="button">Avvia misurazione NIBP sul monitor</button>
+    <p class="note" style="margin:0">Il valore compare sul monitor dopo il gonfiaggio del bracciale, come sul dispositivo reale.</p>
+  </div>
+
+  <div class="sec"><h3>Velocità di cambiamento</h3>
+    <div class="seg" id="rTrend"></div>
+    <p class="note" style="margin:0">Con una transizione i numeri sul monitor cambiano gradualmente fino al nuovo valore. Il cambio di ritmo resta immediato.</p>
+  </div>
+
+  <div class="sec"><h3>Problemi tecnici</h3>
+    <label class="tog"><span>Elettrodi ECG staccati</span><input type="checkbox" class="sw" id="rLeads"></label>
+    <label class="tog"><span>Sensore SpO2 staccato</span><input type="checkbox" class="sw" id="rProbe"></label>
+  </div>
+
+  <div class="sec"><h3>Canali monitorati</h3>
+    <label class="tog"><span>Capnografia (EtCO2)<small>Curva CO2 e valore EtCO2</small></span><input type="checkbox" class="sw" id="rCo2On"></label>
+    <label class="tog"><span>Pressione arteriosa invasiva (ART)<small>Curva e valori seguono PA sistolica e diastolica</small></span><input type="checkbox" class="sw" id="rArtOn"></label>
+  </div>
+
+  <div class="sec"><h3>Allarmi</h3>
+    <label class="tog"><span>Audio allarmi sul monitor</span><input type="checkbox" class="sw" id="rAlarmAudio" checked></label>
+    <button class="btn" id="rSilence" type="button">Sospendi allarmi per 2 minuti</button>
+    <details class="card"><summary>Limiti di allarme</summary>
+      <div class="lims" id="rLims"></div>
+    </details>
+  </div>
+
+  <div class="sec"><h3>Collegare l'iPad</h3>
+    <div class="share">Sull'iPad apri questa stessa pagina, tocca <b>Apri monitor</b> e inserisci il codice <b id="rCode2">----</b>.</div>
+    <button class="btn" id="rExit" type="button">Chiudi regia</button>
+  </div>
+  </div>
+
+  <div class="tab" data-tab="casi" hidden>
+    <div id="rLib">
+      <div class="sec" id="rPinSec" hidden><h3>PIN di modifica</h3>
+        <div class="ed"><input id="rPin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN per salvare i casi" placeholder="PIN per salvare e cancellare i casi"></div>
+      </div>
+      <div class="sec"><h3>I miei casi</h3>
+        <button class="btn primary" id="rNewCase" type="button">Nuovo caso</button>
+        <div class="lib" id="rMyCases"></div>
+      </div>
+      <div class="sec"><h3>Casi pre-caricati</h3>
+        <div class="lib" id="rBuiltin"></div>
+      </div>
+    </div>
+    <div id="rEditor" hidden></div>
+  </div>
+
+  <div class="tab" data-tab="monitor" hidden>
+    <div class="sec"><h3>Modello di monitor</h3>
+      <div class="lib" id="rSkins"></div>
+    </div>
+    <div class="sec"><h3>Tipo di paziente</h3>
+      <div class="seg" id="rPz"></div>
+    </div>
+    <div class="sec"><h3>Etichetta posto letto</h3>
+      <div class="ed"><input id="rBed" maxlength="16" aria-label="Etichetta posto letto"></div>
+      <p class="note" style="margin:0">Compare in alto sul monitor da posto letto.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+"use strict";
+/* ================= Shared model ================= */
+const RHYTHMS = {
+  sinus:{label:'Sinusale', pulse:true},
+  af:{label:'Fibrillazione atriale', pulse:true},
+  vt:{label:'Tachicardia ventricolare', pulse:false},
+  vf:{label:'Fibrillazione ventricolare', pulse:false},
+  asys:{label:'Asistolia', pulse:false},
+  pea:{label:'PEA', pulse:false},
+};
+/* Monitor library: add a new look-alike model here + a CSS block "#monitor.skin-<id>" */
+const MONITORS = {
+  defib:{nome:'Defibrillatore / monitor', desc:'Layout da defibrillatore per emergenza e trasporto: numeri a destra, NIBP e FR in basso, tasti funzione.', thumb:'defib'},
+  icu:{nome:'Monitor posto letto (terapia intensiva)', desc:'Layout da monitor di reparto: tracce a sinistra, quattro parametri incolonnati a destra, etichetta del letto.', thumb:'icu'},
+};
+const PZ = ['ADULTO','PEDIATRICO','NEONATO'];
+const PHASE_KEYS = ['rhythm','hr','spo2','sys','dia','rr','etco2','temp10','vtPulse','leadsOff','probeOff','co2On','artOn'];
+
+/* Pre-loaded cases. Each phase: nome, note (for the trainer), stato (monitor values), trend (s), nibp (start a reading). */
+const CASES = [
+ {id:'b-fv', categoria:'Arresto cardiaco', titolo:'Arresto cardiaco in FV', monitor:'defib',
+  descrizione:'Paziente con dolore toracico che evolve in fibrillazione ventricolare. Ritmo defibrillabile, ROSC dopo il secondo shock.',
+  fasi:[
+   {nome:'Dolore toracico', note:'Uomo, 58 anni, dolore toracico oppressivo da 40 minuti, sudato.\nAttesi: ABCDE, monitoraggio, ECG 12 derivazioni, accesso venoso, chiamata.', stato:{rhythm:'sinus',hr:108,spo2:93,sys:102,dia:64,rr:22,etco2:34}, trend:0, nibp:true},
+   {nome:'FV', note:'Il paziente perde coscienza.\nAttesi: riconoscimento arresto, RCP immediata, chiamata del team, piastre, primo shock.', stato:{rhythm:'vf',hr:0,spo2:93,sys:102,dia:64,etco2:14,rr:10}, trend:0},
+   {nome:'FV persistente', note:'Dopo il primo shock il ritmo resta FV.\nAttesi: RCP 2 minuti, secondo shock, accesso venoso o intraosseo, gestione vie aeree.', stato:{rhythm:'vf',hr:0,spo2:93,sys:102,dia:64,etco2:16,rr:10}, trend:0},
+   {nome:'ROSC', note:'Dopo il secondo shock: ritmo organizzato con polso.\nAttesi: controllo del polso, ABCDE post-ROSC, ECG 12 derivazioni, obiettivi SpO2 94-98% e PAS > 100.', stato:{rhythm:'sinus',hr:112,spo2:92,sys:96,dia:58,rr:12,etco2:44}, trend:0, nibp:true},
+   {nome:'Stabilizzazione', note:'Risposta al trattamento post-ROSC.', stato:{rhythm:'sinus',hr:96,spo2:96,sys:118,dia:72,rr:14,etco2:38}, trend:60, nibp:true},
+  ]},
+ {id:'b-pea', categoria:'Arresto cardiaco', titolo:'Bradicardia, PEA e asistolia', monitor:'defib',
+  descrizione:'Bradicardia severa che degenera in PEA e poi asistolia. Ritmo non defibrillabile, cause reversibili (4 I e 4 T).',
+  fasi:[
+   {nome:'Bradicardia', note:'Donna, 76 anni, astenia e lipotimia, cute fredda.\nAttesi: segni di instabilità, atropina, preparazione a pacing.', stato:{rhythm:'sinus',hr:36,spo2:94,sys:74,dia:42,rr:18,etco2:32}, trend:0, nibp:true},
+   {nome:'PEA', note:'Non risponde, nessun polso centrale con ritmo organizzato sul monitor.\nAttesi: RCP, adrenalina appena possibile, ricerca cause reversibili.', stato:{rhythm:'pea',hr:34,spo2:94,sys:74,dia:42,etco2:12,rr:10}, trend:0},
+   {nome:'Asistolia', note:'Dopo 2 minuti di RCP.\nAttesi: conferma asistolia (derivazioni, guadagno), proseguire RCP e adrenalina ogni 3-5 minuti.', stato:{rhythm:'asys',hr:0,spo2:94,sys:74,dia:42,etco2:9,rr:10}, trend:0},
+   {nome:'ROSC', note:'Ricomparsa di ritmo con polso dopo correzione della causa.', stato:{etco2:40,rhythm:'sinus',hr:88,spo2:93,sys:92,dia:56,rr:12}, trend:0, nibp:true},
+  ]},
+ {id:'b-shock', categoria:'Shock', titolo:'Shock emorragico', monitor:'icu',
+  descrizione:'Politrauma con emorragia: dal compenso allo scompenso, poi risposta a fluidi e sangue.',
+  fasi:[
+   {nome:'Compenso', note:'Uomo, 34 anni, incidente stradale, ferita alla coscia.\nAttesi: controllo emorragia, due accessi venosi, prelievi, prove crociate.', stato:{rhythm:'sinus',hr:116,spo2:96,sys:108,dia:76,rr:22,etco2:31,temp10:358}, trend:0, nibp:true},
+   {nome:'Scompenso', note:'Il sanguinamento continua.\nAttesi: riconoscimento dello shock, protocollo trasfusionale, acido tranexamico, chirurgo.', stato:{rhythm:'sinus',hr:142,spo2:93,sys:78,dia:46,rr:30,etco2:24,temp10:354}, trend:30, nibp:true},
+   {nome:'Risposta al trattamento', note:'Dopo emostasi e trasfusione.', stato:{rhythm:'sinus',hr:108,spo2:97,sys:102,dia:64,rr:20,etco2:34,temp10:356}, trend:60, nibp:true},
+  ]},
+ {id:'b-resp', categoria:'Respiratorio', titolo:'BPCO riacutizzata', monitor:'icu',
+  descrizione:'Insufficienza respiratoria in paziente con BPCO: peggioramento e risposta alla ventilazione non invasiva.',
+  fasi:[
+   {nome:'Accesso', note:'Uomo, 71 anni, BPCO, dispnea ingravescente da 3 giorni.\nAttesi: O2 titolato (obiettivo 88-92%), EGA, broncodilatatori.', stato:{rhythm:'sinus',hr:112,spo2:86,sys:150,dia:88,rr:30,etco2:54,temp10:378}, trend:0, nibp:true},
+   {nome:'Peggioramento', note:'Sopore, uso dei muscoli accessori.\nAttesi: riconoscimento ipercapnia, indicazione a NIV.', stato:{rhythm:'af',hr:128,spo2:79,sys:162,dia:94,rr:34,etco2:68,temp10:381}, trend:30},
+   {nome:'Dopo NIV', note:'Dopo 30 minuti di ventilazione non invasiva.', stato:{rhythm:'sinus',hr:98,spo2:91,sys:138,dia:80,rr:22,etco2:47,temp10:376}, trend:60, nibp:true},
+  ]},
+ {id:'b-anaf', categoria:'Allergologico', titolo:'Anafilassi', monitor:'defib',
+  descrizione:'Reazione anafilattica dopo antibiotico ev: ipotensione e broncospasmo, risposta ad adrenalina.',
+  fasi:[
+   {nome:'Esordio', note:'Donna, 45 anni, pochi minuti dopo amoxicillina-clavulanato ev: orticaria, dispnea, sibili.\nAttesi: sospendere il farmaco, adrenalina 0,5 mg IM, O2, fluidi.', stato:{rhythm:'sinus',hr:128,spo2:90,sys:82,dia:48,rr:28,etco2:29}, trend:0, nibp:true},
+   {nome:'Senza risposta', note:'Dopo 5 minuti senza seconda dose.\nAttesi: ripetere adrenalina IM, valutare infusione.', stato:{rhythm:'sinus',hr:138,spo2:87,sys:72,dia:40,rr:32,etco2:26}, trend:20, nibp:true},
+   {nome:'Miglioramento', note:'Dopo adrenalina e fluidi.', stato:{rhythm:'sinus',hr:106,spo2:96,sys:112,dia:70,rr:20,etco2:35}, trend:60, nibp:true},
+  ]},
+ {id:'b-tv', categoria:'Aritmie', titolo:'TV con polso', monitor:'defib',
+  descrizione:'Tachicardia ventricolare con polso e segni di instabilità: cardioversione sincronizzata.',
+  fasi:[
+   {nome:'TV con polso', note:'Uomo, 66 anni, cardiopatia ischemica, cardiopalmo e dolore toracico.\nAttesi: segni avversi, sedazione, cardioversione sincronizzata.', stato:{rhythm:'vt',vtPulse:true,hr:176,spo2:94,sys:84,dia:52,rr:24,etco2:33}, trend:0, nibp:true},
+   {nome:'Dopo cardioversione', note:'Ritorno al ritmo sinusale.\nAttesi: ECG 12 derivazioni, elettroliti, amiodarone se indicato.', stato:{rhythm:'sinus',hr:92,spo2:96,sys:118,dia:74,rr:18,etco2:37}, trend:0, nibp:true},
+  ]},
+ {id:'b-fa', categoria:'Aritmie', titolo:'FA ad alta risposta', monitor:'icu',
+  descrizione:'Fibrillazione atriale ad alta risposta ventricolare, emodinamicamente stabile: controllo della frequenza.',
+  fasi:[
+   {nome:'FA rapida', note:'Donna, 69 anni, cardiopalmo da 6 ore.\nAttesi: valutazione stabilità, ECG, controllo della frequenza, anticoagulazione.', stato:{rhythm:'af',hr:152,spo2:95,sys:122,dia:80,rr:20,etco2:35}, trend:0, nibp:true},
+   {nome:'Frequenza controllata', note:'Dopo beta-bloccante.', stato:{rhythm:'af',hr:94,spo2:96,sys:116,dia:74,rr:16,etco2:36}, trend:60, nibp:true},
+  ]},
+];
+
+const DEF = {skin:'defib',pz:'ADULTO',bed:'LETTO 1',caseId:'',phaseIdx:0,rhythm:'sinus',hr:78,spo2:97,sys:125,dia:78,rr:14,etco2:36,temp10:369,co2On:true,artOn:false,vtPulse:false,leadsOff:false,probeOff:false,
+  alarmAudio:true,trend:0,nibpReq:0,silenceReq:0,
+  lim:{hrLo:50,hrHi:120,spo2Lo:90,sysLo:90,sysHi:160,rrLo:8,rrHi:30},rev:0};
+const LIMS = {hrLo:[0,300],hrHi:[0,300],spo2Lo:[50,100],sysLo:[30,250],sysHi:[30,280],rrLo:[0,80],rrHi:[0,80]};
+function num(v,lo,hi,d){v=Number(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):d}
+function clean(o){
+  const s = JSON.parse(JSON.stringify(DEF));
+  if(!o || typeof o!=='object') return s;
+  s.rhythm = Object.prototype.hasOwnProperty.call(RHYTHMS,o.rhythm) ? o.rhythm : DEF.rhythm;
+  s.hr=num(o.hr,0,300,DEF.hr); s.spo2=num(o.spo2,0,100,DEF.spo2); s.sys=num(o.sys,0,300,DEF.sys);
+  s.dia=num(o.dia,0,250,DEF.dia); s.rr=num(o.rr,0,80,DEF.rr); s.trend=num(o.trend,0,120,0);
+  s.etco2=num(o.etco2,0,120,DEF.etco2); s.temp10=num(o.temp10,250,450,DEF.temp10); s.co2On=o.co2On!==false; s.artOn=!!o.artOn;
+  s.nibpReq=num(o.nibpReq,0,1e9,0); s.silenceReq=num(o.silenceReq,0,1e9,0);
+  for(const k of ['vtPulse','leadsOff','probeOff']) s[k]=!!o[k];
+  s.alarmAudio = o.alarmAudio!==false;
+  const l=(o.lim&&typeof o.lim==='object')?o.lim:{};
+  for(const k in LIMS) s.lim[k]=num(l[k],LIMS[k][0],LIMS[k][1],DEF.lim[k]);
+  s.skin = Object.prototype.hasOwnProperty.call(MONITORS,o.skin) ? o.skin : 'defib';
+  s.pz = PZ.includes(o.pz) ? o.pz : 'ADULTO';
+  s.bed = typeof o.bed==='string' ? o.bed.slice(0,16) : DEF.bed;
+  s.caseId = (typeof o.caseId==='string' && /^[A-Za-z0-9_-]{1,40}$/.test(o.caseId)) ? o.caseId : '';
+  s.phaseIdx = num(o.phaseIdx,0,99,0);
+  s.rev = Number.isFinite(Number(o.rev)) ? Number(o.rev) : 0;
+  return s;
+}
+function str(v,max){ return typeof v==='string' ? v.slice(0,max) : ''; }
+function cleanPhase(f){
+  if(!f || typeof f!=='object') return null;
+  const st=clean(Object.assign({}, f.stato||{}));
+  const stato={}; for(const k of PHASE_KEYS) stato[k]=st[k];
+  return {nome:str(f.nome,60)||'Fase', note:str(f.note,1200), stato, trend:num(f.trend,0,120,0), nibp:!!f.nibp};
+}
+function cleanCase(d,id){
+  if(!d || typeof d!=='object') return null;
+  const fasi=(Array.isArray(d.fasi)?d.fasi:[]).slice(0,30).map(cleanPhase).filter(Boolean);
+  return {id:String(id), titolo:str(d.titolo,80)||'Caso senza titolo', categoria:str(d.categoria,40), descrizione:str(d.descrizione,800),
+    monitor:Object.prototype.hasOwnProperty.call(MONITORS,d.monitor)?d.monitor:'defib', fasi};
+}
+function phaseSummary(st){
+  const r={sinus:'Sinusale',af:'FA',vt:st.vtPulse?'TV con polso':'TV',vf:'FV',asys:'Asistolia',pea:'PEA'}[st.rhythm];
+  const parts=[r];
+  if(st.rhythm!=='vf' && st.rhythm!=='asys') parts.push('FC '+st.hr);
+  parts.push('SpO2 '+st.spo2,'PA '+st.sys+'/'+st.dia,'FR '+st.rr);
+  if(st.co2On) parts.push('EtCO2 '+st.etco2); parts.push('T '+(st.temp10/10).toFixed(1)); if(st.artOn) parts.push('ART');
+  if(st.leadsOff) parts.push('elettrodi staccati'); if(st.probeOff) parts.push('sensore staccato');
+  return parts.join(' · ');
+}
+function hasPulse(s){ return s.rhythm==='vt' ? s.vtPulse : RHYTHMS[s.rhythm].pulse }
+const pad=n=>String(n).padStart(2,'0');
+const safeGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+
+/* ================= Sync layer =================
+   1. db doc sessioni/<code>: persistent, late joiners read it (live via onSnapshot)
+   2. room "s<code>": fast push of the whole state (<1 s)
+   3. BroadcastChannel: same device / tabs (fallback for testing) */
+/* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
+const TRANSPORT = 'ws';
+const Sync = {
+  code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
+  dbOk:false, roomOk:false, writing:false, pending:null, lastEmit:0, emitTimer:null, latest:null,
+  async start(code, role, onState, onPeers){
+    this.code=code; this.role=role; this.onState=onState; this.onPeers=onPeers;
+    try{ this.bc=new BroadcastChannel('simmonitor-'+code); this.bc.onmessage=e=>this.onState(e.data,'bc'); }catch(e){}
+    if(TRANSPORT==='ws'){ this.startWs(); return; }
+    const c = window.claude;
+    if(!c || typeof c.use!=='function'){ this.changed(); return; }
+    c.use('db').then(db=>{
+      if(!db){ this.changed(); return; }
+      try{ this.ref = db.doc('sessioni/'+code); }catch(e){ return; }
+      this.db = db; if(this.onDb) try{ this.onDb(db); }catch(e){}
+      this.dbOk = true; this.changed(); this.flush();
+      if(role==='monitor'){
+        this.ref.onSnapshot(snap=>{ if(snap.exists) this.onState(snap.data(),'db'); },
+          e=>{ this.dbOk=false; this.changed(); });
+      } else {
+        this.ref.get().then(snap=>{ if(snap.exists) this.onState(snap.data(),'db'); }).catch(()=>{});
+      }
+    }).catch(()=>this.changed());
+    c.use('room').then(async room=>{
+      if(!room){ this.changed(); return; }
+      try{ this.nroom = await room.join('s'+code); }catch(e){ this.changed(); return; }
+      this.roomOk = true;
+      this.nroom.on('stato', m=>{ if(!m.sameTab) this.onState(m.data,'room'); }, ()=>{ this.roomOk=false; this.changed(); });
+      this.nroom.onPeers(ch=>{
+        if(this.role==='regia' && ch.joined && ch.joined.length && this.latest) this.emitNow(this.latest);
+        this.changed();
+      }, ()=>{});
+      this.nroom.onConnection(()=>this.changed(), ()=>{});
+      this.nroom.presence({ruolo:role}).catch(()=>{});
+      this.changed();
+    }).catch(()=>this.changed());
+  },
+  startWs(){
+    let delay=500;
+    const connect=()=>{
+      let ws; try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+this.code+'?role='+this.role); }catch(e){ return; }
+      this.ws=ws;
+      ws.onopen=()=>{ this.wsOk=true; delay=500; this.changed(); };
+      ws.onmessage=e=>{ let m; try{ m=JSON.parse(e.data); }catch(_){ return; }
+        if(m.t==='init'){ if(this.onInit) this.onInit(m.data); if(m.data) this.onState(m.data,'db'); }
+        else if(m.t==='state') this.onState(m.data,'ws');
+        else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.changed(); } };
+      ws.onclose=()=>{ this.wsOk=false; this.changed(); setTimeout(connect, delay); delay=Math.min(8000,delay*2); };
+      ws.onerror=()=>{ try{ ws.close(); }catch(_){} };
+    };
+    connect();
+    setInterval(()=>{ if(this.ws && this.ws.readyState===1) this.ws.send('{"t":"ping"}'); }, 25000);
+  },
+  changed(){ if(this.onPeers) this.onPeers(this.status()); },
+  status(){
+    if(TRANSPORT==='ws') return {ws:!!this.wsOk, db:false, room:false, monitors:this.wsMonitors||0};
+    let monitors=0;
+    if(this.nroom){ try{ for(const p of this.nroom.peers()){ if(!p.isMe && p.presence && p.presence.ruolo==='monitor') monitors++; } }catch(e){} }
+    return {db:this.dbOk, room:this.roomOk && !!this.nroom && this.nroom.connected(), monitors};
+  },
+  send(state){
+    this.latest = state;
+    try{ this.bc && this.bc.postMessage(state); }catch(e){}
+    if(TRANSPORT==='ws'){ if(this.ws && this.ws.readyState===1) this.ws.send(JSON.stringify({t:'state',data:state})); return; }
+    // room: throttle to ~5/s, always deliver the newest
+    const now=Date.now(), wait=Math.max(0,200-(now-this.lastEmit));
+    clearTimeout(this.emitTimer);
+    this.emitTimer=setTimeout(()=>this.emitNow(this.latest), wait);
+    // db: one write in flight, newest wins
+    this.pending=state; this.flush();
+  },
+  emitNow(s){ this.lastEmit=Date.now(); if(this.nroom && this.nroom.connected()) this.nroom.emit('stato', s).catch(()=>{}); },
+  async flush(){
+    if(this.writing || !this.ref) return;
+    this.writing=true;
+    while(this.pending){
+      const d=this.pending; this.pending=null;
+      try{ await this.ref.set(d); }
+      catch(e){ if(e && e.code==='invalid_argument'){ this.dbOk=false; this.changed(); break; } await new Promise(r=>setTimeout(r,600+Math.random()*400)); if(!this.pending) this.pending=d; }
+      await new Promise(r=>setTimeout(r,150));
+    }
+    this.writing=false;
+  }
+};
+
+/* ================= Case store (custom cases) ================= */
+const Store = {
+  available(){ return TRANSPORT==='ws' ? true : !!Sync.db; },
+  subscribe(cb){
+    if(TRANSPORT==='ws'){ this.cb=cb; this.refresh(); return; }
+    Sync.onDb = db=>{ try{ db.collection('casi').onSnapshot(q=>cb(q.docs.map(d=>[d.id,d.data()])), ()=>{}); }catch(e){} };
+  },
+  async refresh(){ try{ const r=await fetch('/api/casi'); if(r.ok){ const j=await r.json(); this.cb && this.cb((j.casi||[]).map(c=>[c.id,c])); } }catch(e){} },
+  pin(){ return safeGet('simmon-pin')||''; },
+  async save(id,doc){
+    if(TRANSPORT==='ws'){
+      const r=await fetch('/api/casi/'+encodeURIComponent(id),{method:'PUT',headers:{'content-type':'application/json','x-pin':this.pin()},body:JSON.stringify(doc)});
+      if(r.status===401) throw {code:'pin'}; if(!r.ok) throw {code:'unavailable'}; this.refresh(); return;
+    }
+    if(!Sync.db) throw {code:'unavailable'}; await Sync.db.doc('casi/'+id).set(doc);
+  },
+  async remove(id){
+    if(TRANSPORT==='ws'){
+      const r=await fetch('/api/casi/'+encodeURIComponent(id),{method:'DELETE',headers:{'x-pin':this.pin()}});
+      if(r.status===401) throw {code:'pin'}; if(!r.ok) throw {code:'unavailable'}; this.refresh(); return;
+    }
+    if(!Sync.db) throw {code:'unavailable'}; await Sync.db.doc('casi/'+id).delete();
+  }
+};
+
+/* ================= Router ================= */
+const views = {home:document.getElementById('home'), monitor:document.getElementById('monitor'), regia:document.getElementById('regia')};
+let started=false;
+function route(){
+  const h=(location.hash||'').slice(1);
+  let m;
+  if((m=/^monitor-(\d{4})$/.exec(h))) return show('monitor',m[1]);
+  if((m=/^regia-(\d{4})$/.exec(h))) return show('regia',m[1]);
+  show('home');
+}
+function show(v,code){
+  if(started && v!=='home'){ location.reload(); return; }
+  for(const k in views) views[k].hidden = k!==v;
+  if(v==='monitor'){ started=true; Monitor.start(code); }
+  else if(v==='regia'){ started=true; Regia.start(code); }
+}
+function go(h){ location.hash=h; }
+window.addEventListener('hashchange', ()=>{ if(started) location.reload(); else route(); });
+
+document.getElementById('btnNew').onclick=()=>{ const c=String(Math.floor(1000+Math.random()*9000)); go('regia-'+c); };
+document.getElementById('btnResume').onclick=()=>{ const c=document.getElementById('codeRegia').value.trim(); if(/^\d{4}$/.test(c)) go('regia-'+c); };
+document.getElementById('btnMon').onclick=()=>{ const c=document.getElementById('codeMon').value.trim(); if(/^\d{4}$/.test(c)) go('monitor-'+c); };
+for(const id of ['codeRegia','codeMon']){ const el=document.getElementById(id); el.addEventListener('input',()=>{el.value=el.value.replace(/\D/g,'').slice(0,4)}); }
+document.getElementById('codeMon').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('btnMon').click(); });
+{ const last=safeGet('simmon-last-mon'); if(last) document.getElementById('codeMon').value=last; const lr=safeGet('simmon-last-regia'); if(lr) document.getElementById('codeRegia').value=lr; }
+
+/* ================= Audio ================= */
+const Audio_ = {
+  ctx:null,
+  unlock(){ try{ if(!this.ctx) this.ctx=new (window.AudioContext||window.webkitAudioContext)(); if(this.ctx.state==='suspended') this.ctx.resume(); }catch(e){} },
+  tone(freq, start, dur, vol, type){
+    const c=this.ctx; if(!c) return;
+    const o=c.createOscillator(), g=c.createGain();
+    o.type=type||'square'; o.frequency.value=freq;
+    const t=c.currentTime+start;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+0.012);
+    g.gain.setValueAtTime(vol,t+dur-0.02); g.gain.linearRampToValueAtTime(0,t+dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t+dur+0.02);
+  },
+  beep(spo2){ // QRS / pulse tone, pitch follows SpO2 when available
+    const f = spo2!=null ? 440+Math.max(0,spo2-60)*11 : 800;
+    this.tone(f,0,0.075,0.11,'sine');
+  },
+  hi(){ // 3+2 pulses, twice (IEC 60601-1-8 style high priority)
+    const seq=[0,0.2,0.4,0.85,1.05]; const fr=[988,784,659,784,659];
+    for(let r=0;r<2;r++) seq.forEach((s,i)=>this.tone(fr[i],r*1.9+s,0.14,0.16,'square'));
+  },
+  med(){ [0,0.25,0.5].forEach((s,i)=>this.tone([659,554,494][i],s,0.2,0.13,'square')); },
+  low(){ [0,0.3].forEach(s=>this.tone(523,s,0.22,0.09,'triangle')); }
+};
+
+/* ================= Monitor ================= */
+/* Waveform channels. Add a channel here; each skin decides which ones it shows (see Monitor.visibleTraces). */
+const TRACES = [
+  {id:'ecg',   color:'--ecg',  label:'II',   sub:'1,0 cm/mV'},
+  {id:'art',   color:'--art',  label:'ART',  sub:'0 a 180 mmHg', range:[0,180], ticks:[180,90,0]},
+  {id:'co2',   color:'--co2',  label:'CO2',  sub:'0 a 60 mmHg',  range:[0,60],  ticks:[60,30,0], fill:true},
+  {id:'pleth', color:'--spo2', label:'SpO2', sub:'1 X'},
+  {id:'resp',  color:'--resp', label:'Resp', sub:''},
+];
+const LEADS=['II','III','aVR','aVL','aVF','I'];
+const Monitor = {
+  s:null, code:null, gotFirst:false, lastRx:0,
+  disp:{}, rate:{}, DKEYS:['hr','spo2','rr','etco2','sys','dia','temp10'],
+  nibp:{phase:'idle',sys:null,dia:null,map:null,time:null,cuff:0,t0:0},
+  beats:[], nextBeat:0, respPhase:0, lastSim:0, leadIdx:0, qrsBeep:true,
+  silencedUntil:0, lastAlarmSound:0, lastAlarmPri:null, startTime:Date.now(), alarmList:[], alarmIdx:0,
+  start(code){
+    this.code=code; safeSet('simmon-last-mon',code);
+    document.getElementById('mCode').textContent=code;
+    this.s=clean(DEF); this.applyTargets(true);
+    Sync.start(code,'monitor',(d,src)=>this.receive(d,src),st=>this.linkStatus(st));
+    const host=document.getElementById('mTraces');
+    this.traces = TRACES.map(cfg=>this.makeTrace(host,cfg));
+    this.lastSim = performance.now()/1000; this.nextBeat=this.lastSim+0.3;
+    requestAnimationFrame(t=>this.frame(t));
+    setInterval(()=>this.tick(),250);
+    setInterval(()=>this.alarmTick(),500);
+    document.getElementById('mStartBtn').onclick=()=>this.begin();
+    document.getElementById('kNibp').onclick=()=>{ Audio_.unlock(); this.measureNibp(); };
+    document.getElementById('kSil').onclick=()=>{ this.silence(); };
+    document.getElementById('kLead').onclick=()=>{ this.leadIdx=(this.leadIdx+1)%LEADS.length; this.traces[0].lab.textContent=LEADS[this.leadIdx]; };
+    document.getElementById('kBeep').onclick=e=>{ this.qrsBeep=!this.qrsBeep; e.currentTarget.setAttribute('aria-pressed',String(this.qrsBeep)); };
+    document.getElementById('kFull').onclick=()=>this.fullscreen();
+    document.getElementById('kExit').onclick=()=>{ location.hash=''; };
+    document.addEventListener('pointerdown',()=>Audio_.unlock());
+    document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') this.wake(); });
+    this.render();
+  },
+  begin(){ Audio_.unlock(); document.getElementById('mStart').hidden=true; this.fullscreen(); this.wake(); },
+  fullscreen(){
+    const el=document.documentElement;
+    try{ const f=el.requestFullscreen||el.webkitRequestFullscreen; if(f && !document.fullscreenElement && !document.webkitFullscreenElement){ const p=f.call(el); if(p&&p.catch)p.catch(()=>{}); } }catch(e){}
+  },
+  async wake(){ try{ if(navigator.wakeLock) this.lock=await navigator.wakeLock.request('screen'); }catch(e){} },
+  receive(d,src){
+    const n=clean(d);
+    if(this.gotFirst && n.rev<=this.s.rev) return;
+    const prev=this.s;
+    this.lastRx=Date.now();
+    if(!this.gotFirst){ this.gotFirst=true; this.s=n; this.applyTargets(true); this.render(); return; }
+    this.s=n;
+    if(n.nibpReq>prev.nibpReq) this.measureNibp();
+    if(n.silenceReq>prev.silenceReq) this.silence();
+    this.applyTargets(false);
+    this.render();
+  },
+  linkStatus(st){ this.link=st; },
+  applyTargets(instant){
+    const s=this.s, T=s.trend;
+    for(const k of this.DKEYS){
+      if(instant || !T || this.disp[k]==null) { this.disp[k]=s[k]; this.rate[k]=0; }
+      else this.rate[k]=Math.abs(s[k]-this.disp[k])/T;
+    }
+  },
+  tick(){
+    const s=this.s;
+    for(const k of this.DKEYS){
+      if(this.disp[k]!==s[k]){
+        const r=this.rate[k]; if(!r){ this.disp[k]=s[k]; continue; }
+        const d=s[k]-this.disp[k], st=r*0.25;
+        this.disp[k] = Math.abs(d)<=st ? s[k] : this.disp[k]+Math.sign(d)*st;
+      }
+    }
+    const nb=this.nibp;
+    if(nb.phase!=='idle'){
+      const el=(Date.now()-nb.t0)/1000;
+      if(el<3){ nb.phase='infl'; nb.cuff=Math.round(el/3*170); }
+      else if(el<9){ nb.phase='defl'; nb.cuff=Math.round(170-(el-3)/6*110); }
+      else this.finishNibp();
+    }
+    this.render();
+  },
+  measureNibp(){ if(this.nibp.phase!=='idle') return; this.nibp.phase='infl'; this.nibp.t0=Date.now(); this.nibp.cuff=0; this.render(); },
+  finishNibp(){
+    const s=this.s, nb=this.nibp; nb.phase='idle';
+    const d=new Date(); nb.time=pad(d.getHours())+':'+pad(d.getMinutes());
+    if(hasPulse(s) && s.sys>=30){ nb.sys=s.sys; nb.dia=Math.min(s.dia,s.sys-5); nb.map=Math.round(nb.dia+(nb.sys-nb.dia)/3); nb.failed=false; }
+    else { nb.sys=nb.dia=nb.map=null; nb.failed=true; }
+  },
+  silence(){ this.silencedUntil=Date.now()+120000; this.render(); },
+
+  /* ---------- numbers / alarms ---------- */
+  derived(){
+    const s=this.s, pulse=hasPulse(s), D=this.disp;
+    const hr = s.leadsOff ? null : (s.rhythm==='vf'||s.rhythm==='asys') ? null : Math.round(D.hr);
+    const spo2 = (s.probeOff || !pulse) ? null : Math.round(D.spo2);
+    let art=null;
+    if(s.artOn){ if(pulse){ const sy=Math.round(D.sys), di=Math.min(Math.round(D.dia),sy-3); art={s:sy,d:di,m:Math.round(di+(sy-di)/3)}; } else art={s:16,d:13,m:14}; }
+    return {pulse, hr, spo2, rr:Math.round(D.rr), etco2: s.co2On ? Math.round(D.etco2) : null, temp:(Math.round(D.temp10)/10).toFixed(1).replace('.',','), art};
+  },
+  rrBox(){ return this.s.skin==='defib' ? 'bEtco2' : 'bRr'; },
+  computeAlarms(){
+    const s=this.s, d=this.derived(), L=s.lim, A=[];
+    if(!s.leadsOff){
+      if(s.rhythm==='vf') A.push({p:'hi',m:'FV',box:'bHr'});
+      else if(s.rhythm==='vt') A.push({p:'hi',m:'TV',box:'bHr'});
+      else if(s.rhythm==='asys') A.push({p:'hi',m:'Asistolia',box:'bHr'});
+    }
+    if(d.hr!=null && s.rhythm!=='vt'){ if(d.hr>L.hrHi) A.push({p:'med',m:'FC alta',box:'bHr'}); else if(d.hr<L.hrLo) A.push({p:'med',m:'FC bassa',box:'bHr'}); }
+    if(d.spo2!=null && d.spo2<L.spo2Lo) A.push({p:'med',m:'SpO2 bassa',box:'bSpo2'});
+    if(!s.probeOff && !d.pulse) A.push({p:'med',m:'SpO2 polso non rilevato',box:'bSpo2'});
+    const nb=this.nibp;
+    if(nb.sys!=null){ if(nb.sys>L.sysHi) A.push({p:'med',m:'NIBP sist. alta',box:'bNibp'}); else if(nb.sys<L.sysLo) A.push({p:'med',m:'NIBP sist. bassa',box:'bNibp'}); }
+    const rb=this.rrBox();
+    if(d.rr>L.rrHi) A.push({p:'med',m:'FR alta',box:rb}); else if(d.rr<L.rrLo) A.push({p:'med',m:d.rr===0?'Apnea':'FR bassa',box:rb});
+    if(s.leadsOff) A.push({p:'low',m:'Derivazione staccata',box:'bHr'});
+    if(s.probeOff) A.push({p:'low',m:'SpO2 controllare sensore',box:'bSpo2'});
+    return A;
+  },
+  alarmTick(){
+    const A=this.computeAlarms(); this.alarmList=A;
+    const top = A.some(a=>a.p==='hi')?'hi':A.some(a=>a.p==='med')?'med':A.some(a=>a.p==='low')?'low':null;
+    const now=Date.now();
+    const audible = top && this.s.alarmAudio && now>this.silencedUntil && Audio_.ctx;
+    if(audible){
+      const period = top==='hi'?6000:top==='med'?9000:20000;
+      if(top!==this.lastAlarmPri || now-this.lastAlarmSound>period){ Audio_[top](); this.lastAlarmSound=now; }
+    }
+    this.lastAlarmPri = top;
+    this.alarmIdx++;
+    this.render();
+  },
+  visibleTraces(){
+    const s=this.s;
+    if(s.skin==='icu') return ['ecg', s.artOn&&'art', 'pleth', 'resp', s.co2On&&'co2'].filter(Boolean);
+    return ['ecg', s.artOn&&'art', s.co2On?'co2':'resp', 'pleth'].filter(Boolean);
+  },
+  render(){
+    const s=this.s, d=this.derived(), $=id=>document.getElementById(id), L=s.lim;
+    const cls='skin-'+s.skin; if(views.monitor.className!==cls) views.monitor.className=cls;
+    const vis=this.visibleTraces(), key=vis.join(',');
+    if(key!==this.visKey){ this.visKey=key; for(const tr of this.traces){ const i=vis.indexOf(tr.cfg.id); tr.div.hidden=i<0; tr.div.style.order=String(i); } }
+    $('mPt').textContent = s.skin==='defib' ? s.pz.charAt(0)+s.pz.slice(1).toLowerCase() : s.pz;
+    $('mBed').textContent=s.bed;
+    $('vHr').textContent = d.hr==null?'---':String(d.hr);
+    $('vSpo2').textContent = d.spo2==null?'---':String(d.spo2);
+    $('vRr').textContent = String(d.rr); $('vBr').textContent=String(d.rr);
+    $('vEtco2').textContent = d.etco2==null?'---':String(d.etco2);
+    $('vTemp').textContent = d.temp;
+    const lim=(id,hi,lo)=>{ const e=$(id); e.textContent=''; e.append(String(hi),document.createElement('br'),String(lo)); };
+    lim('lHr',L.hrHi,L.hrLo); lim('lSpo2',100,L.spo2Lo); lim('lNibp',L.sysHi,L.sysLo); lim('lRr',L.rrHi,L.rrLo);
+    const nb=this.nibp;
+    if(nb.phase!=='idle'){ $('vNs').textContent=String(nb.cuff); $('vNd').textContent=''; $('vMap').textContent=''; $('vNibpMeta').textContent=nb.phase==='infl'?'Gonfiaggio…':'Misurazione…'; }
+    else { $('vNs').textContent=nb.sys==null?'---':String(nb.sys); $('vNd').textContent=nb.dia==null?'---':String(nb.dia); $('vMap').textContent='('+(nb.map==null?'---':nb.map)+')'; $('vNibpMeta').textContent = nb.failed?('Misura non riuscita '+(nb.time||'')):(nb.time||''); }
+    const av=$('vArt'); av.textContent='';
+    if(d.art){ av.append(d.art.s+'/'+d.art.d); const sm=document.createElement('small'); sm.textContent='('+d.art.m+')'; av.append(sm); }
+    // trace messages
+    const tm=(id,t)=>{ const tr=this.traces.find(x=>x.cfg.id===id); if(tr) tr.msg.textContent=t; };
+    tm('ecg', s.leadsOff ? 'DERIVAZIONE STACCATA' : '');
+    tm('pleth', s.probeOff ? 'CONTROLLARE SENSORE' : (!d.pulse ? 'RICERCA POLSO' : ''));
+    // alarms
+    const A=this.alarmList||[];
+    const msg=$('mAlarmMsg'); msg.className='amsg';
+    const topP = A.some(a=>a.p==='hi')?'hi':A.some(a=>a.p==='med')?'med':'low';
+    const shown = A.filter(a=>a.p===topP);
+    if(shown.length){ const a=shown[this.alarmIdx%shown.length]; msg.textContent=a.m; msg.classList.add(a.p); } else msg.textContent='';
+    for(const b of ['bHr','bSpo2','bNibp','bRr','bEtco2']){
+      const el=$(b); const pri=A.filter(a=>a.box===b && a.p!=='low').map(a=>a.p);
+      el.classList.toggle('flash-hi',pri.includes('hi')); el.classList.toggle('flash-med',!pri.includes('hi')&&pri.includes('med'));
+    }
+    // bell
+    const bell=$('mBell'); const now=Date.now(); bell.textContent='';
+    const icon=(crossed)=>{ const ns='http://www.w3.org/2000/svg'; const sv=document.createElementNS(ns,'svg'); sv.setAttribute('viewBox','0 0 24 24'); sv.setAttribute('fill','none'); sv.setAttribute('stroke','currentColor'); sv.setAttribute('stroke-width','2');
+      const p=document.createElementNS(ns,'path'); p.setAttribute('d','M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4'); sv.append(p);
+      if(crossed){ const x=document.createElementNS(ns,'path'); x.setAttribute('d','M3 3l18 18'); sv.append(x);} return sv; };
+    if(!s.alarmAudio){ bell.append(icon(true),'OFF'); bell.style.color='#f5c400'; }
+    else if(now<this.silencedUntil){ const r=Math.ceil((this.silencedUntil-now)/1000); bell.append(icon(true),Math.floor(r/60)+':'+pad(r%60)); bell.style.color='#f5c400'; }
+    else { bell.append(icon(false)); bell.style.color=''; }
+    const t=new Date(); $('mClock').textContent=pad(t.getDate())+'/'+pad(t.getMonth()+1)+'/'+t.getFullYear()+'   '+pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
+    const e=Math.floor((now-this.startTime)/1000); $('mElapsed').textContent=pad(Math.floor(e/3600))+':'+pad(Math.floor(e/60)%60)+':'+pad(e%60);
+    const lk=$('mLink'); const st=this.link||{};
+    lk.className='link'+((st.room||st.db||st.ws)?(this.gotFirst?' ok':' warn'):'');
+  },
+
+  /* ---------- waveform synthesis ---------- */
+  makeTrace(host,cfg){
+    const div=document.createElement('div'); div.className='trace'; div.style.color='var('+cfg.color+')';
+    const lab=document.createElement('div'); lab.className='tlabel'; const l1=document.createElement('span'); l1.textContent=cfg.label; const l2=document.createElement('span'); l2.textContent=cfg.sub; lab.append(l1,l2);
+    const msg=document.createElement('div'); msg.className='tmsg';
+    const cv=document.createElement('canvas');
+    div.append(lab,msg,cv);
+    const tr={cfg,div,cv,ctx:cv.getContext('2d'),lab:l1,msg,w:0,h:0,dpr:1,lastX:null,lastY:null,ticks:[]};
+    if(cfg.ticks) for(const v of cfg.ticks){ const t=document.createElement('div'); t.className='tick'; const b=document.createElement('b'); b.textContent=String(v); t.append(b); div.append(t); tr.ticks.push([v,t]); }
+    host.append(div);
+    const fit=()=>{ const r=div.getBoundingClientRect(); tr.dpr=Math.min(2,window.devicePixelRatio||1); tr.w=Math.max(1,r.width); tr.h=Math.max(1,r.height);
+      cv.width=Math.round(tr.w*tr.dpr); cv.height=Math.round(tr.h*tr.dpr); tr.ctx.setTransform(tr.dpr,0,0,tr.dpr,0,0); tr.lastX=null;
+      for(const [v,t] of tr.ticks) t.style.top=this.yOf(tr,v)+'px'; };
+    fit(); new ResizeObserver(fit).observe(div);
+    return tr;
+  },
+  yOf(tr,v){ // value -> y px
+    const c=tr.cfg, top=tr.h*0.2, bot=tr.h*0.94;
+    if(c.range) return bot-(v-c.range[0])/(c.range[1]-c.range[0])*(bot-top);
+    if(c.id==='ecg') return tr.h*0.62 - v*tr.h*0.34;
+    return bot - v*(bot-top);
+  },
+  scheduleBeats(t){
+    const s=this.s;
+    while(this.nextBeat < t+0.6){
+      const hr=Math.max(1,this.disp.hr||1);
+      let rr=60/hr;
+      const kind=s.rhythm;
+      if(kind==='af') rr*=0.62+Math.random()*0.76;
+      else if(kind==='sinus'||kind==='pea') rr*=1+(Math.random()-0.5)*0.03;
+      if(kind==='vf'||kind==='asys'||(this.disp.hr<=0)){ this.nextBeat=t+0.6; break; }
+      this.beats.push({t0:this.nextBeat, rr, kind, beeped:false});
+      this.nextBeat+=rr;
+    }
+    while(this.beats.length>6) this.beats.shift();
+  },
+  g(x,mu,sig){ const z=(x-mu)/sig; return Math.exp(-0.5*z*z); },
+  ecgBeat(dt,b){
+    if(dt<-0.05||dt>1.2) return 0;
+    const g=this.g;
+    if(b.kind==='vt'){ return 1.15*g(dt,0.09,0.045)-0.85*g(dt,0.2,0.06); }
+    const q=Math.sqrt(Math.min(1.6,Math.max(0.35,b.rr)));
+    const wide = b.kind==='pea' ? 1.5 : 1;
+    let v = -0.12*g(dt,0.165,0.01*wide)+1.25*g(dt,0.19,0.011*wide)-0.28*g(dt,0.215,0.012*wide)
+          + 0.3*g(dt,0.19+0.24*q,0.055*q);
+    if(b.kind!=='af') v += 0.13*g(dt,0.08,0.024);
+    return v;
+  },
+  ecgVal(t){
+    const s=this.s;
+    if(s.leadsOff) return 0;
+    let v=0;
+    if(s.rhythm==='vf'){
+      v = 0.42*Math.sin(2*Math.PI*4.9*t)*(0.6+0.4*Math.sin(2*Math.PI*0.31*t)) + 0.22*Math.sin(2*Math.PI*6.7*t+1.3)*(0.5+0.5*Math.sin(2*Math.PI*0.53*t+2)) + 0.12*Math.sin(2*Math.PI*3.1*t+0.4);
+    } else if(s.rhythm==='asys'){
+      v = 0.025*Math.sin(2*Math.PI*0.25*t);
+    } else {
+      for(const b of this.beats) v+=this.ecgBeat(t-b.t0,b);
+      if(s.rhythm==='af') v += 0.045*Math.sin(2*Math.PI*6.3*t)+0.03*Math.sin(2*Math.PI*8.9*t+1);
+    }
+    if(LEADS[this.leadIdx]==='aVR') v=-v;
+    return v + (Math.random()-0.5)*0.015;
+  },
+  pulseShape(dt, notch){ // normalised arterial/pleth pulse, 0..~1
+    if(dt<0||dt>1.6) return 0;
+    const up = dt<0.11 ? 0.5-0.5*Math.cos(Math.PI*dt/0.11) : Math.exp(-(dt-0.11)/0.3);
+    return up + notch*this.g(dt,0.34,0.04);
+  },
+  plethVal(t){
+    const s=this.s;
+    if(s.probeOff || !hasPulse(s)) return 0.45 + (Math.random()-0.5)*0.01;
+    let v=0; for(const b of this.beats) v+=this.pulseShape(t-b.t0-0.24,0.2);
+    return 0.08+0.78*Math.min(1.15,v);
+  },
+  artVal(t){
+    const s=this.s;
+    if(!hasPulse(s)) return 14 + Math.sin(t*1.3)*0.6;
+    const sy=this.disp.sys, di=Math.min(this.disp.dia, sy-3);
+    let v=0; for(const b of this.beats) v+=this.pulseShape(t-b.t0-0.12,0.16);
+    const n=Math.min(1,v);
+    return di + (sy-di)*Math.max(0,(n-0.12)/0.88) ;
+  },
+  respAt(t){ // phase 0..1 of the breathing cycle at time t
+    const rr=this.disp.rr; if(rr<=0) return null;
+    return ((this.respPhase0 + (t-this.respT0)*rr/60) % 1 + 1) % 1;
+  },
+  respVal(t){
+    const p=this.respAt(t); if(p==null) return 0.45;
+    const insp=0.4;
+    return p<insp ? 0.15+0.7*(0.5-0.5*Math.cos(Math.PI*p/insp)) : 0.15+0.7*(0.5+0.5*Math.cos(Math.PI*(p-insp)/(1-insp)));
+  },
+  co2Val(t){
+    const p=this.respAt(t); if(p==null) return 0.3;
+    const et=this.disp.etco2, insp=0.36;
+    if(p<insp){ const f=p<0.03 ? 1-p/0.03 : 0; return et*0.97*f + 0.3; } // drop at start of inspiration
+    const q=p-insp;
+    if(q<0.04) return 0.3 + (et*0.88)*Math.sin(Math.PI/2*q/0.04);
+    return et*(0.88 + 0.12*Math.min(1,(q-0.04)/(1-insp-0.04)));
+  },
+  frame(){
+    const now=performance.now()/1000;
+    let from=this.lastSim; if(now-from>0.5) from=now-0.5;
+    if(this.respT0==null){ this.respT0=from; this.respPhase0=0; }
+    this.scheduleBeats(now);
+    const SPS=250, step=1/SPS, WIN=5.2;
+    for(const tr of this.traces){
+      if(tr.div.hidden || !tr.w) continue;
+      const c=tr.ctx, id=tr.cfg.id, pps=tr.w/WIN, color=getCss(tr.cfg.color);
+      const val = id==='ecg'?t=>this.ecgVal(t) : id==='pleth'?t=>this.plethVal(t) : id==='art'?t=>this.artVal(t) : id==='co2'?t=>this.co2Val(t) : t=>this.respVal(t);
+      c.lineWidth = id==='ecg'?2:1.8; c.strokeStyle=color; c.fillStyle=color; c.lineJoin='round';
+      const base=this.yOf(tr,0);
+      let t=from, started=false;
+      c.beginPath();
+      while(t<now){
+        t+=step;
+        const x=(t*pps)%tr.w;
+        const y=Math.max(1,Math.min(tr.h-1,this.yOf(tr,val(t))));
+        if(tr.lastX!=null && x>=tr.lastX){
+          c.clearRect(tr.lastX+0.5, 0, Math.min(14, tr.w-tr.lastX), tr.h);
+          if(tr.cfg.fill){ c.fillRect(tr.lastX, Math.min(y,base), x-tr.lastX+0.8, Math.abs(base-y)+0.5); }
+          else { if(!started){ c.moveTo(tr.lastX,tr.lastY); started=true; } c.lineTo(x,y); }
+        } else {
+          if(started){ c.stroke(); c.beginPath(); started=false; }
+          c.clearRect(0,0,14,tr.h);
+          if(!tr.cfg.fill){ c.moveTo(x,y); started=true; }
+        }
+        tr.lastX=x; tr.lastY=y;
+      }
+      if(started) c.stroke();
+    }
+    // keep the breathing phase continuous across frames and rate changes
+    const p=this.respAt(now); this.respPhase0 = p==null ? (this.respPhase0||0) : p; this.respT0=now;
+    // perfusion bar in the SpO2 box
+    const pb=document.getElementById('mPerf'); if(pb) pb.style.height = (this.s.probeOff||!hasPulse(this.s)) ? '0%' : Math.round(Math.max(0,Math.min(1,(this.plethVal(now)-0.08)/0.8))*100)+'%';
+    // QRS beep + heart icon
+    const s=this.s;
+    for(const b of this.beats){
+      if(!b.beeped && now>=b.t0+0.19){
+        b.beeped=true;
+        if(now-(b.t0+0.19)<0.25 && !s.leadsOff){
+          const d=this.derived();
+          if(this.qrsBeep && Audio_.ctx) Audio_.beep(d.spo2);
+          const h=document.getElementById('mHeart'); h.classList.add('on'); setTimeout(()=>h.classList.remove('on'),140);
+        }
+      }
+    }
+    this.lastSim=now;
+    requestAnimationFrame(()=>this.frame());
+  }
+};
+const cssCache={};
+function getCss(n){ const k=views.monitor.className+n; return cssCache[k]||(cssCache[k]=getComputedStyle(views.monitor).getPropertyValue(n).trim()); }
+
+
+/* ================= Regia ================= */
+const Regia = {
+  s:null, code:null,
+  PARAMS:[
+    {k:'hr',nm:'Frequenza cardiaca',u:'bpm',min:0,max:250,step:1,color:'--ecg'},
+    {k:'spo2',nm:'SpO2',u:'%',min:50,max:100,step:1,color:'--spo2'},
+    {k:'sys',nm:'PA sistolica',u:'mmHg',min:0,max:260,step:5,color:'--nibp'},
+    {k:'dia',nm:'PA diastolica',u:'mmHg',min:0,max:180,step:5,color:'--nibp'},
+    {k:'rr',nm:'Frequenza respiratoria',u:'atti/min',min:0,max:60,step:1,color:'--resp'},
+    {k:'etco2',nm:'EtCO2',u:'mmHg',min:0,max:100,step:1,color:'--co2'},
+    {k:'temp10',nm:'Temperatura',u:'°C',min:330,max:420,step:1,color:'--temp',fmt:v=>(v/10).toFixed(1).replace('.',',')},
+  ],
+  RBTNS:[
+    {id:'sinus',label:'Ritmo sinusale',sub:'FC 78',set:{rhythm:'sinus',hr:78},on:s=>s.rhythm==='sinus'&&s.hr>=60&&s.hr<=100},
+    {id:'stachy',label:'Tachicardia sinusale',sub:'FC 130',set:{rhythm:'sinus',hr:130},on:s=>s.rhythm==='sinus'&&s.hr>100},
+    {id:'sbrady',label:'Bradicardia sinusale',sub:'FC 42',set:{rhythm:'sinus',hr:42},on:s=>s.rhythm==='sinus'&&s.hr<60},
+    {id:'af',label:'Fibrillazione atriale',sub:'FC 120 irregolare',set:{rhythm:'af',hr:120},on:s=>s.rhythm==='af'},
+    {id:'vt',label:'Tachicardia ventricolare',sub:'FC 180',set:{rhythm:'vt',hr:180},on:s=>s.rhythm==='vt',danger:true},
+    {id:'vf',label:'Fibrillazione ventricolare',sub:'senza polso',set:{rhythm:'vf'},on:s=>s.rhythm==='vf',danger:true},
+    {id:'asys',label:'Asistolia',sub:'senza polso',set:{rhythm:'asys',hr:0},on:s=>s.rhythm==='asys',danger:true},
+    {id:'pea',label:'PEA',sub:'ritmo organizzato senza polso',set:{rhythm:'pea',hr:60},on:s=>s.rhythm==='pea',danger:true},
+  ],
+  PRESETS:[
+    {label:'Paziente stabile',sub:'78 · 97% · 125/78 · 14',set:{rhythm:'sinus',hr:78,spo2:97,sys:125,dia:78,rr:14}},
+    {label:'Shock ipovolemico',sub:'132 · 94% · 82/50 · 26',set:{rhythm:'sinus',hr:132,spo2:94,sys:80,dia:50,rr:26}},
+    {label:'Insuff. respiratoria',sub:'118 · 84% · 145/90 · 32',set:{rhythm:'sinus',hr:118,spo2:84,sys:145,dia:90,rr:32}},
+    {label:'Arresto in FV',sub:'FV · RCP · EtCO2 14',set:{rhythm:'vf',rr:10,etco2:14}},
+  ],
+  start(code){
+    this.code=code; safeSet('simmon-last-regia',code);
+    this.s=clean(DEF); this.s.rev=Date.now();
+    document.getElementById('rCode').textContent=code; document.getElementById('rCode2').textContent=code;
+    this.build();
+    this.myCases=[]; this.phaseStart=Date.now(); this.lastPhaseKey='';
+    this.buildTabs(); this.buildMonitorTab(); this.renderLib();
+    document.getElementById('rNewCase').onclick=()=>this.openEditor(null,false);
+    if(TRANSPORT==='ws'){ const pi=document.getElementById('rPin'); document.getElementById('rPinSec').hidden=false; pi.value=safeGet('simmon-pin')||''; pi.onchange=()=>safeSet('simmon-pin',pi.value.trim()); }
+    Store.subscribe(list=>{
+      this.myCases=list.map(([id,d])=>cleanCase(d,id)).filter(Boolean).sort((a,b)=>a.titolo.localeCompare(b.titolo,'it'));
+      this.renderLib(); this.sync();
+    });
+    Sync.onInit = data=>{ if(!data && !adopted){ adopted=true; this.push(); } };
+    setInterval(()=>this.tickCase(),1000);
+    let adopted=false;
+    Sync.start(code,'regia',(d,src)=>{
+      // resume an existing session (from db) or follow another regia device
+      const n=clean(d); if(n.rev>this.s.rev || (!adopted && src==='db')){ adopted=true; this.s=n; this.sync(); }
+    }, st=>this.status(st));
+    this.sync();
+    if(TRANSPORT!=='ws') setTimeout(()=>{ if(!adopted) this.push(); }, 1500);
+    setInterval(()=>this.status(Sync.status()), 2000);
+  },
+  status(st){
+    const el=document.getElementById('rStatus'), tx=document.getElementById('rStatusTxt'), w=document.getElementById('rWarn');
+    el.className='status';
+    if(st.monitors>0){ el.classList.add('ok'); tx.textContent = st.monitors>1 ? st.monitors+' monitor collegati' : 'Monitor collegato'; }
+    else if(st.db||st.room||st.ws){ el.classList.add('warn'); tx.textContent='In attesa del monitor'; }
+    else tx.textContent = TRANSPORT==='ws' ? 'Non connesso' : 'Solo questo dispositivo';
+    w.hidden = !!(st.db||st.room||st.ws);
+    if(!w.hidden) w.textContent = TRANSPORT==='ws' ? 'Connessione al server assente. Riprovo da solo: controlla la rete del telefono.' : 'La sincronizzazione online non è attiva in questa vista. Apri la pagina dal link dell\'artefatto su claude.ai con il tuo account, sia sul telefono sia sull\'iPad.';
+  },
+  set(patch){
+    Object.assign(this.s, patch);
+    if(this.s.dia>=this.s.sys) this.s.dia=Math.max(0,this.s.sys-10);
+    this.push();
+  },
+  push(){ this.s.rev=Math.max(Date.now(), this.s.rev+1); Sync.send(JSON.parse(JSON.stringify(this.s))); this.sync(); },
+  build(){
+    const $=id=>document.getElementById(id);
+    // presets
+    for(const p of this.PRESETS){ const b=document.createElement('button'); b.type='button'; b.className='rbtn';
+      b.append(p.label); const sm=document.createElement('small'); sm.textContent=p.sub; b.append(sm);
+      b.onclick=()=>this.set(Object.assign({},p.set)); $('rPresets').append(b); }
+    // rhythms
+    this.rEls=[];
+    for(const r of this.RBTNS){ const b=document.createElement('button'); b.type='button'; b.className='rbtn'+(r.danger?' danger':'');
+      b.append(r.label); const sm=document.createElement('small'); sm.textContent=r.sub; b.append(sm);
+      b.onclick=()=>this.set(Object.assign({},r.set)); $('rRhythms').append(b); this.rEls.push([r,b]); }
+    $('rVtPulse').onchange=e=>this.set({vtPulse:e.target.checked});
+    // params
+    this.pEls={};
+    for(const p of this.PARAMS){
+      const w=document.createElement('div'); w.className='param';
+      const nm=document.createElement('div'); nm.className='nm'; nm.append(p.nm); const u=document.createElement('small'); u.textContent=p.u; nm.append(u);
+      const st=document.createElement('div'); st.className='step';
+      const mi=document.createElement('button'); mi.type='button'; mi.textContent='−'; mi.setAttribute('aria-label','Diminuisci '+p.nm);
+      const out=document.createElement('output'); out.style.color='var('+p.color+')';
+      const pl=document.createElement('button'); pl.type='button'; pl.textContent='+'; pl.setAttribute('aria-label','Aumenta '+p.nm);
+      st.append(mi,out,pl);
+      const rg=document.createElement('input'); rg.type='range'; rg.min=p.min; rg.max=p.max; rg.step=p.step; rg.id='rg-'+p.k; rg.setAttribute('aria-label',p.nm);
+      w.append(nm,st,rg); $('rParams').append(w);
+      const bump=dlt=>this.set({[p.k]:Math.min(p.max,Math.max(p.min,this.s[p.k]+dlt))});
+      mi.onclick=()=>bump(-p.step); pl.onclick=()=>bump(p.step);
+      let th=null;
+      rg.oninput=()=>{ out.textContent=p.fmt?p.fmt(Number(rg.value)):rg.value; clearTimeout(th); th=setTimeout(()=>this.set({[p.k]:Number(rg.value)}),120); };
+      rg.onchange=()=>{ clearTimeout(th); this.set({[p.k]:Number(rg.value)}); };
+      this.pEls[p.k]={out,rg};
+    }
+    // trend
+    for(const [v,l] of [[0,'Immediata'],[10,'10 s'],[30,'30 s'],[60,'60 s']]){
+      const b=document.createElement('button'); b.type='button'; b.textContent=l; b.dataset.v=v;
+      b.onclick=()=>this.set({trend:v}); $('rTrend').append(b);
+    }
+    $('rNibp').onclick=()=>{ this.set({nibpReq:this.s.nibpReq+1}); const b=$('rNibp'); b.textContent='Misurazione inviata'; setTimeout(()=>b.textContent='Avvia misurazione NIBP sul monitor',1800); };
+    $('rSilence').onclick=()=>this.set({silenceReq:this.s.silenceReq+1});
+    $('rLeads').onchange=e=>this.set({leadsOff:e.target.checked});
+    $('rProbe').onchange=e=>this.set({probeOff:e.target.checked});
+    $('rCo2On').onchange=e=>this.set({co2On:e.target.checked}); $('rArtOn').onchange=e=>this.set({artOn:e.target.checked});
+    $('rAlarmAudio').onchange=e=>this.set({alarmAudio:e.target.checked});
+    // limits
+    const LN={hrLo:'FC minima',hrHi:'FC massima',spo2Lo:'SpO2 minima',rrLo:'FR minima',sysLo:'PA sist. minima',sysHi:'PA sist. massima',rrHi:'FR massima'};
+    this.lEls={};
+    for(const k of ['hrLo','hrHi','spo2Lo','rrLo','sysLo','sysHi','rrHi']){
+      const lb=document.createElement('label'); lb.append(LN[k]); const inp=document.createElement('input'); inp.type='number'; inp.inputMode='numeric'; inp.id='lim-'+k;
+      inp.onchange=()=>{ const lim=Object.assign({},this.s.lim,{[k]:num(inp.value,LIMS[k][0],LIMS[k][1],this.s.lim[k])}); this.set({lim}); };
+      lb.append(inp); $('rLims').append(lb); this.lEls[k]=inp;
+    }
+    $('rExit').onclick=()=>{ location.hash=''; };
+  },
+  sync(){
+    const s=this.s, $=id=>document.getElementById(id);
+    for(const [r,b] of this.rEls) b.classList.toggle('on', r.on(s));
+    $('rVtPulseRow').hidden = s.rhythm!=='vt'; $('rVtPulse').checked=s.vtPulse;
+    for(const p of this.PARAMS){ const e=this.pEls[p.k]; e.out.textContent=p.fmt?p.fmt(s[p.k]):String(s[p.k]); if(document.activeElement!==e.rg) e.rg.value=s[p.k]; }
+    for(const b of $('rTrend').children) b.classList.toggle('on', Number(b.dataset.v)===s.trend);
+    $('rLeads').checked=s.leadsOff; $('rCo2On').checked=s.co2On; $('rArtOn').checked=s.artOn; $('rProbe').checked=s.probeOff; $('rAlarmAudio').checked=s.alarmAudio;
+    for(const k in this.lEls) if(document.activeElement!==this.lEls[k]) this.lEls[k].value=s.lim[k];
+    const pulse=hasPulse(s);
+    $('mmHr').textContent = (s.rhythm==='vf'||s.rhythm==='asys')?'---':String(s.hr);
+    $('mmSpo2').textContent = (s.probeOff||!pulse)?'---':String(s.spo2);
+    $('mmPa').textContent = pulse? s.sys+'/'+s.dia : '---';
+    $('mmRr').textContent = String(s.rr); $('mmCo2').textContent = s.co2On?String(s.etco2):'---';
+    this.syncCase(); this.syncMonitorTab();
+  },
+
+  /* ---------- tabs ---------- */
+  buildTabs(){
+    for(const b of document.querySelectorAll('#rTabs button')) b.onclick=()=>this.showTab(b.dataset.t);
+  },
+  showTab(t){
+    for(const el of document.querySelectorAll('#regia .tab')) el.hidden = el.dataset.tab!==t;
+    for(const b of document.querySelectorAll('#rTabs button')) b.classList.toggle('on', b.dataset.t===t);
+    window.scrollTo(0,0);
+  },
+  toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.append(t); setTimeout(()=>t.remove(),2200); },
+
+  /* ---------- monitor tab ---------- */
+  thumb(kind){
+    const ns='http://www.w3.org/2000/svg', sv=document.createElementNS(ns,'svg'); sv.setAttribute('width','76'); sv.setAttribute('height','56'); sv.setAttribute('viewBox','0 0 76 56');
+    const add=(tag,at)=>{ const e=document.createElementNS(ns,tag); for(const k in at) e.setAttribute(k,at[k]); sv.append(e); return e; };
+    add('rect',{width:76,height:56,fill:'#000'});
+    add('rect',{width:76,height:5,fill:kind==='icu'?'#152131':'#222'});
+    if(kind==='icu'){
+      add('polyline',{points:'2,14 14,14 16,9 18,18 20,14 50,14',fill:'none',stroke:'#27f04a','stroke-width':1.2});
+      add('polyline',{points:'2,28 10,22 16,28 24,22 30,28 38,22 44,28 50,22',fill:'none',stroke:'#36d1ff','stroke-width':1.2});
+      add('polyline',{points:'2,42 14,36 26,42 38,36 50,42',fill:'none',stroke:'#ffe04d','stroke-width':1.2});
+      [['#27f04a',8],['#36d1ff',20],['#ff7a7a',32],['#ffe04d',44]].forEach(([c,y])=>add('rect',{x:55,y,width:18,height:7,fill:c,opacity:.85}));
+    } else {
+      add('polyline',{points:'2,16 14,16 16,10 18,22 20,16 50,16',fill:'none',stroke:'#27f04a','stroke-width':1.2});
+      add('polyline',{points:'2,30 10,25 16,30 24,25 30,30 38,25 44,30 50,25',fill:'none',stroke:'#36d1ff','stroke-width':1.2});
+      add('rect',{x:55,y:9,width:18,height:10,fill:'#27f04a',opacity:.85}); add('rect',{x:55,y:24,width:18,height:10,fill:'#36d1ff',opacity:.85});
+      add('rect',{x:3,y:39,width:40,height:8,fill:'#f2f2f2',opacity:.8}); add('rect',{x:48,y:39,width:25,height:8,fill:'#ffe04d',opacity:.85});
+      add('rect',{x:2,y:50,width:72,height:4,fill:'#1d2a36'});
+    }
+    return sv;
+  },
+  buildMonitorTab(){
+    const $=id=>document.getElementById(id);
+    this.skinEls=[];
+    for(const id in MONITORS){
+      const m=MONITORS[id]; const b=document.createElement('button'); b.type='button'; b.className='rbtn mcard';
+      const tx=document.createElement('div'); const t=document.createElement('div'); t.textContent=m.nome; const sm=document.createElement('small'); sm.textContent=m.desc; tx.append(t,sm);
+      b.append(this.thumb(m.thumb), tx); b.onclick=()=>this.set({skin:id}); $('rSkins').append(b); this.skinEls.push([id,b]);
+    }
+    for(const p of PZ){ const b=document.createElement('button'); b.type='button'; b.textContent=p.charAt(0)+p.slice(1).toLowerCase(); b.dataset.v=p; b.onclick=()=>this.set({pz:p}); $('rPz').append(b); }
+    $('rBed').onchange=e=>this.set({bed:e.target.value.slice(0,16)});
+  },
+  syncMonitorTab(){
+    if(!this.skinEls) return;
+    for(const [id,b] of this.skinEls) b.classList.toggle('on', this.s.skin===id);
+    for(const b of document.getElementById('rPz').children) b.classList.toggle('on', b.dataset.v===this.s.pz);
+    const bi=document.getElementById('rBed'); if(document.activeElement!==bi) bi.value=this.s.bed;
+  },
+
+  /* ---------- case library ---------- */
+  allCases(){ return CASES.map(c=>Object.assign({builtin:true},c)).concat(this.myCases||[]); },
+  findCase(id){ return id ? this.allCases().find(c=>c.id===id) : null; },
+  renderLib(){
+    const mk=(c)=>{
+      const el=document.createElement('div'); el.className='ccard';
+      const cat=document.createElement('div'); cat.className='cat'; cat.textContent=(c.categoria||'Caso')+' · '+c.fasi.length+(c.fasi.length===1?' fase':' fasi')+' · '+MONITORS[c.monitor].nome.split(' (')[0];
+      const h=document.createElement('h4'); h.textContent=c.titolo;
+      const p=document.createElement('p'); p.textContent=c.descrizione;
+      const row=document.createElement('div'); row.className='row';
+      const go=document.createElement('button'); go.type='button'; go.className='btn primary'; go.textContent='Avvia caso'; go.disabled=!c.fasi.length;
+      go.onclick=()=>this.startCase(c);
+      row.append(go);
+      const ed=document.createElement('button'); ed.type='button'; ed.className='btn'; ed.textContent=c.builtin?'Duplica e modifica':'Modifica';
+      ed.onclick=()=>this.openEditor(c, !!c.builtin); row.append(ed);
+      if(!c.builtin){
+        const del=document.createElement('button'); del.type='button'; del.className='btn'; del.textContent='Elimina'; let armed=null;
+        del.onclick=()=>{ if(!armed){ del.textContent='Tocca per confermare'; del.style.color='var(--ui-danger)'; armed=setTimeout(()=>{armed=null; del.textContent='Elimina'; del.style.color='';},3000); return; }
+          clearTimeout(armed); this.deleteCase(c); };
+        row.append(del);
+      }
+      el.append(cat,h); if(c.descrizione) el.append(p); el.append(row); return el;
+    };
+    const my=document.getElementById('rMyCases'), bi=document.getElementById('rBuiltin');
+    my.textContent=''; bi.textContent='';
+    if(!this.myCases.length){ const p=document.createElement('p'); p.className='note'; p.style.margin='0';
+      p.textContent = Store.available() ? 'Nessun caso personale. Crea un caso nuovo o duplica uno di quelli pre-caricati.' : 'I casi personali si salvano quando la pagina è aperta da claude.ai con il tuo account.'; my.append(p); }
+    for(const c of this.myCases) my.append(mk(c));
+    for(const c of CASES) bi.append(mk(Object.assign({builtin:true},c)));
+  },
+  startCase(c){ this.applyPhase(c,0); this.showTab('comandi'); },
+  applyPhase(c,i){
+    const f=c.fasi[i]; if(!f) return;
+    const patch=Object.assign({vtPulse:false,leadsOff:false,probeOff:false}, f.stato, {trend:f.trend||0, caseId:c.id, phaseIdx:i});
+    if(i===0 && c.monitor) patch.skin=c.monitor;
+    if(f.nibp) patch.nibpReq=this.s.nibpReq+1;
+    this.phaseStart=Date.now(); this.lastPhaseKey=c.id+':'+i;
+    this.set(patch);
+  },
+  syncCase(){
+    const $=id=>document.getElementById(id), bar=$('rCase');
+    const c=this.findCase(this.s.caseId);
+    if(!c || !c.fasi.length){ bar.hidden=true; return; }
+    bar.hidden=false;
+    const i=Math.min(this.s.phaseIdx, c.fasi.length-1), f=c.fasi[i];
+    const key=c.id+':'+i; if(key!==this.lastPhaseKey){ this.lastPhaseKey=key; this.phaseStart=Date.now(); }
+    $('rCaseTitle').textContent=c.titolo;
+    const ph=$('rPhases'); ph.textContent='';
+    c.fasi.forEach((x,j)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=(j+1)+'. '+x.nome;
+      if(j===i) b.className='on'; else if(j<i) b.className='done';
+      b.onclick=()=>this.applyPhase(c,j); ph.append(b); if(j===i) setTimeout(()=>b.scrollIntoView({block:'nearest',inline:'center'}),0); });
+    const pn=$('rPhaseNote'); pn.textContent='';
+    const t=document.createElement('span'); t.className='pn'; t.textContent='Fase '+(i+1)+' di '+c.fasi.length+': '+f.nome; pn.append(t, f.note||'Nessuna nota.');
+    $('rPrev').disabled = i===0;
+    $('rNext').disabled = i>=c.fasi.length-1;
+    $('rNext').textContent = i>=c.fasi.length-1 ? 'Ultima fase' : 'Fase successiva ▶';
+    $('rPrev').onclick=()=>this.applyPhase(c,i-1);
+    $('rNext').onclick=()=>this.applyPhase(c,i+1);
+    $('rCaseClose').onclick=()=>this.set({caseId:'',phaseIdx:0});
+    this.tickCase();
+  },
+  tickCase(){ if(!this.s.caseId) return; const e=Math.floor((Date.now()-this.phaseStart)/1000); document.getElementById('rCaseTimer').textContent='in fase da '+pad(Math.floor(e/60))+':'+pad(e%60); },
+
+  /* ---------- case editor ---------- */
+  currentPhaseState(){ const st={}; for(const k of PHASE_KEYS) st[k]=this.s[k]; return st; },
+  openEditor(c, duplicate){
+    const base = c ? JSON.parse(JSON.stringify(c)) : {titolo:'',categoria:'',descrizione:'',monitor:this.s.skin,fasi:[]};
+    delete base.builtin;
+    if(!c || duplicate){ base.id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); if(duplicate) base.titolo=base.titolo+' (copia)'; }
+    this.edit=base; this.renderEditor();
+    document.getElementById('rLib').hidden=true; document.getElementById('rEditor').hidden=false; window.scrollTo(0,0);
+  },
+  closeEditor(){ this.edit=null; document.getElementById('rLib').hidden=false; document.getElementById('rEditor').hidden=true; },
+  renderEditor(){
+    const E=this.edit, root=document.getElementById('rEditor'); root.textContent='';
+    const wrap=document.createElement('div'); wrap.className='ed sec';
+    const field=(label,tag,val,on,attrs)=>{ const l=document.createElement('label'); l.append(label); const i=document.createElement(tag); if(tag==='input') i.type='text'; i.value=val; Object.assign(i,attrs||{}); i.oninput=()=>on(i.value); l.append(i); return l; };
+    const h=document.createElement('h3'); h.textContent='Modifica caso';
+    wrap.append(h,
+      field('Titolo','input',E.titolo,v=>E.titolo=v,{maxLength:80,id:'edTitle'}),
+      field('Categoria','input',E.categoria,v=>E.categoria=v,{maxLength:40,id:'edCat',placeholder:'es. Arresto cardiaco'}),
+      field('Descrizione','textarea',E.descrizione,v=>E.descrizione=v,{maxLength:800,id:'edDesc'}));
+    const ml=document.createElement('label'); ml.append('Monitor da usare'); const sel=document.createElement('select'); sel.id='edMon';
+    for(const id in MONITORS){ const o=document.createElement('option'); o.value=id; o.textContent=MONITORS[id].nome; sel.append(o); } sel.value=E.monitor; sel.onchange=()=>E.monitor=sel.value; ml.append(sel); wrap.append(ml);
+    const h2=document.createElement('h3'); h2.textContent='Fasi (storyboard)'; h2.style.marginTop='8px'; wrap.append(h2);
+    const hint=document.createElement('p'); hint.className='note'; hint.style.margin='0'; hint.textContent='Imposta i valori nella scheda Comandi, poi torna qui e salvali in una fase con "Usa valori attuali".'; wrap.append(hint);
+    E.fasi.forEach((f,j)=>{
+      const fc=document.createElement('div'); fc.className='fcard';
+      fc.append(field('Fase '+(j+1)+': nome','input',f.nome,v=>f.nome=v,{maxLength:60,id:'edF'+j+'n'}));
+      fc.append(field('Note per il formatore','textarea',f.note,v=>f.note=v,{maxLength:1200,id:'edF'+j+'t'}));
+      const sum=document.createElement('div'); sum.className='fsum'; sum.textContent=phaseSummary(f.stato); fc.append(sum);
+      const opts=document.createElement('div'); opts.className='row'; opts.style.alignItems='center';
+      const tl=document.createElement('label'); tl.style.flexDirection='row'; tl.style.alignItems='center'; tl.style.gap='6px'; tl.append('Transizione');
+      const ts=document.createElement('select'); ts.style.width='auto'; for(const [v,l] of [[0,'immediata'],[10,'10 s'],[30,'30 s'],[60,'60 s']]){ const o=document.createElement('option'); o.value=v; o.textContent=l; ts.append(o);} ts.value=String(f.trend||0); ts.onchange=()=>f.trend=Number(ts.value); tl.append(ts);
+      const nl=document.createElement('label'); nl.style.flexDirection='row'; nl.style.alignItems='center'; nl.style.gap='6px'; const nc=document.createElement('input'); nc.type='checkbox'; nc.style.width='auto'; nc.checked=!!f.nibp; nc.onchange=()=>f.nibp=nc.checked; nl.append(nc,'Misura NIBP');
+      opts.append(tl,nl); fc.append(opts);
+      const row=document.createElement('div'); row.className='row';
+      const btn=(t,fn)=>{ const b=document.createElement('button'); b.type='button'; b.className='btn'; b.textContent=t; b.onclick=fn; row.append(b); return b; };
+      btn('Usa valori attuali',()=>{ f.stato=this.currentPhaseState(); this.renderEditor(); this.toast('Valori salvati nella fase'); });
+      btn('Prova',()=>{ this.set(Object.assign({}, f.stato, {trend:f.trend||0})); this.toast('Fase inviata al monitor'); });
+      if(j>0) btn('↑',()=>{ [E.fasi[j-1],E.fasi[j]]=[E.fasi[j],E.fasi[j-1]]; this.renderEditor(); });
+      if(j<E.fasi.length-1) btn('↓',()=>{ [E.fasi[j+1],E.fasi[j]]=[E.fasi[j],E.fasi[j+1]]; this.renderEditor(); });
+      btn('Elimina',()=>{ E.fasi.splice(j,1); this.renderEditor(); });
+      fc.append(row); wrap.append(fc);
+    });
+    const add=document.createElement('button'); add.type='button'; add.className='btn'; add.textContent='+ Aggiungi fase con i valori attuali';
+    add.onclick=()=>{ if(E.fasi.length>=30) return; E.fasi.push({nome:'Fase '+(E.fasi.length+1),note:'',stato:this.currentPhaseState(),trend:0,nibp:false}); this.renderEditor(); };
+    wrap.append(add);
+    const act=document.createElement('div'); act.className='row';
+    const save=document.createElement('button'); save.type='button'; save.className='btn primary'; save.textContent='Salva caso'; save.style.flex='1';
+    save.onclick=()=>this.saveCase();
+    const cancel=document.createElement('button'); cancel.type='button'; cancel.className='btn'; cancel.textContent='Annulla'; cancel.onclick=()=>this.closeEditor();
+    act.append(save,cancel); wrap.append(act);
+    root.append(wrap);
+  },
+  async saveCase(){
+    const E=this.edit; if(!E) return;
+    if(!E.titolo.trim()){ this.toast('Dai un titolo al caso'); document.getElementById('edTitle').focus(); return; }
+    const doc=cleanCase(E,E.id); delete doc.id;
+    if(!Store.available()){ this.toast('Salvataggio non disponibile: apri la pagina da claude.ai'); return; }
+    try{ await Store.save(E.id, doc); this.toast('Caso salvato'); this.closeEditor(); }
+    catch(e){ this.toast(e && e.code==='pin' ? 'PIN mancante o errato: impostalo nella scheda Casi' : e && e.code==='invalid_argument' ? 'Non hai i permessi per salvare casi' : 'Salvataggio non riuscito, riprova'); }
+  },
+  async deleteCase(c){
+    try{ await Store.remove(c.id); this.toast('Caso eliminato'); if(this.s.caseId===c.id) this.set({caseId:'',phaseIdx:0}); }
+    catch(e){ this.toast(e && e.code==='pin' ? 'PIN mancante o errato: impostalo nella scheda Casi' : 'Eliminazione non riuscita'); }
+  }
+};
+
+if(TRANSPORT==='ws'){ const hn=document.getElementById('homeNote'); if(hn) hn.textContent='Telefono e iPad devono essere connessi a internet.'; }
+route();
+</script>
+
+</body>
+</html>
