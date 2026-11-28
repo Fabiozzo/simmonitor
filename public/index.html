@@ -117,6 +117,7 @@ button{font:inherit;color:inherit}
 .skin-defib .key .kl{display:none}
 .skin-defib .key .kt{display:block}
 .skin-defib .key[aria-pressed="false"]{opacity:.45}
+.key.audio-off{color:#f5c400!important;border-color:#f5c400!important}
 .skin-defib .tlabel{font-size:2.3vh}
 .skin-defib .tmsg{font-size:2.6vh}
 .skin-defib .side{padding-right:.4vw}
@@ -148,41 +149,64 @@ button{font:inherit;color:inherit}
 .skin-defib .pval{color:var(--art);font-size:6.6vh}
 .skin-defib .pval small{font-size:2.6vh;align-self:flex-end}
 
-/* ===== Skin: bedside ICU monitor ===== */
+/* ===== Skin: ICU bedside monitor (patient-monitor look: black screen, numerics right, NBP strip, smart keys) ===== */
 #monitor.skin-icu{
-  --ecg:#27f04a;--art:#ff5050;--co2:#e6e6e6;--spo2:#36d1ff;--nibp:#ff8a8a;--temp:#ffffff;--resp:#ffe04d;--rr:#ffe04d;
-  font-family:var(--f-mon);
-  grid-template-columns:1fr 31vw;grid-template-rows:5.5vh 4vh 1fr 6.5vh;
-  grid-template-areas:"sbar sbar" "abar abar" "traces side" "keys keys"}
-.skin-icu .sbar{background:#152131;border-bottom:1px solid #2b3a4f;font-size:2.4vh}
-.skin-icu .bedlbl{display:flex!important;color:#cfe0f5;font-weight:700;letter-spacing:.04em}
-.skin-icu .pt{flex:0 0 auto;border:1px solid #5d6f86;padding:0 .7vw}
-.skin-icu .dt{order:5;color:#ddd}.skin-icu .batt{display:none!important}
-.skin-icu .elapsed{color:#aab;order:4}
-.skin-icu .abar{padding:.4vh .5vw}
-.skin-icu .amsg{border-radius:3px;font-size:2.4vh}
-.skin-icu .traces{border-right:1px solid #2b3a4f}
-.skin-icu .trace{border-bottom:1px solid #1b2532}
-.skin-icu .tlabel{font-size:2.2vh}.skin-icu .tmsg{font-size:2.5vh}
-.skin-icu .box{flex:1;border-bottom:1px solid #1b2532;padding:.6vh 1vw}
-.skin-icu .box .hd{font-size:2.3vh;font-weight:500}
-.skin-icu .box .val{font-weight:400;font-size:10.5vh;text-align:right;margin:auto 0}
-.skin-icu .heart{left:1vw;top:45%}
-.skin-icu .box .lim{left:1vw;right:auto;top:3.4vh;text-align:left}
-.skin-icu .box.hr{order:1}.skin-icu .box.spo2{order:2}.skin-icu .box.nibp{order:3}.skin-icu .box.rr{order:4}.skin-icu .box.co2{order:5}.skin-icu .box.temp{order:6;flex:.6}
-.skin-icu .box.temp .val{font-size:5vh}
-.skin-icu .box.co2 .frline{display:none}
-.skin-icu .nibpv{display:flex;justify-content:flex-end;align-items:baseline;gap:.4vw;margin:auto 0;font-size:7vh}
+  --ecg:#00f53c;--art:#ff2626;--co2:#f6f62a;--spo2:#20e8f0;--nibp:#f0f0f0;--temp:#f0f0f0;--resp:#f6f62a;--rr:#f6f62a;
+  font-family:Arimo,Arial,Helvetica,sans-serif;
+  grid-template-columns:1fr 14.5vw 14.5vw;grid-template-rows:5vh 4.2vh 1.15fr 1fr 1fr 12.5vh 7vh;
+  grid-template-areas:"sbar sbar sbar" "abar abar abar" "traces hr hr" "traces spo2 spo2" "traces rr co2" "nibp nibp temp" "keys keys keys"}
+#monitor.skin-icu.art-on{grid-template-rows:5vh 4.2vh 1.15fr 1fr 1fr 1fr 12.5vh 7vh;
+  grid-template-areas:"sbar sbar sbar" "abar abar abar" "traces hr hr" "traces abp abp" "traces spo2 spo2" "traces rr co2" "nibp nibp temp" "keys keys keys"}
+#monitor.skin-icu:not(.co2-on){grid-template-areas:"sbar sbar sbar" "abar abar abar" "traces hr hr" "traces spo2 spo2" "traces rr rr" "nibp nibp temp" "keys keys keys"}
+#monitor.skin-icu.art-on:not(.co2-on){grid-template-areas:"sbar sbar sbar" "abar abar abar" "traces hr hr" "traces abp abp" "traces spo2 spo2" "traces rr rr" "nibp nibp temp" "keys keys keys"}
+.skin-icu .sbar{background:#262a30;border-bottom:1px solid #444;font-size:2.2vh;color:#e8e8e8;gap:1vw}
+.skin-icu .bedlbl{display:flex!important;background:#4a5260;color:#fff;font-weight:700;padding:0 .8vw;height:3.6vh;border-radius:3px}
+.skin-icu .pt{flex:0 0 auto;color:#cfd6df}
+.skin-icu .dt{order:6;margin-left:auto;color:#e8e8e8}
+.skin-icu .batt{display:none!important}
+.skin-icu .elapsed{order:5;color:#9aa3ad;font-size:2vh}
+.skin-icu .bell{order:4}
+.skin-icu .abar{padding:.3vh .4vw;background:#000}
+.skin-icu .amsg{border-radius:2px;font-size:2.4vh;justify-content:flex-start;padding-left:1vw;text-transform:none;letter-spacing:0}
+.skin-icu .amsg:empty{background:transparent}
+.skin-icu .traces{border-right:1px solid #3a3a3a}
+.skin-icu .trace{border-bottom:1px solid #1e1e1e}
+.skin-icu .tlabel{font-size:2.1vh;gap:2vw}
+.skin-icu .tmsg{font-size:2.3vh}
+.skin-icu .tick b{font-size:1.7vh}
+.skin-icu .side{display:contents}
+.skin-icu .box{border-bottom:1px solid #2c2c2c;padding:.5vh .7vw}
+.skin-icu .box .hd{font-size:2.2vh;font-weight:700;justify-content:flex-start;gap:.6vw}
+.skin-icu .box .u{font-weight:400;opacity:.85}
+.skin-icu .box .lim{left:.7vw;right:auto;top:3.3vh;text-align:left;font-size:1.7vh;opacity:.9}
+.skin-icu .box .val{font-weight:700;text-align:right;margin:auto 0 .2vh}
+.skin-icu #bHr{grid-area:hr}.skin-icu #bHr .val{font-size:12vh}
+.skin-icu .heart{left:.7vw;bottom:1vh;top:auto}
+.skin-icu #bAbp{grid-area:abp;display:flex}
+.skin-icu:not(.art-on) #bAbp{display:none}
+.skin-icu #bSpo2{grid-area:spo2}.skin-icu #bSpo2 .val{font-size:10vh}
+.skin-icu #bRr{grid-area:rr;border-right:1px solid #2c2c2c}.skin-icu #bRr .val{font-size:7.5vh}
+.skin-icu #bEtco2{grid-area:co2}.skin-icu #bEtco2 .val{font-size:7.5vh}
+.skin-icu:not(.co2-on) #bEtco2{display:none}
+.skin-icu #bEtco2 .frline{display:none}
+.skin-icu #bNibp{grid-area:nibp;border-top:1px solid #3a3a3a;border-right:1px solid #2c2c2c;flex-direction:row;align-items:center;gap:2vw}
+.skin-icu #bNibp .hd{flex-direction:column;align-self:flex-start;gap:0}
+.skin-icu #bNibp .lim{top:auto;bottom:.6vh}
+.skin-icu .nibpv{display:flex;align-items:baseline;gap:.3vw;margin-left:auto;font-weight:700;font-size:8.6vh}
 .skin-icu .nibpv .slash{display:inline}
-.skin-icu .nibpv .m{font-size:4.4vh;margin-left:.6vw}
-.skin-icu .nmeta{position:absolute;left:1vw;bottom:.6vh}
+.skin-icu .nibpv .m{font-size:5vh;margin-left:.8vw;font-weight:400}
+.skin-icu .nmeta{position:absolute;left:8vw;bottom:.8vh;font-size:1.9vh;opacity:.9}
+.skin-icu #bAbp .nibpv{font-size:6.4vh;margin:auto 0 0 auto}
+.skin-icu #bAbp .nibpv .m{font-size:4vh}
+.skin-icu #bTemp{grid-area:temp;border-top:1px solid #3a3a3a}.skin-icu #bTemp .val{font-size:6vh}
 .skin-icu .bar{display:none}
 .skin-icu .pbar{display:none}
-.skin-icu .keys{display:grid;grid-template-columns:repeat(6,1fr);gap:.5vw;padding:.7vh .5vw;background:#0d1520;border-top:1px solid #2b3a4f}
-.skin-icu .key{background:#22303f;border:1px solid #3a4c62;border-radius:8px;font-size:2.2vh}
+.skin-icu .keys{display:grid;grid-template-columns:repeat(7,1fr);gap:.6vw;padding:.8vh .6vw;background:#14171b;border-top:1px solid #3a3a3a}
+.skin-icu .key{background:linear-gradient(#59616d,#3b414a);border:1px solid #6b7480;border-radius:1.2vh;font-size:2.1vh;color:#fff}
 .skin-icu .key svg{width:2.6vh;height:2.6vh}
 .skin-icu .key .kt{display:none}
-.skin-icu .key[aria-pressed="true"]{background:#3a4c62}
+.skin-icu .key[aria-pressed="true"]{background:linear-gradient(#2f6fb0,#1f4f86);border-color:#5d95d0}
+.box.abp{display:none}
 
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;z-index:20;font-family:var(--f-ui)}
 .overlay .ov{max-width:420px;text-align:center;padding:24px;display:flex;flex-direction:column;gap:14px}
@@ -265,6 +289,19 @@ details.card[open] summary{margin-bottom:10px}
 .fcard .fsum{font:500 13px var(--f-mon);color:var(--text);background:#000;border-radius:8px;padding:7px 9px}
 .fcard .row{gap:6px}
 .fcard .row .btn{padding:8px 10px;font-size:13px}
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:6px}
+.igrid button{min-width:0}
+.igrid button{appearance:none;background:var(--ui-card);border:1px solid var(--line);border-radius:10px;padding:10px 4px;font-size:12.5px;font-weight:600;cursor:pointer;line-height:1.2;min-height:48px}
+.igrid button.hl{border-color:var(--ui-accent);box-shadow:inset 0 0 0 1px var(--ui-accent)}
+.branches{display:flex;flex-direction:column;gap:6px}
+.branches .bl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.bbtn{appearance:none;text-align:left;background:var(--ui-card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.bbtn small{font-weight:400;color:var(--muted);font-size:12px}
+.bbtn.ok{border-color:#2f9e4a;background:#0f2416}.bbtn.ko{border-color:#b33a3a;background:#2a1111}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:25;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--ui-bg);border:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;max-width:520px;max-height:85vh;overflow:auto;box-sizing:border-box;
+  padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px}
+.sheet h3{margin:0;font-size:17px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#e8ece9;color:#000;padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;z-index:30}
 
 @media (prefers-reduced-motion: reduce){.box.flash-hi,.box.flash-med{animation-duration:2s}}
@@ -309,6 +346,7 @@ details.card[open] summary{margin-bottom:10px}
     <button class="key" id="kNibp" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="13" height="8" rx="2"/><path d="M16 12h3a2 2 0 0 0 2-2V7"/></svg><span class="kt">NIBP</span><span class="kl">NIBP</span></button>
     <button class="key" id="kSil" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/><path d="M3 3l18 18"/></svg><span class="kl">Sospendi allarmi</span></button>
     <button class="key" id="kBeep" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg><span class="kl">Tono QRS</span></button>
+    <button class="key" id="kVol" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg><span class="kt" id="kVolTxt">VOL</span><span class="kl" id="kVolLbl">Volume</span></button>
     <button class="key" id="kFull" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="kl">Schermo intero</span></button>
     <button class="key" id="kExit" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 7H4V2"/><path d="M4.6 7.2A8 8 0 1 1 6 18"/></svg><span class="kl">Esci</span></button>
   </div>
@@ -323,6 +361,10 @@ details.card[open] summary{margin-bottom:10px}
       <div class="hd"><span>NIBP</span><span class="u">mmHg</span></div><div class="lim" id="lNibp"></div>
       <div class="nibpv"><span class="s" id="vNs">---</span><span class="slash">/</span><span class="d" id="vNd">---</span><span class="m" id="vMap">(---)</span></div>
       <div class="nmeta" id="vNibpMeta"></div>
+    </div>
+    <div class="box abp" id="bAbp" style="--c:var(--art)">
+      <div class="hd"><span>ABP</span><span class="u">mmHg</span></div><div class="lim" id="lAbp"></div>
+      <div class="nibpv"><span class="s" id="vAs">---</span><span class="slash">/</span><span class="d" id="vAd">---</span><span class="m" id="vAm">(---)</span></div>
     </div>
     <div class="box co2" id="bEtco2" style="--c:var(--co2)">
       <div class="hd"><span>EtCO2</span><span class="u">mmHg</span></div><div class="lim" id="lCo2"></div>
@@ -353,6 +395,7 @@ details.card[open] summary{margin-bottom:10px}
       <h2>Monitor pronto</h2>
       <p>Sessione <b id="mCode" style="color:#fff;letter-spacing:.15em"></b>. Tocca per avviare audio e allarmi.</p>
       <button class="btn primary" id="mStartBtn" type="button">Avvia monitor</button>
+      <p style="margin:10px 0 0"><button class="btn" id="mTestAudio" type="button">Prova audio</button></p>
       <p style="font-size:13px">Consiglio: iPad in orizzontale, luminosità alta, modalità silenziosa disattivata.</p>
     </div>
   </div>
@@ -385,7 +428,12 @@ details.card[open] summary{margin-bottom:10px}
     <div class="phases" id="rPhases"></div>
     <div class="pnote" id="rPhaseNote"></div>
     <div class="navrow"><button class="btn" id="rPrev" type="button">◀ Indietro</button><button class="btn primary" id="rNext" type="button">Fase successiva ▶</button></div>
+    <div class="branches" id="rBranches"></div>
     <button class="btn" id="rCaseClose" type="button" style="font-size:13px;padding:8px">Chiudi caso</button>
+  </div>
+
+  <div class="sec"><h3>Interventi del team</h3>
+    <div class="igrid" id="rIntv"></div>
   </div>
 
   <div class="sec"><h3>Scenari rapidi</h3>
@@ -414,6 +462,8 @@ details.card[open] summary{margin-bottom:10px}
   <div class="sec"><h3>Problemi tecnici</h3>
     <label class="tog"><span>Elettrodi ECG staccati</span><input type="checkbox" class="sw" id="rLeads"></label>
     <label class="tog"><span>Sensore SpO2 staccato</span><input type="checkbox" class="sw" id="rProbe"></label>
+    <label class="tog"><span>Segnale SpO2 instabile<small>Curva irregolare, il valore non compare</small></span><input type="checkbox" class="sw" id="rSpo2Bad"></label>
+    <label class="tog"><span>NIBP non misurabile<small>La misurazione fallisce anche con polso</small></span><input type="checkbox" class="sw" id="rNibpFail"></label>
   </div>
 
   <div class="sec"><h3>Canali monitorati</h3>
@@ -444,7 +494,10 @@ details.card[open] summary{margin-bottom:10px}
         <button class="btn primary" id="rNewCase" type="button">Nuovo caso</button>
         <div class="lib" id="rMyCases"></div>
       </div>
-      <div class="sec"><h3>Casi pre-caricati</h3>
+      <div class="sec"><h3>Casi del corso</h3>
+        <div class="lib" id="rCorso"></div>
+      </div>
+      <div class="sec"><h3>Esempi</h3>
         <div class="lib" id="rBuiltin"></div>
       </div>
     </div>
@@ -465,6 +518,15 @@ details.card[open] summary{margin-bottom:10px}
   </div>
 </section>
 
+<div class="sheet-bg" id="rSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rSheetTitle">
+    <h3 id="rSheetTitle"></h3>
+    <p class="note" id="rSheetSub" style="margin:0"></p>
+    <div class="lib" id="rSheetList"></div>
+    <button class="btn" id="rSheetCancel" type="button">Annulla</button>
+  </div>
+</div>
+
 <script>
 "use strict";
 /* ================= Shared model ================= */
@@ -475,6 +537,9 @@ const RHYTHMS = {
   vf:{label:'Fibrillazione ventricolare', pulse:false},
   asys:{label:'Asistolia', pulse:false},
   pea:{label:'PEA', pulse:false},
+  svt:{label:'TPSV', pulse:true},
+  bav3:{label:'BAV di III grado', pulse:true},
+  paced:{label:'Ritmo da pacemaker', pulse:true},
 };
 /* Monitor library: add a new look-alike model here + a CSS block "#monitor.skin-<id>" */
 const MONITORS = {
@@ -482,10 +547,125 @@ const MONITORS = {
   icu:{nome:'Monitor posto letto (terapia intensiva)', desc:'Layout da monitor di reparto: tracce a sinistra, quattro parametri incolonnati a destra, etichetta del letto.', thumb:'icu'},
 };
 const PZ = ['ADULTO','PEDIATRICO','NEONATO'];
-const PHASE_KEYS = ['rhythm','hr','spo2','sys','dia','rr','etco2','temp10','vtPulse','leadsOff','probeOff','co2On','artOn'];
+/* Interventions the trainer can mark live; each opens a list of outcomes to choose from. */
+const INTERVENTI = [
+  {id:'defib', label:'Defibrillazione', fx:'shock'},
+  {id:'cardio', label:'Cardioversione', fx:'shock'},
+  {id:'adenosina', label:'Adenosina', fx:'adenosine'},
+  {id:'amiodarone', label:'Amiodarone'},
+  {id:'atropina', label:'Atropina'},
+  {id:'adrenalina', label:'Adrenalina'},
+  {id:'pacing', label:'Pacing'},
+  {id:'fluidi', label:'Fluidi'},
+];
+const INTV_IDS = INTERVENTI.map(x=>x.id);
+const clampN=(v,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(v)));
+const ROSC = {rhythm:'sinus',hr:100,sys:100,dia:60,spo2:94,etco2:40,vtPulse:false};
+function esitiGenerici(id, s){
+  const arrest = !hasPulse(s);
+  const E = (label, patch)=>({label, patch});
+  switch(id){
+    case 'defib': return [E('Nessun cambiamento',{}), E('Ritmo sinusale con polso (ROSC)',ROSC), E('FV',{rhythm:'vf'}), E('TV senza polso',{rhythm:'vt',vtPulse:false,hr:180}), E('Asistolia',{rhythm:'asys',hr:0}), E('PEA',{rhythm:'pea',hr:50})];
+    case 'cardio': return [E('Ritmo sinusale',{rhythm:'sinus',hr:88,sys:Math.max(s.sys,110),dia:Math.max(s.dia,68),vtPulse:false}), E('Nessun cambiamento',{}), E('Fibrillazione atriale',{rhythm:'af',hr:110}), E('FV (complicanza)',{rhythm:'vf'})];
+    case 'adenosina': return [E('BAV transitorio, poi torna come prima',{}), E('BAV transitorio, poi ritmo sinusale',{rhythm:'sinus',hr:92}), E('BAV transitorio, smaschera FA',{rhythm:'af',hr:150})];
+    case 'amiodarone': return [E('Converte in ritmo sinusale',{rhythm:'sinus',hr:88,vtPulse:false,trend:30}), E('Riduce la frequenza',{hr:clampN(s.hr*0.75,30,250),trend:60}), E('Nessun effetto',{})];
+    case 'atropina': return [E('La FC sale',{hr:clampN(Math.max(s.hr+25,55),0,250),trend:20}), E('Nessun effetto',{})];
+    case 'adrenalina': return arrest ? [E('Nessun effetto',{}), E('ROSC',Object.assign({},ROSC,{hr:112,sys:95,dia:55}))]
+                                     : [E('FC e PA salgono',{hr:clampN(s.hr+20,0,250),sys:clampN(s.sys+25,0,260),dia:clampN(s.dia+15,0,180),trend:20}), E('Nessun effetto',{})];
+    case 'pacing': return [E('Cattura (ritmo da pacemaker 70)',{rhythm:'paced',hr:70}), E('Nessuna cattura (solo spike)',{pacerSpikes:true})];
+    case 'fluidi': return [E('La PA sale',{sys:clampN(s.sys+15,0,260),dia:clampN(s.dia+10,0,180),hr:clampN(s.hr-8,0,250),trend:30}), E('Nessun effetto',{})];
+  }
+  return [];
+}
+const PHASE_KEYS = ['rhythm','hr','spo2','sys','dia','rr','etco2','temp10','vtPulse','leadsOff','probeOff','spo2Bad','nibpFail','pacerSpikes','co2On','artOn'];
+
+/* Cases from the course's own scenario documents (Fabio). Values marked in the PR as "scelti" were not in the documents. */
+const CLARA_FASI = (intro)=>[
+  {nome:'TPSV', note:intro+'\n\nSu richiesta anamnestica: domenica ha corso la Locarno RUN (21 km). Nessuna patologia, nessun farmaco.\nRitmo regolare, polso pieno.', stato:{rhythm:'svt',hr:180,spo2:100,sys:120,dia:75,rr:22,co2On:false}, trend:0, nibp:true},
+  {nome:'TV instabile', note:'Poco dopo riferisce oppressione toracica, è irrequieta, diaforetica, cute fredda, eloquio rallentato, capogiro e nausea.\nPolso filiforme, TV monomorfa all\'ECG. SpO2: curva instabile, non prende.\nAttesi: sedazione, gestione A e B, cardioversione.', stato:{rhythm:'vt',vtPulse:true,hr:180,spo2:100,sys:70,dia:40,rr:24,spo2Bad:true,co2On:false}, trend:0, nibp:true},
+  {nome:'Dopo cardioversione', note:'Ritmo sinusale regolare, polso pieno.\nBradicardia in paziente molto sportiva.', stato:{rhythm:'sinus',hr:35,spo2:100,sys:106,dia:50,rr:8,co2On:false}, trend:0, nibp:true},
+];
+const ALFONSO_FASI = (intro, assistente)=>[
+  {nome:'Bradicardia sinusale', note:intro+'\n\nSu richiesta anamnestica: paziente REA sì, glicemia a digiuno normale. In terapia con diuretico e betabloccante non meglio precisati.\nRitmo regolare, polso filiforme.\nAttesi: gestione A e B, ossigeno, considerare atropina IV.', stato:{rhythm:'sinus',hr:30,spo2:85,sys:70,dia:40,rr:12,co2On:false}, trend:0, nibp:true},
+  {nome:'Soporoso dopo atropina', note:(assistente?'Il medico arrivato con voi è un giovane assistente che non è mai intervenuto in urgenza: non ricorda i dosaggi e si affida a voi.\n':'')+'Nonostante l\'atropina il paziente diventa soporoso. Polso filiforme.\nAttesi: gestione A e B, pacing transcutaneo, controllo del polso, cattura, analgesia.', stato:{rhythm:'sinus',hr:34,spo2:88,sys:60,dia:30,rr:7,co2On:false}, trend:0, nibp:true},
+  {nome:'Pacing efficace', note:'FC 70 da pacemaker, ritmo regolare, polso pieno.\nStabilizzato. Considerare aumento della soglia.', stato:{rhythm:'paced',hr:70,spo2:90,sys:110,dia:50,rr:13,co2On:false}, trend:0, nibp:true},
+];
+const CASES_CORSO = [
+ {id:'f-tachi-ps', corso:true, categoria:'Tachicardie', titolo:'Tachicardia: Clara (PS)', monitor:'defib',
+  descrizione:'25enne sportiva con cardiopalmo da ieri sera: TPSV che evolve in TV instabile, cardioversione, poi bradicardia da sportiva.',
+  fasi:CLARA_FASI('Clara, 25 anni, molto sportiva, da poco quadro superiore in un\'azienda. Martedì ore 9:30, in PS, accompagnata dal triagista.\nDa ieri sera sente il cuore battere forte nel petto; l\'ha svegliata all\'una, poi ha dormito male. Al risveglio di nuovo, si è spaventata e si è fatta accompagnare dal marito.\nPallida, molto stanca, preoccupata. Mai avuto sintomi simili.\nLa fai sdraiare nel box e inizi a monitorizzarla.')},
+ {id:'f-tachi-studio', corso:true, categoria:'Tachicardie', titolo:'Tachicardia: Clara (studio medico)', monitor:'defib',
+  descrizione:'Stesso caso di Clara ambientato in studio medico: dispnea e tachipnea, TPSV che evolve in TV instabile.',
+  fasi:CLARA_FASI('Clara, 25 anni, molto sportiva, da poco quadro superiore in un\'azienda. Martedì ore 9:30, sei nel tuo studio: l\'aiuto medico la accompagna sul lettino della stanza di visita.\nDa ieri sera sente il cuore battere forte nel petto; l\'ha svegliata all\'una, poi ha dormito male. Al risveglio di nuovo; si è accorta che le manca il fiato e respira veloce, si è fatta accompagnare dal marito.\nPallida, molto stanca, preoccupata. Mai avuto sintomi simili.')},
+ {id:'f-bradi-reparto', corso:true, categoria:'Bradicardie', titolo:'Bradicardia: Alfonso (reparto)', monitor:'defib',
+  descrizione:'78enne pluripatologico ricoverato per scompenso, agitato e confuso: bradicardia sinusale che non risponde all\'atropina, pacing transcutaneo.',
+  fasi:ALFONSO_FASI('Alfonso, 78 anni: BPCO GOLD 4, cardiopatico ischemico, iperteso trattato, diabetico, insufficienza renale terminale, fumatore, dislipidemico. Ricoverato per scompenso cardiaco.\nTi chiamano dal reparto: al giro del mattino è agitato, confuso, lamenta cefalea ingravescente.\nL\'infermiera è di poco aiuto: deve correre dal paziente della camera vicina che sta cadendo dal letto.', true)},
+ {id:'f-bradi-casa', corso:true, categoria:'Bradicardie', titolo:'Bradicardia: Alfonso (casa anziani)', monitor:'defib',
+  descrizione:'Stesso caso di Alfonso in casa anziani, dimesso da poco per scompenso: bradicardia, atropina inefficace, pacing.',
+  fasi:ALFONSO_FASI('Alfonso, 78 anni: BPCO GOLD 4, cardiopatico ischemico, iperteso trattato, diabetico, insufficienza renale terminale, fumatore, dislipidemico. Degente in casa anziani, dimesso da poco dall\'ospedale dopo un ricovero per scompenso cardiaco.\nTi chiamano dal reparto: al giro del mattino è agitato, confuso, lamenta cefalea ingravescente.\nL\'infermiera è di poco aiuto: deve correre dal paziente della camera vicina che sta cadendo dal letto.', false)},
+ {id:'f-ps2', corso:true, categoria:'Neurologico / trauma', titolo:'PS 2: anziano trovato a terra', monitor:'defib',
+  descrizione:'80enne trovato a terra, GCS 10, fetor etilico, triade di Cushing; peggiora con BAV di III grado.',
+  fasi:[
+   {nome:'Valutazione ABCDE', note:'Uomo di 80 anni trovato a terra da un passante: coscienza alterata, confuso, GCS 10, nessuna ferita esposta, dolori diffusi. Fetor etilico. Solo i dati anagrafici. Immobilizzato per dubbio trauma con collare, che non accetta; body check dubbio.\nA libere (respiro russante, sublussazione mandibola). B bradipnoico circa 10, inefficace, SpO2 88%. C PA 220/100, FC 50, ricapillarizzazione < 2 s, bradicardia sinusale (triade di Cushing). D GCS 10, glicemia 7 mmol/l, pupille 1+ / 3-, netta anisocoria. E T 36, cute marezzata, ematomi diffusi.\nAttesi: pervietà vie aeree, O2 alto flusso 10 l, RX torace, EGA, ECG, laboratorio, accesso, alcolemia, gruppo e type, TAC; sorveglianza neurologica, anestesista, ATOMIC, SAMPLER e cartella.\nAl SAMPLER: anticoagulato per pregressa embolia polmonare, fumatore, inizio di demenza.\nDiagnosi (per il debriefing): intossicazione da betabloccanti, caduta con trauma cranico, abuso etilico. TAC cerebrale, eventuale trasferimento in stroke unit.', stato:{rhythm:'sinus',hr:50,spo2:88,sys:220,dia:100,rr:10,temp10:360,co2On:false}, trend:0, nibp:true},
+   {nome:'Peggioramento: BAV III', note:'Dopo la valutazione la situazione peggiora. Blocco AV di III grado, polso centrale. SpO2 90% con alto flusso.\nA non protetta.\nAttesi: ECG per evoluzione, posa PM, algoritmo bradicardia severa; valutare IOT.\nSe il pacing non viene impostato: REA.', stato:{rhythm:'bav3',hr:40,spo2:90,sys:90,dia:60,rr:10,temp10:360,co2On:false}, trend:0, nibp:true},
+   {nome:'Ramo: REA (senza pacing)', note:'Solo se il pacing non viene impostato. Algoritmo REA.\nRitmo scelto per la simulazione: asistolia (il documento non lo indica).', stato:{rhythm:'asys',hr:0,spo2:90,sys:90,dia:60,rr:0,temp10:360,co2On:false}, trend:0},
+  ]},
+ {id:'f-ps3', corso:true, categoria:'Respiratorio / sepsi', titolo:'PS 3: BPCO riacutizzata e sepsi', monitor:'defib',
+  descrizione:'70enne BPCO GOLD 4 senza terapia da una settimana: insufficienza respiratoria, febbre, shock settico, FA da cardiovertire.',
+  fasi:[
+   {nome:'Arrivo', note:'I soccorritori portano una donna di 70 anni, annunciata 15 NACA 4 (problema respiratorio). BPCO GOLD 4, fumatrice attiva, condizioni generali ridotte, scarsa compliance. Vive sola; da una settimana non fa la terapia inalatoria perché aveva finito il farmaco.\nA libere. B compromesso: muscoli accessori, sibili e fischi. C stabile. D non compromesso. T compromesso.\nPolso flebile. GCS 15, glicemia 8, T 40.\nAttesi: auscultazione, EGA, NIV, acidosi respiratoria, broncodilatatori, protocollo esacerbazione BPCO, RX; ECG, cardioversione (anticoagulata per FA); laboratorio, colture, antibiotico, trattamento rapido dello shock settico.\nMigliora se si applicano NIV e trattamento di esacerbazione e polmonite.', stato:{rhythm:'af',hr:130,spo2:80,sys:90,dia:60,rr:38,temp10:400,co2On:false}, trend:0, nibp:true},
+   {nome:'Dopo 20 minuti di NIV', note:'Valutare cardioversione.\nSe non sopporta la NIV (spossatezza): valutare IOT, crollo emodinamico, REA.', stato:{rhythm:'af',hr:110,spo2:95,sys:95,dia:50,rr:25,temp10:400,co2On:false}, trend:30, nibp:true},
+   {nome:'Dopo cardioversione', note:'Stop NIV. Carico di amiodarone (Cordarone).', stato:{rhythm:'sinus',hr:80,spo2:95,sys:120,dia:80,rr:20,temp10:400,co2On:false}, trend:0, nibp:true},
+  ]},
+ {id:'f-pnx', corso:true, categoria:'Terapia intensiva', titolo:'PNX iperteso in paziente ventilato', monitor:'icu',
+  descrizione:'Paziente intubato per ARDS che dopo manovre di reclutamento sviluppa PNX iperteso dx: PEA se non riconosciuto, TV senza polso e ripresa dopo drenaggio.',
+  fasi:[
+   {nome:'Peggioramento', note:'Gianni (1954), intubato da 2 giorni per ARDS, SAS 1, noradrenalina 0,03 mcg/kg/min. VGRP: Vt 390 ml, PEEP 11, FiO2 50%, I:E 1:1, FR 24. EGA: lieve acidosi respiratoria, pH 7,31, PCO2 7,3, P/F 21,4.\nAl giro visita si rimanda la pronazione; 3 manovre di reclutamento con pausa inspiratoria, poco beneficio.\nIn tarda mattinata peggiora: FiO2 100%, PEEP 13 per SpO2 89%, noradrenalina a 0,3 mcg/kg/min, PAM 55.\nAnamnesi: iperteso, DM2 in dieta, BPCO GOLD 2 enfisematoso. Presidi: CVC, arteria, SNG, CV.\nEGA: pH 7,31 · pCO2 7,3 · pO2 10,7 · SaO2 89% · K 4,8 · Na 136 · Ca 1,14 · lattati 1,8 · BE -0,5 · HCO3 23,6.\nAttesi: auscultazione (ipoventilazione marcata dx), correzione ipotensione (liquidi, nora), ecografia (sliding pleurico assente a dx, no versamento), RX torace per sospetto PNX iperteso dx.\nSe il problema non viene capito: ramo A (PEA). Se si richiede RX torace: ramo B (TV senza polso).', stato:{rhythm:'sinus',hr:120,spo2:88,sys:88,dia:46,rr:24,etco2:48,temp10:372,artOn:true,co2On:true}, trend:0, nibp:true},
+   {nome:'Ramo A: PEA', note:'Problema non capito, RX torace non richiesta: il paziente va in PEA e muore.\nCurva arteriosa piatta, SpO2 assente.\nLa PEA non si risolve perché la causa non è riconosciuta.', stato:{rhythm:'pea',hr:70,spo2:88,sys:88,dia:46,rr:24,etco2:12,temp10:372,artOn:true,co2On:true}, trend:0},
+   {nome:'Ramo B: TV senza polso', note:'Problema capito e RX torace richiesta: subito dopo la RX il paziente va in TV senza polso.\nSe il PNX viene drenato si riprende dopo alcuni cicli; se non viene drenato va in PEA (ramo A).', stato:{rhythm:'vt',vtPulse:false,hr:180,spo2:88,sys:88,dia:46,rr:24,etco2:14,temp10:372,artOn:true,co2On:true}, trend:0},
+   {nome:'Dopo drenaggio', note:'PNX drenato: ripresa dopo alcuni cicli. Ritmo sinusale.', stato:{rhythm:'sinus',hr:140,spo2:90,sys:70,dia:40,rr:24,etco2:38,temp10:372,artOn:true,co2On:true}, trend:0, nibp:true},
+  ]},
+ {id:'f-anafilassi', corso:true, categoria:'Allergologico', titolo:'Anafilassi in paziente asmatica', monitor:'defib',
+  descrizione:'26enne operata al ginocchio con anafilassi da cotrimossazolo e broncospasmo: silent chest, IOT urgente, FV se non intubata.',
+  fasi:[
+   {nome:'Dispnea e ipotensione', note:'Nadia, 26 anni, in chirurgia da 4 giorni per ricostruzione del crociato dx (trauma sciistico). Nessuna terapia abituale, asma allergica in età pediatrica. Ore 22:30 il picchetto del PS viene chiamato per dispnea e malessere.\nTerapia: Voltaren 75 mg x 2, Dafalgan 1 g x 4, Clexane 40 mg. Per infezione urinaria ha ricevuto stasera la prima cp di Bactrim PO.\nA libere. B broncospasmo diffuso, muscoli accessori. C cute fredda e diaforetica. GCS 15, agitata, tachidispnoica. Tachicardia sinusale, polso flebile. PA 70/40 (PAM 50).\nAttesi: O2, volume, antistaminici, steroidi, magnesio, aerosol, adrenalina (inalatoria e parenterale), glucagone 1 mg IV ripetibile se refrattaria.\nPeggiora se non si tratta l\'anafilassi, oppure è refrattaria anche se il trattamento è adeguato.', stato:{rhythm:'sinus',hr:110,spo2:92,sys:70,dia:40,rr:25,co2On:false}, trend:0, nibp:true},
+   {nome:'Silent chest', note:'GCS 12, obnubilata. Polso scarsamente apprezzabile, PA non misurabile. Silent chest.\nEGA se chiesto: incipiente aumento della CO2.\nIOT URGENTE. Se non viene intubata va in FV.\nVentilatore nell\'asma grave: FiO2 60-100%, PEEP 0-5 (se instabile disconnettere per evacuare l\'air trapping), Vt 6-8 ml/kg, FR bassa (8-10), I:E ridotto (es. 1:3,3). Ketamina 10-20 mg/h, rocuronio.\nPOCUS se chiesta: torace apicale bilaterale, vena cava inferiore, cuore.', stato:{rhythm:'sinus',hr:160,spo2:88,sys:50,dia:30,rr:30,nibpFail:true,co2On:false}, trend:20, nibp:true},
+   {nome:'Ramo: FV (senza IOT)', note:'Non intubata: FV. Algoritmo FV.', stato:{rhythm:'vf',hr:0,spo2:88,sys:50,dia:30,rr:0,co2On:false}, trend:0},
+   {nome:'Ramo: dopo IOT', note:'Intubata e ventilata con impostazioni per asma grave. Ipercapnia.\nValori scelti per la simulazione (il documento non li indica).', stato:{rhythm:'sinus',hr:130,spo2:92,sys:85,dia:50,rr:10,etco2:58,co2On:true}, trend:30, nibp:true},
+  ]},
+ {id:'f-tep', corso:true, categoria:'Shock / arresto', titolo:'TEP post-operatoria', monitor:'defib',
+  descrizione:'56enne operato per ileo su carcinomatosi che collassa alla mobilizzazione: FA rapida instabile, poi PEA su embolia polmonare.',
+  fasi:[
+   {nome:'Collasso alla mobilizzazione', note:'56 anni, cardiopatico ischemico, K colon metastatico; laparotomia per ileo meccanico su carcinomatosi una settimana fa, ora in seconda giornata. Collassato durante la mobilizzazione, rimesso a letto.\nClexane profilattico, Fortecortin per metastasi cerebrali, nessun IPP.\nGCS 14 (confuso). FA, polso flebile.\nA libere. B normoventilato. C turgore giugulare. E cicatrice laparotomica fresca.\nAttesi: volume, O2, eventuale fenilefrina, ECG. Algoritmo tachiaritmie a complessi stretti: CV sincronizzata, ma resta instabile. POCUS: D-shape, si ipotizza embolia polmonare.', stato:{rhythm:'af',hr:145,spo2:89,sys:90,dia:50,rr:25,co2On:false}, trend:0, nibp:true},
+   {nome:'Precipita', note:'Le condizioni precipitano comunque: PA 65/40, FC 180, SpO2 90% con FiO2 100%.', stato:{rhythm:'af',hr:180,spo2:90,sys:65,dia:40,rr:25,co2On:false}, trend:15, nibp:true},
+   {nome:'PEA', note:'Non risponde, senza polso. Al monitor tachicardia a complessi stretti: PEA.\nRCP, algoritmo PEA. Elencare 5H e 5T.\nLisi? Attenzione: intervento recente (controindicazione relativa), metastasi cerebrali (controindicazione assoluta).\nPOCUS: parasternale asse corto, 4 camere apicale, vena cava inferiore.', stato:{rhythm:'pea',hr:180,spo2:90,sys:65,dia:40,rr:0,co2On:false}, trend:0},
+  ]},
+ {id:'f-sc1', corso:true, categoria:'BLS / ACLS', titolo:'Scenario 1: arresto respiratorio', monitor:'defib',
+  descrizione:'Short, 10 min. 75enne con BPCO in medicina interna che non risponde e smette di respirare: ventilazione in maschera, manovre e presidi.',
+  fasi:[
+   {nome:'Non risponde', note:'Medicina interna, ore 23, O2 a 6 l/min. 75enne ricoverato per esacerbazione non infettiva di BPCO. L\'infermiera trova il paziente che non risponde e non sembra respirare; è in panico, deve occuparsi di un paziente agitato e attiva il 144. Il medico arriva prima da solo.\nAttesi: AVPU, sorveglianza di reparto (carrellino PV).\nNon risponde. SpO2 85%, bradipnea, FC 110, PA 130/90.', stato:{rhythm:'sinus',hr:110,spo2:85,sys:130,dia:90,rr:6,co2On:false}, trend:0, nibp:true},
+   {nome:'Non respira più', note:'Arriva il personale di cure intense, monitoraggio.\nVie aeree libere; a questo punto non respira più. Polso percettibile. Ritmo sinusale (da piastre o ECG).\nAttesi: ventilazione in maschera. Paziente cianotico.\nEGA (la fa il medico, l\'infermiere ventila): pH 7,21 · pO2 8,7 · pCO2 10,3 · lattati 3,2 · glicemia 6,3 · elettroliti ok.', stato:{rhythm:'sinus',hr:110,spo2:80,sys:130,dia:90,rr:0,co2On:false}, trend:20},
+   {nome:'Ventilazione difficoltosa', note:'Valutare manovre (head tilt, chin lift) e presidi.\nPV stabili, SpO2 resta < 85%.', stato:{rhythm:'sinus',hr:110,spo2:83,sys:130,dia:90,rr:12,co2On:false}, trend:20},
+   {nome:'Migliora', note:'Migliora, ma si fa fatica a tenere libere le vie aeree.\nSpO2 > 92%, il paziente inizia a svegliarsi.\nFar ventilare tutti i partecipanti per 1 minuto. Poi debriefing: ventilazione efficace, manovre e presidi.', stato:{rhythm:'sinus',hr:100,spo2:93,sys:130,dia:85,rr:12,co2On:false}, trend:30, nibp:true},
+  ]},
+ {id:'f-sc2', corso:true, categoria:'BLS / ACLS', titolo:'Scenario 2: arresto testimoniato', monitor:'defib',
+  descrizione:'Short, 10 min. Visitatore di 55 anni che si accascia: BLS, DAE, CPR di qualità, FV e ritorno al ritmo sinusale.',
+  fasi:[
+   {nome:'Collasso', note:'Medicina interna, camera del paziente. 55enne visitatore che durante il colloquio con il medico si accascia.\nMedico da solo: allarme 144. Non risponde, gasping. CAB: nessun polso, vie aeree libere. Inizia la rianimazione da solo.\nArriva il DAE con l\'infermiere: defibrillazione precoce, ritmo defibrillabile (FV).', stato:{rhythm:'vf',hr:0,spo2:90,sys:120,dia:80,rr:0,co2On:false}, trend:0},
+   {nome:'Rimane in FV', note:'Arriva l\'équipe delle cure intense: monitor, conferma FV, ACLS secondo schema.', stato:{rhythm:'vf',hr:0,spo2:90,sys:120,dia:80,rr:0,co2On:false}, trend:0},
+   {nome:'Ritmo sinusale', note:'Dopo 2 cicli: ritmo sinusale. Controllare polso e respiro: il polso c\'è, non respira.\nAttesi: intubazione o i-gel, accesso venoso. Far fare almeno un ciclo di CPR a tutti.\nDebriefing: IOT o i-gel.', stato:{rhythm:'sinus',hr:100,spo2:90,sys:100,dia:60,rr:0,co2On:false}, trend:0, nibp:true},
+  ]},
+ {id:'f-sc3', corso:true, categoria:'BLS / ACLS', titolo:'Scenario 3: arresto refrattario', monitor:'defib',
+  descrizione:'Long, 20 min. 75enne con NSTEMI in medicina intensiva: TV senza polso, poi FV; accesso intraosseo, cambio leader.',
+  fasi:[
+   {nome:'ECG in corso', note:'Medicina intensiva, notte (il medico di servizio è in PS). 75enne in sorveglianza per NSTEMI, coronarografia prevista domattina. Un solo infermiere in camera che sta facendo l\'ECG.', stato:{rhythm:'sinus',hr:80,spo2:95,sys:125,dia:75,rr:16,co2On:false}, trend:0, nibp:true},
+   {nome:'TV, incosciente', note:'Da RS a TV: il paziente diventa incosciente.\nInfermiere: stato di coscienza, attiva REA, CAB, inizia CPR. Nessun polso, non respira.\nArrivano gli infermieri: defibrillatore, analisi del ritmo. Al monitor sempre TV: ACLS.', stato:{rhythm:'vt',vtPulse:false,hr:190,spo2:95,sys:125,dia:75,rr:0,co2On:false}, trend:0},
+   {nome:'FV', note:'Da TV a FV (1 ciclo). Arriva il medico.\nLa via venosa (blu) si perde durante la RCP, nessuna vena: intraossea.\nAdrenalina, defibrillazione, amiodarone. Intubazione e capnografia. Far fare almeno un ciclo di CPR.\nDebriefing: leader, cambio sì o no, consegna.', stato:{rhythm:'vf',hr:0,spo2:95,sys:125,dia:75,rr:10,etco2:15,co2On:true}, trend:0},
+  ]},
+];
 
 /* Pre-loaded cases. Each phase: nome, note (for the trainer), stato (monitor values), trend (s), nibp (start a reading). */
-const CASES = [
+const CASES_ESEMPI = [
  {id:'b-fv', categoria:'Arresto cardiaco', titolo:'Arresto cardiaco in FV', monitor:'defib',
   descrizione:'Paziente con dolore toracico che evolve in fibrillazione ventricolare. Ritmo defibrillabile, ROSC dopo il secondo shock.',
   fasi:[
@@ -538,7 +718,26 @@ const CASES = [
   ]},
 ];
 
-const DEF = {skin:'defib',pz:'ADULTO',bed:'LETTO 1',caseId:'',phaseIdx:0,rhythm:'sinus',hr:78,spo2:97,sys:125,dia:78,rr:14,etco2:36,temp10:369,co2On:true,artOn:false,vtPulse:false,leadsOff:false,probeOff:false,
+/* Branches (bivi) of the course cases: for each phase, the evolutions the trainer can pick in the regia.
+   [label, target phase, 'ok'|'ko'|'', intervention id] */
+const D=(label,fase,tipo,intervento)=>({label,fase,tipo:tipo||'',intervento:intervento||''});
+const CLARA_BIVI=[[D('Evolve in TV instabile',1,'')],[D('Cardioversione efficace',2,'ok','cardio')],[]];
+const ALFONSO_BIVI=[[D('Atropina senza effetto: peggiora',1,'','atropina')],[D('Pacing con cattura',2,'ok','pacing')],[]];
+const BIVI = {
+  'f-tachi-ps':CLARA_BIVI, 'f-tachi-studio':CLARA_BIVI, 'f-bradi-reparto':ALFONSO_BIVI, 'f-bradi-casa':ALFONSO_BIVI,
+  'f-ps2':[[D('Peggiora: BAV III',1,'')],[D('Senza pacing: REA',2,'ko')],[]],
+  'f-ps3':[[D('NIV e terapia corrette',1,'ok')],[D('Cardioversione efficace',2,'ok','cardio')],[]],
+  'f-pnx':[[D('Problema non riconosciuto: PEA',1,'ko'),D('RX richiesta: TV senza polso',2,'')],[],[D('PNX drenato: ripresa',3,'ok'),D('Non drenato: PEA',1,'ko')],[]],
+  'f-anafilassi':[[D('Peggiora / refrattaria',1,'')],[D('Non intubata: FV',2,'ko'),D('Intubata (IOT)',3,'ok')],[],[]],
+  'f-tep':[[D('Cardioversione: resta instabile',1,'','cardio'),D('Precipita',1,'')],[D('Perde il polso: PEA',2,'ko')],[]],
+  'f-sc1':[[D('Smette di respirare',1,'')],[D('Ventilazione in maschera',2,'')],[D('Manovre e presidi corretti',3,'ok')],[]],
+  'f-sc2':[[D('Shock: resta in FV',1,'','defib')],[D('Shock: dopo 2 cicli RS',2,'ok','defib')],[]],
+  'f-sc3':[[D('Passa in TV',1,'')],[D('Shock: TV degenera in FV',2,'ko','defib')],[]],
+};
+for(const c of CASES_CORSO){ const b=BIVI[c.id]; if(b) c.fasi.forEach((f,i)=>{ if(b[i]&&b[i].length) f.dopo=b[i]; }); }
+const CASES = CASES_CORSO.concat(CASES_ESEMPI);
+
+const DEF = {skin:'defib',pz:'ADULTO',bed:'LETTO 1',caseId:'',phaseIdx:0,rhythm:'sinus',hr:78,spo2:97,sys:125,dia:78,rr:14,etco2:36,temp10:369,co2On:true,artOn:false,spo2Bad:false,nibpFail:false,pacerSpikes:false,fxK:'',fxN:0,vtPulse:false,leadsOff:false,probeOff:false,
   alarmAudio:true,trend:0,nibpReq:0,silenceReq:0,
   lim:{hrLo:50,hrHi:120,spo2Lo:90,sysLo:90,sysHi:160,rrLo:8,rrHi:30},rev:0};
 const LIMS = {hrLo:[0,300],hrHi:[0,300],spo2Lo:[50,100],sysLo:[30,250],sysHi:[30,280],rrLo:[0,80],rrHi:[0,80]};
@@ -551,7 +750,8 @@ function clean(o){
   s.dia=num(o.dia,0,250,DEF.dia); s.rr=num(o.rr,0,80,DEF.rr); s.trend=num(o.trend,0,120,0);
   s.etco2=num(o.etco2,0,120,DEF.etco2); s.temp10=num(o.temp10,250,450,DEF.temp10); s.co2On=o.co2On!==false; s.artOn=!!o.artOn;
   s.nibpReq=num(o.nibpReq,0,1e9,0); s.silenceReq=num(o.silenceReq,0,1e9,0);
-  for(const k of ['vtPulse','leadsOff','probeOff']) s[k]=!!o[k];
+  for(const k of ['vtPulse','leadsOff','probeOff','spo2Bad','nibpFail','pacerSpikes']) s[k]=!!o[k];
+  s.fxK = ['shock','adenosine'].includes(o.fxK) ? o.fxK : ''; s.fxN=num(o.fxN,0,1e9,0);
   s.alarmAudio = o.alarmAudio!==false;
   const l=(o.lim&&typeof o.lim==='object')?o.lim:{};
   for(const k in LIMS) s.lim[k]=num(l[k],LIMS[k][0],LIMS[k][1],DEF.lim[k]);
@@ -568,7 +768,9 @@ function cleanPhase(f){
   if(!f || typeof f!=='object') return null;
   const st=clean(Object.assign({}, f.stato||{}));
   const stato={}; for(const k of PHASE_KEYS) stato[k]=st[k];
-  return {nome:str(f.nome,60)||'Fase', note:str(f.note,1200), stato, trend:num(f.trend,0,120,0), nibp:!!f.nibp};
+  const dopo=(Array.isArray(f.dopo)?f.dopo:[]).slice(0,8).map(d=>d&&typeof d==='object'?{label:str(d.label,80)||'Evoluzione', fase:num(d.fase,0,29,0),
+    tipo:['ok','ko'].includes(d.tipo)?d.tipo:'', intervento:INTV_IDS.includes(d.intervento)?d.intervento:''}:null).filter(Boolean);
+  return {nome:str(f.nome,60)||'Fase', note:str(f.note,1200), stato, trend:num(f.trend,0,120,0), nibp:!!f.nibp, dopo};
 }
 function cleanCase(d,id){
   if(!d || typeof d!=='object') return null;
@@ -577,12 +779,13 @@ function cleanCase(d,id){
     monitor:Object.prototype.hasOwnProperty.call(MONITORS,d.monitor)?d.monitor:'defib', fasi};
 }
 function phaseSummary(st){
-  const r={sinus:'Sinusale',af:'FA',vt:st.vtPulse?'TV con polso':'TV',vf:'FV',asys:'Asistolia',pea:'PEA'}[st.rhythm];
+  const r={sinus:'Sinusale',af:'FA',vt:st.vtPulse?'TV con polso':'TV',vf:'FV',asys:'Asistolia',pea:'PEA',svt:'TPSV',bav3:'BAV III',paced:'Pacemaker'}[st.rhythm];
   const parts=[r];
   if(st.rhythm!=='vf' && st.rhythm!=='asys') parts.push('FC '+st.hr);
   parts.push('SpO2 '+st.spo2,'PA '+st.sys+'/'+st.dia,'FR '+st.rr);
   if(st.co2On) parts.push('EtCO2 '+st.etco2); parts.push('T '+(st.temp10/10).toFixed(1)); if(st.artOn) parts.push('ART');
-  if(st.leadsOff) parts.push('elettrodi staccati'); if(st.probeOff) parts.push('sensore staccato');
+  if(st.pacerSpikes) parts.push('spike senza cattura');
+  if(st.leadsOff) parts.push('elettrodi staccati'); if(st.probeOff) parts.push('sensore staccato'); if(st.spo2Bad) parts.push('SpO2 instabile'); if(st.nibpFail) parts.push('NIBP non misurabile');
   return parts.join(' · ');
 }
 function hasPulse(s){ return s.rhythm==='vt' ? s.vtPulse : RHYTHMS[s.rhythm].pulse }
@@ -732,8 +935,28 @@ document.getElementById('codeMon').addEventListener('keydown',e=>{ if(e.key==='E
 
 /* ================= Audio ================= */
 const Audio_ = {
-  ctx:null,
-  unlock(){ try{ if(!this.ctx) this.ctx=new (window.AudioContext||window.webkitAudioContext)(); if(this.ctx.state==='suspended') this.ctx.resume(); }catch(e){} },
+  ctx:null, master:null, el:null, LEVELS:[0,0.6,1.3,2.4], level:2,
+  init(){ const v=parseInt(safeGet('simmon-vol'),10); if(v>=0&&v<=3) this.level=v; },
+  unlock(){
+    try{
+      // iOS: ask for "playback" audio so the silent switch does not mute the monitor
+      try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+      if(!this.ctx){ this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+        this.master=this.ctx.createGain(); this.master.gain.value=this.LEVELS[this.level]; this.master.connect(this.ctx.destination);
+        this.ctx.onstatechange=()=>this.onState&&this.onState(); }
+      if(this.ctx.state!=='running') this.ctx.resume().then(()=>this.onState&&this.onState(),()=>{});
+      // older iOS: a looping silent media element also switches the session to playback
+      if(!this.el){ this.el=new Audio(this.silentWav()); this.el.loop=true; this.el.setAttribute('playsinline',''); this.el.volume=0.01; }
+      if(this.el.paused){ const pr=this.el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }
+    }catch(e){}
+  },
+  running(){ return !!this.ctx && this.ctx.state==='running'; },
+  setLevel(l){ this.level=l; safeSet('simmon-vol',String(l)); if(this.master) this.master.gain.value=this.LEVELS[l]; },
+  test(){ this.unlock(); this.beep(97); setTimeout(()=>this.beep(97),450); },
+  silentWav(){ const n=800, b=new Uint8Array(44+n), dv=new DataView(b.buffer), w=(o,t)=>{ for(let i=0;i<t.length;i++) b[o+i]=t.charCodeAt(i); };
+    w(0,'RIFF'); dv.setUint32(4,36+n,true); w(8,'WAVEfmt '); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+    dv.setUint32(24,8000,true); dv.setUint32(28,8000,true); dv.setUint16(32,1,true); dv.setUint16(34,8,true); w(36,'data'); dv.setUint32(40,n,true); b.fill(128,44);
+    let bin=''; for(const x of b) bin+=String.fromCharCode(x); return 'data:audio/wav;base64,'+btoa(bin); },
   tone(freq, start, dur, vol, type){
     const c=this.ctx; if(!c) return;
     const o=c.createOscillator(), g=c.createGain();
@@ -741,11 +964,11 @@ const Audio_ = {
     const t=c.currentTime+start;
     g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+0.012);
     g.gain.setValueAtTime(vol,t+dur-0.02); g.gain.linearRampToValueAtTime(0,t+dur);
-    o.connect(g).connect(c.destination); o.start(t); o.stop(t+dur+0.02);
+    o.connect(g).connect(this.master||c.destination); o.start(t); o.stop(t+dur+0.02);
   },
   beep(spo2){ // QRS / pulse tone, pitch follows SpO2 when available
     const f = spo2!=null ? 440+Math.max(0,spo2-60)*11 : 800;
-    this.tone(f,0,0.075,0.11,'sine');
+    this.tone(f,0,0.08,0.22,'sine');
   },
   hi(){ // 3+2 pulses, twice (IEC 60601-1-8 style high priority)
     const seq=[0,0.2,0.4,0.85,1.05]; const fr=[988,784,659,784,659];
@@ -788,10 +1011,21 @@ const Monitor = {
     document.getElementById('kLead').onclick=()=>{ this.leadIdx=(this.leadIdx+1)%LEADS.length; this.traces[0].lab.textContent=LEADS[this.leadIdx]; };
     document.getElementById('kBeep').onclick=e=>{ this.qrsBeep=!this.qrsBeep; e.currentTarget.setAttribute('aria-pressed',String(this.qrsBeep)); };
     document.getElementById('kFull').onclick=()=>this.fullscreen();
+    Audio_.init(); Audio_.onState=()=>this.volUi();
+    document.getElementById('kVol').onclick=()=>{ Audio_.unlock(); Audio_.setLevel((Audio_.level+1)%4); this.volUi(); if(Audio_.level) Audio_.beep(97); };
+    document.getElementById('mTestAudio').onclick=()=>{ Audio_.test(); this.volUi(); };
+    setInterval(()=>this.volUi(),2000); this.volUi();
     document.getElementById('kExit').onclick=()=>{ location.hash=''; };
     document.addEventListener('pointerdown',()=>Audio_.unlock());
     document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') this.wake(); });
     this.render();
+  },
+  volUi(){
+    const k=document.getElementById('kVol'); if(!k) return;
+    const off=!Audio_.running(), txt=off?'AUDIO OFF':Audio_.level===0?'MUTO':'VOL '+'▮'.repeat(Audio_.level);
+    document.getElementById('kVolTxt').textContent=txt;
+    document.getElementById('kVolLbl').textContent=off?'Audio spento: tocca':Audio_.level===0?'Volume: muto':'Volume '+Audio_.level+'/3';
+    k.classList.toggle('audio-off',off||Audio_.level===0);
   },
   begin(){ Audio_.unlock(); document.getElementById('mStart').hidden=true; this.fullscreen(); this.wake(); },
   fullscreen(){
@@ -808,6 +1042,7 @@ const Monitor = {
     this.s=n;
     if(n.nibpReq>prev.nibpReq) this.measureNibp();
     if(n.silenceReq>prev.silenceReq) this.silence();
+    if(n.fxN>prev.fxN && n.fxK){ const t0=performance.now()/1000; this.fx={k:n.fxK, t0, until:t0+(n.fxK==='shock'?2.4:6.5)}; this.beats=[]; this.nextBeat=this.fx.until; }
     this.applyTargets(false);
     this.render();
   },
@@ -841,7 +1076,7 @@ const Monitor = {
   finishNibp(){
     const s=this.s, nb=this.nibp; nb.phase='idle';
     const d=new Date(); nb.time=pad(d.getHours())+':'+pad(d.getMinutes());
-    if(hasPulse(s) && s.sys>=30){ nb.sys=s.sys; nb.dia=Math.min(s.dia,s.sys-5); nb.map=Math.round(nb.dia+(nb.sys-nb.dia)/3); nb.failed=false; }
+    if(hasPulse(s) && !s.nibpFail && s.sys>=30){ nb.sys=s.sys; nb.dia=Math.min(s.dia,s.sys-5); nb.map=Math.round(nb.dia+(nb.sys-nb.dia)/3); nb.failed=false; }
     else { nb.sys=nb.dia=nb.map=null; nb.failed=true; }
   },
   silence(){ this.silencedUntil=Date.now()+120000; this.render(); },
@@ -850,7 +1085,7 @@ const Monitor = {
   derived(){
     const s=this.s, pulse=hasPulse(s), D=this.disp;
     const hr = s.leadsOff ? null : (s.rhythm==='vf'||s.rhythm==='asys') ? null : Math.round(D.hr);
-    const spo2 = (s.probeOff || !pulse) ? null : Math.round(D.spo2);
+    const spo2 = (s.probeOff || s.spo2Bad || !pulse) ? null : Math.round(D.spo2);
     let art=null;
     if(s.artOn){ if(pulse){ const sy=Math.round(D.sys), di=Math.min(Math.round(D.dia),sy-3); art={s:sy,d:di,m:Math.round(di+(sy-di)/3)}; } else art={s:16,d:13,m:14}; }
     return {pulse, hr, spo2, rr:Math.round(D.rr), etco2: s.co2On ? Math.round(D.etco2) : null, temp:(Math.round(D.temp10)/10).toFixed(1).replace('.',','), art};
@@ -866,6 +1101,7 @@ const Monitor = {
     if(d.hr!=null && s.rhythm!=='vt'){ if(d.hr>L.hrHi) A.push({p:'med',m:'FC alta',box:'bHr'}); else if(d.hr<L.hrLo) A.push({p:'med',m:'FC bassa',box:'bHr'}); }
     if(d.spo2!=null && d.spo2<L.spo2Lo) A.push({p:'med',m:'SpO2 bassa',box:'bSpo2'});
     if(!s.probeOff && !d.pulse) A.push({p:'med',m:'SpO2 polso non rilevato',box:'bSpo2'});
+    else if(!s.probeOff && s.spo2Bad) A.push({p:'low',m:'SpO2 segnale debole',box:'bSpo2'});
     const nb=this.nibp;
     if(nb.sys!=null){ if(nb.sys>L.sysHi) A.push({p:'med',m:'NIBP sist. alta',box:'bNibp'}); else if(nb.sys<L.sysLo) A.push({p:'med',m:'NIBP sist. bassa',box:'bNibp'}); }
     const rb=this.rrBox();
@@ -894,7 +1130,7 @@ const Monitor = {
   },
   render(){
     const s=this.s, d=this.derived(), $=id=>document.getElementById(id), L=s.lim;
-    const cls='skin-'+s.skin; if(views.monitor.className!==cls) views.monitor.className=cls;
+    const cls='skin-'+s.skin+(s.artOn?' art-on':'')+(s.co2On?' co2-on':''); if(views.monitor.className!==cls) views.monitor.className=cls;
     const vis=this.visibleTraces(), key=vis.join(',');
     if(key!==this.visKey){ this.visKey=key; for(const tr of this.traces){ const i=vis.indexOf(tr.cfg.id); tr.div.hidden=i<0; tr.div.style.order=String(i); } }
     $('mPt').textContent = s.skin==='defib' ? s.pz.charAt(0)+s.pz.slice(1).toLowerCase() : s.pz;
@@ -910,11 +1146,13 @@ const Monitor = {
     if(nb.phase!=='idle'){ $('vNs').textContent=String(nb.cuff); $('vNd').textContent=''; $('vMap').textContent=''; $('vNibpMeta').textContent=nb.phase==='infl'?'Gonfiaggio…':'Misurazione…'; }
     else { $('vNs').textContent=nb.sys==null?'---':String(nb.sys); $('vNd').textContent=nb.dia==null?'---':String(nb.dia); $('vMap').textContent='('+(nb.map==null?'---':nb.map)+')'; $('vNibpMeta').textContent = nb.failed?('Misura non riuscita '+(nb.time||'')):(nb.time||''); }
     const av=$('vArt'); av.textContent='';
+    $('vAs').textContent=d.art?String(d.art.s):'---'; $('vAd').textContent=d.art?String(d.art.d):'---'; $('vAm').textContent='('+(d.art?d.art.m:'---')+')';
+    lim('lAbp',L.sysHi,L.sysLo);
     if(d.art){ av.append(d.art.s+'/'+d.art.d); const sm=document.createElement('small'); sm.textContent='('+d.art.m+')'; av.append(sm); }
     // trace messages
     const tm=(id,t)=>{ const tr=this.traces.find(x=>x.cfg.id===id); if(tr) tr.msg.textContent=t; };
     tm('ecg', s.leadsOff ? 'DERIVAZIONE STACCATA' : '');
-    tm('pleth', s.probeOff ? 'CONTROLLARE SENSORE' : (!d.pulse ? 'RICERCA POLSO' : ''));
+    tm('pleth', s.probeOff ? 'CONTROLLARE SENSORE' : (!d.pulse ? 'RICERCA POLSO' : (s.spo2Bad ? 'SEGNALE DEBOLE' : '')));
     // alarms
     const A=this.alarmList||[];
     const msg=$('mAlarmMsg'); msg.className='amsg';
@@ -956,19 +1194,22 @@ const Monitor = {
     return tr;
   },
   yOf(tr,v){ // value -> y px
-    const c=tr.cfg, top=tr.h*0.2, bot=tr.h*0.94;
+    const c=tr.cfg, top=tr.h*(c.range?0.3:0.2), bot=tr.h*0.94;
     if(c.range) return bot-(v-c.range[0])/(c.range[1]-c.range[0])*(bot-top);
     if(c.id==='ecg') return tr.h*0.62 - v*tr.h*0.34;
     return bot - v*(bot-top);
   },
+  fxAt(t){ const f=this.fx; return (f && t>=f.t0 && t<f.until) ? f : null; },
   scheduleBeats(t){
     const s=this.s;
+    if(this.fx && this.nextBeat<this.fx.until) this.nextBeat=this.fx.until;
     while(this.nextBeat < t+0.6){
       const hr=Math.max(1,this.disp.hr||1);
       let rr=60/hr;
       const kind=s.rhythm;
       if(kind==='af') rr*=0.62+Math.random()*0.76;
       else if(kind==='sinus'||kind==='pea') rr*=1+(Math.random()-0.5)*0.03;
+      else if(kind==='svt'||kind==='bav3') rr*=1+(Math.random()-0.5)*0.01;
       if(kind==='vf'||kind==='asys'||(this.disp.hr<=0)){ this.nextBeat=t+0.6; break; }
       this.beats.push({t0:this.nextBeat, rr, kind, beeped:false});
       this.nextBeat+=rr;
@@ -980,17 +1221,29 @@ const Monitor = {
     if(dt<-0.05||dt>1.2) return 0;
     const g=this.g;
     if(b.kind==='vt'){ return 1.15*g(dt,0.09,0.045)-0.85*g(dt,0.2,0.06); }
+    if(b.kind==='paced'){ // pacing spike, then wide paced QRS and discordant T
+      const spike = (dt>=0.166 && dt<0.174) ? 1.5 : 0;
+      return spike + 0.95*g(dt,0.235,0.034) - 0.25*g(dt,0.3,0.03) - 0.34*g(dt,0.5,0.075);
+    }
     const q=Math.sqrt(Math.min(1.6,Math.max(0.35,b.rr)));
-    const wide = b.kind==='pea' ? 1.5 : 1;
+    const wide = b.kind==='pea' ? 1.5 : b.kind==='bav3' ? 1.7 : 1;
     let v = -0.12*g(dt,0.165,0.01*wide)+1.25*g(dt,0.19,0.011*wide)-0.28*g(dt,0.215,0.012*wide)
           + 0.3*g(dt,0.19+0.24*q,0.055*q);
-    if(b.kind!=='af') v += 0.13*g(dt,0.08,0.024);
+    if(b.kind==='sinus' || b.kind==='pea') v += 0.13*g(dt,0.08,0.024);
     return v;
   },
   ecgVal(t){
     const s=this.s;
     if(s.leadsOff) return 0;
     let v=0;
+    const fx=this.fxAt(t);
+    if(fx){
+      const dt=t-fx.t0;
+      if(fx.k==='shock') return dt<0.05 ? 3 : (dt<0.9 ? 1.6*Math.exp(-(dt-0.05)/0.18)-0.2*Math.exp(-(dt-0.05)/0.6) : 0) + (Math.random()-0.5)*0.03;
+      const pp=0.62, ph=((dt%pp)+pp)%pp; // adenosine: P waves only, ventricular pause
+      return 0.14*this.g(ph,0.3,0.024) + (Math.random()-0.5)*0.015;
+    }
+    if(s.pacerSpikes){ const pp=60/70, ph=((t%pp)+pp)%pp; if(ph<0.008) v+=1.5; }
     if(s.rhythm==='vf'){
       v = 0.42*Math.sin(2*Math.PI*4.9*t)*(0.6+0.4*Math.sin(2*Math.PI*0.31*t)) + 0.22*Math.sin(2*Math.PI*6.7*t+1.3)*(0.5+0.5*Math.sin(2*Math.PI*0.53*t+2)) + 0.12*Math.sin(2*Math.PI*3.1*t+0.4);
     } else if(s.rhythm==='asys'){
@@ -998,6 +1251,7 @@ const Monitor = {
     } else {
       for(const b of this.beats) v+=this.ecgBeat(t-b.t0,b);
       if(s.rhythm==='af') v += 0.045*Math.sin(2*Math.PI*6.3*t)+0.03*Math.sin(2*Math.PI*8.9*t+1);
+      if(s.rhythm==='bav3'){ const pp=0.72, ph=((t%pp)+pp)%pp; v += 0.14*this.g(ph,0.36,0.024); } // P waves dissociated from the QRS
     }
     if(LEADS[this.leadIdx]==='aVR') v=-v;
     return v + (Math.random()-0.5)*0.015;
@@ -1010,6 +1264,8 @@ const Monitor = {
   plethVal(t){
     const s=this.s;
     if(s.probeOff || !hasPulse(s)) return 0.45 + (Math.random()-0.5)*0.01;
+    if(this.fxAt(t) && this.fx.k==='shock') return 0.45 + (Math.random()-0.5)*0.3;
+    if(s.spo2Bad) return 0.45 + 0.1*Math.sin(2*Math.PI*1.3*t)*Math.sin(2*Math.PI*0.37*t) + 0.06*Math.sin(2*Math.PI*4.1*t+1) + (Math.random()-0.5)*0.05;
     let v=0; for(const b of this.beats) v+=this.pulseShape(t-b.t0-0.24,0.2);
     return 0.08+0.78*Math.min(1.15,v);
   },
@@ -1072,7 +1328,7 @@ const Monitor = {
     // keep the breathing phase continuous across frames and rate changes
     const p=this.respAt(now); this.respPhase0 = p==null ? (this.respPhase0||0) : p; this.respT0=now;
     // perfusion bar in the SpO2 box
-    const pb=document.getElementById('mPerf'); if(pb) pb.style.height = (this.s.probeOff||!hasPulse(this.s)) ? '0%' : Math.round(Math.max(0,Math.min(1,(this.plethVal(now)-0.08)/0.8))*100)+'%';
+    const pb=document.getElementById('mPerf'); if(pb) pb.style.height = (this.s.probeOff||this.s.spo2Bad||!hasPulse(this.s)) ? '0%' : Math.round(Math.max(0,Math.min(1,(this.plethVal(now)-0.08)/0.8))*100)+'%';
     // QRS beep + heart icon
     const s=this.s;
     for(const b of this.beats){
@@ -1106,7 +1362,7 @@ const Regia = {
     {k:'temp10',nm:'Temperatura',u:'°C',min:330,max:420,step:1,color:'--temp',fmt:v=>(v/10).toFixed(1).replace('.',',')},
   ],
   RBTNS:[
-    {id:'sinus',label:'Ritmo sinusale',sub:'FC 78',set:{rhythm:'sinus',hr:78},on:s=>s.rhythm==='sinus'&&s.hr>=60&&s.hr<=100},
+    {id:'sinus',label:'Ritmo sinusale',sub:'FC 78',set:{rhythm:'sinus',hr:78,pacerSpikes:false},on:s=>s.rhythm==='sinus'&&s.hr>=60&&s.hr<=100},
     {id:'stachy',label:'Tachicardia sinusale',sub:'FC 130',set:{rhythm:'sinus',hr:130},on:s=>s.rhythm==='sinus'&&s.hr>100},
     {id:'sbrady',label:'Bradicardia sinusale',sub:'FC 42',set:{rhythm:'sinus',hr:42},on:s=>s.rhythm==='sinus'&&s.hr<60},
     {id:'af',label:'Fibrillazione atriale',sub:'FC 120 irregolare',set:{rhythm:'af',hr:120},on:s=>s.rhythm==='af'},
@@ -1114,6 +1370,9 @@ const Regia = {
     {id:'vf',label:'Fibrillazione ventricolare',sub:'senza polso',set:{rhythm:'vf'},on:s=>s.rhythm==='vf',danger:true},
     {id:'asys',label:'Asistolia',sub:'senza polso',set:{rhythm:'asys',hr:0},on:s=>s.rhythm==='asys',danger:true},
     {id:'pea',label:'PEA',sub:'ritmo organizzato senza polso',set:{rhythm:'pea',hr:60},on:s=>s.rhythm==='pea',danger:true},
+    {id:'svt',label:'TPSV',sub:'FC 180 regolare',set:{rhythm:'svt',hr:180},on:s=>s.rhythm==='svt'},
+    {id:'bav3',label:'BAV di III grado',sub:'FC 38, P dissociate',set:{rhythm:'bav3',hr:38},on:s=>s.rhythm==='bav3'},
+    {id:'paced',label:'Ritmo da pacemaker',sub:'FC 70, spike visibili',set:{rhythm:'paced',hr:70},on:s=>s.rhythm==='paced'},
   ],
   PRESETS:[
     {label:'Paziente stabile',sub:'78 · 97% · 125/78 · 14',set:{rhythm:'sinus',hr:78,spo2:97,sys:125,dia:78,rr:14}},
@@ -1127,7 +1386,7 @@ const Regia = {
     document.getElementById('rCode').textContent=code; document.getElementById('rCode2').textContent=code;
     this.build();
     this.myCases=[]; this.phaseStart=Date.now(); this.lastPhaseKey='';
-    this.buildTabs(); this.buildMonitorTab(); this.renderLib();
+    this.buildTabs(); this.buildMonitorTab(); this.buildIntv(); this.renderLib();
     document.getElementById('rNewCase').onclick=()=>this.openEditor(null,false);
     if(TRANSPORT==='ws'){ const pi=document.getElementById('rPin'); document.getElementById('rPinSec').hidden=false; pi.value=safeGet('simmon-pin')||''; pi.onchange=()=>safeSet('simmon-pin',pi.value.trim()); }
     Store.subscribe(list=>{
@@ -1200,6 +1459,7 @@ const Regia = {
     $('rSilence').onclick=()=>this.set({silenceReq:this.s.silenceReq+1});
     $('rLeads').onchange=e=>this.set({leadsOff:e.target.checked});
     $('rProbe').onchange=e=>this.set({probeOff:e.target.checked});
+    $('rSpo2Bad').onchange=e=>this.set({spo2Bad:e.target.checked}); $('rNibpFail').onchange=e=>this.set({nibpFail:e.target.checked});
     $('rCo2On').onchange=e=>this.set({co2On:e.target.checked}); $('rArtOn').onchange=e=>this.set({artOn:e.target.checked});
     $('rAlarmAudio').onchange=e=>this.set({alarmAudio:e.target.checked});
     // limits
@@ -1218,11 +1478,11 @@ const Regia = {
     $('rVtPulseRow').hidden = s.rhythm!=='vt'; $('rVtPulse').checked=s.vtPulse;
     for(const p of this.PARAMS){ const e=this.pEls[p.k]; e.out.textContent=p.fmt?p.fmt(s[p.k]):String(s[p.k]); if(document.activeElement!==e.rg) e.rg.value=s[p.k]; }
     for(const b of $('rTrend').children) b.classList.toggle('on', Number(b.dataset.v)===s.trend);
-    $('rLeads').checked=s.leadsOff; $('rCo2On').checked=s.co2On; $('rArtOn').checked=s.artOn; $('rProbe').checked=s.probeOff; $('rAlarmAudio').checked=s.alarmAudio;
+    $('rLeads').checked=s.leadsOff; $('rSpo2Bad').checked=s.spo2Bad; $('rNibpFail').checked=s.nibpFail; $('rCo2On').checked=s.co2On; $('rArtOn').checked=s.artOn; $('rProbe').checked=s.probeOff; $('rAlarmAudio').checked=s.alarmAudio;
     for(const k in this.lEls) if(document.activeElement!==this.lEls[k]) this.lEls[k].value=s.lim[k];
     const pulse=hasPulse(s);
     $('mmHr').textContent = (s.rhythm==='vf'||s.rhythm==='asys')?'---':String(s.hr);
-    $('mmSpo2').textContent = (s.probeOff||!pulse)?'---':String(s.spo2);
+    $('mmSpo2').textContent = (s.probeOff||s.spo2Bad||!pulse)?'---':String(s.spo2);
     $('mmPa').textContent = pulse? s.sys+'/'+s.dia : '---';
     $('mmRr').textContent = String(s.rr); $('mmCo2').textContent = s.co2On?String(s.etco2):'---';
     this.syncCase(); this.syncMonitorTab();
@@ -1300,17 +1560,18 @@ const Regia = {
       }
       el.append(cat,h); if(c.descrizione) el.append(p); el.append(row); return el;
     };
-    const my=document.getElementById('rMyCases'), bi=document.getElementById('rBuiltin');
-    my.textContent=''; bi.textContent='';
+    const my=document.getElementById('rMyCases'), bi=document.getElementById('rBuiltin'), co=document.getElementById('rCorso');
+    my.textContent=''; bi.textContent=''; co.textContent='';
     if(!this.myCases.length){ const p=document.createElement('p'); p.className='note'; p.style.margin='0';
       p.textContent = Store.available() ? 'Nessun caso personale. Crea un caso nuovo o duplica uno di quelli pre-caricati.' : 'I casi personali si salvano quando la pagina è aperta da claude.ai con il tuo account.'; my.append(p); }
     for(const c of this.myCases) my.append(mk(c));
-    for(const c of CASES) bi.append(mk(Object.assign({builtin:true},c)));
+    for(const c of CASES) (c.corso?co:bi).append(mk(Object.assign({builtin:true},c)));
   },
   startCase(c){ this.applyPhase(c,0); this.showTab('comandi'); },
-  applyPhase(c,i){
+  applyPhase(c,i,extra){
     const f=c.fasi[i]; if(!f) return;
-    const patch=Object.assign({vtPulse:false,leadsOff:false,probeOff:false}, f.stato, {trend:f.trend||0, caseId:c.id, phaseIdx:i});
+    const full=cleanPhase(f);
+    const patch=Object.assign({}, full.stato, {trend:f.trend||0, caseId:c.id, phaseIdx:i}, extra||{});
     if(i===0 && c.monitor) patch.skin=c.monitor;
     if(f.nibp) patch.nibpReq=this.s.nibpReq+1;
     this.phaseStart=Date.now(); this.lastPhaseKey=c.id+':'+i;
@@ -1336,8 +1597,43 @@ const Regia = {
     $('rPrev').onclick=()=>this.applyPhase(c,i-1);
     $('rNext').onclick=()=>this.applyPhase(c,i+1);
     $('rCaseClose').onclick=()=>this.set({caseId:'',phaseIdx:0});
+    // branches (evolutions) of this phase
+    const br=$('rBranches'); br.textContent='';
+    const dopo=(f.dopo||[]);
+    if(dopo.length){
+      const l=document.createElement('div'); l.className='bl'; l.textContent='Evoluzione del caso'; br.append(l);
+      for(const d of dopo){ const b=document.createElement('button'); b.type='button'; b.className='bbtn'+(d.tipo?' '+d.tipo:'');
+        const intv=INTERVENTI.find(x=>x.id===d.intervento);
+        b.append(d.label); const sm=document.createElement('small'); const tgt=c.fasi[d.fase];
+        sm.textContent=(d.tipo==='ok'?'Gestione corretta · ':d.tipo==='ko'?'Gestione non corretta · ':'')+(intv?intv.label+' · ':'')+'vai a '+(tgt?(d.fase+1)+'. '+tgt.nome:'?'); b.append(sm);
+        b.onclick=()=>this.applyPhase(c,d.fase, intv&&intv.fx?{fxK:intv.fx,fxN:this.s.fxN+1}:null); br.append(b); }
+    }
+    for(const b of document.querySelectorAll('#rIntv button')) b.classList.toggle('hl', dopo.some(d=>d.intervento===b.dataset.id));
     this.tickCase();
   },
+
+  /* ---------- interventions + outcome sheet ---------- */
+  buildIntv(){
+    const g=document.getElementById('rIntv');
+    for(const it of INTERVENTI){ const b=document.createElement('button'); b.type='button'; b.textContent=it.label; b.dataset.id=it.id; b.onclick=()=>this.openSheet(it); g.append(b); }
+    document.getElementById('rSheetCancel').onclick=()=>this.closeSheet();
+    document.getElementById('rSheet').addEventListener('click',e=>{ if(e.target.id==='rSheet') this.closeSheet(); });
+  },
+  openSheet(it){
+    const $=id=>document.getElementById(id), list=$('rSheetList'); list.textContent='';
+    $('rSheetTitle').textContent=it.label+': quale esito?';
+    $('rSheetSub').textContent = it.fx==='shock' ? 'Sul monitor compare l\'artefatto della scarica, poi il ritmo scelto.' : it.fx==='adenosine' ? 'Sul monitor compare una pausa con sole onde P per alcuni secondi, poi il ritmo scelto.' : 'Il cambiamento parte subito sul monitor.';
+    const c=this.findCase(this.s.caseId), f=c&&c.fasi[Math.min(this.s.phaseIdx,c.fasi.length-1)];
+    const fxp = it.fx ? ()=>({fxK:it.fx, fxN:this.s.fxN+1}) : ()=>({});
+    const add=(label,sub,cls,fn)=>{ const b=document.createElement('button'); b.type='button'; b.className='bbtn'+(cls?' '+cls:''); b.append(label);
+      if(sub){ const sm=document.createElement('small'); sm.textContent=sub; b.append(sm); } b.onclick=()=>{ fn(); this.closeSheet(); this.toast(it.label+': '+label); }; list.append(b); };
+    if(f) for(const d of (f.dopo||[]).filter(d=>d.intervento===it.id)){
+      const tgt=c.fasi[d.fase]; add(d.label, 'Dal caso · vai a '+(tgt?(d.fase+1)+'. '+tgt.nome:'?'), d.tipo, ()=>this.applyPhase(c,d.fase,fxp()));
+    }
+    for(const e of esitiGenerici(it.id,this.s)) add(e.label, null, '', ()=>this.set(Object.assign({pacerSpikes:false}, e.patch, e.patch.trend==null?{trend:0}:{}, fxp())));
+    $('rSheet').hidden=false;
+  },
+  closeSheet(){ document.getElementById('rSheet').hidden=true; },
   tickCase(){ if(!this.s.caseId) return; const e=Math.floor((Date.now()-this.phaseStart)/1000); document.getElementById('rCaseTimer').textContent='in fase da '+pad(Math.floor(e/60))+':'+pad(e%60); },
 
   /* ---------- case editor ---------- */
@@ -1362,7 +1658,7 @@ const Regia = {
     const ml=document.createElement('label'); ml.append('Monitor da usare'); const sel=document.createElement('select'); sel.id='edMon';
     for(const id in MONITORS){ const o=document.createElement('option'); o.value=id; o.textContent=MONITORS[id].nome; sel.append(o); } sel.value=E.monitor; sel.onchange=()=>E.monitor=sel.value; ml.append(sel); wrap.append(ml);
     const h2=document.createElement('h3'); h2.textContent='Fasi (storyboard)'; h2.style.marginTop='8px'; wrap.append(h2);
-    const hint=document.createElement('p'); hint.className='note'; hint.style.margin='0'; hint.textContent='Imposta i valori nella scheda Comandi, poi torna qui e salvali in una fase con "Usa valori attuali".'; wrap.append(hint);
+    const hint=document.createElement('p'); hint.className='note'; hint.style.margin='0'; hint.textContent='Imposta i valori nella scheda Comandi, poi torna qui e salvali in una fase con "Usa valori attuali". Con le evoluzioni crei i bivi: ogni pulsante porta a una fase, e se lo leghi a un intervento compare anche tra gli esiti di quell\'intervento.'; wrap.append(hint);
     E.fasi.forEach((f,j)=>{
       const fc=document.createElement('div'); fc.className='fcard';
       fc.append(field('Fase '+(j+1)+': nome','input',f.nome,v=>f.nome=v,{maxLength:60,id:'edF'+j+'n'}));
@@ -1373,6 +1669,24 @@ const Regia = {
       const ts=document.createElement('select'); ts.style.width='auto'; for(const [v,l] of [[0,'immediata'],[10,'10 s'],[30,'30 s'],[60,'60 s']]){ const o=document.createElement('option'); o.value=v; o.textContent=l; ts.append(o);} ts.value=String(f.trend||0); ts.onchange=()=>f.trend=Number(ts.value); tl.append(ts);
       const nl=document.createElement('label'); nl.style.flexDirection='row'; nl.style.alignItems='center'; nl.style.gap='6px'; const nc=document.createElement('input'); nc.type='checkbox'; nc.style.width='auto'; nc.checked=!!f.nibp; nc.onchange=()=>f.nibp=nc.checked; nl.append(nc,'Misura NIBP');
       opts.append(tl,nl); fc.append(opts);
+      // evolutions
+      const evh=document.createElement('div'); evh.className='note'; evh.style.margin='4px 0 0'; evh.textContent='Evoluzioni (bivi) da questa fase'; fc.append(evh);
+      f.dopo=f.dopo||[];
+      f.dopo.forEach((d,k)=>{
+        const ev=document.createElement('div'); ev.className='fcard'; ev.style.background='var(--ui-card2)';
+        ev.append(field('Testo del pulsante','input',d.label,v=>d.label=v,{maxLength:80,id:'edF'+j+'d'+k}));
+        const r2=document.createElement('div'); r2.className='row';
+        const sel=(opts,val,on,lab)=>{ const l=document.createElement('label'); l.style.flex='1'; l.style.minWidth='120px'; l.append(lab); const se=document.createElement('select'); for(const [v,t] of opts){ const o=document.createElement('option'); o.value=v; o.textContent=t; se.append(o);} se.value=String(val); se.onchange=()=>on(se.value); l.append(se); return l; };
+        r2.append(sel(E.fasi.map((x,q)=>[q,(q+1)+'. '+x.nome]), d.fase, v=>d.fase=Number(v), 'Va alla fase'));
+        r2.append(sel([['','Neutra'],['ok','Gestione corretta'],['ko','Gestione non corretta']], d.tipo||'', v=>d.tipo=v, 'Tipo'));
+        r2.append(sel([['','Nessun intervento']].concat(INTERVENTI.map(x=>[x.id,x.label])), d.intervento||'', v=>d.intervento=v, 'Esito di un intervento'));
+        ev.append(r2);
+        const del=document.createElement('button'); del.type='button'; del.className='btn'; del.textContent='Togli evoluzione'; del.style.fontSize='13px'; del.style.padding='7px'; del.onclick=()=>{ f.dopo.splice(k,1); this.renderEditor(); };
+        ev.append(del); fc.append(ev);
+      });
+      const addEv=document.createElement('button'); addEv.type='button'; addEv.className='btn'; addEv.textContent='+ Aggiungi evoluzione'; addEv.style.fontSize='13px';
+      addEv.onclick=()=>{ if(f.dopo.length>=8) return; f.dopo.push({label:'Gestione corretta',fase:Math.min(j+1,E.fasi.length-1),tipo:'ok',intervento:''}); this.renderEditor(); };
+      fc.append(addEv);
       const row=document.createElement('div'); row.className='row';
       const btn=(t,fn)=>{ const b=document.createElement('button'); b.type='button'; b.className='btn'; b.textContent=t; b.onclick=fn; row.append(b); return b; };
       btn('Usa valori attuali',()=>{ f.stato=this.currentPhaseState(); this.renderEditor(); this.toast('Valori salvati nella fase'); });
