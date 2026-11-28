@@ -117,6 +117,7 @@ button{font:inherit;color:inherit}
 .skin-defib .key .kl{display:none}
 .skin-defib .key .kt{display:block}
 .skin-defib .key[aria-pressed="false"]{opacity:.45}
+.key.audio-off{color:#f5c400!important;border-color:#f5c400!important}
 .skin-defib .tlabel{font-size:2.3vh}
 .skin-defib .tmsg{font-size:2.6vh}
 .skin-defib .side{padding-right:.4vw}
@@ -178,7 +179,7 @@ button{font:inherit;color:inherit}
 .skin-icu .nmeta{position:absolute;left:1vw;bottom:.6vh}
 .skin-icu .bar{display:none}
 .skin-icu .pbar{display:none}
-.skin-icu .keys{display:grid;grid-template-columns:repeat(6,1fr);gap:.5vw;padding:.7vh .5vw;background:#0d1520;border-top:1px solid #2b3a4f}
+.skin-icu .keys{display:grid;grid-template-columns:repeat(7,1fr);gap:.5vw;padding:.7vh .5vw;background:#0d1520;border-top:1px solid #2b3a4f}
 .skin-icu .key{background:#22303f;border:1px solid #3a4c62;border-radius:8px;font-size:2.2vh}
 .skin-icu .key svg{width:2.6vh;height:2.6vh}
 .skin-icu .key .kt{display:none}
@@ -309,6 +310,7 @@ details.card[open] summary{margin-bottom:10px}
     <button class="key" id="kNibp" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="13" height="8" rx="2"/><path d="M16 12h3a2 2 0 0 0 2-2V7"/></svg><span class="kt">NIBP</span><span class="kl">NIBP</span></button>
     <button class="key" id="kSil" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/><path d="M3 3l18 18"/></svg><span class="kl">Sospendi allarmi</span></button>
     <button class="key" id="kBeep" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg><span class="kl">Tono QRS</span></button>
+    <button class="key" id="kVol" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg><span class="kt" id="kVolTxt">VOL</span><span class="kl" id="kVolLbl">Volume</span></button>
     <button class="key" id="kFull" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="kl">Schermo intero</span></button>
     <button class="key" id="kExit" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 7H4V2"/><path d="M4.6 7.2A8 8 0 1 1 6 18"/></svg><span class="kl">Esci</span></button>
   </div>
@@ -353,6 +355,7 @@ details.card[open] summary{margin-bottom:10px}
       <h2>Monitor pronto</h2>
       <p>Sessione <b id="mCode" style="color:#fff;letter-spacing:.15em"></b>. Tocca per avviare audio e allarmi.</p>
       <button class="btn primary" id="mStartBtn" type="button">Avvia monitor</button>
+      <p style="margin:10px 0 0"><button class="btn" id="mTestAudio" type="button">Prova audio</button></p>
       <p style="font-size:13px">Consiglio: iPad in orizzontale, luminosità alta, modalità silenziosa disattivata.</p>
     </div>
   </div>
@@ -732,8 +735,28 @@ document.getElementById('codeMon').addEventListener('keydown',e=>{ if(e.key==='E
 
 /* ================= Audio ================= */
 const Audio_ = {
-  ctx:null,
-  unlock(){ try{ if(!this.ctx) this.ctx=new (window.AudioContext||window.webkitAudioContext)(); if(this.ctx.state==='suspended') this.ctx.resume(); }catch(e){} },
+  ctx:null, master:null, el:null, LEVELS:[0,0.6,1.3,2.4], level:2,
+  init(){ const v=parseInt(safeGet('simmon-vol'),10); if(v>=0&&v<=3) this.level=v; },
+  unlock(){
+    try{
+      // iOS: ask for "playback" audio so the silent switch does not mute the monitor
+      try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+      if(!this.ctx){ this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+        this.master=this.ctx.createGain(); this.master.gain.value=this.LEVELS[this.level]; this.master.connect(this.ctx.destination);
+        this.ctx.onstatechange=()=>this.onState&&this.onState(); }
+      if(this.ctx.state!=='running') this.ctx.resume().then(()=>this.onState&&this.onState(),()=>{});
+      // older iOS: a looping silent media element also switches the session to playback
+      if(!this.el){ this.el=new Audio(this.silentWav()); this.el.loop=true; this.el.setAttribute('playsinline',''); this.el.volume=0.01; }
+      if(this.el.paused){ const pr=this.el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }
+    }catch(e){}
+  },
+  running(){ return !!this.ctx && this.ctx.state==='running'; },
+  setLevel(l){ this.level=l; safeSet('simmon-vol',String(l)); if(this.master) this.master.gain.value=this.LEVELS[l]; },
+  test(){ this.unlock(); this.beep(97); setTimeout(()=>this.beep(97),450); },
+  silentWav(){ const n=800, b=new Uint8Array(44+n), dv=new DataView(b.buffer), w=(o,t)=>{ for(let i=0;i<t.length;i++) b[o+i]=t.charCodeAt(i); };
+    w(0,'RIFF'); dv.setUint32(4,36+n,true); w(8,'WAVEfmt '); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+    dv.setUint32(24,8000,true); dv.setUint32(28,8000,true); dv.setUint16(32,1,true); dv.setUint16(34,8,true); w(36,'data'); dv.setUint32(40,n,true); b.fill(128,44);
+    let bin=''; for(const x of b) bin+=String.fromCharCode(x); return 'data:audio/wav;base64,'+btoa(bin); },
   tone(freq, start, dur, vol, type){
     const c=this.ctx; if(!c) return;
     const o=c.createOscillator(), g=c.createGain();
@@ -741,11 +764,11 @@ const Audio_ = {
     const t=c.currentTime+start;
     g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+0.012);
     g.gain.setValueAtTime(vol,t+dur-0.02); g.gain.linearRampToValueAtTime(0,t+dur);
-    o.connect(g).connect(c.destination); o.start(t); o.stop(t+dur+0.02);
+    o.connect(g).connect(this.master||c.destination); o.start(t); o.stop(t+dur+0.02);
   },
   beep(spo2){ // QRS / pulse tone, pitch follows SpO2 when available
     const f = spo2!=null ? 440+Math.max(0,spo2-60)*11 : 800;
-    this.tone(f,0,0.075,0.11,'sine');
+    this.tone(f,0,0.08,0.22,'sine');
   },
   hi(){ // 3+2 pulses, twice (IEC 60601-1-8 style high priority)
     const seq=[0,0.2,0.4,0.85,1.05]; const fr=[988,784,659,784,659];
@@ -788,10 +811,21 @@ const Monitor = {
     document.getElementById('kLead').onclick=()=>{ this.leadIdx=(this.leadIdx+1)%LEADS.length; this.traces[0].lab.textContent=LEADS[this.leadIdx]; };
     document.getElementById('kBeep').onclick=e=>{ this.qrsBeep=!this.qrsBeep; e.currentTarget.setAttribute('aria-pressed',String(this.qrsBeep)); };
     document.getElementById('kFull').onclick=()=>this.fullscreen();
+    Audio_.init(); Audio_.onState=()=>this.volUi();
+    document.getElementById('kVol').onclick=()=>{ Audio_.unlock(); Audio_.setLevel((Audio_.level+1)%4); this.volUi(); if(Audio_.level) Audio_.beep(97); };
+    document.getElementById('mTestAudio').onclick=()=>{ Audio_.test(); this.volUi(); };
+    setInterval(()=>this.volUi(),2000); this.volUi();
     document.getElementById('kExit').onclick=()=>{ location.hash=''; };
     document.addEventListener('pointerdown',()=>Audio_.unlock());
     document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') this.wake(); });
     this.render();
+  },
+  volUi(){
+    const k=document.getElementById('kVol'); if(!k) return;
+    const off=!Audio_.running(), txt=off?'AUDIO OFF':Audio_.level===0?'MUTO':'VOL '+'▮'.repeat(Audio_.level);
+    document.getElementById('kVolTxt').textContent=txt;
+    document.getElementById('kVolLbl').textContent=off?'Audio spento: tocca':Audio_.level===0?'Volume: muto':'Volume '+Audio_.level+'/3';
+    k.classList.toggle('audio-off',off||Audio_.level===0);
   },
   begin(){ Audio_.unlock(); document.getElementById('mStart').hidden=true; this.fullscreen(); this.wake(); },
   fullscreen(){
