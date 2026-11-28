@@ -333,8 +333,8 @@ details.card[open] summary{margin-bottom:10px}
       <div class="row"><input class="codeinput" id="codeRegia" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Codice sessione esistente"><button class="btn" id="btnResume" type="button">Riprendi</button></div>
     </div>
     <div class="choice">
-      <h2>Monitor (iPad)</h2>
-      <p>Inserisci il codice mostrato sul telefono.</p>
+      <h2>Monitor</h2>
+      <p>Su qualsiasi schermo (tablet, PC, TV): inserisci il codice mostrato in regia.</p>
       <div class="row"><input class="codeinput" id="codeMon" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Codice sessione"><button class="btn primary" id="btnMon" type="button">Apri monitor</button></div>
     </div>
     <div class="appinfo" id="appInfo">
@@ -345,7 +345,7 @@ details.card[open] summary{margin-bottom:10px}
         <button class="btn" id="btnInst" type="button" hidden>Installa app</button>
       </div>
     </div>
-    <p class="note">Strumento didattico. Non è un dispositivo medico e non riproduce marchi commerciali. <span id="homeNote">Telefono e iPad devono avere accesso a questa pagina con il proprio account.</span></p>
+    <p class="note">Strumento didattico. Non è un dispositivo medico e non riproduce marchi commerciali. <span id="homeNote">Regia e monitor devono avere accesso a questa pagina con il proprio account.</span></p>
   </div>
 </section>
 
@@ -416,7 +416,7 @@ details.card[open] summary{margin-bottom:10px}
       <p>Sessione <b id="mCode" style="color:#fff;letter-spacing:.15em"></b>. Tocca per avviare audio e allarmi.</p>
       <button class="btn primary" id="mStartBtn" type="button">Avvia monitor</button>
       <p style="margin:10px 0 0"><button class="btn" id="mTestAudio" type="button">Prova audio</button></p>
-      <p style="font-size:13px">Consiglio: iPad in orizzontale, luminosità alta, modalità silenziosa disattivata.</p>
+      <p style="font-size:13px">Consiglio: schermo in orizzontale, luminosità alta, audio attivo (su iPhone/iPad modalità silenziosa disattivata).</p>
     </div>
   </div>
 </section>
@@ -499,8 +499,8 @@ details.card[open] summary{margin-bottom:10px}
     </details>
   </div>
 
-  <div class="sec"><h3>Collegare l'iPad</h3>
-    <div class="share">Sull'iPad apri questa stessa pagina, tocca <b>Apri monitor</b> e inserisci il codice <b id="rCode2">----</b>.</div>
+  <div class="sec"><h3>Collegare il monitor</h3>
+    <div class="share">Sullo schermo del monitor apri questa stessa pagina, tocca <b>Apri monitor</b> e inserisci il codice <b id="rCode2">----</b>.</div>
     <button class="btn" id="rExit" type="button">Chiudi regia</button>
   </div>
   </div>
@@ -820,7 +820,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.3.1';
 const APP_DATE = '28/11/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -1434,7 +1434,7 @@ const Regia = {
     else if(st.db||st.room||st.ws){ el.classList.add('warn'); tx.textContent='In attesa del monitor'; }
     else tx.textContent = TRANSPORT==='ws' ? 'Non connesso' : 'Solo questo dispositivo';
     w.hidden = !!(st.db||st.room||st.ws);
-    if(!w.hidden) w.textContent = TRANSPORT==='ws' ? 'Connessione al server assente. Riprovo da solo: controlla la rete del telefono.' : 'La sincronizzazione online non è attiva in questa vista. Apri la pagina dal link dell\'artefatto su claude.ai con il tuo account, sia sul telefono sia sull\'iPad.';
+    if(!w.hidden) w.textContent = TRANSPORT==='ws' ? 'Connessione al server assente. Riprovo da solo: controlla la connessione internet.' : 'La sincronizzazione online non è attiva in questa vista. Apri la pagina dal link dell\'artefatto su claude.ai con il tuo account, sia in regia sia sul monitor.';
   },
   set(patch){
     Object.assign(this.s, patch);
@@ -1784,7 +1784,7 @@ const AppShell = {
   }
 };
 AppShell.init();
-if(TRANSPORT==='ws'){ const hn=document.getElementById('homeNote'); if(hn) hn.textContent='Telefono e iPad devono essere connessi a internet.'; }
+if(TRANSPORT==='ws'){ const hn=document.getElementById('homeNote'); if(hn) hn.textContent='Regia e monitor devono essere connessi a internet.'; }
 route();
 </script>
 
