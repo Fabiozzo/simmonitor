@@ -19,6 +19,12 @@ Strumento didattico, non è un dispositivo medico. I layout ricordano monitor re
 
 Workers & Pages → Create → Import a repository → questo repository. Comando di build vuoto, comando di deploy `npx wrangler deploy`. Ogni push su `main` ripubblica.
 
+Se Cloudflare segnala "This project is disconnected from your Git account" (Settings → Builds), i push non vengono pubblicati: premere **Manage** e dare all'app Cloudflare su GitHub l'accesso a questo repository.
+
+## Nuova versione
+
+Aumentare `APP_VERSION` e `APP_DATE` in `public/index.html`. Chi ha l'app aperta vede in prima pagina l'avviso "È disponibile la versione …" con il pulsante Aggiorna.
+
 Facoltativo: per proteggere il salvataggio dei casi imposta un PIN in Settings → Variables and Secrets, come secret `EDIT_PIN`. In regia il PIN si inserisce nella scheda Casi.
 
 ## Sviluppo locale
