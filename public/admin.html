@@ -59,6 +59,28 @@ details summary{cursor:pointer;font-weight:600}
     <p class="note">Sei un formatore o l'amministratore di una struttura? Accedi da <a href="/">SimMonitor</a>, poi apri Amministrazione.</p>
   </section>
 
+  <section class="card" id="vForgot" hidden>
+    <h2>Password dimenticata</h2>
+    <p class="note">Scrivi il codice della struttura e il tuo nome utente o la tua email. Se l'account ha un'email ti mandiamo un link per scegliere una nuova password.</p>
+    <form id="fForgot" class="grid">
+      <label id="fgTenantRow">Codice della struttura<input id="fgTenant" maxlength="32" autocapitalize="none"></label>
+      <label>Nome utente o email<input id="fgIdent" maxlength="120" autocapitalize="none" required></label>
+      <div class="row"><button class="btn primary" type="submit">Invia il link</button></div>
+    </form>
+    <p class="note" id="fgDone" hidden>Se l'account esiste e ha un'email, il link sta arrivando. Controlla anche la posta indesiderata. Il link vale 2 ore.</p>
+  </section>
+
+  <section class="card" id="vReset" hidden>
+    <h2>Nuova password</h2>
+    <p class="note" id="rsWho"></p>
+    <form id="fReset" class="grid">
+      <label>Nuova password (min. 8 caratteri)<input id="rsPw" type="password" minlength="8" maxlength="200" autocomplete="new-password" required></label>
+      <label>Ripeti la password<input id="rsPw2" type="password" minlength="8" maxlength="200" autocomplete="new-password" required></label>
+      <div class="row"><button class="btn primary" type="submit">Salva la password</button></div>
+    </form>
+    <p class="note" id="rsDone" hidden>Password salvata. <a href="/" id="rsGo">Accedi a SimMonitor</a></p>
+  </section>
+
   <div id="vSuper" hidden>
     <section class="card">
       <h2>Nuovo cliente</h2>
@@ -68,6 +90,7 @@ details summary{cursor:pointer;font-weight:600}
         <label>Spazio per i file (MB)<input id="nQuota" type="number" min="100" max="100000" value="2048"></label>
         <label>Utente amministratore<input id="nAdmin" required maxlength="60" value="admin" autocapitalize="none"></label>
         <label>Password iniziale (min. 8 caratteri)<input id="nPw" required minlength="8" maxlength="200" autocomplete="new-password"></label>
+        <label>Email dell'amministratore<input id="nEmail" type="email" maxlength="254"></label>
         <label>Nota interna<input id="nNote" maxlength="300" placeholder="contratto, contatto…"></label>
         <div class="row"><button class="btn primary" type="submit">Crea cliente</button><span class="note" id="nAddr"></span></div>
       </form>
@@ -99,6 +122,11 @@ details summary{cursor:pointer;font-weight:600}
 
   <section class="card" id="vMine" hidden>
     <h2>Il mio account</h2>
+    <form id="fProf" class="grid">
+      <label>Nome e cognome<input id="mName" maxlength="80"></label>
+      <label>Email (per recuperare la password)<input id="mEmail" type="email" maxlength="254"></label>
+      <div class="row"><button class="btn primary" type="submit">Salva</button></div>
+    </form>
     <form id="fPw" class="grid">
       <label>Password attuale<input id="pOld" type="password" autocomplete="current-password" required></label>
       <label>Nuova password (min. 8 caratteri)<input id="pNew" type="password" minlength="8" autocomplete="new-password" required></label>
@@ -126,12 +154,23 @@ const TR={
 "Nuova password":["Neues Passwort","Nouveau mot de passe","New password"],"Disattiva":["Deaktivieren","Désactiver","Deactivate"],"Riattiva":["Reaktivieren","Réactiver","Reactivate"],"Elimina":["Löschen","Supprimer","Delete"],"disattivato":["deaktiviert","désactivé","deactivated"],
 "ultimo accesso":["letzte Anmeldung","dernière connexion","last sign-in"],"mai":["nie","jamais","never"],"Tocca di nuovo per confermare":["Zum Bestätigen erneut tippen","Touchez à nouveau pour confirmer","Tap again to confirm"],
 "Fatto":["Erledigt","Fait","Done"],"Errore: ":["Fehler: ","Erreur : ","Error: "],"Password cambiata":["Passwort geändert","Mot de passe changé","Password changed"],
+"Password dimenticata":["Passwort vergessen","Mot de passe oublié","Forgotten password"],
+"Scrivi il codice della struttura e il tuo nome utente o la tua email. Se l'account ha un'email ti mandiamo un link per scegliere una nuova password.":["Geben Sie den Code der Einrichtung und Ihren Benutzernamen oder Ihre E-Mail ein. Hat das Konto eine E-Mail, senden wir einen Link für ein neues Passwort.","Indiquez le code de l'établissement et votre nom d'utilisateur ou e-mail. Si le compte a un e-mail, nous envoyons un lien pour choisir un nouveau mot de passe.","Enter the organisation code and your username or e-mail. If the account has an e-mail, we send a link to choose a new password."],
+"Codice della struttura":["Code der Einrichtung","Code de l'établissement","Organisation code"],"Nome utente o email":["Benutzername oder E-Mail","Nom d'utilisateur ou e-mail","Username or e-mail"],"Invia il link":["Link senden","Envoyer le lien","Send the link"],
+"Se l'account esiste e ha un'email, il link sta arrivando. Controlla anche la posta indesiderata. Il link vale 2 ore.":["Wenn das Konto existiert und eine E-Mail hat, ist der Link unterwegs. Prüfen Sie auch den Spam-Ordner. Der Link ist 2 Stunden gültig.","Si le compte existe et a un e-mail, le lien arrive. Vérifiez aussi les indésirables. Le lien est valable 2 heures.","If the account exists and has an e-mail, the link is on its way. Check your spam folder too. The link is valid for 2 hours."],
+"Nuova password":["Neues Passwort","Nouveau mot de passe","New password"],"Ripeti la password":["Passwort wiederholen","Répéter le mot de passe","Repeat the password"],"Salva la password":["Passwort speichern","Enregistrer le mot de passe","Save the password"],
+"Password salvata.":["Passwort gespeichert.","Mot de passe enregistré.","Password saved."],"Accedi a SimMonitor":["Bei SimMonitor anmelden","Se connecter à SimMonitor","Sign in to SimMonitor"],
+"Email (per recuperare la password)":["E-Mail (für Passwort-Wiederherstellung)","E-mail (pour récupérer le mot de passe)","E-mail (for password recovery)"],"Email":["E-Mail","E-mail","E-mail"],
+"Invia link per la password":["Link für das Passwort senden","Envoyer le lien du mot de passe","Send password link"],"Link inviato":["Link gesendet","Lien envoyé","Link sent"],
+"Senza password: invia un link via email":["Ohne Passwort: Link per E-Mail senden","Sans mot de passe : envoyer un lien par e-mail","No password: send a link by e-mail"],
+"Il link non è valido o è scaduto.":["Der Link ist ungültig oder abgelaufen.","Le lien n'est pas valide ou a expiré.","The link is invalid or has expired."],"Le due password non coincidono.":["Die Passwörter stimmen nicht überein.","Les deux mots de passe ne correspondent pas.","The passwords do not match."],
+"Per ":["Für ","Pour ","For "],
 "Spazio usato: ":["Belegter Speicher: ","Espace utilisé : ","Storage used: "]," di ":[" von "," sur "," of "],
 "Nome utente o password errati.":["Benutzername oder Passwort falsch.","Nom d'utilisateur ou mot de passe incorrect.","Wrong username or password."],
 "Troppi tentativi. Riprova tra 15 minuti.":["Zu viele Versuche. In 15 Minuten erneut versuchen.","Trop de tentatives. Réessayez dans 15 minutes.","Too many attempts. Try again in 15 minutes."],
 };
 const T=s=>LI==null?s:((TR[s]||[])[LI]||s);
-const ERR={weak:'password troppo corta (min. 8 caratteri)',exists:'esiste già',bad_slug:'codice non valido: solo lettere minuscole, cifre e trattini',bad_username:'nome utente non valido (lettere minuscole, cifre, . _ - @)',wrong:'password attuale errata',self:'non puoi cambiare o togliere il tuo stesso account',logo_large:'logo troppo grande (max 300 KB)',logo:'formato del logo non valido',confirm:'scrivi il codice esatto per confermare',no_legacy:'nessun archivio precedente',no_super:'manca il secret SUPERADMIN_PASSWORD su Cloudflare'};
+const ERR={bad_email:'email non valida',no_email:'questo utente non ha un\'email',no_mail:'invio email non ancora attivo sul server',mail_failed:'invio email non riuscito',bad_token:T('Il link non è valido o è scaduto.'),weak:'password troppo corta (min. 8 caratteri)',exists:'esiste già',bad_slug:'codice non valido: solo lettere minuscole, cifre e trattini',bad_username:'nome utente non valido (lettere minuscole, cifre, . _ - @)',wrong:'password attuale errata',self:'non puoi cambiare o togliere il tuo stesso account',logo_large:'logo troppo grande (max 300 KB)',logo:'formato del logo non valido',confirm:'scrivi il codice esatto per confermare',no_legacy:'nessun archivio precedente',no_super:'manca il secret SUPERADMIN_PASSWORD su Cloudflare'};
 const $=id=>document.getElementById(id);
 const api=async(path,opt)=>{ opt=Object.assign({credentials:'same-origin'},opt||{}); opt.headers=Object.assign({'x-sm':'1'},opt.body?{'content-type':'application/json'}:{},opt.headers||{});
   const r=await fetch(path,opt); let j={}; try{ j=await r.json(); }catch(e){} if(!r.ok) throw (j.error||String(r.status)); return j; };
@@ -150,10 +189,14 @@ function readLogo(input){ return new Promise((res,rej)=>{ const f=input.files[0]
 /* users of one client (base = /api/admin or /api/super/tenants/<id>) */
 async function renderUsers(box, base, selfId){
   box.textContent='';
-  let list=[]; try{ list=(await api(base+'/users')).users; }catch(e){ fail(e); return; }
+  let list=[]; try{ const j=await api(base+'/users'); list=j.users; MAIL=!!j.mail; }catch(e){ fail(e); return; }
   for(const u of list){
     const r=el('div',{className:'urow'});
     r.append(el('b',{textContent:u.username}), el('span',{className:'note',textContent:(u.name?u.name+' · ':'')+T('ultimo accesso')+' '+fmtD(u.last_login)}));
+    const em=el('input',{type:'email',value:u.email||'',placeholder:T('Email'),style:'width:210px',maxLength:254});
+    em.onchange=async()=>{ try{ await api(base+'/users/'+u.id,{method:'PUT',body:JSON.stringify({email:em.value})}); toast(T('Fatto')); }catch(e){ fail(e); } };
+    r.append(em);
+    if(MAIL){ const lb=el('button',{type:'button',className:'btn small',textContent:T('Invia link per la password')}); lb.onclick=async()=>{ try{ await api(base+'/users/'+u.id+'?link=1',{method:'POST',body:JSON.stringify({lang:LANG})}); toast(T('Link inviato')); }catch(e){ fail(e); } }; r.append(lb); }
     if(!u.active) r.append(el('span',{className:'pill off',textContent:T('disattivato')}));
     const self=u.id===selfId;
     const rs=el('select',{style:'width:auto'}); for(const k of ['admin','formatore','dispositivo']) rs.append(el('option',{value:k,textContent:T(k)})); rs.value=u.role; rs.disabled=self;
@@ -170,15 +213,18 @@ async function renderUsers(box, base, selfId){
   }
   // add user
   const f=el('form',{className:'grid',style:'border-top:1px solid var(--line);padding-top:10px'});
-  const un=el('input',{required:true,maxLength:60,autocapitalize:'none'}), nm=el('input',{maxLength:80}), rl=el('select'), pw=el('input',{required:true,minLength:8,maxLength:200,autocomplete:'new-password'});
+  const un=el('input',{required:true,maxLength:60,autocapitalize:'none'}), nm=el('input',{maxLength:80}), rl=el('select'), pw=el('input',{required:true,minLength:8,maxLength:200,autocomplete:'new-password'}), ne=el('input',{type:'email',maxLength:254});
+  const nl=el('input',{type:'checkbox',style:'width:auto'}); nl.onchange=()=>{ pw.disabled=nl.checked; pw.required=!nl.checked; ne.required=nl.checked; };
   for(const k of ['formatore','dispositivo','admin']) rl.append(el('option',{value:k,textContent:T(k)}));
-  f.append(el('label',{},T('Nuovo utente')+' · '+T('Nome utente'),un), el('label',{},T('Nome e cognome'),nm), el('label',{},T('Ruolo'),rl), el('label',{},T('Password'),pw), el('div',{className:'row'},el('button',{type:'submit',className:'btn primary',textContent:T('Aggiungi')})));
-  f.onsubmit=async e=>{ e.preventDefault(); try{ await api(base+'/users',{method:'POST',body:JSON.stringify({username:un.value,name:nm.value,role:rl.value,password:pw.value})}); renderUsers(box,base,selfId); toast(T('Fatto')); }catch(err){ fail(err); } };
+  f.append(el('label',{},T('Nuovo utente')+' · '+T('Nome utente'),un), el('label',{},T('Nome e cognome'),nm), el('label',{},T('Ruolo'),rl), el('label',{},T('Email'),ne), el('label',{},T('Password'),pw));
+  if(MAIL) f.append(el('label',{style:'flex-direction:row;align-items:center;gap:8px'},nl,T('Senza password: invia un link via email')));
+  f.append(el('div',{className:'row'},el('button',{type:'submit',className:'btn primary',textContent:T('Aggiungi')})));
+  f.onsubmit=async e=>{ e.preventDefault(); try{ await api(base+'/users',{method:'POST',body:JSON.stringify(Object.assign({username:un.value,name:nm.value,role:rl.value,email:ne.value,lang:LANG}, nl.checked?{sendLink:true}:{password:pw.value}))}); renderUsers(box,base,selfId); toast(T('Fatto')); }catch(err){ fail(err); } };
   box.append(f);
 }
 
 /* ---------- super-admin ---------- */
-let BASE='';
+let BASE='', MAIL=false;
 function clientUrl(slug){ return BASE ? 'https://'+slug+'.'+BASE+'/' : location.origin+'/?c='+slug; }
 async function renderSuper(){
   const box=$('sList'); box.textContent='';
@@ -214,7 +260,7 @@ async function renderSuper(){
 }
 $('nSlug').addEventListener('input',e=>{ e.target.value=e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,''); $('nAddr').textContent=e.target.value?'→ '+clientUrl(e.target.value):''; });
 $('fNew').onsubmit=async e=>{ e.preventDefault();
-  try{ await api('/api/super/tenants',{method:'POST',body:JSON.stringify({name:$('nName').value,slug:$('nSlug').value,quotaMb:Number($('nQuota').value),adminUser:$('nAdmin').value,adminPassword:$('nPw').value,note:$('nNote').value})});
+  try{ await api('/api/super/tenants',{method:'POST',body:JSON.stringify({name:$('nName').value,slug:$('nSlug').value,quotaMb:Number($('nQuota').value),adminUser:$('nAdmin').value,adminPassword:$('nPw').value,adminEmail:$('nEmail').value,note:$('nNote').value})});
     toast('Cliente creato'); $('fNew').reset(); $('nAdmin').value='admin'; $('nQuota').value='2048'; $('nAddr').textContent=''; renderSuper(); }catch(err){ fail(err); } };
 
 /* ---------- client admin ---------- */
@@ -231,13 +277,34 @@ $('tNoLogo').onclick=async()=>{ try{ await api('/api/admin/tenant',{method:'PUT'
 $('tNoColor').onclick=async()=>{ try{ await api('/api/admin/tenant',{method:'PUT',body:JSON.stringify({color:''})}); toast(T('Fatto')); }catch(e){ fail(e); } };
 $('fPw').onsubmit=async e=>{ e.preventDefault(); try{ await api('/api/password',{method:'POST',body:JSON.stringify({attuale:$('pOld').value,nuova:$('pNew').value})}); $('fPw').reset(); toast(T('Password cambiata')); }catch(err){ fail(err); } };
 
+$('fProf').onsubmit=async e=>{ e.preventDefault(); try{ await api('/api/profile',{method:'PUT',body:JSON.stringify({name:$('mName').value,email:$('mEmail').value})}); toast(T('Fatto')); }catch(err){ fail(err); } };
+$('fForgot').onsubmit=async e=>{ e.preventDefault();
+  try{ await api('/api/forgot',{method:'POST',body:JSON.stringify({tenant:$('fgTenant').value.trim(),ident:$('fgIdent').value.trim(),lang:LANG})}); $('fForgot').hidden=true; $('fgDone').hidden=false; }
+  catch(err){ err==='locked'?toast(T('Troppi tentativi. Riprova tra 15 minuti.')):fail(err); } };
+$('fReset').onsubmit=async e=>{ e.preventDefault();
+  if($('rsPw').value!==$('rsPw2').value){ toast(T('Le due password non coincidono.')); return; }
+  try{ const r=await api('/api/reset',{method:'POST',body:JSON.stringify({token:QS.get('reset'),password:$('rsPw').value})}); $('fReset').hidden=true; $('rsDone').hidden=false; if(r.slug) $('rsGo').href='/?c='+encodeURIComponent(r.slug); }
+  catch(err){ fail(err); } };
 $('fLogin').onsubmit=async e=>{ e.preventDefault(); $('lErr').textContent='';
   try{ await api('/api/login',{method:'POST',body:JSON.stringify({super:true,username:$('lUser').value,password:$('lPw').value})}); location.reload(); }
   catch(err){ $('lErr').textContent = err==='locked'?T('Troppi tentativi. Riprova tra 15 minuti.'):err==='no_super'?ERR.no_super:T('Nome utente o password errati.'); } };
 $('hOut').onclick=async()=>{ try{ await api('/api/logout',{method:'POST'}); }catch(e){} location.reload(); };
 
+const QS=new URLSearchParams(location.search);
 (async()=>{
   i18n();
+  if(QS.get('reset')){
+    $('vReset').hidden=false; $('hTitle').textContent=T('Nuova password');
+    try{ const r=await api('/api/reset',{method:'POST',body:JSON.stringify({token:QS.get('reset'),check:true})}); $('rsWho').textContent=T('Per ')+r.username+' · '+r.tenant; }
+    catch(e){ $('fReset').hidden=true; $('rsWho').textContent=T('Il link non è valido o è scaduto.'); }
+    return;
+  }
+  if(QS.get('forgot')){
+    $('vForgot').hidden=false; $('hTitle').textContent=T('Password dimenticata');
+    $('fgTenant').value=QS.get('c')||''; $('fgIdent').value=QS.get('u')||'';
+    try{ const me=await (await fetch('/api/me',{credentials:'same-origin'})).json(); if(me.hostTenant) $('fgTenantRow').hidden=true; }catch(e){}
+    return;
+  }
   let me={}; try{ me=await (await fetch('/api/me',{credentials:'same-origin',cache:'no-store'})).json(); }catch(e){}
   window.ME=me;
   if(!me.multi){ $('hWho').textContent='Modalità multi-cliente non attiva su questo server.'; return; }
@@ -245,7 +312,7 @@ $('hOut').onclick=async()=>{ try{ await api('/api/logout',{method:'POST'}); }cat
   $('hOut').hidden=false;
   if(me.super){ $('hTitle').textContent='SimMonitor · Super-admin'; $('hWho').textContent='Clienti, utenti e spazio'; $('hApp').hidden=true; $('vSuper').hidden=false; renderSuper(); return; }
   $('hTitle').textContent=me.tenant.name; $('hWho').textContent=(me.user.name||me.user.username)+' · '+T(me.user.role);
-  $('vMine').hidden=false;
+  $('vMine').hidden=false; $('mName').value=me.user.name||''; $('mEmail').value=me.user.email||'';
   if(me.user.role==='admin'){ $('vTenant').hidden=false; renderTenant(me); }
 })();
 </script>

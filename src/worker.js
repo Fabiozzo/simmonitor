@@ -44,6 +44,8 @@ async function legacy(request, env, url) {
 /* ---------------- multi-client ---------------- */
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
 const USER_RE = /^[a-z0-9._@-]{2,60}$/;
+const EMAIL_RE = /^[^\s@<>(),;:"]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
+const LANGS = ["it", "de", "fr", "en"];
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const RESERVED = new Set(["www", "admin", "api", "app", "mail", "static", "assets"]);
 const ROLES = ["admin", "formatore", "dispositivo"];
@@ -70,11 +72,15 @@ const SCHEMA = [
      mime TEXT, size INTEGER NOT NULL DEFAULT 0, r2key TEXT, data TEXT, created INTEGER NOT NULL, created_by TEXT)`,
   `CREATE INDEX IF NOT EXISTS media_tenant ON media (tenant_id, created)`,
   `CREATE TABLE IF NOT EXISTS login_fails (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS pw_resets (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL)`,
 ];
 let schemaReady = false;
 async function ensureSchema(env) {
   if (schemaReady) return;
   await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
+  // v2.2: e-mail address per user (password reset, sign-in with e-mail)
+  const cols = (await env.DB.prepare("PRAGMA table_info(users)").all()).results.map((c) => c.name);
+  if (!cols.includes("email")) await env.DB.prepare("ALTER TABLE users ADD COLUMN email TEXT").run();
   schemaReady = true;
 }
 
@@ -149,13 +155,13 @@ async function getAuth(request, env, url) {
     return a;
   }
   const row = await env.DB.prepare(
-    "SELECT u.id uid, u.username, u.name uname, u.role, u.active uact, t.* FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.id=?"
+    "SELECT u.id uid, u.username, u.name uname, u.email uemail, u.role, u.active uact, t.* FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.id=?"
   ).bind(s.user_id).first();
   if (!row || !row.uact || !row.active) return null;
   const hs = hostSlug(env, url);
   if (hs && hs !== row.slug) return null; // a session belongs to its own client's address
   a.role = row.role;
-  a.user = { id: row.uid, username: row.username, name: row.uname || row.username, role: row.role };
+  a.user = { id: row.uid, username: row.username, name: row.uname || row.username, email: row.uemail || "", role: row.role };
   a.tenant = row;
   return a;
 }
@@ -210,6 +216,8 @@ async function multi(request, env, url) {
     return new Response(unb64(t.logo), { headers: { "content-type": t.logo_type || "image/png", "cache-control": "public, max-age=300" } });
   }
   if (p === "/api/login" && method === "POST") return login(request, env, url);
+  if (p === "/api/forgot" && method === "POST") return forgot(request, env, url);
+  if (p === "/api/reset" && method === "POST") return resetPw(request, env);
   if (p === "/api/logout" && method === "POST") {
     const tok = cookieGet(request, COOKIE);
     if (tok && /^[0-9a-f]{64}$/.test(tok)) await env.DB.prepare("DELETE FROM sessions WHERE id=?").bind(await sha256hex(tok)).run();
@@ -222,10 +230,15 @@ async function multi(request, env, url) {
     const ask = hs || s(url.searchParams.get("c"), 32).toLowerCase();
     if (!a) {
       const t = await tenantBySlug(env, ask);
-      return json({ multi: true, auth: false, hostTenant: !!hs, tenant: t && t.active ? publicTenant(t) : null, media: !!env.MEDIA });
+      return json({ multi: true, auth: false, hostTenant: !!hs, tenant: t && t.active ? publicTenant(t) : null, media: !!env.MEDIA, mail: mailOn(env) });
     }
     if (a.role === "super") return json({ multi: true, auth: true, super: true, user: { username: "admin", name: "Super-admin", role: "super" }, media: !!env.MEDIA, baseDomain: env.BASE_DOMAIN || "" });
-    return json({ multi: true, auth: true, hostTenant: !!hs, user: a.user, tenant: publicTenant(a.tenant), media: !!env.MEDIA });
+    return json({ multi: true, auth: true, hostTenant: !!hs, user: a.user, tenant: publicTenant(a.tenant), media: !!env.MEDIA, mail: mailOn(env) });
+  }
+  // public demo: live sessions only (built-in cases), nothing saved, no client data
+  if (!a && (m = p.match(/^\/ws\/(\d{4})$/)) && url.searchParams.get("demo") === "1") {
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket richiesto", { status: 426 });
+    return env.SESSION.get(env.SESSION.idFromName("demo-" + m[1])).fetch(request);
   }
   if (!a) return p.startsWith("/ws/") ? new Response("Accesso richiesto", { status: 401 }) : err("auth", 401);
 
@@ -248,6 +261,15 @@ async function multi(request, env, url) {
       env.DB.prepare("UPDATE users SET pw=? WHERE id=?").bind(await hashPw(b.nuova), a.user.id),
       env.DB.prepare("DELETE FROM sessions WHERE user_id=? AND id<>?").bind(a.user.id, a.sid),
     ]);
+    return json({ ok: true });
+  }
+
+  if (p === "/api/profile" && method === "PUT") {
+    if (a.role === "super") return err("forbidden", 403);
+    const b = await body(request);
+    const email = cleanEmail(b.email);
+    if (email === false) return err("bad_email", 400);
+    await env.DB.prepare("UPDATE users SET email=?, name=? WHERE id=?").bind(email, typeof b.name === "string" ? s(b.name, 80) : a.user.name, a.user.id).run();
     return json({ ok: true });
   }
 
@@ -329,6 +351,13 @@ async function multi(request, env, url) {
   return err("not_found", 404);
 }
 
+/* "" clears, false = invalid */
+function cleanEmail(v) {
+  if (v == null || v === "") return v == null ? null : "";
+  const e = s(v, 254).toLowerCase();
+  return e === "" ? "" : EMAIL_RE.test(e) ? e : false;
+}
+
 function mediaOut(r) {
   const o = { id: r.id, kind: r.kind, name: r.name, note: r.note || "", mime: r.mime || "", size: r.size || 0, created: r.created, by: r.created_by || "" };
   if (r.kind === "lab") { try { o.data = JSON.parse(r.data || "{}"); } catch { o.data = { rows: [] }; } }
@@ -387,10 +416,88 @@ async function mediaFile(request, env, row) {
   return new Response(obj.body, { headers: h });
 }
 
+async function findUser(env, tenantId, ident) {
+  if (!ident) return null;
+  const u = await env.DB.prepare("SELECT * FROM users WHERE tenant_id=? AND username=?").bind(tenantId, ident).first();
+  if (u || !ident.includes("@")) return u;
+  const r = await env.DB.prepare("SELECT * FROM users WHERE tenant_id=? AND lower(email)=?").bind(tenantId, ident).all();
+  return r.results.length === 1 ? r.results[0] : null; // an address shared by two accounts never signs in alone
+}
+
+/* ---- e-mail (Resend API: secret RESEND_API_KEY, variable MAIL_FROM) ---- */
+const mailOn = (env) => !!(env.RESEND_API_KEY && env.MAIL_FROM);
+const MAIL = {
+  it: { s: "SimMonitor: imposta la tua password", b: (n, t, l, h) => `Ciao ${n},\n\nper impostare una nuova password per SimMonitor (${t}) apri questo link:\n${l}\n\nIl link vale ${h} ore e si può usare una sola volta. Se non l'hai chiesto tu, ignora questo messaggio.` },
+  de: { s: "SimMonitor: Passwort festlegen", b: (n, t, l, h) => `Hallo ${n}\n\nUm ein neues Passwort für SimMonitor (${t}) festzulegen, öffnen Sie diesen Link:\n${l}\n\nDer Link ist ${h} Stunden gültig und nur einmal verwendbar. Falls Sie das nicht angefordert haben, ignorieren Sie diese Nachricht.` },
+  fr: { s: "SimMonitor : définir votre mot de passe", b: (n, t, l, h) => `Bonjour ${n},\n\npour définir un nouveau mot de passe SimMonitor (${t}), ouvrez ce lien :\n${l}\n\nLe lien est valable ${h} heures et ne peut être utilisé qu'une fois. Si vous n'avez rien demandé, ignorez ce message.` },
+  en: { s: "SimMonitor: set your password", b: (n, t, l, h) => `Hello ${n},\n\nto set a new SimMonitor password (${t}) open this link:\n${l}\n\nThe link is valid for ${h} hours and works once. If you did not ask for this, ignore this message.` },
+};
+async function sendMail(env, to, subject, text) {
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text }),
+    });
+    if (!r.ok) { console.error("mail", r.status, await r.text()); return false; }
+    return true;
+  } catch (e) {
+    console.error("mail", e && e.message);
+    return false;
+  }
+}
+async function sendReset(env, url, u, tenant, lang, hours) {
+  if (!mailOn(env) || !u.email) return false;
+  const tok = rid(32);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM pw_resets WHERE user_id=? OR expires<?").bind(u.id, Date.now()),
+    env.DB.prepare("INSERT INTO pw_resets (id,user_id,expires) VALUES (?,?,?)").bind(await sha256hex(tok), u.id, Date.now() + hours * 3600e3),
+  ]);
+  const m = MAIL[LANGS.includes(lang) ? lang : "it"];
+  const link = `${url.origin}/admin.html?reset=${tok}`;
+  return sendMail(env, u.email, m.s, m.b(u.name || u.username, tenant.name + " · " + u.username, link, hours));
+}
+
+async function forgot(request, env, url) {
+  const b = await body(request, 4096);
+  const ip = request.headers.get("cf-connecting-ip") || "local";
+  const k = "forgot|" + ip;
+  if (await failCheck(env, k)) return err("locked", 429);
+  await failAdd(env, k); // every request counts: at most 10 in 15 minutes
+  if (!mailOn(env)) return err("no_mail", 503);
+  const t = await tenantBySlug(env, hostSlug(env, url) || s(b.tenant, 32).toLowerCase());
+  if (t && t.active) {
+    const u = await findUser(env, t.id, s(b.ident, 120).toLowerCase());
+    if (u && u.active && u.email) await sendReset(env, url, u, t, b.lang, 2);
+  }
+  return json({ ok: true }); // same answer whether the account exists or not
+}
+
+async function resetPw(request, env) {
+  const b = await body(request, 4096);
+  if (typeof b.token !== "string" || !/^[0-9a-f]{64}$/.test(b.token)) return err("bad_token", 400);
+  const id = await sha256hex(b.token);
+  const r = await env.DB.prepare("SELECT * FROM pw_resets WHERE id=?").bind(id).first();
+  if (!r || r.expires < Date.now()) return err("bad_token", 400);
+  if (request.method === "GET" || b.check) {
+    const u = await env.DB.prepare("SELECT u.username, t.name tname, t.slug FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.id=?").bind(r.user_id).first();
+    return u ? json({ ok: true, username: u.username, tenant: u.tname, slug: u.slug }) : err("bad_token", 400);
+  }
+  if (!pwOk(b.password)) return err("weak", 400);
+  const u = await env.DB.prepare("SELECT t.slug FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.id=?").bind(r.user_id).first();
+  if (!u) return err("bad_token", 400);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE users SET pw=? WHERE id=?").bind(await hashPw(b.password), r.user_id),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(r.user_id),
+    env.DB.prepare("DELETE FROM pw_resets WHERE user_id=?").bind(r.user_id),
+  ]);
+  return json({ ok: true, slug: u ? u.slug : "" });
+}
+
 async function login(request, env, url) {
   const b = await body(request, 4096);
   const ip = request.headers.get("cf-connecting-ip") || "local";
-  const username = s(b.username, 60).toLowerCase();
+  const username = s(b.username, 120).toLowerCase();
   const pw = typeof b.password === "string" ? b.password : "";
   if (b.super) {
     const k = "super|" + ip;
@@ -403,32 +510,40 @@ async function login(request, env, url) {
   const k = slug + "|" + username + "|" + ip;
   if (await failCheck(env, k)) return err("locked", 429);
   const t = await tenantBySlug(env, slug);
-  const u = t && t.active ? await env.DB.prepare("SELECT * FROM users WHERE tenant_id=? AND username=?").bind(t.id, username).first() : null;
+  const u = t && t.active ? await findUser(env, t.id, username) : null;
   if (!u || !u.active || !(await checkPw(pw, u.pw))) { await failAdd(env, k); return err(t ? "wrong" : "tenant", 401); }
   await env.DB.prepare("UPDATE users SET last_login=? WHERE id=?").bind(Date.now(), u.id).run();
   return json({ ok: true, tenant: t.slug }, 200, { "set-cookie": await newSession(env, url, u.role, u.id, t.id) });
 }
 
 /* users of one client: used by the client admin and by the super-admin */
-async function usersApi(request, env, tenantId, rest, selfId) {
+async function usersApi(request, env, tenantId, rest, selfId, url) {
   const method = request.method;
   let m;
   if (rest === "" && method === "GET") {
-    const r = await env.DB.prepare("SELECT id,username,name,role,active,created,last_login FROM users WHERE tenant_id=? ORDER BY username").bind(tenantId).all();
-    return json({ users: r.results });
+    const r = await env.DB.prepare("SELECT id,username,name,email,role,active,created,last_login FROM users WHERE tenant_id=? ORDER BY username").bind(tenantId).all();
+    return json({ users: r.results, mail: mailOn(env) });
   }
   if (rest === "" && method === "POST") {
     const b = await body(request);
     const username = s(b.username, 60).toLowerCase();
     if (!USER_RE.test(username)) return err("bad_username", 400);
     if (!ROLES.includes(b.role)) return err("bad_role", 400);
-    if (!pwOk(b.password)) return err("weak", 400);
+    const email = cleanEmail(b.email);
+    if (email === false) return err("bad_email", 400);
+    // no password: the user sets it from the e-mail link
+    if (!(b.password == null && email && mailOn(env)) && !pwOk(b.password)) return err("weak", 400);
     const dup = await env.DB.prepare("SELECT 1 FROM users WHERE tenant_id=? AND username=?").bind(tenantId, username).first();
     if (dup) return err("exists", 409);
     const id = "u" + rid(10);
-    await env.DB.prepare("INSERT INTO users (id,tenant_id,username,name,role,pw,active,created) VALUES (?,?,?,?,?,?,1,?)")
-      .bind(id, tenantId, username, s(b.name, 80), b.role, await hashPw(b.password), Date.now()).run();
-    return json({ ok: true, id });
+    await env.DB.prepare("INSERT INTO users (id,tenant_id,username,name,email,role,pw,active,created) VALUES (?,?,?,?,?,?,?,1,?)")
+      .bind(id, tenantId, username, s(b.name, 80), email || null, b.role, await hashPw(b.password == null ? rid(24) : b.password), Date.now()).run();
+    let mailed = false;
+    if (b.sendLink && email) {
+      const t = await env.DB.prepare("SELECT * FROM tenants WHERE id=?").bind(tenantId).first();
+      mailed = await sendReset(env, url, { id, username, name: s(b.name, 80), email }, t, b.lang, 72);
+    }
+    return json({ ok: true, id, mailed });
   }
   if ((m = rest.match(/^\/(u[0-9a-f]{20})$/))) {
     const u = await env.DB.prepare("SELECT * FROM users WHERE id=? AND tenant_id=?").bind(m[1], tenantId).first();
@@ -439,7 +554,9 @@ async function usersApi(request, env, tenantId, rest, selfId) {
       const role = ROLES.includes(b.role) ? b.role : u.role;
       const active = typeof b.active === "boolean" ? (b.active ? 1 : 0) : u.active;
       const name = typeof b.name === "string" ? s(b.name, 80) : u.name;
-      const st = [env.DB.prepare("UPDATE users SET role=?, active=?, name=? WHERE id=?").bind(role, active, name, u.id)];
+      const email = b.email === undefined ? u.email : cleanEmail(b.email);
+      if (email === false) return err("bad_email", 400);
+      const st = [env.DB.prepare("UPDATE users SET role=?, active=?, name=?, email=? WHERE id=?").bind(role, active, name, email || null, u.id)];
       if (b.password != null) {
         if (!pwOk(b.password)) return err("weak", 400);
         st.push(env.DB.prepare("UPDATE users SET pw=? WHERE id=?").bind(await hashPw(b.password), u.id));
@@ -448,9 +565,17 @@ async function usersApi(request, env, tenantId, rest, selfId) {
       await env.DB.batch(st);
       return json({ ok: true });
     }
+    if (method === "POST" && url.searchParams.has("link")) {
+      if (!u.email) return err("no_email", 400);
+      if (!mailOn(env)) return err("no_mail", 503);
+      const t = await env.DB.prepare("SELECT * FROM tenants WHERE id=?").bind(tenantId).first();
+      const b = await body(request);
+      return (await sendReset(env, url, u, t, b.lang, 72)) ? json({ ok: true }) : err("mail_failed", 502);
+    }
     if (method === "DELETE") {
       if (selfId === u.id) return err("self", 400);
       await env.DB.batch([
+        env.DB.prepare("DELETE FROM pw_resets WHERE user_id=?").bind(u.id),
         env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(u.id),
         env.DB.prepare("DELETE FROM users WHERE id=?").bind(u.id),
       ]);
@@ -485,7 +610,7 @@ async function tenantAdmin(request, env, a, rest) {
       return json({ tenant: Object.assign(publicTenant(t), { quotaMb: t.quota_mb }), usage: await usage(env, t.id) });
     }
     if (rest === "/tenant" && request.method === "PUT") { await setBrand(env, a.tenant.id, await body(request, 512 * 1024)); return json({ ok: true }); }
-    if (rest === "/users" || rest.startsWith("/users/")) return await usersApi(request, env, a.tenant.id, rest.slice(6), a.user.id);
+    if (rest === "/users" || rest.startsWith("/users/")) return await usersApi(request, env, a.tenant.id, rest.slice(6), a.user.id, new URL(request.url));
   } catch (e) {
     if (e.status) return err(e.message, e.status);
     throw e;
@@ -506,7 +631,7 @@ async function superApi(request, env, url, rest) {
            (SELECT COUNT(*) FROM media x WHERE x.tenant_id=t.id) files
          FROM tenants t ORDER BY t.name`
       ).all();
-      return json({ tenants: r.results, baseDomain: env.BASE_DOMAIN || "", storage: !!env.MEDIA, legacy: !!env.LIBRARY });
+      return json({ tenants: r.results, baseDomain: env.BASE_DOMAIN || "", storage: !!env.MEDIA, legacy: !!env.LIBRARY, mail: mailOn(env) });
     }
     if (rest === "/tenants" && method === "POST") {
       const b = await body(request);
@@ -518,12 +643,14 @@ async function superApi(request, env, url, rest) {
       const admin = s(b.adminUser, 60).toLowerCase();
       if (!USER_RE.test(admin)) return err("bad_username", 400);
       if (!pwOk(b.adminPassword)) return err("weak", 400);
+      const adminEmail = cleanEmail(b.adminEmail);
+      if (adminEmail === false) return err("bad_email", 400);
       const id = "t" + rid(8);
       const quota = Math.max(100, Math.min(100000, Number(b.quotaMb) || 2048));
       await env.DB.batch([
         env.DB.prepare("INSERT INTO tenants (id,slug,name,quota_mb,active,note,created) VALUES (?,?,?,?,1,?,?)").bind(id, slug, name, quota, s(b.note, 300), Date.now()),
-        env.DB.prepare("INSERT INTO users (id,tenant_id,username,name,role,pw,active,created) VALUES (?,?,?,?,?,?,1,?)")
-          .bind("u" + rid(10), id, admin, s(b.adminName, 80), "admin", await hashPw(b.adminPassword), Date.now()),
+        env.DB.prepare("INSERT INTO users (id,tenant_id,username,name,email,role,pw,active,created) VALUES (?,?,?,?,?,?,?,1,?)")
+          .bind("u" + rid(10), id, admin, s(b.adminName, 80), adminEmail || null, "admin", await hashPw(b.adminPassword), Date.now()),
       ]);
       return json({ ok: true, id });
     }
@@ -549,6 +676,7 @@ async function superApi(request, env, url, rest) {
           for (let i = 0; i < keys.length; i += 500) await env.MEDIA.delete(keys.slice(i, i + 500));
         }
         await env.DB.batch([
+          env.DB.prepare("DELETE FROM pw_resets WHERE user_id IN (SELECT id FROM users WHERE tenant_id=?)").bind(t.id),
           env.DB.prepare("DELETE FROM sessions WHERE tenant_id=?").bind(t.id),
           env.DB.prepare("DELETE FROM users WHERE tenant_id=?").bind(t.id),
           env.DB.prepare("DELETE FROM cases WHERE tenant_id=?").bind(t.id),
@@ -569,7 +697,7 @@ async function superApi(request, env, url, rest) {
         if (st.length) await env.DB.batch(st);
         return json({ ok: true, imported: st.length });
       }
-      if (sub === "/users" || sub.startsWith("/users/")) return await usersApi(request, env, t.id, sub.slice(6), null);
+      if (sub === "/users" || sub.startsWith("/users/")) return await usersApi(request, env, t.id, sub.slice(6), null, url);
     }
   } catch (e) {
     if (e.status) return err(e.message, e.status);
