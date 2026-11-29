@@ -16,6 +16,12 @@
       { "name": "LIBRARY", "class_name": "Library" }
     ]
   },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "simmonitor", "database_id": "dd43a9a3-d5bf-4aa8-81bf-613563135de4" }
+  ],
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "simmonitor-media" }
+  ],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Session", "Library"] }
   ],
