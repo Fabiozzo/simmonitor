@@ -27,7 +27,8 @@ const MAX_STATE = 8 * 1024;
 
 export class Session extends DurableObject {
   async fetch(request) {
-    const role = new URL(request.url).searchParams.get("role") === "monitor" ? "monitor" : "regia";
+    const r = new URL(request.url).searchParams.get("role");
+    const role = r === "monitor" || r === "vent" ? r : "regia";
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server, [role]);
@@ -42,7 +43,7 @@ export class Session extends DurableObject {
     let m;
     try { m = JSON.parse(message); } catch { return; }
     if (m.t === "ping") return;
-    if (m.t === "evt") { // one-shot action from the monitor (shock, pacing, analysis): relay to the regia, not stored
+    if (m.t === "evt") { // one-shot action from the monitor or the ventilator (shock, pacing, settings): relay to the regia, not stored
       if (!m.data || typeof m.data !== "object") return;
       const out = JSON.stringify({ t: "evt", data: m.data });
       for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
@@ -65,7 +66,8 @@ export class Session extends DurableObject {
   broadcastPeers(leaving) {
     const all = this.ctx.getWebSockets().filter((w) => w !== leaving);
     const monitors = this.ctx.getWebSockets("monitor").filter((w) => w !== leaving).length;
-    const out = JSON.stringify({ t: "peers", monitors });
+    const vents = this.ctx.getWebSockets("vent").filter((w) => w !== leaving).length;
+    const out = JSON.stringify({ t: "peers", monitors, vents });
     for (const w of all) { try { w.send(out); } catch {} }
   }
 
