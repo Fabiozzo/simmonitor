@@ -10,10 +10,25 @@ Strumento didattico, non è un dispositivo medico. I layout ricordano monitor re
 ## Struttura
 
 - `public/index.html`: l'app completa (HTML, CSS, JS in un file).
+- `public/admin.html`: pannello super-admin (clienti) e amministrazione della struttura (utenti, logo, password).
 - `src/worker.js`: Worker Cloudflare.
   - `GET /ws/NNNN`: WebSocket della sessione (Durable Object `Session`, conserva l'ultimo stato per 7 giorni).
   - `GET/PUT/DELETE /api/casi[/id]`: casi personali (Durable Object `Library`).
 - `wrangler.jsonc`: configurazione.
+
+## Versione multi-cliente (dalla 2.0)
+
+Quando il Worker ha il database D1 `DB`, il sito diventa multi-cliente:
+
+- **Clienti (strutture)** con nome, logo, colore e spazio per i file. Si creano dal pannello `/admin.html` entrando come super-admin (utente `admin`, password = secret `SUPERADMIN_PASSWORD`).
+- **Utenti per cliente** con tre ruoli: `admin` (utenti e logo), `formatore` (regia, casi, esami), `dispositivo` (solo monitor, ventilatore e schermo partecipanti, per i tablet del corso).
+- **Casi** salvati per cliente in D1 (tabella `cases`). Il pulsante "Importa i casi della versione precedente" copia in un cliente i casi del vecchio archivio comune.
+- **Esami del caso**: radiografie, ECG, ecografie (video), PDF in R2 (`MEDIA`, cartella per cliente); esami di laboratorio come dati in D1. Dalla scheda Esami della regia si mostrano sul monitor, sullo **schermo partecipanti** (`#schermo-NNNN`) o su entrambi. Nel caso si possono collegare gli esami e mostrarne uno all'inizio di una fase.
+- **Indirizzo del cliente**: senza dominio, `https://<sito>/?c=<codice>` (oppure il codice nel login). Con un dominio proprio imposta la variabile `BASE_DOMAIN` (es. `simmonitor.ch`) e una route `*.simmonitor.ch/*` sul Worker: ogni cliente apre `https://<codice>.simmonitor.ch` e il campo codice sparisce dal login.
+- Le tabelle si creano da sole alla prima richiesta (`ensureSchema` in `src/worker.js`).
+- Sicurezza: password PBKDF2, cookie HttpOnly per 30 giorni, blocco dopo 10 tentativi errati in 15 minuti, header `x-sm` obbligatorio sulle modifiche, ogni sessione live separata per cliente.
+
+Senza `DB` il sito funziona come prima (archivio comune, PIN facoltativo).
 
 ## Pubblicazione su Cloudflare
 

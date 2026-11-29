@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>SimMonitor · Amministrazione</title>
+<style>
+:root{color-scheme:dark;--bg:#101412;--card:#181d1a;--card2:#202622;--line:#2a2f2c;--text:#e8ece9;--muted:#8a948e;--accent:#27f04a;--danger:#ff4d4d}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:15px Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+[hidden]{display:none!important}
+main{max-width:860px;margin:0 auto;padding:24px 16px 60px;display:flex;flex-direction:column;gap:18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:22px}
+header .who{color:var(--muted);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.card h3{margin:0;font-size:17px}
+label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--muted)}
+input,select,textarea{background:#000;border:1px solid var(--line);border-radius:9px;color:var(--text);font:15px inherit;font-family:inherit;padding:9px 10px;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:10px;padding:10px 14px;font:600 14px inherit;font-family:inherit;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#04210b}
+.btn.danger{color:var(--danger)}
+.btn.small{padding:6px 10px;font-size:13px}
+.note{color:var(--muted);font-size:13px;line-height:1.5;margin:0}
+.item{border:1px solid var(--line);background:var(--card2);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.item .meta{color:var(--muted);font-size:13px}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:1px 8px;font-size:12px;color:var(--muted)}
+.pill.off{color:var(--danger);border-color:var(--danger)}
+.users{display:flex;flex-direction:column;gap:6px}
+.urow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px}
+.urow b{min-width:120px}
+.logo{height:48px;max-width:180px;object-fit:contain;background:#fff;border-radius:8px;padding:4px}
+.bar{height:8px;background:#000;border-radius:5px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--accent)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#e8ece9;color:#000;padding:10px 16px;border-radius:10px;font-weight:600;z-index:10}
+a{color:var(--accent)}
+details summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1 id="hTitle">Amministrazione</h1><div class="who" id="hWho"></div></div>
+    <div class="row"><a class="btn" href="/" id="hApp">Apri SimMonitor</a><button class="btn" id="hOut" type="button" hidden>Esci</button></div>
+  </header>
+
+  <section class="card" id="vLogin" hidden>
+    <h2>Accesso super-amministratore</h2>
+    <form id="fLogin" class="grid">
+      <label>Nome utente<input id="lUser" value="admin" autocomplete="username" autocapitalize="none"></label>
+      <label>Password<input id="lPw" type="password" autocomplete="current-password" required></label>
+      <div class="row"><button class="btn primary" type="submit">Accedi</button><span class="note" id="lErr"></span></div>
+    </form>
+    <p class="note">Sei un formatore o l'amministratore di una struttura? Accedi da <a href="/">SimMonitor</a>, poi apri Amministrazione.</p>
+  </section>
+
+  <div id="vSuper" hidden>
+    <section class="card">
+      <h2>Nuovo cliente</h2>
+      <form id="fNew" class="grid">
+        <label>Nome della struttura<input id="nName" required maxlength="80" placeholder="es. Ospedale San Giovanni"></label>
+        <label>Codice (indirizzo)<input id="nSlug" required maxlength="32" pattern="[a-z0-9-]+" placeholder="es. sangiovanni" autocapitalize="none"></label>
+        <label>Spazio per i file (MB)<input id="nQuota" type="number" min="100" max="100000" value="2048"></label>
+        <label>Utente amministratore<input id="nAdmin" required maxlength="60" value="admin" autocapitalize="none"></label>
+        <label>Password iniziale (min. 8 caratteri)<input id="nPw" required minlength="8" maxlength="200" autocomplete="new-password"></label>
+        <label>Nota interna<input id="nNote" maxlength="300" placeholder="contratto, contatto…"></label>
+        <div class="row"><button class="btn primary" type="submit">Crea cliente</button><span class="note" id="nAddr"></span></div>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Clienti</h2>
+      <div id="sList" class="users"></div>
+    </section>
+  </div>
+
+  <div id="vTenant" hidden>
+    <section class="card" id="tBrand">
+      <h2>La tua struttura</h2>
+      <div class="row"><img class="logo" id="tLogoImg" alt="" hidden><span class="note" id="tUsage"></span></div>
+      <div class="bar"><i id="tBar" style="width:0"></i></div>
+      <div class="grid">
+        <label>Nome mostrato<input id="tName" maxlength="80"></label>
+        <label>Colore<input id="tColor" type="color" value="#27f04a"></label>
+        <label>Logo (PNG, JPG o WebP, max 300 KB)<input id="tLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      </div>
+      <div class="row"><button class="btn primary" id="tSave" type="button">Salva</button><button class="btn" id="tNoLogo" type="button">Togli il logo</button><button class="btn" id="tNoColor" type="button">Colore standard</button></div>
+    </section>
+    <section class="card" id="tUsersCard">
+      <h2>Utenti</h2>
+      <p class="note">Admin: gestisce utenti e logo. Formatore: usa la regia, i casi e l'archivio esami. Dispositivo: per tablet e PC del corso, apre solo monitor, ventilatore e schermo partecipanti.</p>
+      <div id="tUsers" class="users"></div>
+    </section>
+  </div>
+
+  <section class="card" id="vMine" hidden>
+    <h2>Il mio account</h2>
+    <form id="fPw" class="grid">
+      <label>Password attuale<input id="pOld" type="password" autocomplete="current-password" required></label>
+      <label>Nuova password (min. 8 caratteri)<input id="pNew" type="password" minlength="8" autocomplete="new-password" required></label>
+      <div class="row"><button class="btn primary" type="submit">Cambia password</button></div>
+    </form>
+  </section>
+  <p class="note">SimMonitor è uno strumento didattico, non un dispositivo medico.</p>
+</main>
+<script>
+const LANG=(()=>{ let l=null; try{ l=localStorage.getItem('simmon-lang'); }catch(e){} if(!['it','de','fr','en'].includes(l)){ const n=String(navigator.language||'it').slice(0,2); l=['it','de','fr','en'].includes(n)?n:'it'; } return l; })();
+const LI={de:0,fr:1,en:2}[LANG];
+const TR={
+"Amministrazione":["Verwaltung","Administration","Administration"],"Apri SimMonitor":["SimMonitor öffnen","Ouvrir SimMonitor","Open SimMonitor"],"Esci":["Abmelden","Se déconnecter","Sign out"],
+"Accesso super-amministratore":["Anmeldung Super-Admin","Connexion super-administrateur","Super-admin sign in"],"Nome utente":["Benutzername","Nom d'utilisateur","Username"],"Password":["Passwort","Mot de passe","Password"],"Accedi":["Anmelden","Se connecter","Sign in"],
+"Sei un formatore o l'amministratore di una struttura? Accedi da":["Instruktor oder Verwaltung einer Einrichtung? Melden Sie sich an in","Formateur ou administrateur d'un établissement ? Connectez-vous depuis","Trainer or organisation admin? Sign in from"],
+", poi apri Amministrazione.":[", dann Verwaltung öffnen.",", puis ouvrez Administration.",", then open Administration."],
+"La tua struttura":["Ihre Einrichtung","Votre établissement","Your organisation"],"Nome mostrato":["Angezeigter Name","Nom affiché","Display name"],"Colore":["Farbe","Couleur","Colour"],
+"Logo (PNG, JPG o WebP, max 300 KB)":["Logo (PNG, JPG oder WebP, max. 300 KB)","Logo (PNG, JPG ou WebP, max. 300 Ko)","Logo (PNG, JPG or WebP, max 300 KB)"],"Salva":["Speichern","Enregistrer","Save"],"Togli il logo":["Logo entfernen","Retirer le logo","Remove logo"],"Colore standard":["Standardfarbe","Couleur standard","Default colour"],
+"Utenti":["Benutzer","Utilisateurs","Users"],
+"Admin: gestisce utenti e logo. Formatore: usa la regia, i casi e l'archivio esami. Dispositivo: per tablet e PC del corso, apre solo monitor, ventilatore e schermo partecipanti.":["Admin: verwaltet Benutzer und Logo. Instruktor: Regie, Fälle und Befundarchiv. Gerät: für Kurs-Tablets und -PCs, öffnet nur Monitor, Beatmungsgerät und Teilnehmerbildschirm.","Admin : gère utilisateurs et logo. Formateur : régie, cas et archives des examens. Appareil : pour tablettes et PC du cours, ouvre seulement moniteur, ventilateur et écran des participants.","Admin: manages users and logo. Trainer: control panel, cases and results archive. Device: for course tablets and PCs, opens only monitor, ventilator and participants' screen."],
+"Il mio account":["Mein Konto","Mon compte","My account"],"Password attuale":["Aktuelles Passwort","Mot de passe actuel","Current password"],"Nuova password (min. 8 caratteri)":["Neues Passwort (mind. 8 Zeichen)","Nouveau mot de passe (min. 8 caractères)","New password (min 8 characters)"],"Cambia password":["Passwort ändern","Changer le mot de passe","Change password"],
+"SimMonitor è uno strumento didattico, non un dispositivo medico.":["SimMonitor ist ein Lehrmittel, kein Medizinprodukt.","SimMonitor est un outil pédagogique, pas un dispositif médical.","SimMonitor is a training tool, not a medical device."],
+"admin":["Admin","Admin","Admin"],"formatore":["Instruktor","Formateur","Trainer"],"dispositivo":["Gerät","Appareil","Device"],
+"Nuovo utente":["Neuer Benutzer","Nouvel utilisateur","New user"],"Nome e cognome":["Vor- und Nachname","Prénom et nom","Full name"],"Ruolo":["Rolle","Rôle","Role"],"Aggiungi":["Hinzufügen","Ajouter","Add"],
+"Nuova password":["Neues Passwort","Nouveau mot de passe","New password"],"Disattiva":["Deaktivieren","Désactiver","Deactivate"],"Riattiva":["Reaktivieren","Réactiver","Reactivate"],"Elimina":["Löschen","Supprimer","Delete"],"disattivato":["deaktiviert","désactivé","deactivated"],
+"ultimo accesso":["letzte Anmeldung","dernière connexion","last sign-in"],"mai":["nie","jamais","never"],"Tocca di nuovo per confermare":["Zum Bestätigen erneut tippen","Touchez à nouveau pour confirmer","Tap again to confirm"],
+"Fatto":["Erledigt","Fait","Done"],"Errore: ":["Fehler: ","Erreur : ","Error: "],"Password cambiata":["Passwort geändert","Mot de passe changé","Password changed"],
+"Spazio usato: ":["Belegter Speicher: ","Espace utilisé : ","Storage used: "]," di ":[" von "," sur "," of "],
+"Nome utente o password errati.":["Benutzername oder Passwort falsch.","Nom d'utilisateur ou mot de passe incorrect.","Wrong username or password."],
+"Troppi tentativi. Riprova tra 15 minuti.":["Zu viele Versuche. In 15 Minuten erneut versuchen.","Trop de tentatives. Réessayez dans 15 minutes.","Too many attempts. Try again in 15 minutes."],
+};
+const T=s=>LI==null?s:((TR[s]||[])[LI]||s);
+const ERR={weak:'password troppo corta (min. 8 caratteri)',exists:'esiste già',bad_slug:'codice non valido: solo lettere minuscole, cifre e trattini',bad_username:'nome utente non valido (lettere minuscole, cifre, . _ - @)',wrong:'password attuale errata',self:'non puoi cambiare o togliere il tuo stesso account',logo_large:'logo troppo grande (max 300 KB)',logo:'formato del logo non valido',confirm:'scrivi il codice esatto per confermare',no_legacy:'nessun archivio precedente',no_super:'manca il secret SUPERADMIN_PASSWORD su Cloudflare'};
+const $=id=>document.getElementById(id);
+const api=async(path,opt)=>{ opt=Object.assign({credentials:'same-origin'},opt||{}); opt.headers=Object.assign({'x-sm':'1'},opt.body?{'content-type':'application/json'}:{},opt.headers||{});
+  const r=await fetch(path,opt); let j={}; try{ j=await r.json(); }catch(e){} if(!r.ok) throw (j.error||String(r.status)); return j; };
+const toast=m=>{ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.append(t); setTimeout(()=>t.remove(),2600); };
+const fail=e=>toast(T('Errore: ')+(ERR[e]||e));
+const el=(tag,props,...kids)=>{ const e=document.createElement(tag); Object.assign(e,props||{}); for(const k of kids) e.append(k); return e; };
+const fmtB=b=>b>=1073741824?(b/1073741824).toFixed(2)+' GB':b>=1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024)+' KB';
+const fmtD=t=>t?new Date(t).toLocaleString(LANG==='en'?'en-GB':LANG+'-CH',{dateStyle:'short',timeStyle:'short'}):T('mai');
+function confirmBtn(label,fn,cls){ const b=el('button',{type:'button',className:'btn small '+(cls||''),textContent:label}); let arm=null;
+  b.onclick=()=>{ if(!arm){ b.textContent=T('Tocca di nuovo per confermare'); arm=setTimeout(()=>{ arm=null; b.textContent=label; },3000); return; } clearTimeout(arm); arm=null; b.textContent=label; fn(); }; return b; }
+function i18n(){ if(LI==null) return; document.documentElement.lang=LANG;
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT); const ns=[]; while(w.nextNode()) ns.push(w.currentNode);
+  for(const n of ns){ const k=n.nodeValue.trim(); if(k && TR[k]) n.nodeValue=n.nodeValue.replace(k,T(k)); } }
+function readLogo(input){ return new Promise((res,rej)=>{ const f=input.files[0]; if(!f) return res(undefined); if(f.size>300*1024) return rej('logo_large'); const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej('logo'); r.readAsDataURL(f); }); }
+
+/* users of one client (base = /api/admin or /api/super/tenants/<id>) */
+async function renderUsers(box, base, selfId){
+  box.textContent='';
+  let list=[]; try{ list=(await api(base+'/users')).users; }catch(e){ fail(e); return; }
+  for(const u of list){
+    const r=el('div',{className:'urow'});
+    r.append(el('b',{textContent:u.username}), el('span',{className:'note',textContent:(u.name?u.name+' · ':'')+T('ultimo accesso')+' '+fmtD(u.last_login)}));
+    if(!u.active) r.append(el('span',{className:'pill off',textContent:T('disattivato')}));
+    const self=u.id===selfId;
+    const rs=el('select',{style:'width:auto'}); for(const k of ['admin','formatore','dispositivo']) rs.append(el('option',{value:k,textContent:T(k)})); rs.value=u.role; rs.disabled=self;
+    rs.onchange=async()=>{ try{ await api(base+'/users/'+u.id,{method:'PUT',body:JSON.stringify({role:rs.value})}); toast(T('Fatto')); }catch(e){ fail(e); } };
+    r.append(rs);
+    const pw=el('input',{type:'text',placeholder:T('Nuova password'),style:'width:160px',autocomplete:'off'});
+    const pb=el('button',{type:'button',className:'btn small',textContent:'OK'}); pb.onclick=async()=>{ try{ await api(base+'/users/'+u.id,{method:'PUT',body:JSON.stringify({password:pw.value})}); pw.value=''; toast(T('Password cambiata')); }catch(e){ fail(e); } };
+    r.append(pw,pb);
+    if(!self){
+      const ab=el('button',{type:'button',className:'btn small',textContent:u.active?T('Disattiva'):T('Riattiva')}); ab.onclick=async()=>{ try{ await api(base+'/users/'+u.id,{method:'PUT',body:JSON.stringify({active:!u.active})}); renderUsers(box,base,selfId); }catch(e){ fail(e); } };
+      r.append(ab, confirmBtn(T('Elimina'),async()=>{ try{ await api(base+'/users/'+u.id,{method:'DELETE'}); renderUsers(box,base,selfId); }catch(e){ fail(e); } },'danger'));
+    }
+    box.append(r);
+  }
+  // add user
+  const f=el('form',{className:'grid',style:'border-top:1px solid var(--line);padding-top:10px'});
+  const un=el('input',{required:true,maxLength:60,autocapitalize:'none'}), nm=el('input',{maxLength:80}), rl=el('select'), pw=el('input',{required:true,minLength:8,maxLength:200,autocomplete:'new-password'});
+  for(const k of ['formatore','dispositivo','admin']) rl.append(el('option',{value:k,textContent:T(k)}));
+  f.append(el('label',{},T('Nuovo utente')+' · '+T('Nome utente'),un), el('label',{},T('Nome e cognome'),nm), el('label',{},T('Ruolo'),rl), el('label',{},T('Password'),pw), el('div',{className:'row'},el('button',{type:'submit',className:'btn primary',textContent:T('Aggiungi')})));
+  f.onsubmit=async e=>{ e.preventDefault(); try{ await api(base+'/users',{method:'POST',body:JSON.stringify({username:un.value,name:nm.value,role:rl.value,password:pw.value})}); renderUsers(box,base,selfId); toast(T('Fatto')); }catch(err){ fail(err); } };
+  box.append(f);
+}
+
+/* ---------- super-admin ---------- */
+let BASE='';
+function clientUrl(slug){ return BASE ? 'https://'+slug+'.'+BASE+'/' : location.origin+'/?c='+slug; }
+async function renderSuper(){
+  const box=$('sList'); box.textContent='';
+  let j; try{ j=await api('/api/super/tenants'); }catch(e){ fail(e); return; }
+  BASE=j.baseDomain||'';
+  if(!j.storage) box.append(el('p',{className:'note',textContent:'Archivio file (R2) non collegato: per ora funzionano solo login, casi ed esami di laboratorio.'}));
+  if(!j.tenants.length) box.append(el('p',{className:'note',textContent:'Nessun cliente. Creane uno qui sopra.'}));
+  for(const t of j.tenants){
+    const it=el('div',{className:'item'});
+    const url=clientUrl(t.slug);
+    const head=el('div',{className:'row'}, el('h3',{textContent:t.name}), el('span',{className:'pill',textContent:t.slug}));
+    if(!t.active) head.append(el('span',{className:'pill off',textContent:'sospeso'}));
+    it.append(head);
+    it.append(el('div',{className:'meta',textContent:t.users+' utenti · '+t.cases+' casi · '+t.files+' file, '+fmtB(t.bytes)+' di '+t.quota_mb+' MB'+(t.note?' · '+t.note:'')}));
+    const a=el('a',{href:url,target:'_blank',rel:'noopener',textContent:url}); it.append(el('div',{className:'meta'},'Indirizzo: ',a));
+    const d=el('details'); d.append(el('summary',{textContent:'Gestisci'}));
+    const g=el('div',{className:'grid',style:'margin-top:10px'});
+    const nm=el('input',{value:t.name,maxLength:80}), q=el('input',{type:'number',value:t.quota_mb,min:100,max:100000}), nt=el('input',{value:t.note||'',maxLength:300}), lg=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp'});
+    g.append(el('label',{},'Nome',nm), el('label',{},'Spazio (MB)',q), el('label',{},'Nota interna',nt), el('label',{},'Logo',lg));
+    const sv=el('button',{type:'button',className:'btn primary small',textContent:'Salva'});
+    sv.onclick=async()=>{ try{ const logo=await readLogo(lg); const b={name:nm.value,quotaMb:Number(q.value),note:nt.value}; if(logo) b.logo=logo; await api('/api/super/tenants/'+t.id,{method:'PUT',body:JSON.stringify(b)}); toast('Salvato'); renderSuper(); }catch(e){ fail(e); } };
+    const act=el('button',{type:'button',className:'btn small',textContent:t.active?'Sospendi':'Riattiva'}); act.onclick=async()=>{ try{ await api('/api/super/tenants/'+t.id,{method:'PUT',body:JSON.stringify({active:!t.active})}); renderSuper(); }catch(e){ fail(e); } };
+    const row=el('div',{className:'row'},sv,act);
+    if(j.legacy){ const im=el('button',{type:'button',className:'btn small',textContent:'Importa i casi della versione precedente'}); im.onclick=async()=>{ try{ const r=await api('/api/super/tenants/'+t.id+'/import-legacy',{method:'POST',body:'{}'}); toast('Casi importati: '+r.imported); renderSuper(); }catch(e){ fail(e); } }; row.append(im); }
+    d.append(g,row);
+    const ub=el('div',{className:'users',style:'margin-top:10px'}); d.append(el('h3',{textContent:'Utenti',style:'margin-top:12px;font-size:15px'}),ub);
+    d.addEventListener('toggle',()=>{ if(d.open && !ub.childElementCount) renderUsers(ub,'/api/super/tenants/'+t.id,null); });
+    const del=el('div',{className:'row',style:'margin-top:12px'}); const cf=el('input',{placeholder:'scrivi '+t.slug+' per eliminare',style:'width:220px'});
+    del.append(cf, confirmBtn('Elimina cliente e tutti i suoi dati',async()=>{ try{ await api('/api/super/tenants/'+t.id,{method:'DELETE',body:JSON.stringify({confirm:cf.value.trim()})}); toast('Cliente eliminato'); renderSuper(); }catch(e){ fail(e); } },'danger'));
+    d.append(del);
+    it.append(d); box.append(it);
+  }
+}
+$('nSlug').addEventListener('input',e=>{ e.target.value=e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,''); $('nAddr').textContent=e.target.value?'→ '+clientUrl(e.target.value):''; });
+$('fNew').onsubmit=async e=>{ e.preventDefault();
+  try{ await api('/api/super/tenants',{method:'POST',body:JSON.stringify({name:$('nName').value,slug:$('nSlug').value,quotaMb:Number($('nQuota').value),adminUser:$('nAdmin').value,adminPassword:$('nPw').value,note:$('nNote').value})});
+    toast('Cliente creato'); $('fNew').reset(); $('nAdmin').value='admin'; $('nQuota').value='2048'; $('nAddr').textContent=''; renderSuper(); }catch(err){ fail(err); } };
+
+/* ---------- client admin ---------- */
+async function renderTenant(me){
+  let j; try{ j=await api('/api/admin/tenant'); }catch(e){ fail(e); return; }
+  const t=j.tenant; $('tName').value=t.name; if(t.color) $('tColor').value=t.color;
+  $('tLogoImg').hidden=!t.logo; if(t.logo) $('tLogoImg').src=t.logo;
+  $('tUsage').textContent=T('Spazio usato: ')+fmtB(j.usage.bytes)+T(' di ')+t.quotaMb+' MB';
+  $('tBar').style.width=Math.min(100,j.usage.bytes/(t.quotaMb*10485.76))+'%';
+  renderUsers($('tUsers'),'/api/admin',me.user.id);
+}
+$('tSave').onclick=async()=>{ try{ const logo=await readLogo($('tLogo')); const b={name:$('tName').value,color:$('tColor').value}; if(logo) b.logo=logo; await api('/api/admin/tenant',{method:'PUT',body:JSON.stringify(b)}); $('tLogo').value=''; toast(T('Fatto')); renderTenant(window.ME); }catch(e){ fail(e); } };
+$('tNoLogo').onclick=async()=>{ try{ await api('/api/admin/tenant',{method:'PUT',body:JSON.stringify({logo:null})}); renderTenant(window.ME); }catch(e){ fail(e); } };
+$('tNoColor').onclick=async()=>{ try{ await api('/api/admin/tenant',{method:'PUT',body:JSON.stringify({color:''})}); toast(T('Fatto')); }catch(e){ fail(e); } };
+$('fPw').onsubmit=async e=>{ e.preventDefault(); try{ await api('/api/password',{method:'POST',body:JSON.stringify({attuale:$('pOld').value,nuova:$('pNew').value})}); $('fPw').reset(); toast(T('Password cambiata')); }catch(err){ fail(err); } };
+
+$('fLogin').onsubmit=async e=>{ e.preventDefault(); $('lErr').textContent='';
+  try{ await api('/api/login',{method:'POST',body:JSON.stringify({super:true,username:$('lUser').value,password:$('lPw').value})}); location.reload(); }
+  catch(err){ $('lErr').textContent = err==='locked'?T('Troppi tentativi. Riprova tra 15 minuti.'):err==='no_super'?ERR.no_super:T('Nome utente o password errati.'); } };
+$('hOut').onclick=async()=>{ try{ await api('/api/logout',{method:'POST'}); }catch(e){} location.reload(); };
+
+(async()=>{
+  i18n();
+  let me={}; try{ me=await (await fetch('/api/me',{credentials:'same-origin',cache:'no-store'})).json(); }catch(e){}
+  window.ME=me;
+  if(!me.multi){ $('hWho').textContent='Modalità multi-cliente non attiva su questo server.'; return; }
+  if(!me.auth){ $('vLogin').hidden=false; return; }
+  $('hOut').hidden=false;
+  if(me.super){ $('hTitle').textContent='SimMonitor · Super-admin'; $('hWho').textContent='Clienti, utenti e spazio'; $('hApp').hidden=true; $('vSuper').hidden=false; renderSuper(); return; }
+  $('hTitle').textContent=me.tenant.name; $('hWho').textContent=(me.user.name||me.user.username)+' · '+T(me.user.role);
+  $('vMine').hidden=false;
+  if(me.user.role==='admin'){ $('vTenant').hidden=false; renderTenant(me); }
+})();
+</script>
+</body>
+</html>
