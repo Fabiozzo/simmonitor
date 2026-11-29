@@ -28,6 +28,9 @@ Quando il Worker ha il database D1 `DB`, il sito diventa multi-cliente:
 - Le tabelle si creano da sole alla prima richiesta (`ensureSchema` in `src/worker.js`).
 - Sicurezza: password PBKDF2, cookie HttpOnly per 30 giorni, blocco dopo 10 tentativi errati in 15 minuti, header `x-sm` obbligatorio sulle modifiche, ogni sessione live separata per cliente.
 
+- **Email e password dimenticata** (dalla 2.2): ogni utente può avere un'email; si accede con nome utente o email. "Password dimenticata?" nel login manda un link valido 2 ore; l'amministratore può inviare a un utente un link valido 72 ore (anche alla creazione, senza scegliere la password). Invio tramite Resend: secret `RESEND_API_KEY` e variabile `MAIL_FROM` (es. `SimMonitor <noreply@tuodominio.ch>`). Senza queste due impostazioni il link "Password dimenticata?" non compare.
+- **Demo** (dalla 2.2): dal login "Apri la demo" usa regia, monitor e ventilatore con i casi di esempio, senza accesso; le sessioni demo sono separate (`demo-NNNN`), niente salvataggi né esami.
+
 Senza `DB` il sito funziona come prima (archivio comune, PIN facoltativo).
 
 ## Pubblicazione su Cloudflare
