@@ -42,6 +42,12 @@ export class Session extends DurableObject {
     let m;
     try { m = JSON.parse(message); } catch { return; }
     if (m.t === "ping") return;
+    if (m.t === "evt") { // one-shot action from the monitor (shock, pacing, analysis): relay to the regia, not stored
+      if (!m.data || typeof m.data !== "object") return;
+      const out = JSON.stringify({ t: "evt", data: m.data });
+      for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
+      return;
+    }
     if (m.t !== "state" || !m.data || typeof m.data !== "object") return;
     const prev = await this.ctx.storage.get("state");
     const rev = Number(m.data.rev) || 0;
