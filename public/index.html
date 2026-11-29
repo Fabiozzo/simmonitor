@@ -413,6 +413,160 @@ details.card[open] summary{margin-bottom:10px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#e8ece9;color:#000;padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;z-index:30}
 
 @media (prefers-reduced-motion: reduce){.box.flash-hi,.box.flash-med{animation-duration:2s}}
+
+/* ---------- Ventilator (look-alike transport / ICU ventilator, no brand). Designed at 1280x720 and scaled to fit. ---------- */
+#vent{position:fixed;inset:0;background:#15171a;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif}
+#vDev{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:linear-gradient(#3a3d41,#2a2c30);border-radius:34px;box-shadow:inset 0 0 0 3px #4b4f54,0 0 0 10px #b9b6ae}
+#vScr{position:absolute;left:28px;top:24px;width:960px;height:672px;background:linear-gradient(#07090b,#121418);overflow:hidden;color:#fff;border-radius:4px;box-shadow:0 0 0 6px #111}
+#vScr button{appearance:none;font-family:inherit;cursor:pointer}
+.vtop{position:absolute;left:0;top:0;right:150px;height:64px;display:flex;align-items:center;gap:10px;padding-left:12px;background:linear-gradient(#0b0d10,#101318)}
+.vtop .vm{display:flex;align-items:center;gap:12px;font-size:34px;min-width:200px}
+.vtop .vm svg{width:16px;height:34px;fill:#e8e8e8}
+.valarm{flex:1;height:48px;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:600;border-radius:3px;padding:0 10px;text-align:center;line-height:1.1}
+.valarm.hi{background:#d8242a;color:#fff}.valarm.med{background:#f2c21b;color:#1a1a1a}.valarm.low{background:#f2c21b;color:#1a1a1a}.valarm.info{background:#3b4047;color:#fff}
+.vclock{display:flex;flex-direction:column;align-items:flex-end;font-size:16px;line-height:1.25;padding-right:8px;font-variant-numeric:tabular-nums}
+.vmodbtn{position:absolute;right:0;top:0;width:150px;height:64px;border:0;border-left:1px solid #000;background:linear-gradient(#45494f,#2a2d31);color:#fff;font-size:22px;font-weight:600}
+.vmodbtn.on{background:#e9e7e2;color:#222}
+.vleft{position:absolute;left:0;top:64px;width:180px;height:548px;display:flex;flex-direction:column;background:linear-gradient(90deg,#16191d,#1e2226);border-right:1px solid #2c3036}
+.vn{flex:1;border-bottom:1px solid #30353b;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;padding:0 12px;gap:2px}
+.vn b{font-size:44px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.vn span{font-size:18px;text-align:right;line-height:1.15}
+.vn small{font-size:15px;color:#d8d8d8}
+#vCv{position:absolute;left:180px;top:64px;width:630px;height:548px}
+.vright{position:absolute;right:0;top:64px;width:150px;height:548px;display:flex;flex-direction:column;align-items:center;background:linear-gradient(#1b1e22,#14171a);border-left:1px solid #000}
+.vquick{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding-top:12px;width:100%}
+.vrbtn{width:150px;height:58px;border:0;border-top:1px solid #000;background:linear-gradient(#45494f,#2a2d31);color:#fff;font-size:22px;font-weight:600}
+.vrbtn.on{background:#e9e7e2;color:#222}
+.vbot{position:absolute;left:0;right:0;bottom:0;height:60px;display:flex;background:#0d0f12;border-top:1px solid #000}
+.vbot>button{width:180px;border:0;border-right:2px solid #000;background:linear-gradient(#45494f,#2a2d31);color:#fff;font-size:22px;font-weight:600}
+.vbot>button.on{background:#e9e7e2;color:#222}
+.vico{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding-right:12px;color:#c9c9c9;font-size:15px}
+.vico svg{height:30px}
+.vsil{display:flex;flex-direction:column;align-items:center;line-height:1;font-variant-numeric:tabular-nums}
+.vsil svg{height:22px}
+/* circles */
+.vc{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;width:140px}
+.vc .ring{width:84px;height:84px;border-radius:50%;box-sizing:border-box;border:5px solid #d6d6d6;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0c0e10;position:relative}
+.vc .ring::before{content:"";position:absolute;left:12px;top:6px;width:5px;height:5px;border-radius:50%;background:#555}
+.vc .ring b{font-size:27px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.vc .ring small{font-size:14px;color:#ddd}
+.vc .cl{font-size:17px;white-space:nowrap}
+.vc.sel .ring{border-color:#f2c21b}
+.vc.chg .ring b{color:#f2c21b}
+.vc .arr{position:absolute;top:18px;display:flex;justify-content:space-between;width:150px;pointer-events:none}
+.vc .arr i{pointer-events:auto;width:34px;height:48px;display:flex;align-items:center;justify-content:center;background:#f2c21b;color:#111;font-style:normal;font-size:22px;font-weight:700;border-radius:6px}
+.vc.ro{cursor:default}
+.vc.ro .ring{border-style:dashed;border-color:#888}
+/* light windows */
+.vwin{position:absolute;left:180px;top:64px;right:0;bottom:118px;background:#e9e7e2;color:#222;display:flex;z-index:5}
+.vtabs{width:150px;display:flex;flex-direction:column;background:#d3d1cb}
+.vtabs button{height:60px;border:0;border-bottom:1px solid #bdbab3;background:#c9c7c1;color:#333;font-size:20px}
+.vtabs button.on{background:#e9e7e2;color:#111}
+.vtabs .vfill{flex:1}
+.vwbody{flex:1;display:flex;flex-direction:column;padding:12px 14px;gap:10px;min-width:0}
+.vpane{flex:1;background:#f5f4f0;border:1px solid #c7c4bd;border-radius:2px;padding:14px;position:relative;overflow:auto;min-height:0}
+.vfoot{display:flex;align-items:center;gap:12px;height:56px}
+.vfoot .vmn{flex:1;font-size:32px;color:#222}
+.vwbtn{height:50px;min-width:150px;border:1px solid #9a9a9a;background:#c3c8ce;color:#222;font-size:19px;border-radius:2px}
+.vwbtn.ok{border:2px solid #e2b500;background:#d9d6cf}
+.vwbtn:disabled{opacity:.45;cursor:default}
+.vwin .vc .ring{background:#f5f4f0;border-color:#a3a8ad;color:#222}
+.vwin .vc .ring small{color:#444}
+.vwin .vc .cl{color:#222}
+.vwin .vc.sel .ring{border-color:#e2b500}
+.vwin .vc.chg .ring b{color:#b07c00}
+.vgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 6px;justify-items:center;align-items:start}
+.vinfo{display:flex;gap:28px;font-size:18px;color:#333;margin-top:12px;justify-content:center}
+.vinfo b{font-weight:600}
+.vgh{font-size:18px;color:#333;margin:4px 0 6px}
+.vmrow{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.vmb{width:170px;height:54px;border:0;background:#b8bdc3;color:#222;font-size:20px;border-radius:2px}
+.vmb.cur{background:#5f9e3f;color:#fff}
+.vmb.pick{background:#5f9e3f;color:#fff;box-shadow:0 0 0 3px #e2b500}
+.vmb.cpr{color:#c62828;font-size:24px}
+.vtbl{width:100%;border-collapse:collapse;font-size:18px}
+.vtbl td{padding:5px 8px;border-bottom:1px solid #dcd9d2}
+.vtbl td:nth-child(2),.vtbl td:nth-child(5){text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.vtbl td:nth-child(3),.vtbl td:nth-child(6){color:#666;font-size:15px}
+.vtbl td:nth-child(4){width:24px}
+.vlog{font-size:17px;line-height:1.6;font-variant-numeric:tabular-nums}
+.vlog div{border-bottom:1px solid #dcd9d2;padding:2px 0}
+.vlog .hi{color:#c62828}.vlog .med{color:#9a6c00}
+.vtool{display:flex;flex-direction:column;gap:14px;font-size:18px}
+.vtool .vwbtn{align-self:flex-start;min-width:260px}
+.vtool p{margin:0;color:#444;line-height:1.4}
+/* standby (blue panel) */
+.vstby{position:absolute;left:0;top:64px;width:810px;height:548px;background:#2f8bd0;color:#111;z-index:3;display:flex;flex-direction:column;padding:14px 18px;box-sizing:border-box;gap:12px}
+.vsban{background:#f2c21b;border-radius:2px;height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#222}
+.vsban h4{margin:0;font-size:34px;font-weight:500;display:flex;align-items:center;gap:22px}
+.vsban h4 svg{height:40px}
+.vsban p{margin:0;font-size:17px;text-align:center;line-height:1.35}
+.vspt{display:flex;justify-content:flex-end;gap:0;margin-top:2px}
+.vspt span{border:2px solid #cfe6f7;border-bottom:0;padding:8px 40px;font-size:19px;color:#fff}
+.vspt span.on{background:#2f8bd0}
+.vspt span+span{border-left:0;color:#e2f0fb;background:#2a7dbb}
+.vspan{border:2px solid #cfe6f7;flex:1;display:flex;align-items:center;justify-content:space-around;padding:10px;color:#fff}
+.vsbx{display:flex;flex-direction:column;gap:12px}
+.vsbtn{width:170px;height:46px;border:0;background:#f3f3f3;color:#222;font-size:19px;border-radius:2px}
+.vsbtn.on{background:#7cc456;color:#fff}
+.vsrow{display:flex;align-items:center;gap:14px}
+.vsrow svg{height:38px;fill:#fff}
+.vstby .vc .ring{background:#f3efe8;color:#222;border-color:#e6e2da}
+.vstby .vc .ring small{color:#444}
+.vstby .vc .cl{color:#fff}
+.vstby .vc.sel .ring{border-color:#f2c21b}
+.vpci{font-size:40px;color:#fff;display:flex;align-items:flex-start;gap:6px}
+.vpci small{font-size:16px;line-height:1.1;margin-top:4px}
+.vsgo{display:flex;align-items:center;gap:14px}
+.vsgo .vsbtn{width:auto;flex:1;height:50px;font-size:22px;background:#f5f2e9;border:2px solid #e2b500}
+.vsgo .vsbtn.sm{flex:none;width:200px;font-size:17px;border:0;background:#f3f3f3}
+.vshint{font-size:15px;color:#fff;text-align:center}
+/* confirm dialog */
+.vconf{position:absolute;inset:0;background:rgba(0,0,0,.55);z-index:8;display:flex;align-items:center;justify-content:center}
+.vconf>div{width:520px;background:#e9e7e2;color:#222;border-radius:3px;padding:22px;display:flex;flex-direction:column;gap:18px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.vconf h4{margin:0;font-size:26px;font-weight:500;display:flex;align-items:center;gap:14px}
+.vconf p{margin:0;font-size:18px;line-height:1.4}
+.vconf .vfoot{justify-content:flex-end;height:auto}
+.vdim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:9;transition:opacity .3s}
+.vlock{position:absolute;inset:0;z-index:10;display:flex;align-items:flex-end;justify-content:center;padding-bottom:80px}
+.vlock span{background:rgba(30,30,30,.9);color:#fff;padding:10px 18px;border-radius:4px;font-size:18px;opacity:0;transition:opacity .3s}
+.vlock.show span{opacity:1}
+/* physical panel */
+#vPanel{position:absolute;left:1010px;top:40px;width:246px;height:640px}
+.vpk{position:absolute;border:2px solid #9ba0a6;background:linear-gradient(#53575d,#3c4045);color:#dfe3e6;border-radius:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.vpk svg{height:30px;width:30px;fill:none;stroke:currentColor;stroke-width:1.8}
+.vpk.act{background:linear-gradient(#6c7a5b,#4e5a40);color:#fff}
+.vpk:active{filter:brightness(1.3)}
+#vPow{left:73px;top:6px;width:96px;height:96px;border-radius:50%;border:4px solid #b9d36a;box-shadow:0 0 12px rgba(185,211,106,.35)}
+#vPow svg{height:44px;width:44px}
+.vleds{position:absolute;left:94px;top:122px;display:flex;gap:30px}
+.vleds i{width:10px;height:10px;border-radius:50%;background:#2bd34f;box-shadow:0 0 6px #2bd34f}
+.vbat{position:absolute;left:104px;top:120px;width:28px;height:14px;border:2px solid #ccc;border-radius:2px}
+#vSil{left:28px;top:388px;width:188px;height:64px;border-radius:32px;font-size:15px;gap:8px}
+#vSil svg{height:30px;width:30px}
+.vred{position:absolute;left:8px;top:415px;width:9px;height:9px;border-radius:50%;background:#601010}
+.vred.on{background:#ff2a2a;box-shadow:0 0 8px #ff2a2a}
+.vknob{position:absolute;left:45px;top:474px;width:156px;height:156px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#2f3236,#16181b 70%);box-shadow:0 4px 12px rgba(0,0,0,.6),inset 0 0 0 4px #24272b;touch-action:none;cursor:grab}
+.vknob .vkr{position:absolute;left:40px;top:40px;width:76px;height:76px;border-radius:50%;box-sizing:border-box;border:8px solid #22e05a;box-shadow:0 0 16px rgba(34,224,90,.6),inset 0 0 8px rgba(34,224,90,.5);background:#101214}
+.vknob .vkm{position:absolute;left:74px;top:10px;width:8px;height:22px;border-radius:4px;background:#4a4f55}
+.vknob.live .vkr{border-color:#f2c21b;box-shadow:0 0 18px rgba(242,194,27,.7)}
+.vbadge{position:absolute;left:1062px;top:688px;font:600 20px "Segoe UI",Arial,sans-serif;color:#cfd2d5;letter-spacing:.08em}
+.vov{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;font-family:var(--f-ui)}
+.vov .ov{max-width:440px;text-align:center;padding:24px;display:flex;flex-direction:column;gap:14px;color:#fff}
+.vov h2{margin:0;font-size:22px}.vov p{margin:0;color:#bbb;line-height:1.5}
+.vstat{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.vstat i{width:10px;height:10px;border-radius:50%;background:#555}.vstat.ok i{background:#3c3}.vstat.warn i{background:#f5c400}
+.vsum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.vsum div{background:var(--ui-card);border:1px solid var(--line);border-radius:10px;padding:7px 9px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.vsum small{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vsum b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vsum .wide{grid-column:1/-1}
+.vsum .wide b{font-size:14px;font-weight:600;white-space:normal}
+.valist{display:flex;flex-wrap:wrap;gap:6px}
+.valist span{font-size:12px;font-weight:600;padding:4px 8px;border-radius:6px}
+.valist .hi{background:#5a1214;color:#ffb3b5}.valist .med{background:#4d3f00;color:#ffe48a}.valist .low{background:#11384a;color:#9fe0ff}
+.vlogr{background:var(--ui-card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6;color:var(--muted);font-variant-numeric:tabular-nums;max-height:220px;overflow:auto}
+.vlogr div{color:var(--text)}
 </style>
 
 <!-- ================= HOME ================= -->
@@ -432,6 +586,11 @@ details.card[open] summary{margin-bottom:10px}
       <h2>Monitor</h2>
       <p>Su qualsiasi schermo (tablet, PC, TV): inserisci il codice mostrato in regia.</p>
       <div class="row"><input class="codeinput" id="codeMon" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Codice sessione"><button class="btn primary" id="btnMon" type="button">Apri monitor</button></div>
+    </div>
+    <div class="choice">
+      <h2>Ventilatore</h2>
+      <p>Su un secondo tablet o PC: un ventilatore collegato allo stesso caso. Le impostazioni cambiano FR, EtCO2 e SpO2 sul monitor.</p>
+      <div class="row"><input class="codeinput" id="codeVent" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Codice sessione del ventilatore"><button class="btn primary" id="btnVent" type="button">Apri ventilatore</button></div>
     </div>
     <div class="appinfo" id="appInfo">
       <div class="ver"><span>Versione <b id="appVer"></b></span><span id="appVerState"></span></div>
@@ -574,6 +733,86 @@ details.card[open] summary{margin-bottom:10px}
 </section>
 
 
+
+<!-- ================= VENTILATORE ================= -->
+<section id="vent" hidden>
+  <div id="vDev">
+    <div id="vScr">
+      <div class="vtop">
+        <div class="vm"><svg viewBox="0 0 10 24" aria-hidden="true"><circle cx="5" cy="2.6" r="2.4"/><path d="M1.6 6.2h6.8l.9 8.6H7.6L7 23.6H5.6L5 15.4 4.4 23.6H3L2.4 14.8H.7z"/></svg><span id="vMode">ASV</span></div>
+        <div class="valarm" id="vAlarm"></div>
+        <div class="vclock"><span id="vDate"></span><span id="vTime"></span></div>
+      </div>
+      <button type="button" class="vmodbtn" id="vModBtn">Modalità</button>
+      <div class="vleft">
+        <div class="vn"><b id="vn0">---</b><span>Ppicco<br><small>cmH2O</small></span></div>
+        <div class="vn"><b id="vn1">---</b><span>VolMinEsp<br><small>l/min</small></span></div>
+        <div class="vn"><b id="vn2">---</b><span>VTE<br><small>ml</small></span></div>
+        <div class="vn"><b id="vn3">---</b><span>fTotale<br><small>c/min</small></span></div>
+      </div>
+      <canvas id="vCv" width="630" height="548"></canvas>
+      <div class="vright">
+        <div class="vquick" id="vQuick"></div>
+        <button type="button" class="vrbtn" id="vCmd">Comandi</button>
+        <button type="button" class="vrbtn" id="vAlm">Allarmi</button>
+      </div>
+      <div class="vbot" id="vBot">
+        <button type="button" data-w="mon">Monitoraggio</button>
+        <button type="button" data-w="str">Strumenti</button>
+        <button type="button" data-w="evt">Eventi</button>
+        <button type="button" data-w="sys">Sistema</button>
+        <div class="vico">
+          <span id="vNeb" hidden>NEB</span>
+          <span id="vLockIco" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#ddd" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#777" d="M8 4c-2 4-4 6.5-4 9a4 4 0 0 0 8 0c0-2.5-2-5-4-9zm9 2c-1.6 3.2-3.2 5.2-3.2 7.2a3.2 3.2 0 0 0 6.4 0c0-2-1.6-4-3.2-7.2z"/></svg>
+          <div class="vsil" id="vSilBox" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#ddd" stroke-width="1.8"><path d="M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5z"/><path d="M4 4l16 16"/></svg><span id="vSilT">2:00</span></div>
+          <svg viewBox="0 0 26 30" aria-hidden="true"><rect x="2" y="6" width="9" height="22" rx="4" fill="#6fcf4a"/><rect x="15" y="6" width="9" height="22" rx="4" fill="#6fcf4a"/><rect x="4.5" y="2" width="4" height="5" fill="#999"/><rect x="17.5" y="2" width="4" height="5" fill="#999"/></svg>
+        </div>
+      </div>
+      <div class="vstby" id="vStby" hidden>
+        <div class="vsban"><h4><svg viewBox="0 0 24 22" fill="none" stroke="#222" stroke-width="2"><path d="M12 2L1.5 20.5h21z" stroke-linejoin="round"/><path d="M12 9v5.5M12 16.8v1.4"/></svg><span>Standby</span></h4>
+          <p>La ventilazione del paziente è sospesa.<br>Spegnere l'umidificatore durante lo standby.</p></div>
+        <div class="vspt"><span class="on">Adulto/Ped.</span><span>Ultimo paz.</span></div>
+        <div class="vspan">
+          <div class="vsbx"><button type="button" class="vsbtn on" id="vPedA">Adulto</button><button type="button" class="vsbtn" id="vPedP">Pediatrico</button></div>
+          <div class="vsbx" style="align-items:center">
+            <div class="vsrow"><svg viewBox="0 0 10 24"><circle cx="5" cy="2.6" r="2.4"/><path d="M1.6 6.2h6.8l.9 8.6H7.6L7 23.6H5.6L5 15.4 4.4 23.6H3L2.4 14.8H.7z"/></svg><button type="button" class="vsbtn" id="vSexM">Maschio</button><button type="button" class="vsbtn" id="vSexF">Femmina</button><svg viewBox="0 0 10 24" style="fill:#9fd3ff"><circle cx="5" cy="2.6" r="2.4"/><path d="M2.4 6.2h5.2l2.2 10H7.2l-.4 7.4H5.6L5 17 4.4 23.6H3.2l-.4-7.4H.2z"/></svg></div>
+            <div class="vsrow" style="gap:40px"><div id="vHt"></div><div class="vpci"><span id="vPci">70</span><small>PCI<br>kg</small></div></div>
+          </div>
+        </div>
+        <div class="vsgo"><button type="button" class="vsbtn sm" id="vPreop">Contr. preop.</button><button type="button" class="vsbtn" id="vGo">Inizio ventilaz.</button></div>
+        <div class="vshint">Per spegnere, premere power/standby &gt; 3 s.</div>
+      </div>
+      <div class="vwin" id="vWin" hidden></div>
+      <div class="vconf" id="vConf" hidden></div>
+      <div class="vlock" id="vLock" hidden><span>Schermo bloccato</span></div>
+      <div class="vdim" id="vDim"></div>
+    </div>
+    <div id="vPanel">
+      <button type="button" class="vpk" id="vPow" aria-label="Power / standby"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
+      <div class="vleds"><i></i><i></i></div>
+      <button type="button" class="vpk" id="vKDay" style="left:30px;top:150px;width:88px;height:62px" aria-label="Giorno / notte"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 5a7 7 0 0 0 0 14z" fill="currentColor"/></svg></button>
+      <button type="button" class="vpk" id="vKLock" style="left:128px;top:150px;width:88px;height:62px" aria-label="Blocco schermo"><svg viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="1"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/><path d="M20 4L4 20" stroke-width="1.4"/></svg></button>
+      <button type="button" class="vpk" id="vKMan" style="left:30px;top:226px;width:88px;height:62px" aria-label="Respiro manuale"><svg viewBox="0 0 24 24"><path d="M12 3v8M12 11c-1 2-4 2-5 0-3 1-4 5-3 9 2 1 5 0 6-2M12 11c1 2 4 2 5 0 3 1 4 5 3 9-2 1-5 0-6-2"/></svg></button>
+      <button type="button" class="vpk" id="vKO2" style="left:128px;top:226px;width:88px;height:62px;font-size:22px;font-weight:600" aria-label="O2 100% per 2 minuti">↑O<small style="font-size:13px;margin-top:10px">2</small></button>
+      <button type="button" class="vpk" id="vKPrt" style="left:30px;top:302px;width:88px;height:62px" aria-label="Salva schermata"><svg viewBox="0 0 24 24"><path d="M5 20V9l4-4h10v15z"/><path d="M9 5v4H5"/></svg></button>
+      <button type="button" class="vpk" id="vKNeb" style="left:128px;top:302px;width:88px;height:62px" aria-label="Nebulizzatore"><svg viewBox="0 0 24 24"><path d="M8 9h6v11H8zM10 9V6h2v3M12 6h3l1-2"/><path d="M17 8h.1M19 6h.1M19 10h.1" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <i class="vred" id="vRed"></i>
+      <button type="button" class="vpk" id="vSil" aria-label="Silenzia allarmi 2 minuti"><svg viewBox="0 0 24 24"><path d="M12 3L2 20h20z" fill="#c43" stroke="#c43"/><path d="M8 15h8M9 12.5h6" stroke="#fff"/></svg><span>2 MIN</span></button>
+      <div class="vknob" id="vKnob"><div class="vkm" id="vKm"></div><div class="vkr"></div></div>
+    </div>
+    <div class="vbadge">VENT · SIM</div>
+  </div>
+  <div class="vov" id="vStart">
+    <div class="ov">
+      <h2>Ventilatore pronto</h2>
+      <p>Sessione <b id="vCode" style="color:#fff;letter-spacing:.15em"></b>. Tocca per avviare audio e allarmi.</p>
+      <button class="btn primary" id="vStartBtn" type="button">Avvia ventilatore</button>
+      <p style="font-size:13px">Le modifiche fatte qui arrivano alla regia e al monitor dello stesso caso. Schermo in orizzontale.</p>
+    </div>
+  </div>
+</section>
+
 <!-- ================= REGIA ================= -->
 <section id="regia" hidden>
   <div class="rhead">
@@ -593,6 +832,7 @@ details.card[open] summary{margin-bottom:10px}
     <button type="button" data-t="comandi" class="on">Comandi</button>
     <button type="button" data-t="casi">Casi</button>
     <button type="button" data-t="monitor">Monitor</button>
+    <button type="button" data-t="vent">Ventilatore</button>
   </div>
 
   <div class="tab" data-tab="comandi">
@@ -690,6 +930,29 @@ details.card[open] summary{margin-bottom:10px}
       <p class="note" style="margin:0">Compare in alto sul monitor da posto letto.</p>
     </div>
   </div>
+  <div class="tab" data-tab="vent" hidden>
+    <div class="sec"><h3>Ventilatore</h3>
+      <div class="vstat" id="rvStat"></div>
+      <div class="vsum" id="rvSum"></div>
+      <div id="rvAl" class="valist"></div>
+      <label class="tog"><span>Il ventilatore guida il monitor<small>FR, EtCO2, SpO2 e PA seguono le impostazioni del ventilatore e il polmone scelto qui</small></span><input type="checkbox" class="sw" id="rvLink"></label>
+    </div>
+    <div class="sec"><h3>Polmone del paziente</h3>
+      <div class="rgrid" id="rvLungs"></div>
+      <div id="rvParams" style="display:flex;flex-direction:column;gap:8px"></div>
+      <label class="tog"><span>Ipovolemia<small>La PEEP e la pressione media abbassano di più la PA</small></span><input type="checkbox" class="sw" id="rvHypo"></label>
+    </div>
+    <div class="sec"><h3>Eventi sul ventilatore</h3>
+      <div class="rgrid" id="rvEvts"></div>
+    </div>
+    <div class="sec"><h3>Modifiche dei partecipanti</h3>
+      <div class="vlogr" id="rvLog">Nessuna modifica per ora.</div>
+    </div>
+    <div class="sec"><h3>Collegare il ventilatore</h3>
+      <div class="share">Su un secondo tablet o PC apri questa stessa pagina, tocca <b>Apri ventilatore</b> e inserisci il codice <b id="rCode3">----</b>. Monitor e ventilatore possono essere collegati insieme allo stesso caso.</div>
+      <p class="note" style="margin:0">Modello didattico: polmone a un compartimento (compliance e resistenza), CO2 dalla ventilazione alveolare, O2 dall'equazione dei gas alveolari con shunt reclutabile dalla PEEP, effetto della pressione media delle vie aeree sul ritorno venoso. Non è uno strumento clinico.</p>
+    </div>
+  </div>
 </section>
 
 <div class="sheet-bg" id="rSheet" hidden>
@@ -712,7 +975,7 @@ const LANG = (()=>{ let l=null; try{ l=localStorage.getItem('simmon-lang'); }cat
   if(!LANGS[l]){ const n=String((navigator.languages&&navigator.languages[0])||navigator.language||'it').slice(0,2).toLowerCase(); l=LANGS[n]?n:'it'; }
   return l; })();
 const LIDX = {de:0, fr:1, en:2}[LANG];
-const TRD = {"Monitor multiparametrico per simulazione didattica":["Multiparameter-Monitor für die Simulationsausbildung","Moniteur multiparamétrique pour la simulation pédagogique","Multiparameter monitor for simulation training"],"Regia":["Regie","Régie","Control"],"Crea una sessione e controlla ritmo e parametri in tempo reale.":["Erstellen Sie eine Sitzung und steuern Sie Rhythmus und Vitalparameter in Echtzeit.","Créez une session et pilotez le rythme et les paramètres en temps réel.","Create a session and control rhythm and vital signs in real time."],"Crea nuova sessione":["Neue Sitzung erstellen","Créer une nouvelle session","Create new session"],"Codice sessione esistente":["Code einer bestehenden Sitzung","Code d’une session existante","Existing session code"],"Riprendi":["Fortsetzen","Reprendre","Resume"],"Su qualsiasi schermo (tablet, PC, TV): inserisci il codice mostrato in regia.":["Auf jedem Bildschirm (Tablet, PC, TV): Code aus der Regie eingeben.","Sur n’importe quel écran (tablette, PC, TV) : saisissez le code affiché en régie.","On any screen (tablet, PC, TV): enter the code shown on the control device."],"Codice sessione":["Sitzungscode","Code de session","Session code"],"Apri monitor":["Monitor öffnen","Ouvrir le moniteur","Open monitor"],"Monitor":["Monitor","Moniteur","Monitor"],"Versione":["Version","Version","Version"],"Lingua":["Sprache","Langue","Language"],"È disponibile una nuova versione":["Eine neue Version ist verfügbar","Une nouvelle version est disponible","A new version is available"],"È disponibile la versione ":["Neue Version verfügbar: ","Nouvelle version disponible : ","New version available: "],"Aggiorna":["Aktualisieren","Mettre à jour","Update"],"Aggiornata":["Aktuell","À jour","Up to date"],"Installa app":["App installieren","Installer l’app","Install app"],"App installata":["App installiert","App installée","App installed"],"App installata. La trovi tra le app del dispositivo.":["App installiert. Sie finden sie bei den Apps des Geräts.","App installée. Vous la trouverez parmi les apps de l’appareil.","App installed. You will find it among the device’s apps."],"Per installarla su iPhone o iPad: apri questa pagina in Safari, tocca Condividi (il quadrato con la freccia) e poi «Aggiungi alla schermata Home».":["Installation auf iPhone oder iPad: Seite in Safari öffnen, auf Teilen tippen (Quadrat mit Pfeil) und dann «Zum Home-Bildschirm».","Pour l’installer sur iPhone ou iPad : ouvrez cette page dans Safari, touchez Partager (le carré avec la flèche) puis « Sur l’écran d’accueil ».","To install it on iPhone or iPad: open this page in Safari, tap Share (the square with the arrow), then “Add to Home Screen”."],"Puoi installarla come app: dal menu del browser scegli «Installa app» oppure «Aggiungi a schermata Home».":["Sie können sie als App installieren: im Browsermenü «App installieren» oder «Zum Startbildschirm hinzufügen» wählen.","Vous pouvez l’installer comme app : dans le menu du navigateur, choisissez « Installer l’app » ou « Ajouter à l’écran d’accueil ».","You can install it as an app: in the browser menu choose “Install app” or “Add to Home screen”."],"Installala come app: si apre a schermo pieno, con la sua icona, come un programma.":["Als App installieren: öffnet sich im Vollbild mit eigenem Symbol, wie ein Programm.","Installez-la comme app : elle s’ouvre en plein écran, avec son icône, comme un programme.","Install it as an app: it opens full screen with its own icon, like a program."],"Strumento didattico. Non è un dispositivo medico e non riproduce marchi commerciali.":["Lehrmittel. Kein Medizinprodukt; bildet keine Handelsmarken nach.","Outil pédagogique. Ce n’est pas un dispositif médical et il ne reproduit aucune marque commerciale.","Training tool. Not a medical device; it does not reproduce any trademarks."],"Regia e monitor devono avere accesso a questa pagina con il proprio account.":["Regie und Monitor müssen mit dem eigenen Konto Zugriff auf diese Seite haben.","La régie et le moniteur doivent accéder à cette page avec leur propre compte.","Control and monitor must open this page with their own account."],"Regia e monitor devono essere connessi a internet.":["Regie und Monitor müssen mit dem Internet verbunden sein.","La régie et le moniteur doivent être connectés à internet.","Control and monitor must be connected to the internet."],"LETTO 1":["BETT 1","LIT 1","BED 1"],"ADULTO":["ERWACHSENE","ADULTE","ADULT"],"PEDIATRICO":["PÄDIATRIE","PÉDIATRIE","PAEDIATRIC"],"NEONATO":["NEUGEBORENE","NOUVEAU-NÉ","NEONATE"],"Adulto":["Erwachsene","Adulte","Adult"],"Stato audio allarmi":["Status Alarmton","État du son des alarmes","Alarm audio status"],"Collegamento con la regia":["Verbindung zur Regie","Liaison avec la régie","Link to control"],"I, II,":["I, II,","I, II,","I, II,"],"Derivazione":["Ableitung","Dérivation","Lead"],"NIBP":["NIBP","PNI","NIBP"],"Sospendi allarmi":["Alarmpause","Pause alarmes","Alarm pause"],"Tono QRS":["QRS-Ton","Bip QRS","QRS tone"],"Volume":["Lautstärke","Volume","Volume"],"Volume ":["Lautstärke ","Volume ","Volume "],"Volume: muto":["Lautstärke: stumm","Volume : muet","Volume: muted"],"MUTO":["STUMM","MUET","MUTED"],"AUDIO OFF":["TON AUS","SON COUPÉ","AUDIO OFF"],"Audio spento: tocca":["Ton aus: antippen","Son coupé : touchez","Audio off: tap"],"OFF":["AUS","OFF","OFF"],"Schermo intero":["Vollbild","Plein écran","Full screen"],"Esci":["Beenden","Quitter","Exit"],"FC":["HF","FC","HR"],"FC ":["HF ","FC ","HR "],"FR":["AF","FR","RR"],"FR ":["AF ","FR ","RR "],"PA":["BD","PA","BP"],"PA ":["BD ","PA ","BP "],"Monitor pronto":["Monitor bereit","Moniteur prêt","Monitor ready"],"Sessione":["Sitzung","Session","Session"],". Tocca per avviare audio e allarmi.":[". Antippen, um Ton und Alarme zu starten.",". Touchez pour activer le son et les alarmes.",". Tap to start audio and alarms."],"Avvia monitor":["Monitor starten","Démarrer le moniteur","Start monitor"],"Prova audio":["Ton testen","Tester le son","Test audio"],"Consiglio: schermo in orizzontale, luminosità alta, audio attivo (su iPhone/iPad modalità silenziosa disattivata).":["Tipp: Bildschirm quer, Helligkeit hoch, Ton an (auf iPhone/iPad Stummmodus aus).","Conseil : écran à l’horizontale, luminosité élevée, son activé (sur iPhone/iPad, mode silencieux désactivé).","Tip: screen in landscape, high brightness, sound on (on iPhone/iPad, silent mode off)."],"Connessione…":["Verbindung…","Connexion…","Connecting…"],"1,0 cm/mV":["1,0 cm/mV","1,0 cm/mV","1.0 cm/mV"],"0 a 180 mmHg":["0 bis 180 mmHg","0 à 180 mmHg","0 to 180 mmHg"],"0 a 60 mmHg":["0 bis 60 mmHg","0 à 60 mmHg","0 to 60 mmHg"],"Gonfiaggio…":["Aufpumpen…","Gonflage…","Inflating…"],"Misurazione…":["Messung…","Mesure…","Measuring…"],"Misura non riuscita ":["Messung fehlgeschlagen ","Mesure échouée ","Measurement failed "],"DERIVAZIONE STACCATA":["ABLEITUNG AB","DÉRIVATION DÉCONNECTÉE","LEAD OFF"],"CONTROLLARE SENSORE":["SENSOR PRÜFEN","VÉRIFIER CAPTEUR","CHECK SENSOR"],"RICERCA POLSO":["PULSSUCHE","RECHERCHE POULS","PULSE SEARCH"],"SEGNALE DEBOLE":["SCHWACHES SIGNAL","SIGNAL FAIBLE","WEAK SIGNAL"],"FC alta":["HF hoch","FC haute","HR high"],"FC bassa":["HF tief","FC basse","HR low"],"SpO2 bassa":["SpO2 tief","SpO2 basse","SpO2 low"],"SpO2 polso non rilevato":["SpO2 kein Puls","SpO2 pas de pouls","SpO2 no pulse"],"SpO2 segnale debole":["SpO2 schwaches Signal","SpO2 signal faible","SpO2 weak signal"],"NIBP sist. alta":["NIBP syst. hoch","PNI syst. haute","NIBP sys high"],"NIBP sist. bassa":["NIBP syst. tief","PNI syst. basse","NIBP sys low"],"FR alta":["AF hoch","FR haute","RR high"],"FR bassa":["AF tief","FR basse","RR low"],"Apnea":["Apnoe","Apnée","Apnoea"],"Derivazione staccata":["Ableitung ab","Dérivation déconnectée","Lead off"],"SpO2 controllare sensore":["SpO2 Sensor prüfen","SpO2 vérifier capteur","SpO2 check sensor"],"FV":["VF","FV","VF"],"TV":["VT","TV","VT"],"Asistolia":["Asystolie","Asystolie","Asystole"],"Sinusale":["Sinusrhythmus","Sinusal","Sinus"],"Ritmo sinusale":["Sinusrhythmus","Rythme sinusal","Sinus rhythm"],"Tachicardia sinusale":["Sinustachykardie","Tachycardie sinusale","Sinus tachycardia"],"Bradicardia sinusale":["Sinusbradykardie","Bradycardie sinusale","Sinus bradycardia"],"Fibrillazione atriale":["Vorhofflimmern","Fibrillation auriculaire","Atrial fibrillation"],"Tachicardia ventricolare":["Ventrikuläre Tachykardie","Tachycardie ventriculaire","Ventricular tachycardia"],"Fibrillazione ventricolare":["Kammerflimmern","Fibrillation ventriculaire","Ventricular fibrillation"],"PEA":["PEA","AESP","PEA"],"TPSV":["PSVT","TSVP","PSVT"],"BAV di III grado":["AV-Block III. Grades","BAV du 3e degré","Third-degree AV block"],"BAV III":["AV-Block III°","BAV III","AV block III"],"Ritmo da pacemaker":["Schrittmacherrhythmus","Rythme électro-entraîné","Paced rhythm"],"Pacemaker":["Schrittmacher","Pacemaker","Paced"],"FA":["VHF","FA","AF"],"TV con polso":["VT mit Puls","TV avec pouls","VT with pulse"],"TV senza polso":["Pulslose VT","TV sans pouls","Pulseless VT"],"senza polso":["pulslos","sans pouls","pulseless"],"ritmo organizzato senza polso":["organisierter Rhythmus ohne Puls","rythme organisé sans pouls","organised rhythm without pulse"],"FC 78":["HF 78","FC 78","HR 78"],"FC 130":["HF 130","FC 130","HR 130"],"FC 42":["HF 42","FC 42","HR 42"],"FC 120 irregolare":["HF 120 unregelmässig","FC 120 irrégulière","HR 120 irregular"],"FC 180":["HF 180","FC 180","HR 180"],"FC 180 regolare":["HF 180 regelmässig","FC 180 régulière","HR 180 regular"],"FC 38, P dissociate":["HF 38, dissoziierte P-Wellen","FC 38, ondes P dissociées","HR 38, dissociated P waves"],"FC 70, spike visibili":["HF 70, Spikes sichtbar","FC 70, spikes visibles","HR 70, visible spikes"],"spike senza cattura":["Spikes ohne Capture","spikes sans capture","spikes without capture"],"elettrodi staccati":["Elektroden ab","électrodes déconnectées","electrodes off"],"sensore staccato":["Sensor ab","capteur déconnecté","sensor off"],"SpO2 instabile":["SpO2 instabil","SpO2 instable","SpO2 unstable"],"NIBP non misurabile":["NIBP nicht messbar","PNI non mesurable","NIBP not measurable"],"Defibrillatore / monitor":["Defibrillator / Monitor","Défibrillateur / moniteur","Defibrillator / monitor"],"Layout da defibrillatore per emergenza e trasporto: numeri a destra, NIBP e FR in basso, tasti funzione.":["Defibrillator-Layout für Notfall und Transport: Werte rechts, NIBP und AF unten, Funktionstasten.","Disposition de défibrillateur pour l’urgence et le transport : valeurs à droite, PNI et FR en bas, touches de fonction.","Defibrillator layout for emergency and transport: numbers on the right, NIBP and RR at the bottom, function keys."],"Monitor posto letto (terapia intensiva)":["Bettseitiger Monitor (Intensivstation)","Moniteur de chevet (soins intensifs)","Bedside monitor (intensive care)"],"Layout da monitor di reparto: tracce a sinistra, quattro parametri incolonnati a destra, etichetta del letto.":["Layout eines Stationsmonitors: Kurven links, vier Parameter rechts untereinander, Bettbezeichnung.","Disposition de moniteur de service : courbes à gauche, quatre paramètres en colonne à droite, étiquette du lit.","Ward monitor layout: waveforms on the left, four parameters stacked on the right, bed label."],"Defibrillazione":["Defibrillation","Défibrillation","Defibrillation"],"Cardioversione":["Kardioversion","Cardioversion","Cardioversion"],"Adenosina":["Adenosin","Adénosine","Adenosine"],"Amiodarone":["Amiodaron","Amiodarone","Amiodarone"],"Atropina":["Atropin","Atropine","Atropine"],"Adrenalina":["Adrenalin","Adrénaline","Adrenaline"],"Pacing":["Pacing","Pacing","Pacing"],"Fluidi":["Volumengabe","Remplissage","Fluids"],"Nessun cambiamento":["Keine Änderung","Pas de changement","No change"],"Ritmo sinusale con polso (ROSC)":["Sinusrhythmus mit Puls (ROSC)","Rythme sinusal avec pouls (RACS)","Sinus rhythm with pulse (ROSC)"],"FV (complicanza)":["VF (Komplikation)","FV (complication)","VF (complication)"],"BAV transitorio, poi torna come prima":["Transienter AV-Block, dann wie vorher","BAV transitoire, puis retour à l’état initial","Transient AV block, then back as before"],"BAV transitorio, poi ritmo sinusale":["Transienter AV-Block, dann Sinusrhythmus","BAV transitoire, puis rythme sinusal","Transient AV block, then sinus rhythm"],"BAV transitorio, smaschera FA":["Transienter AV-Block, demaskiert VHF","BAV transitoire, démasque une FA","Transient AV block, unmasks AF"],"Converte in ritmo sinusale":["Konversion in Sinusrhythmus","Conversion en rythme sinusal","Converts to sinus rhythm"],"Riduce la frequenza":["Senkt die Frequenz","Ralentit la fréquence","Slows the rate"],"Nessun effetto":["Keine Wirkung","Aucun effet","No effect"],"La FC sale":["HF steigt","La FC augmente","HR rises"],"ROSC":["ROSC","RACS","ROSC"],"FC e PA salgono":["HF und BD steigen","FC et PA augmentent","HR and BP rise"],"Cattura (ritmo da pacemaker 70)":["Capture (Schrittmacherrhythmus 70)","Capture (rythme électro-entraîné 70)","Capture (paced rhythm 70)"],"Nessuna cattura (solo spike)":["Kein Capture (nur Spikes)","Pas de capture (spikes seuls)","No capture (spikes only)"],"La PA sale":["BD steigt","La PA augmente","BP rises"],"Evoluzione":["Verlauf","Évolution","Evolution"],"Fase":["Phase","Phase","Phase"],"Fase ":["Phase ","Phase ","Phase "]," di ":[" von "," sur "," of "],"Caso senza titolo":["Fall ohne Titel","Cas sans titre","Untitled case"],"Caso":["Fall","Cas","Case"]," fase":[" Phase"," phase"," phase"]," fasi":[" Phasen"," phases"," phases"],"fase ":["Phase ","phase ","phase "],"fasi ":["Phasen ","phases ","phases "],"Comandi":["Steuerung","Commandes","Controls"],"Casi":["Fälle","Cas","Cases"],"◀ Indietro":["◀ Zurück","◀ Retour","◀ Back"],"Fase successiva ▶":["Nächste Phase ▶","Phase suivante ▶","Next phase ▶"],"Ultima fase":["Letzte Phase","Dernière phase","Last phase"],"Chiudi caso":["Fall schliessen","Fermer le cas","Close case"],"Interventi del team":["Massnahmen des Teams","Interventions de l’équipe","Team interventions"],"Scenari rapidi":["Schnellszenarien","Scénarios rapides","Quick scenarios"],"Ritmo ECG":["EKG-Rhythmus","Rythme ECG","ECG rhythm"],"Ritmi del caso":["Rhythmen des Falls","Rythmes du cas","Rhythms of this case"],"Mostra tutti i ritmi":["Alle Rhythmen zeigen","Afficher tous les rythmes","Show all rhythms"],"Solo i ritmi del caso":["Nur Rhythmen des Falls","Seulement les rythmes du cas","Only this case’s rhythms"],"Se attivo: pletismografia e SpO2 presenti":["Wenn aktiv: Pleth-Kurve und SpO2 vorhanden","Si activé : pléthysmographie et SpO2 présentes","If on: pleth waveform and SpO2 present"],"Parametri":["Parameter","Paramètres","Parameters"],"Frequenza cardiaca":["Herzfrequenz","Fréquence cardiaque","Heart rate"],"PA sistolica":["Systolischer BD","PA systolique","Systolic BP"],"PA diastolica":["Diastolischer BD","PA diastolique","Diastolic BP"],"Frequenza respiratoria":["Atemfrequenz","Fréquence respiratoire","Respiratory rate"],"Temperatura":["Temperatur","Température","Temperature"],"Diminuisci ":["Verringern: ","Diminuer : ","Decrease "],"Aumenta ":["Erhöhen: ","Augmenter : ","Increase "],"Pressione non invasiva":["Nichtinvasiver Blutdruck","Pression non invasive","Non-invasive blood pressure"],"Avvia misurazione NIBP sul monitor":["NIBP-Messung am Monitor starten","Lancer la mesure PNI sur le moniteur","Start NIBP measurement on the monitor"],"Misurazione inviata":["Messung gesendet","Mesure envoyée","Measurement sent"],"Il valore compare sul monitor dopo il gonfiaggio del bracciale, come sul dispositivo reale.":["Der Wert erscheint nach dem Aufpumpen der Manschette, wie am echten Gerät.","La valeur s’affiche après le gonflage du brassard, comme sur l’appareil réel.","The value appears after the cuff inflates, as on the real device."],"Velocità di cambiamento":["Änderungsgeschwindigkeit","Vitesse de changement","Rate of change"],"Immediata":["Sofort","Immédiate","Immediate"],"Con una transizione i numeri sul monitor cambiano gradualmente fino al nuovo valore. Il cambio di ritmo resta immediato.":["Mit Übergang ändern sich die Werte am Monitor schrittweise bis zum neuen Wert. Ein Rhythmuswechsel bleibt sofort.","Avec une transition, les valeurs changent progressivement jusqu’à la nouvelle valeur. Le changement de rythme reste immédiat.","With a transition the numbers change gradually to the new value. A rhythm change stays immediate."],"Problemi tecnici":["Technische Probleme","Problèmes techniques","Technical problems"],"Elettrodi ECG staccati":["EKG-Elektroden ab","Électrodes ECG déconnectées","ECG electrodes off"],"Sensore SpO2 staccato":["SpO2-Sensor ab","Capteur SpO2 déconnecté","SpO2 sensor off"],"Segnale SpO2 instabile":["Instabiles SpO2-Signal","Signal SpO2 instable","Unstable SpO2 signal"],"Curva irregolare, il valore non compare":["Unregelmässige Kurve, kein Wert","Courbe irrégulière, la valeur ne s’affiche pas","Irregular waveform, no value shown"],"La misurazione fallisce anche con polso":["Messung schlägt auch mit Puls fehl","La mesure échoue même avec pouls","Measurement fails even with a pulse"],"Canali monitorati":["Überwachte Kanäle","Canaux surveillés","Monitored channels"],"Capnografia (EtCO2)":["Kapnografie (EtCO2)","Capnographie (EtCO2)","Capnography (EtCO2)"],"Curva CO2 e valore EtCO2":["CO2-Kurve und EtCO2-Wert","Courbe CO2 et valeur EtCO2","CO2 waveform and EtCO2 value"],"Pressione arteriosa invasiva (ART)":["Invasiver arterieller Druck (ART)","Pression artérielle invasive (ART)","Invasive arterial pressure (ART)"],"Curva e valori seguono PA sistolica e diastolica":["Kurve und Werte folgen systolischem und diastolischem BD","Courbe et valeurs suivent la PA systolique et diastolique","Waveform and values follow systolic and diastolic BP"],"Allarmi":["Alarme","Alarmes","Alarms"],"Audio allarmi sul monitor":["Alarmton am Monitor","Son des alarmes sur le moniteur","Alarm sound on the monitor"],"Sospendi allarmi per 2 minuti":["Alarme für 2 Minuten pausieren","Suspendre les alarmes 2 minutes","Pause alarms for 2 minutes"],"Limiti di allarme":["Alarmgrenzen","Limites d’alarme","Alarm limits"],"FC minima":["HF min.","FC min.","HR min"],"FC massima":["HF max.","FC max.","HR max"],"SpO2 minima":["SpO2 min.","SpO2 min.","SpO2 min"],"FR minima":["AF min.","FR min.","RR min"],"FR massima":["AF max.","FR max.","RR max"],"PA sist. minima":["Syst. BD min.","PA syst. min.","Sys BP min"],"PA sist. massima":["Syst. BD max.","PA syst. max.","Sys BP max"],"Collegare il monitor":["Monitor verbinden","Connecter le moniteur","Connect the monitor"],"Sullo schermo del monitor apri questa stessa pagina, tocca":["Auf dem Monitorbildschirm diese Seite öffnen, auf","Sur l’écran du moniteur, ouvrez cette même page, touchez","On the monitor screen open this same page, tap"],"e inserisci il codice":["tippen und den Code eingeben","et saisissez le code","and enter the code"],"Chiudi regia":["Regie schliessen","Fermer la régie","Close control"]," monitor collegati":[" Monitore verbunden"," moniteurs connectés"," monitors connected"],"Monitor collegato":["Monitor verbunden","Moniteur connecté","Monitor connected"],"In attesa del monitor":["Warte auf Monitor","En attente du moniteur","Waiting for monitor"],"Non connesso":["Nicht verbunden","Non connecté","Not connected"],"Solo questo dispositivo":["Nur dieses Gerät","Cet appareil seulement","This device only"],"Connessione al server assente. Riprovo da solo: controlla la connessione internet.":["Keine Verbindung zum Server. Neuer Versuch läuft automatisch: Internetverbindung prüfen.","Pas de connexion au serveur. Nouvel essai automatique : vérifiez la connexion internet.","No connection to the server. Retrying automatically: check the internet connection."],"La sincronizzazione online non è attiva in questa vista. Apri la pagina dal link dell'artefatto su claude.ai con il tuo account, sia in regia sia sul monitor.":["Die Online-Synchronisation ist in dieser Ansicht nicht aktiv. Öffnen Sie die Seite über den Artefakt-Link auf claude.ai mit Ihrem Konto, in der Regie und am Monitor.","La synchronisation en ligne n’est pas active dans cette vue. Ouvrez la page depuis le lien de l’artefact sur claude.ai avec votre compte, en régie et sur le moniteur.","Online sync is not active in this view. Open the page from the artifact link on claude.ai with your account, on both control and monitor."],"Paziente stabile":["Stabiler Patient","Patient stable","Stable patient"],"Shock ipovolemico":["Hypovolämischer Schock","Choc hypovolémique","Hypovolaemic shock"],"Insuff. respiratoria":["Respirat. Insuffizienz","Insuff. respiratoire","Resp. failure"],"Arresto in FV":["Kreislaufstillstand mit VF","Arrêt en FV","VF arrest"],"FV · RCP · EtCO2 14":["VF · HLW · EtCO2 14","FV · RCP · EtCO2 14","VF · CPR · EtCO2 14"],"PIN di modifica":["Bearbeitungs-PIN","PIN de modification","Edit PIN"],"PIN per salvare i casi":["PIN zum Speichern der Fälle","PIN pour enregistrer les cas","PIN to save cases"],"PIN per salvare e cancellare i casi":["PIN zum Speichern und Löschen der Fälle","PIN pour enregistrer et supprimer les cas","PIN to save and delete cases"],"I miei casi":["Meine Fälle","Mes cas","My cases"],"Nuovo caso":["Neuer Fall","Nouveau cas","New case"],"Casi del corso":["Kursfälle","Cas du cours","Course cases"],"Esempi":["Beispiele","Exemples","Examples"],"Avvia caso":["Fall starten","Démarrer le cas","Start case"],"Duplica e modifica":["Duplizieren und bearbeiten","Dupliquer et modifier","Duplicate and edit"],"Modifica":["Bearbeiten","Modifier","Edit"],"Elimina":["Löschen","Supprimer","Delete"],"Tocca per confermare":["Zum Bestätigen antippen","Touchez pour confirmer","Tap to confirm"],"Nessun caso personale. Crea un caso nuovo o duplica uno di quelli pre-caricati.":["Keine eigenen Fälle. Erstellen Sie einen neuen Fall oder duplizieren Sie einen vorhandenen.","Aucun cas personnel. Créez un nouveau cas ou dupliquez un cas préchargé.","No cases of your own. Create a new case or duplicate a pre-loaded one."],"I casi personali si salvano quando la pagina è aperta da claude.ai con il tuo account.":["Eigene Fälle werden gespeichert, wenn die Seite über claude.ai mit Ihrem Konto geöffnet ist.","Les cas personnels s’enregistrent lorsque la page est ouverte depuis claude.ai avec votre compte.","Your own cases are saved when the page is opened from claude.ai with your account."],"Nessuna nota.":["Keine Notizen.","Aucune note.","No notes."],"Evoluzione del caso":["Verlauf des Falls","Évolution du cas","Case evolution"],"Gestione corretta · ":["Korrektes Management · ","Prise en charge correcte · ","Correct management · "],"Gestione non corretta · ":["Fehlerhaftes Management · ","Prise en charge incorrecte · ","Incorrect management · "],"Gestione corretta":["Korrektes Management","Prise en charge correcte","Correct management"],"Gestione non corretta":["Fehlerhaftes Management","Prise en charge incorrecte","Incorrect management"],"vai a ":["weiter zu ","aller à ","go to "],"Dal caso · vai a ":["Aus dem Fall · weiter zu ","Du cas · aller à ","From the case · go to "],": quale esito?":[": welches Ergebnis?"," : quel résultat ?",": which outcome?"],"Sul monitor compare l'artefatto della scarica, poi il ritmo scelto.":["Am Monitor erscheint das Schockartefakt, dann der gewählte Rhythmus.","Le moniteur affiche l’artefact du choc, puis le rythme choisi.","The monitor shows the shock artefact, then the chosen rhythm."],"Sul monitor compare una pausa con sole onde P per alcuni secondi, poi il ritmo scelto.":["Am Monitor erscheint einige Sekunden eine Pause mit nur P-Wellen, dann der gewählte Rhythmus.","Le moniteur affiche quelques secondes une pause avec seulement des ondes P, puis le rythme choisi.","The monitor shows a few seconds of pause with P waves only, then the chosen rhythm."],"Il cambiamento parte subito sul monitor.":["Die Änderung erscheint sofort am Monitor.","Le changement s’applique immédiatement sur le moniteur.","The change starts immediately on the monitor."],"in fase da ":["in Phase seit ","en phase depuis ","in phase for "]," (copia)":[" (Kopie)"," (copie)"," (copy)"],"Modifica caso":["Fall bearbeiten","Modifier le cas","Edit case"],"Titolo":["Titel","Titre","Title"],"Categoria":["Kategorie","Catégorie","Category"],"es. Arresto cardiaco":["z. B. Kreislaufstillstand","p. ex. Arrêt cardiaque","e.g. Cardiac arrest"],"Descrizione":["Beschreibung","Description","Description"],"Monitor da usare":["Zu verwendender Monitor","Moniteur à utiliser","Monitor to use"],"Fasi (storyboard)":["Phasen (Storyboard)","Phases (storyboard)","Phases (storyboard)"],"Imposta i valori nella scheda Comandi, poi torna qui e salvali in una fase con \"Usa valori attuali\". Con le evoluzioni crei i bivi: ogni pulsante porta a una fase, e se lo leghi a un intervento compare anche tra gli esiti di quell'intervento.":["Werte im Tab Steuerung einstellen, dann hierher zurückkehren und mit «Aktuelle Werte übernehmen» in einer Phase speichern. Mit Verläufen erstellen Sie Verzweigungen: Jede Schaltfläche führt zu einer Phase; ist sie mit einer Massnahme verknüpft, erscheint sie auch bei deren Ergebnissen.","Réglez les valeurs dans l’onglet Commandes, puis revenez ici et enregistrez-les dans une phase avec « Utiliser les valeurs actuelles ». Les évolutions créent les embranchements : chaque bouton mène à une phase et, s’il est lié à une intervention, il apparaît aussi parmi les résultats de cette intervention.","Set the values in the Controls tab, then come back here and save them in a phase with “Use current values”. Evolutions create the branches: each button leads to a phase, and if you link it to an intervention it also appears among that intervention’s outcomes."],": nome":[": Name"," : nom",": name"],"Note per il formatore":["Notizen für Instruktoren","Notes pour le formateur","Notes for the instructor"],"Transizione":["Übergang","Transition","Transition"],"Misura NIBP":["NIBP messen","Mesurer la PNI","Measure NIBP"],"Evoluzioni (bivi) da questa fase":["Verläufe (Verzweigungen) ab dieser Phase","Évolutions (embranchements) depuis cette phase","Evolutions (branches) from this phase"],"Testo del pulsante":["Text der Schaltfläche","Texte du bouton","Button text"],"Va alla fase":["Führt zu Phase","Mène à la phase","Goes to phase"],"Neutra":["Neutral","Neutre","Neutral"],"Tipo":["Typ","Type","Type"],"Nessun intervento":["Keine Massnahme","Aucune intervention","No intervention"],"Esito di un intervento":["Ergebnis einer Massnahme","Résultat d’une intervention","Outcome of an intervention"],"Togli evoluzione":["Verlauf entfernen","Retirer l’évolution","Remove evolution"],"+ Aggiungi evoluzione":["+ Verlauf hinzufügen","+ Ajouter une évolution","+ Add evolution"],"Usa valori attuali":["Aktuelle Werte übernehmen","Utiliser les valeurs actuelles","Use current values"],"Valori salvati nella fase":["Werte in der Phase gespeichert","Valeurs enregistrées dans la phase","Values saved in the phase"],"Prova":["Testen","Tester","Try"],"Fase inviata al monitor":["Phase an den Monitor gesendet","Phase envoyée au moniteur","Phase sent to the monitor"],"+ Aggiungi fase con i valori attuali":["+ Phase mit aktuellen Werten hinzufügen","+ Ajouter une phase avec les valeurs actuelles","+ Add phase with current values"],"Salva caso":["Fall speichern","Enregistrer le cas","Save case"],"Annulla":["Abbrechen","Annuler","Cancel"],"Dai un titolo al caso":["Geben Sie dem Fall einen Titel","Donnez un titre au cas","Give the case a title"],"Salvataggio non disponibile: apri la pagina da claude.ai":["Speichern nicht verfügbar: Seite über claude.ai öffnen","Enregistrement indisponible : ouvrez la page depuis claude.ai","Saving not available: open the page from claude.ai"],"Caso salvato":["Fall gespeichert","Cas enregistré","Case saved"],"PIN mancante o errato: impostalo nella scheda Casi":["PIN fehlt oder falsch: im Tab Fälle eingeben","PIN manquant ou incorrect : saisissez-le dans l’onglet Cas","PIN missing or wrong: set it in the Cases tab"],"Non hai i permessi per salvare casi":["Keine Berechtigung zum Speichern von Fällen","Vous n’avez pas l’autorisation d’enregistrer des cas","You do not have permission to save cases"],"Salvataggio non riuscito, riprova":["Speichern fehlgeschlagen, bitte erneut versuchen","Échec de l’enregistrement, réessayez","Saving failed, try again"],"Caso eliminato":["Fall gelöscht","Cas supprimé","Case deleted"],"Eliminazione non riuscita":["Löschen fehlgeschlagen","Échec de la suppression","Deleting failed"],"Modello di monitor":["Monitormodell","Modèle de moniteur","Monitor model"],"Tipo di paziente":["Patiententyp","Type de patient","Patient type"],"Etichetta posto letto":["Bettbezeichnung","Étiquette du lit","Bed label"],"Compare in alto sul monitor da posto letto.":["Erscheint oben auf dem bettseitigen Monitor.","S’affiche en haut du moniteur de chevet.","Shown at the top of the bedside monitor."],"Via/Stop NBP":["Start/Stop NBP","Début/Arrêt PNI","Start/Stop NBP"],"Accetta":["Quittieren","Acquitter","Acknowledge"],"Volume QRS":["QRS-Lautst.","Volume QRS","QRS Volume"],"Schermo":["Bildschirm","Écran","Screen"],"Fine Caso":["Fall beenden","Fin du cas","End Case"],"Modi NBP":["NBP-Modus","Modes PNI","NBP Modes"],"Azzeramento":["Nullabgleich","Mise à zéro","Zero"],"Limiti Allarmi":["Alarmgrenzen","Limites d’alarme","Alarm Limits"],"Altri":["Mehr","Autres","More"],"Polso":["Puls","Pouls","Pulse"],"PVC":["VES","ESV","PVC"],"PPV":["PPV","VPP","PPV"],"Orol.":["Uhr","Horl.","Clock"],"NBP":["NBP","PNI","NBP"],"RR":["AF","FR","RR"],"Pletis":["Pleth","Pléth","Pleth"],"Letto":["Bett","Lit","Bed"],"Adulti":["Erwachsene","Adultes","Adults"],"Pediatria":["Pädiatrie","Pédiatrie","Paediatrics"],"Neonati":["Neonatologie","Néonatologie","Neonates"],"C.I.":["IPS","SI","ICU"],"Ritmo Sinus":["Sinusrhythmus","Rythme sinusal","Sinus Rhythm"],"Bradi Sinus":["Sinusbrady","Brady sinusale","Sinus Brady"],"Tachi Sinus":["Sinustachy","Tachy sinusale","Sinus Tachy"],"Ritmo SV":["SV-Rhythmus","Rythme SV","SV Rhythm"],"Tachi SV":["SVT","TSV","SVT"],"Bradi":["Brady","Brady","Brady"],"Bradi Estrema":["Extreme Brady","Brady extrême","Extreme Brady"],"Defibrillatore":["Defibrillator","Défibrillateur","Defibrillator"],"Sinc cardioversione":["Synchr. Kardioversion","Cardioversion synchr.","Sync cardioversion"],"Energia selez.":["Energie gewählt","Énergie sélect.","Energy select"],"STIMOLAZ.":["STIMULATION","STIMULATION","PACING"],"Freq.":["Freq.","Fréq.","Rate"],"Uscita":["Ausgang","Sortie","Output"],"Mod.":["Modus","Mode","Mode"],"Domanda":["Demand","Sentinelle","Demand"],"Fissa":["Fix","Fixe","Fixed"],"Impostazioni stimol.":["Stimulationseinst.","Réglages stimul.","Pacer settings"],"Avvia stimol.":["Stimulation starten","Démarrer stimul.","Start pacing"],"Pausa stimol.":["Stimulation pausieren","Pause stimul.","Pause pacing"],"Disinser. stimol.":["Stimulation aus","Arrêt stimul.","Pacer off"],"STIMOL":["STIMUL","STIMUL","PACER"],"ANALISI":["ANALYSE","ANALYSE","ANALYZE"],"SELEZ":["ENERGIE","SÉLECT.","ENERGY"],"ENERGIA":["WÄHLEN","ÉNERGIE","SELECT"],"CARICA":["LADEN","CHARGE","CHARGE"],"SHOCK":["SCHOCK","CHOC","SHOCK"],"SINC":["SYNC","SYNC","SYNC"],"Sinc":["Sync","Sync","Sync"],"Energia cambiata: ricaricare":["Energie geändert: neu laden","Énergie modifiée : recharger","Energy changed: charge again"],"Carica in corso…":["Ladevorgang…","Charge en cours…","Charging…"],"Premere CARICA":["LADEN drücken","Appuyer sur CHARGE","Press CHARGE"],"Onda R non rilevata":["Keine R-Zacke erkannt","Onde R non détectée","No R wave detected"],"Scarica erogata":["Schock abgegeben","Choc délivré","Shock delivered"],"Collegare gli elettrodi":["Elektroden anschliessen","Connecter les électrodes","Connect electrodes"],"Analisi in corso. Non toccare il paziente.":["Analyse läuft. Patienten nicht berühren.","Analyse en cours. Ne pas toucher le patient.","Analysing. Do not touch the patient."],"Shock consigliato. Premere SHOCK.":["Schock empfohlen. SCHOCK drücken.","Choc recommandé. Appuyer sur CHOC.","Shock advised. Press SHOCK."],"Shock non consigliato.":["Kein Schock empfohlen.","Choc non recommandé.","No shock advised."],"Carica pronta: premere SHOCK":["Geladen: SCHOCK drücken","Chargé : appuyer sur CHOC","Charged: press SHOCK"],"Scarica interna":["Interne Entladung","Décharge interne","Internal discharge"],"IN CARICA":["LADEN…","EN CHARGE","CHARGING"],"CARICATO":["GELADEN","CHARGÉ","CHARGED"],"Marcatori R attivi":["R-Markierungen aktiv","Marqueurs R actifs","R markers on"],"Selez. energia, poi CARICA":["Energie wählen, dann LADEN","Sélect. énergie, puis CHARGE","Select energy, then CHARGE"],"Uscita a 0 mA":["Ausgang 0 mA","Sortie à 0 mA","Output 0 mA"],"Scarica ":["Schock ","Choc ","Shock "],"Dal monitor: ":["Vom Monitor: ","Depuis le moniteur : ","From the monitor: "],"Analisi: ":["Analyse: ","Analyse : ","Analysis: "],"shock consigliato":["Schock empfohlen","choc recommandé","shock advised"],"shock non consigliato":["kein Schock empfohlen","choc non recommandé","no shock advised"],"Pacing avviato: ":["Pacing gestartet: ","Stimulation démarrée : ","Pacing started: "],"Pacing modificato: ":["Pacing geändert: ","Stimulation modifiée : ","Pacing changed: "],"Pacing sospeso":["Pacing gestoppt","Stimulation arrêtée","Pacing stopped"],"ritmo di prima ripristinato":["vorheriger Rhythmus wiederhergestellt","rythme précédent rétabli","previous rhythm restored"],"Azioni sul monitor":["Aktionen am Monitor","Actions sur le moniteur","Actions on the monitor"],"Scegli cosa succede ora sul monitor.":["Wählen Sie, was jetzt auf dem Monitor passiert.","Choisissez ce qui se passe maintenant sur le moniteur.","Choose what happens next on the monitor."],"Cattura (ritmo da pacemaker)":["Capture (Schrittmacherrhythmus)","Capture (rythme électro-entraîné)","Capture (paced rhythm)"]};
+const TRD = {"Monitor multiparametrico per simulazione didattica":["Multiparameter-Monitor für die Simulationsausbildung","Moniteur multiparamétrique pour la simulation pédagogique","Multiparameter monitor for simulation training"],"Regia":["Regie","Régie","Control"],"Crea una sessione e controlla ritmo e parametri in tempo reale.":["Erstellen Sie eine Sitzung und steuern Sie Rhythmus und Vitalparameter in Echtzeit.","Créez une session et pilotez le rythme et les paramètres en temps réel.","Create a session and control rhythm and vital signs in real time."],"Crea nuova sessione":["Neue Sitzung erstellen","Créer une nouvelle session","Create new session"],"Codice sessione esistente":["Code einer bestehenden Sitzung","Code d’une session existante","Existing session code"],"Riprendi":["Fortsetzen","Reprendre","Resume"],"Su qualsiasi schermo (tablet, PC, TV): inserisci il codice mostrato in regia.":["Auf jedem Bildschirm (Tablet, PC, TV): Code aus der Regie eingeben.","Sur n’importe quel écran (tablette, PC, TV) : saisissez le code affiché en régie.","On any screen (tablet, PC, TV): enter the code shown on the control device."],"Codice sessione":["Sitzungscode","Code de session","Session code"],"Apri monitor":["Monitor öffnen","Ouvrir le moniteur","Open monitor"],"Monitor":["Monitor","Moniteur","Monitor"],"Versione":["Version","Version","Version"],"Lingua":["Sprache","Langue","Language"],"È disponibile una nuova versione":["Eine neue Version ist verfügbar","Une nouvelle version est disponible","A new version is available"],"È disponibile la versione ":["Neue Version verfügbar: ","Nouvelle version disponible : ","New version available: "],"Aggiorna":["Aktualisieren","Mettre à jour","Update"],"Aggiornata":["Aktuell","À jour","Up to date"],"Installa app":["App installieren","Installer l’app","Install app"],"App installata":["App installiert","App installée","App installed"],"App installata. La trovi tra le app del dispositivo.":["App installiert. Sie finden sie bei den Apps des Geräts.","App installée. Vous la trouverez parmi les apps de l’appareil.","App installed. You will find it among the device’s apps."],"Per installarla su iPhone o iPad: apri questa pagina in Safari, tocca Condividi (il quadrato con la freccia) e poi «Aggiungi alla schermata Home».":["Installation auf iPhone oder iPad: Seite in Safari öffnen, auf Teilen tippen (Quadrat mit Pfeil) und dann «Zum Home-Bildschirm».","Pour l’installer sur iPhone ou iPad : ouvrez cette page dans Safari, touchez Partager (le carré avec la flèche) puis « Sur l’écran d’accueil ».","To install it on iPhone or iPad: open this page in Safari, tap Share (the square with the arrow), then “Add to Home Screen”."],"Puoi installarla come app: dal menu del browser scegli «Installa app» oppure «Aggiungi a schermata Home».":["Sie können sie als App installieren: im Browsermenü «App installieren» oder «Zum Startbildschirm hinzufügen» wählen.","Vous pouvez l’installer comme app : dans le menu du navigateur, choisissez « Installer l’app » ou « Ajouter à l’écran d’accueil ».","You can install it as an app: in the browser menu choose “Install app” or “Add to Home screen”."],"Installala come app: si apre a schermo pieno, con la sua icona, come un programma.":["Als App installieren: öffnet sich im Vollbild mit eigenem Symbol, wie ein Programm.","Installez-la comme app : elle s’ouvre en plein écran, avec son icône, comme un programme.","Install it as an app: it opens full screen with its own icon, like a program."],"Strumento didattico. Non è un dispositivo medico e non riproduce marchi commerciali.":["Lehrmittel. Kein Medizinprodukt; bildet keine Handelsmarken nach.","Outil pédagogique. Ce n’est pas un dispositif médical et il ne reproduit aucune marque commerciale.","Training tool. Not a medical device; it does not reproduce any trademarks."],"Regia e monitor devono avere accesso a questa pagina con il proprio account.":["Regie und Monitor müssen mit dem eigenen Konto Zugriff auf diese Seite haben.","La régie et le moniteur doivent accéder à cette page avec leur propre compte.","Control and monitor must open this page with their own account."],"Regia e monitor devono essere connessi a internet.":["Regie und Monitor müssen mit dem Internet verbunden sein.","La régie et le moniteur doivent être connectés à internet.","Control and monitor must be connected to the internet."],"LETTO 1":["BETT 1","LIT 1","BED 1"],"ADULTO":["ERWACHSENE","ADULTE","ADULT"],"PEDIATRICO":["PÄDIATRIE","PÉDIATRIE","PAEDIATRIC"],"NEONATO":["NEUGEBORENE","NOUVEAU-NÉ","NEONATE"],"Adulto":["Erwachsene","Adulte","Adult"],"Stato audio allarmi":["Status Alarmton","État du son des alarmes","Alarm audio status"],"Collegamento con la regia":["Verbindung zur Regie","Liaison avec la régie","Link to control"],"I, II,":["I, II,","I, II,","I, II,"],"Derivazione":["Ableitung","Dérivation","Lead"],"NIBP":["NIBP","PNI","NIBP"],"Sospendi allarmi":["Alarmpause","Pause alarmes","Alarm pause"],"Tono QRS":["QRS-Ton","Bip QRS","QRS tone"],"Volume":["Lautstärke","Volume","Volume"],"Volume ":["Lautstärke ","Volume ","Volume "],"Volume: muto":["Lautstärke: stumm","Volume : muet","Volume: muted"],"MUTO":["STUMM","MUET","MUTED"],"AUDIO OFF":["TON AUS","SON COUPÉ","AUDIO OFF"],"Audio spento: tocca":["Ton aus: antippen","Son coupé : touchez","Audio off: tap"],"OFF":["AUS","OFF","OFF"],"Schermo intero":["Vollbild","Plein écran","Full screen"],"Esci":["Beenden","Quitter","Exit"],"FC":["HF","FC","HR"],"FC ":["HF ","FC ","HR "],"FR":["AF","FR","RR"],"FR ":["AF ","FR ","RR "],"PA":["BD","PA","BP"],"PA ":["BD ","PA ","BP "],"Monitor pronto":["Monitor bereit","Moniteur prêt","Monitor ready"],"Sessione":["Sitzung","Session","Session"],". Tocca per avviare audio e allarmi.":[". Antippen, um Ton und Alarme zu starten.",". Touchez pour activer le son et les alarmes.",". Tap to start audio and alarms."],"Avvia monitor":["Monitor starten","Démarrer le moniteur","Start monitor"],"Prova audio":["Ton testen","Tester le son","Test audio"],"Consiglio: schermo in orizzontale, luminosità alta, audio attivo (su iPhone/iPad modalità silenziosa disattivata).":["Tipp: Bildschirm quer, Helligkeit hoch, Ton an (auf iPhone/iPad Stummmodus aus).","Conseil : écran à l’horizontale, luminosité élevée, son activé (sur iPhone/iPad, mode silencieux désactivé).","Tip: screen in landscape, high brightness, sound on (on iPhone/iPad, silent mode off)."],"Connessione…":["Verbindung…","Connexion…","Connecting…"],"1,0 cm/mV":["1,0 cm/mV","1,0 cm/mV","1.0 cm/mV"],"0 a 180 mmHg":["0 bis 180 mmHg","0 à 180 mmHg","0 to 180 mmHg"],"0 a 60 mmHg":["0 bis 60 mmHg","0 à 60 mmHg","0 to 60 mmHg"],"Gonfiaggio…":["Aufpumpen…","Gonflage…","Inflating…"],"Misurazione…":["Messung…","Mesure…","Measuring…"],"Misura non riuscita ":["Messung fehlgeschlagen ","Mesure échouée ","Measurement failed "],"DERIVAZIONE STACCATA":["ABLEITUNG AB","DÉRIVATION DÉCONNECTÉE","LEAD OFF"],"CONTROLLARE SENSORE":["SENSOR PRÜFEN","VÉRIFIER CAPTEUR","CHECK SENSOR"],"RICERCA POLSO":["PULSSUCHE","RECHERCHE POULS","PULSE SEARCH"],"SEGNALE DEBOLE":["SCHWACHES SIGNAL","SIGNAL FAIBLE","WEAK SIGNAL"],"FC alta":["HF hoch","FC haute","HR high"],"FC bassa":["HF tief","FC basse","HR low"],"SpO2 bassa":["SpO2 tief","SpO2 basse","SpO2 low"],"SpO2 polso non rilevato":["SpO2 kein Puls","SpO2 pas de pouls","SpO2 no pulse"],"SpO2 segnale debole":["SpO2 schwaches Signal","SpO2 signal faible","SpO2 weak signal"],"NIBP sist. alta":["NIBP syst. hoch","PNI syst. haute","NIBP sys high"],"NIBP sist. bassa":["NIBP syst. tief","PNI syst. basse","NIBP sys low"],"FR alta":["AF hoch","FR haute","RR high"],"FR bassa":["AF tief","FR basse","RR low"],"Apnea":["Apnoe","Apnée","Apnoea"],"Derivazione staccata":["Ableitung ab","Dérivation déconnectée","Lead off"],"SpO2 controllare sensore":["SpO2 Sensor prüfen","SpO2 vérifier capteur","SpO2 check sensor"],"FV":["VF","FV","VF"],"TV":["VT","TV","VT"],"Asistolia":["Asystolie","Asystolie","Asystole"],"Sinusale":["Sinusrhythmus","Sinusal","Sinus"],"Ritmo sinusale":["Sinusrhythmus","Rythme sinusal","Sinus rhythm"],"Tachicardia sinusale":["Sinustachykardie","Tachycardie sinusale","Sinus tachycardia"],"Bradicardia sinusale":["Sinusbradykardie","Bradycardie sinusale","Sinus bradycardia"],"Fibrillazione atriale":["Vorhofflimmern","Fibrillation auriculaire","Atrial fibrillation"],"Tachicardia ventricolare":["Ventrikuläre Tachykardie","Tachycardie ventriculaire","Ventricular tachycardia"],"Fibrillazione ventricolare":["Kammerflimmern","Fibrillation ventriculaire","Ventricular fibrillation"],"PEA":["PEA","AESP","PEA"],"TPSV":["PSVT","TSVP","PSVT"],"BAV di III grado":["AV-Block III. Grades","BAV du 3e degré","Third-degree AV block"],"BAV III":["AV-Block III°","BAV III","AV block III"],"Ritmo da pacemaker":["Schrittmacherrhythmus","Rythme électro-entraîné","Paced rhythm"],"Pacemaker":["Schrittmacher","Pacemaker","Paced"],"FA":["VHF","FA","AF"],"TV con polso":["VT mit Puls","TV avec pouls","VT with pulse"],"TV senza polso":["Pulslose VT","TV sans pouls","Pulseless VT"],"senza polso":["pulslos","sans pouls","pulseless"],"ritmo organizzato senza polso":["organisierter Rhythmus ohne Puls","rythme organisé sans pouls","organised rhythm without pulse"],"FC 78":["HF 78","FC 78","HR 78"],"FC 130":["HF 130","FC 130","HR 130"],"FC 42":["HF 42","FC 42","HR 42"],"FC 120 irregolare":["HF 120 unregelmässig","FC 120 irrégulière","HR 120 irregular"],"FC 180":["HF 180","FC 180","HR 180"],"FC 180 regolare":["HF 180 regelmässig","FC 180 régulière","HR 180 regular"],"FC 38, P dissociate":["HF 38, dissoziierte P-Wellen","FC 38, ondes P dissociées","HR 38, dissociated P waves"],"FC 70, spike visibili":["HF 70, Spikes sichtbar","FC 70, spikes visibles","HR 70, visible spikes"],"spike senza cattura":["Spikes ohne Capture","spikes sans capture","spikes without capture"],"elettrodi staccati":["Elektroden ab","électrodes déconnectées","electrodes off"],"sensore staccato":["Sensor ab","capteur déconnecté","sensor off"],"SpO2 instabile":["SpO2 instabil","SpO2 instable","SpO2 unstable"],"NIBP non misurabile":["NIBP nicht messbar","PNI non mesurable","NIBP not measurable"],"Defibrillatore / monitor":["Defibrillator / Monitor","Défibrillateur / moniteur","Defibrillator / monitor"],"Layout da defibrillatore per emergenza e trasporto: numeri a destra, NIBP e FR in basso, tasti funzione.":["Defibrillator-Layout für Notfall und Transport: Werte rechts, NIBP und AF unten, Funktionstasten.","Disposition de défibrillateur pour l’urgence et le transport : valeurs à droite, PNI et FR en bas, touches de fonction.","Defibrillator layout for emergency and transport: numbers on the right, NIBP and RR at the bottom, function keys."],"Monitor posto letto (terapia intensiva)":["Bettseitiger Monitor (Intensivstation)","Moniteur de chevet (soins intensifs)","Bedside monitor (intensive care)"],"Layout da monitor di reparto: tracce a sinistra, quattro parametri incolonnati a destra, etichetta del letto.":["Layout eines Stationsmonitors: Kurven links, vier Parameter rechts untereinander, Bettbezeichnung.","Disposition de moniteur de service : courbes à gauche, quatre paramètres en colonne à droite, étiquette du lit.","Ward monitor layout: waveforms on the left, four parameters stacked on the right, bed label."],"Defibrillazione":["Defibrillation","Défibrillation","Defibrillation"],"Cardioversione":["Kardioversion","Cardioversion","Cardioversion"],"Adenosina":["Adenosin","Adénosine","Adenosine"],"Amiodarone":["Amiodaron","Amiodarone","Amiodarone"],"Atropina":["Atropin","Atropine","Atropine"],"Adrenalina":["Adrenalin","Adrénaline","Adrenaline"],"Pacing":["Pacing","Pacing","Pacing"],"Fluidi":["Volumengabe","Remplissage","Fluids"],"Nessun cambiamento":["Keine Änderung","Pas de changement","No change"],"Ritmo sinusale con polso (ROSC)":["Sinusrhythmus mit Puls (ROSC)","Rythme sinusal avec pouls (RACS)","Sinus rhythm with pulse (ROSC)"],"FV (complicanza)":["VF (Komplikation)","FV (complication)","VF (complication)"],"BAV transitorio, poi torna come prima":["Transienter AV-Block, dann wie vorher","BAV transitoire, puis retour à l’état initial","Transient AV block, then back as before"],"BAV transitorio, poi ritmo sinusale":["Transienter AV-Block, dann Sinusrhythmus","BAV transitoire, puis rythme sinusal","Transient AV block, then sinus rhythm"],"BAV transitorio, smaschera FA":["Transienter AV-Block, demaskiert VHF","BAV transitoire, démasque une FA","Transient AV block, unmasks AF"],"Converte in ritmo sinusale":["Konversion in Sinusrhythmus","Conversion en rythme sinusal","Converts to sinus rhythm"],"Riduce la frequenza":["Senkt die Frequenz","Ralentit la fréquence","Slows the rate"],"Nessun effetto":["Keine Wirkung","Aucun effet","No effect"],"La FC sale":["HF steigt","La FC augmente","HR rises"],"ROSC":["ROSC","RACS","ROSC"],"FC e PA salgono":["HF und BD steigen","FC et PA augmentent","HR and BP rise"],"Cattura (ritmo da pacemaker 70)":["Capture (Schrittmacherrhythmus 70)","Capture (rythme électro-entraîné 70)","Capture (paced rhythm 70)"],"Nessuna cattura (solo spike)":["Kein Capture (nur Spikes)","Pas de capture (spikes seuls)","No capture (spikes only)"],"La PA sale":["BD steigt","La PA augmente","BP rises"],"Evoluzione":["Verlauf","Évolution","Evolution"],"Fase":["Phase","Phase","Phase"],"Fase ":["Phase ","Phase ","Phase "]," di ":[" von "," sur "," of "],"Caso senza titolo":["Fall ohne Titel","Cas sans titre","Untitled case"],"Caso":["Fall","Cas","Case"]," fase":[" Phase"," phase"," phase"]," fasi":[" Phasen"," phases"," phases"],"fase ":["Phase ","phase ","phase "],"fasi ":["Phasen ","phases ","phases "],"Comandi":["Steuerung","Commandes","Controls"],"Casi":["Fälle","Cas","Cases"],"◀ Indietro":["◀ Zurück","◀ Retour","◀ Back"],"Fase successiva ▶":["Nächste Phase ▶","Phase suivante ▶","Next phase ▶"],"Ultima fase":["Letzte Phase","Dernière phase","Last phase"],"Chiudi caso":["Fall schliessen","Fermer le cas","Close case"],"Interventi del team":["Massnahmen des Teams","Interventions de l’équipe","Team interventions"],"Scenari rapidi":["Schnellszenarien","Scénarios rapides","Quick scenarios"],"Ritmo ECG":["EKG-Rhythmus","Rythme ECG","ECG rhythm"],"Ritmi del caso":["Rhythmen des Falls","Rythmes du cas","Rhythms of this case"],"Mostra tutti i ritmi":["Alle Rhythmen zeigen","Afficher tous les rythmes","Show all rhythms"],"Solo i ritmi del caso":["Nur Rhythmen des Falls","Seulement les rythmes du cas","Only this case’s rhythms"],"Se attivo: pletismografia e SpO2 presenti":["Wenn aktiv: Pleth-Kurve und SpO2 vorhanden","Si activé : pléthysmographie et SpO2 présentes","If on: pleth waveform and SpO2 present"],"Parametri":["Parameter","Paramètres","Parameters"],"Frequenza cardiaca":["Herzfrequenz","Fréquence cardiaque","Heart rate"],"PA sistolica":["Systolischer BD","PA systolique","Systolic BP"],"PA diastolica":["Diastolischer BD","PA diastolique","Diastolic BP"],"Frequenza respiratoria":["Atemfrequenz","Fréquence respiratoire","Respiratory rate"],"Temperatura":["Temperatur","Température","Temperature"],"Diminuisci ":["Verringern: ","Diminuer : ","Decrease "],"Aumenta ":["Erhöhen: ","Augmenter : ","Increase "],"Pressione non invasiva":["Nichtinvasiver Blutdruck","Pression non invasive","Non-invasive blood pressure"],"Avvia misurazione NIBP sul monitor":["NIBP-Messung am Monitor starten","Lancer la mesure PNI sur le moniteur","Start NIBP measurement on the monitor"],"Misurazione inviata":["Messung gesendet","Mesure envoyée","Measurement sent"],"Il valore compare sul monitor dopo il gonfiaggio del bracciale, come sul dispositivo reale.":["Der Wert erscheint nach dem Aufpumpen der Manschette, wie am echten Gerät.","La valeur s’affiche après le gonflage du brassard, comme sur l’appareil réel.","The value appears after the cuff inflates, as on the real device."],"Velocità di cambiamento":["Änderungsgeschwindigkeit","Vitesse de changement","Rate of change"],"Immediata":["Sofort","Immédiate","Immediate"],"Con una transizione i numeri sul monitor cambiano gradualmente fino al nuovo valore. Il cambio di ritmo resta immediato.":["Mit Übergang ändern sich die Werte am Monitor schrittweise bis zum neuen Wert. Ein Rhythmuswechsel bleibt sofort.","Avec une transition, les valeurs changent progressivement jusqu’à la nouvelle valeur. Le changement de rythme reste immédiat.","With a transition the numbers change gradually to the new value. A rhythm change stays immediate."],"Problemi tecnici":["Technische Probleme","Problèmes techniques","Technical problems"],"Elettrodi ECG staccati":["EKG-Elektroden ab","Électrodes ECG déconnectées","ECG electrodes off"],"Sensore SpO2 staccato":["SpO2-Sensor ab","Capteur SpO2 déconnecté","SpO2 sensor off"],"Segnale SpO2 instabile":["Instabiles SpO2-Signal","Signal SpO2 instable","Unstable SpO2 signal"],"Curva irregolare, il valore non compare":["Unregelmässige Kurve, kein Wert","Courbe irrégulière, la valeur ne s’affiche pas","Irregular waveform, no value shown"],"La misurazione fallisce anche con polso":["Messung schlägt auch mit Puls fehl","La mesure échoue même avec pouls","Measurement fails even with a pulse"],"Canali monitorati":["Überwachte Kanäle","Canaux surveillés","Monitored channels"],"Capnografia (EtCO2)":["Kapnografie (EtCO2)","Capnographie (EtCO2)","Capnography (EtCO2)"],"Curva CO2 e valore EtCO2":["CO2-Kurve und EtCO2-Wert","Courbe CO2 et valeur EtCO2","CO2 waveform and EtCO2 value"],"Pressione arteriosa invasiva (ART)":["Invasiver arterieller Druck (ART)","Pression artérielle invasive (ART)","Invasive arterial pressure (ART)"],"Curva e valori seguono PA sistolica e diastolica":["Kurve und Werte folgen systolischem und diastolischem BD","Courbe et valeurs suivent la PA systolique et diastolique","Waveform and values follow systolic and diastolic BP"],"Allarmi":["Alarme","Alarmes","Alarms"],"Audio allarmi sul monitor":["Alarmton am Monitor","Son des alarmes sur le moniteur","Alarm sound on the monitor"],"Sospendi allarmi per 2 minuti":["Alarme für 2 Minuten pausieren","Suspendre les alarmes 2 minutes","Pause alarms for 2 minutes"],"Limiti di allarme":["Alarmgrenzen","Limites d’alarme","Alarm limits"],"FC minima":["HF min.","FC min.","HR min"],"FC massima":["HF max.","FC max.","HR max"],"SpO2 minima":["SpO2 min.","SpO2 min.","SpO2 min"],"FR minima":["AF min.","FR min.","RR min"],"FR massima":["AF max.","FR max.","RR max"],"PA sist. minima":["Syst. BD min.","PA syst. min.","Sys BP min"],"PA sist. massima":["Syst. BD max.","PA syst. max.","Sys BP max"],"Collegare il monitor":["Monitor verbinden","Connecter le moniteur","Connect the monitor"],"Sullo schermo del monitor apri questa stessa pagina, tocca":["Auf dem Monitorbildschirm diese Seite öffnen, auf","Sur l’écran du moniteur, ouvrez cette même page, touchez","On the monitor screen open this same page, tap"],"e inserisci il codice":["tippen und den Code eingeben","et saisissez le code","and enter the code"],"Chiudi regia":["Regie schliessen","Fermer la régie","Close control"]," monitor collegati":[" Monitore verbunden"," moniteurs connectés"," monitors connected"],"Monitor collegato":["Monitor verbunden","Moniteur connecté","Monitor connected"],"In attesa del monitor":["Warte auf Monitor","En attente du moniteur","Waiting for monitor"],"Non connesso":["Nicht verbunden","Non connecté","Not connected"],"Solo questo dispositivo":["Nur dieses Gerät","Cet appareil seulement","This device only"],"Connessione al server assente. Riprovo da solo: controlla la connessione internet.":["Keine Verbindung zum Server. Neuer Versuch läuft automatisch: Internetverbindung prüfen.","Pas de connexion au serveur. Nouvel essai automatique : vérifiez la connexion internet.","No connection to the server. Retrying automatically: check the internet connection."],"La sincronizzazione online non è attiva in questa vista. Apri la pagina dal link dell'artefatto su claude.ai con il tuo account, sia in regia sia sul monitor.":["Die Online-Synchronisation ist in dieser Ansicht nicht aktiv. Öffnen Sie die Seite über den Artefakt-Link auf claude.ai mit Ihrem Konto, in der Regie und am Monitor.","La synchronisation en ligne n’est pas active dans cette vue. Ouvrez la page depuis le lien de l’artefact sur claude.ai avec votre compte, en régie et sur le moniteur.","Online sync is not active in this view. Open the page from the artifact link on claude.ai with your account, on both control and monitor."],"Paziente stabile":["Stabiler Patient","Patient stable","Stable patient"],"Shock ipovolemico":["Hypovolämischer Schock","Choc hypovolémique","Hypovolaemic shock"],"Insuff. respiratoria":["Respirat. Insuffizienz","Insuff. respiratoire","Resp. failure"],"Arresto in FV":["Kreislaufstillstand mit VF","Arrêt en FV","VF arrest"],"FV · RCP · EtCO2 14":["VF · HLW · EtCO2 14","FV · RCP · EtCO2 14","VF · CPR · EtCO2 14"],"PIN di modifica":["Bearbeitungs-PIN","PIN de modification","Edit PIN"],"PIN per salvare i casi":["PIN zum Speichern der Fälle","PIN pour enregistrer les cas","PIN to save cases"],"PIN per salvare e cancellare i casi":["PIN zum Speichern und Löschen der Fälle","PIN pour enregistrer et supprimer les cas","PIN to save and delete cases"],"I miei casi":["Meine Fälle","Mes cas","My cases"],"Nuovo caso":["Neuer Fall","Nouveau cas","New case"],"Casi del corso":["Kursfälle","Cas du cours","Course cases"],"Esempi":["Beispiele","Exemples","Examples"],"Avvia caso":["Fall starten","Démarrer le cas","Start case"],"Duplica e modifica":["Duplizieren und bearbeiten","Dupliquer et modifier","Duplicate and edit"],"Modifica":["Bearbeiten","Modifier","Edit"],"Elimina":["Löschen","Supprimer","Delete"],"Tocca per confermare":["Zum Bestätigen antippen","Touchez pour confirmer","Tap to confirm"],"Nessun caso personale. Crea un caso nuovo o duplica uno di quelli pre-caricati.":["Keine eigenen Fälle. Erstellen Sie einen neuen Fall oder duplizieren Sie einen vorhandenen.","Aucun cas personnel. Créez un nouveau cas ou dupliquez un cas préchargé.","No cases of your own. Create a new case or duplicate a pre-loaded one."],"I casi personali si salvano quando la pagina è aperta da claude.ai con il tuo account.":["Eigene Fälle werden gespeichert, wenn die Seite über claude.ai mit Ihrem Konto geöffnet ist.","Les cas personnels s’enregistrent lorsque la page est ouverte depuis claude.ai avec votre compte.","Your own cases are saved when the page is opened from claude.ai with your account."],"Nessuna nota.":["Keine Notizen.","Aucune note.","No notes."],"Evoluzione del caso":["Verlauf des Falls","Évolution du cas","Case evolution"],"Gestione corretta · ":["Korrektes Management · ","Prise en charge correcte · ","Correct management · "],"Gestione non corretta · ":["Fehlerhaftes Management · ","Prise en charge incorrecte · ","Incorrect management · "],"Gestione corretta":["Korrektes Management","Prise en charge correcte","Correct management"],"Gestione non corretta":["Fehlerhaftes Management","Prise en charge incorrecte","Incorrect management"],"vai a ":["weiter zu ","aller à ","go to "],"Dal caso · vai a ":["Aus dem Fall · weiter zu ","Du cas · aller à ","From the case · go to "],": quale esito?":[": welches Ergebnis?"," : quel résultat ?",": which outcome?"],"Sul monitor compare l'artefatto della scarica, poi il ritmo scelto.":["Am Monitor erscheint das Schockartefakt, dann der gewählte Rhythmus.","Le moniteur affiche l’artefact du choc, puis le rythme choisi.","The monitor shows the shock artefact, then the chosen rhythm."],"Sul monitor compare una pausa con sole onde P per alcuni secondi, poi il ritmo scelto.":["Am Monitor erscheint einige Sekunden eine Pause mit nur P-Wellen, dann der gewählte Rhythmus.","Le moniteur affiche quelques secondes une pause avec seulement des ondes P, puis le rythme choisi.","The monitor shows a few seconds of pause with P waves only, then the chosen rhythm."],"Il cambiamento parte subito sul monitor.":["Die Änderung erscheint sofort am Monitor.","Le changement s’applique immédiatement sur le moniteur.","The change starts immediately on the monitor."],"in fase da ":["in Phase seit ","en phase depuis ","in phase for "]," (copia)":[" (Kopie)"," (copie)"," (copy)"],"Modifica caso":["Fall bearbeiten","Modifier le cas","Edit case"],"Titolo":["Titel","Titre","Title"],"Categoria":["Kategorie","Catégorie","Category"],"es. Arresto cardiaco":["z. B. Kreislaufstillstand","p. ex. Arrêt cardiaque","e.g. Cardiac arrest"],"Descrizione":["Beschreibung","Description","Description"],"Monitor da usare":["Zu verwendender Monitor","Moniteur à utiliser","Monitor to use"],"Fasi (storyboard)":["Phasen (Storyboard)","Phases (storyboard)","Phases (storyboard)"],"Imposta i valori nella scheda Comandi, poi torna qui e salvali in una fase con \"Usa valori attuali\". Con le evoluzioni crei i bivi: ogni pulsante porta a una fase, e se lo leghi a un intervento compare anche tra gli esiti di quell'intervento.":["Werte im Tab Steuerung einstellen, dann hierher zurückkehren und mit «Aktuelle Werte übernehmen» in einer Phase speichern. Mit Verläufen erstellen Sie Verzweigungen: Jede Schaltfläche führt zu einer Phase; ist sie mit einer Massnahme verknüpft, erscheint sie auch bei deren Ergebnissen.","Réglez les valeurs dans l’onglet Commandes, puis revenez ici et enregistrez-les dans une phase avec « Utiliser les valeurs actuelles ». Les évolutions créent les embranchements : chaque bouton mène à une phase et, s’il est lié à une intervention, il apparaît aussi parmi les résultats de cette intervention.","Set the values in the Controls tab, then come back here and save them in a phase with “Use current values”. Evolutions create the branches: each button leads to a phase, and if you link it to an intervention it also appears among that intervention’s outcomes."],": nome":[": Name"," : nom",": name"],"Note per il formatore":["Notizen für Instruktoren","Notes pour le formateur","Notes for the instructor"],"Transizione":["Übergang","Transition","Transition"],"Misura NIBP":["NIBP messen","Mesurer la PNI","Measure NIBP"],"Evoluzioni (bivi) da questa fase":["Verläufe (Verzweigungen) ab dieser Phase","Évolutions (embranchements) depuis cette phase","Evolutions (branches) from this phase"],"Testo del pulsante":["Text der Schaltfläche","Texte du bouton","Button text"],"Va alla fase":["Führt zu Phase","Mène à la phase","Goes to phase"],"Neutra":["Neutral","Neutre","Neutral"],"Tipo":["Typ","Type","Type"],"Nessun intervento":["Keine Massnahme","Aucune intervention","No intervention"],"Esito di un intervento":["Ergebnis einer Massnahme","Résultat d’une intervention","Outcome of an intervention"],"Togli evoluzione":["Verlauf entfernen","Retirer l’évolution","Remove evolution"],"+ Aggiungi evoluzione":["+ Verlauf hinzufügen","+ Ajouter une évolution","+ Add evolution"],"Usa valori attuali":["Aktuelle Werte übernehmen","Utiliser les valeurs actuelles","Use current values"],"Valori salvati nella fase":["Werte in der Phase gespeichert","Valeurs enregistrées dans la phase","Values saved in the phase"],"Prova":["Testen","Tester","Try"],"Fase inviata al monitor":["Phase an den Monitor gesendet","Phase envoyée au moniteur","Phase sent to the monitor"],"+ Aggiungi fase con i valori attuali":["+ Phase mit aktuellen Werten hinzufügen","+ Ajouter une phase avec les valeurs actuelles","+ Add phase with current values"],"Salva caso":["Fall speichern","Enregistrer le cas","Save case"],"Annulla":["Abbrechen","Annuler","Cancel"],"Dai un titolo al caso":["Geben Sie dem Fall einen Titel","Donnez un titre au cas","Give the case a title"],"Salvataggio non disponibile: apri la pagina da claude.ai":["Speichern nicht verfügbar: Seite über claude.ai öffnen","Enregistrement indisponible : ouvrez la page depuis claude.ai","Saving not available: open the page from claude.ai"],"Caso salvato":["Fall gespeichert","Cas enregistré","Case saved"],"PIN mancante o errato: impostalo nella scheda Casi":["PIN fehlt oder falsch: im Tab Fälle eingeben","PIN manquant ou incorrect : saisissez-le dans l’onglet Cas","PIN missing or wrong: set it in the Cases tab"],"Non hai i permessi per salvare casi":["Keine Berechtigung zum Speichern von Fällen","Vous n’avez pas l’autorisation d’enregistrer des cas","You do not have permission to save cases"],"Salvataggio non riuscito, riprova":["Speichern fehlgeschlagen, bitte erneut versuchen","Échec de l’enregistrement, réessayez","Saving failed, try again"],"Caso eliminato":["Fall gelöscht","Cas supprimé","Case deleted"],"Eliminazione non riuscita":["Löschen fehlgeschlagen","Échec de la suppression","Deleting failed"],"Modello di monitor":["Monitormodell","Modèle de moniteur","Monitor model"],"Tipo di paziente":["Patiententyp","Type de patient","Patient type"],"Etichetta posto letto":["Bettbezeichnung","Étiquette du lit","Bed label"],"Compare in alto sul monitor da posto letto.":["Erscheint oben auf dem bettseitigen Monitor.","S’affiche en haut du moniteur de chevet.","Shown at the top of the bedside monitor."],"Via/Stop NBP":["Start/Stop NBP","Début/Arrêt PNI","Start/Stop NBP"],"Accetta":["Quittieren","Acquitter","Acknowledge"],"Volume QRS":["QRS-Lautst.","Volume QRS","QRS Volume"],"Schermo":["Bildschirm","Écran","Screen"],"Fine Caso":["Fall beenden","Fin du cas","End Case"],"Modi NBP":["NBP-Modus","Modes PNI","NBP Modes"],"Azzeramento":["Nullabgleich","Mise à zéro","Zero"],"Limiti Allarmi":["Alarmgrenzen","Limites d’alarme","Alarm Limits"],"Altri":["Mehr","Autres","More"],"Polso":["Puls","Pouls","Pulse"],"PVC":["VES","ESV","PVC"],"PPV":["PPV","VPP","PPV"],"Orol.":["Uhr","Horl.","Clock"],"NBP":["NBP","PNI","NBP"],"RR":["AF","FR","RR"],"Pletis":["Pleth","Pléth","Pleth"],"Letto":["Bett","Lit","Bed"],"Adulti":["Erwachsene","Adultes","Adults"],"Pediatria":["Pädiatrie","Pédiatrie","Paediatrics"],"Neonati":["Neonatologie","Néonatologie","Neonates"],"C.I.":["IPS","SI","ICU"],"Ritmo Sinus":["Sinusrhythmus","Rythme sinusal","Sinus Rhythm"],"Bradi Sinus":["Sinusbrady","Brady sinusale","Sinus Brady"],"Tachi Sinus":["Sinustachy","Tachy sinusale","Sinus Tachy"],"Ritmo SV":["SV-Rhythmus","Rythme SV","SV Rhythm"],"Tachi SV":["SVT","TSV","SVT"],"Bradi":["Brady","Brady","Brady"],"Bradi Estrema":["Extreme Brady","Brady extrême","Extreme Brady"],"Defibrillatore":["Defibrillator","Défibrillateur","Defibrillator"],"Sinc cardioversione":["Synchr. Kardioversion","Cardioversion synchr.","Sync cardioversion"],"Energia selez.":["Energie gewählt","Énergie sélect.","Energy select"],"STIMOLAZ.":["STIMULATION","STIMULATION","PACING"],"Freq.":["Freq.","Fréq.","Rate"],"Uscita":["Ausgang","Sortie","Output"],"Mod.":["Mod.","Mod.","Mode"],"Domanda":["Demand","Sentinelle","Demand"],"Fissa":["Fix","Fixe","Fixed"],"Impostazioni stimol.":["Stimulationseinst.","Réglages stimul.","Pacer settings"],"Avvia stimol.":["Stimulation starten","Démarrer stimul.","Start pacing"],"Pausa stimol.":["Stimulation pausieren","Pause stimul.","Pause pacing"],"Disinser. stimol.":["Stimulation aus","Arrêt stimul.","Pacer off"],"STIMOL":["STIMUL","STIMUL","PACER"],"ANALISI":["ANALYSE","ANALYSE","ANALYZE"],"SELEZ":["ENERGIE","SÉLECT.","ENERGY"],"ENERGIA":["WÄHLEN","ÉNERGIE","SELECT"],"CARICA":["LADEN","CHARGE","CHARGE"],"SHOCK":["SCHOCK","CHOC","SHOCK"],"SINC":["SYNC","SYNC","SYNC"],"Sinc":["Sync","Sync","Sync"],"Energia cambiata: ricaricare":["Energie geändert: neu laden","Énergie modifiée : recharger","Energy changed: charge again"],"Carica in corso…":["Ladevorgang…","Charge en cours…","Charging…"],"Premere CARICA":["LADEN drücken","Appuyer sur CHARGE","Press CHARGE"],"Onda R non rilevata":["Keine R-Zacke erkannt","Onde R non détectée","No R wave detected"],"Scarica erogata":["Schock abgegeben","Choc délivré","Shock delivered"],"Collegare gli elettrodi":["Elektroden anschliessen","Connecter les électrodes","Connect electrodes"],"Analisi in corso. Non toccare il paziente.":["Analyse läuft. Patienten nicht berühren.","Analyse en cours. Ne pas toucher le patient.","Analysing. Do not touch the patient."],"Shock consigliato. Premere SHOCK.":["Schock empfohlen. SCHOCK drücken.","Choc recommandé. Appuyer sur CHOC.","Shock advised. Press SHOCK."],"Shock non consigliato.":["Kein Schock empfohlen.","Choc non recommandé.","No shock advised."],"Carica pronta: premere SHOCK":["Geladen: SCHOCK drücken","Chargé : appuyer sur CHOC","Charged: press SHOCK"],"Scarica interna":["Interne Entladung","Décharge interne","Internal discharge"],"IN CARICA":["LADEN…","EN CHARGE","CHARGING"],"CARICATO":["GELADEN","CHARGÉ","CHARGED"],"Marcatori R attivi":["R-Markierungen aktiv","Marqueurs R actifs","R markers on"],"Selez. energia, poi CARICA":["Energie wählen, dann LADEN","Sélect. énergie, puis CHARGE","Select energy, then CHARGE"],"Uscita a 0 mA":["Ausgang 0 mA","Sortie à 0 mA","Output 0 mA"],"Scarica ":["Schock ","Choc ","Shock "],"Dal monitor: ":["Vom Monitor: ","Depuis le moniteur : ","From the monitor: "],"Analisi: ":["Analyse: ","Analyse : ","Analysis: "],"shock consigliato":["Schock empfohlen","choc recommandé","shock advised"],"shock non consigliato":["kein Schock empfohlen","choc non recommandé","no shock advised"],"Pacing avviato: ":["Pacing gestartet: ","Stimulation démarrée : ","Pacing started: "],"Pacing modificato: ":["Pacing geändert: ","Stimulation modifiée : ","Pacing changed: "],"Pacing sospeso":["Pacing gestoppt","Stimulation arrêtée","Pacing stopped"],"ritmo di prima ripristinato":["vorheriger Rhythmus wiederhergestellt","rythme précédent rétabli","previous rhythm restored"],"Azioni sul monitor":["Aktionen am Monitor","Actions sur le moniteur","Actions on the monitor"],"Scegli cosa succede ora sul monitor.":["Wählen Sie, was jetzt auf dem Monitor passiert.","Choisissez ce qui se passe maintenant sur le moniteur.","Choose what happens next on the monitor."],"Cattura (ritmo da pacemaker)":["Capture (Schrittmacherrhythmus)","Capture (rythme électro-entraîné)","Capture (paced rhythm)"],"%VolMin":["%MinVol","%VolMin","%MinVol"],". Monitor e ventilatore possono essere collegati insieme allo stesso caso.":[". Monitor und Beatmungsgerät können gleichzeitig mit demselben Fall verbunden sein.",". Le moniteur et le ventilateur peuvent être connectés ensemble au même cas.",". Monitor and ventilator can both be connected to the same case."],"Adulto/Ped.":["Erw./Päd.","Adulte/Péd.","Adult/Ped."],"Allarme audio sospeso 2 min":["Alarmton 2 min stumm","Alarme sonore suspendue 2 min","Alarm audio paused 2 min"],"Altezza paz.":["Pat.-Größe","Taille pat.","Pat. height"],"Altro":["Weitere","Autres","More"],"Apri ventilatore":["Beatmungsgerät öffnen","Ouvrir le ventilateur","Open ventilator"],"Asma grave":["Schweres Asthma","Asthme grave","Severe asthma"],"Attiva standby":["Standby aktivieren","Activer standby","Activate standby"],"Avvia ventilatore":["Beatmungsgerät starten","Démarrer le ventilateur","Start ventilator"],"Azioni dei partecipanti":["Aktionen der Teilnehmenden","Actions des participants","Participant actions"],"BPCO":["COPD","BPCO","COPD"],"Backup apnea":["Apnoe-Backup","Backup apnée","Apnea backup"],"Blocco schermo":["Bildschirmsperre","Verrouillage écran","Screen lock"],"Broncospasmo":["Bronchospasmus","Bronchospasme","Bronchospasm"],"Chiudi":["Schließen","Fermer","Close"],"Codice sessione del ventilatore":["Sitzungscode für das Beatmungsgerät","Code de session du ventilateur","Ventilator session code"],"Collegare il ventilatore":["Beatmungsgerät verbinden","Connecter le ventilateur","Connect the ventilator"],"Conferma":["Bestätigen","Confirmer","Confirm"],"Contr. preop.":["Präop. Test","Contr. préop.","Preop. check"],"Controllare LimiteP":["PLimit prüfen","Vérifier Plimite","Check Plimit"],"Controllo preoperativo non necessario nella simulazione":["Präoperativer Test in der Simulation nicht nötig","Contrôle préopératoire inutile en simulation","Preoperational check not needed in the simulation"],"Disconnessione":["Diskonnektion","Déconnexion","Disconnection"],"Disconnessione lato paziente":["Diskonnektion patientenseitig","Déconnexion côté patient","Disconnection on patient side"],"Edema polmonare":["Lungenödem","Œdème pulmonaire","Pulmonary oedema"],"Effetto su PA":["Effekt auf BD","Effet sur PA","Effect on BP"],"Esci dal ventilatore":["Beatmungsgerät verlassen","Quitter le ventilateur","Leave ventilator"],"Eventi":["Ereignisse","Événements","Events"],"Eventi sul ventilatore":["Ereignisse am Beatmungsgerät","Événements au ventilateur","Ventilator events"],"FR totale":["AF gesamt","FR totale","Total RR"],"FR, EtCO2, SpO2 e PA seguono le impostazioni del ventilatore e il polmone scelto qui":["AF, EtCO2, SpO2 und BD folgen den Einstellungen des Beatmungsgeräts und der hier gewählten Lunge","FR, EtCO2, SpO2 et PA suivent les réglages du ventilateur et le poumon choisi ici","RR, EtCO2, SpO2 and BP follow the ventilator settings and the lung chosen here"],"Femmina":["Weiblich","Femme","Female"],"Flusso":["Flow","Débit","Flow"],"Giorno / notte":["Tag / Nacht","Jour / nuit","Day / night"],"Il ventilatore guida il monitor":["Das Beatmungsgerät steuert den Monitor","Le ventilateur pilote le moniteur","The ventilator drives the monitor"],"Inizio ventilaz.":["Beatmung starten","Début ventil.","Start ventilation"],"Inizio ventilazione":["Beatmung gestartet","Début de la ventilation","Ventilation started"],"Intubazione selettiva":["Einseitige Intubation","Intubation sélective","Endobronchial intubation"],"Ipovolemia":["Hypovolämie","Hypovolémie","Hypovolaemia"],"La PEEP e la pressione media abbassano di più la PA":["PEEP und Mitteldruck senken den BD stärker","La PEEP et la pression moyenne baissent davantage la PA","PEEP and mean airway pressure lower BP more"],"La ventilazione del paziente verrà sospesa. Confermare?":["Die Beatmung des Patienten wird unterbrochen. Bestätigen?","La ventilation du patient sera suspendue. Confirmer ?","Patient ventilation will be suspended. Confirm?"],"La ventilazione del paziente è sospesa.":["Die Beatmung des Patienten ist unterbrochen.","La ventilation du patient est suspendue.","Patient ventilation is suspended."],"Le modifiche fatte qui arrivano alla regia e al monitor dello stesso caso. Schermo in orizzontale.":["Änderungen hier gehen an die Regie und den Monitor desselben Falls. Bildschirm im Querformat.","Les modifications faites ici arrivent à la régie et au moniteur du même cas. Écran en paysage.","Changes made here reach the control panel and the monitor of the same case. Landscape screen."],"Limite di pressione":["Druckbegrenzung","Limite de pression","Pressure limitation"],"LimiteP":["PLimit","Plimite","Plimit"],"Limiti":["Grenzen","Limites","Limits"],"Manovre":["Manöver","Manœuvres","Manoeuvres"],"Maschio":["Männlich","Homme","Male"],"Modalità":["Modi","Modes","Modes"],"Modello didattico: polmone a un compartimento (compliance e resistenza), CO2 dalla ventilazione alveolare, O2 dall'equazione dei gas alveolari con shunt reclutabile dalla PEEP, effetto della pressione media delle vie aeree sul ritorno venoso. Non è uno strumento clinico.":["Lehrmodell: Ein-Kompartiment-Lunge (Compliance und Resistance), CO2 aus der alveolären Ventilation, O2 aus der Alveolargasgleichung mit durch PEEP rekrutierbarem Shunt, Effekt des mittleren Atemwegsdrucks auf den venösen Rückstrom. Kein klinisches Werkzeug.","Modèle didactique : poumon à un compartiment (compliance et résistance), CO2 selon la ventilation alvéolaire, O2 selon l'équation des gaz alvéolaires avec shunt recrutable par la PEEP, effet de la pression moyenne des voies aériennes sur le retour veineux. Ce n'est pas un outil clinique.","Teaching model: single-compartment lung (compliance and resistance), CO2 from alveolar ventilation, O2 from the alveolar gas equation with shunt recruitable by PEEP, effect of mean airway pressure on venous return. Not a clinical tool."],"Modifiche dei partecipanti":["Änderungen der Teilnehmenden","Modifications des participants","Participant changes"],"Monitoraggio":["Monitoring","Monitorage","Monitoring"],"Nebulizzatore":["Vernebler","Nébuliseur","Nebuliser"],"Nebulizzatore attivo":["Vernebler aktiv","Nébuliseur actif","Nebuliser on"],"Nebulizzatore spento":["Vernebler aus","Nébuliseur arrêté","Nebuliser off"],"Nessun allarme registrato":["Keine Alarme aufgezeichnet","Aucune alarme enregistrée","No alarms recorded"],"Nessun evento":["Keine Ereignisse","Aucun événement","No events"],"Nessun ventilatore collegato":["Kein Beatmungsgerät verbunden","Aucun ventilateur connecté","No ventilator connected"],"Nessuna modifica per ora.":["Noch keine Änderungen.","Aucune modification pour l'instant.","No changes yet."],"Nessuno":["Keines","Aucun","None"],"Non invasiva":["Nicht invasiv","Non invasive","Non-invasive"],"Normale":["Normal","Normal","Normal"],"O2 100% attivo":["O2 100% aktiv","O2 100% actif","O2 100% active"],"O2 100% per 2 min":["O2 100% für 2 min","O2 100% pendant 2 min","O2 100% for 2 min"],"O2 100% per 2 minuti":["O2 100% für 2 Minuten","O2 100% pendant 2 minutes","O2 100% for 2 minutes"],"Ossigeno":["Sauerstoff","Oxygène","Oxygen"],"Ostruzione":["Obstruktion","Obstruction","Obstruction"],"Ostruzione tubo":["Tubusobstruktion","Obstruction de la sonde","Tube obstruction"],"P alta":["P hoch","P haute","P high"],"P picco / plateau":["P Spitze / Plateau","P crête / plateau","P peak / plateau"],"PCI":["IBW","PIDÉAL","IBW"],"PEEP totale":["PEEP total","PEEP totale","Total PEEP"],"Pausa espiratoria":["Exspiratorischer Hold","Pause expiratoire","Expiratory hold"],"Pausa espiratoria al prossimo respiro":["Exspiratorischer Hold beim nächsten Atemzug","Pause expiratoire au prochain cycle","Expiratory hold on next breath"],"Pausa inspiratoria":["Inspiratorischer Hold","Pause inspiratoire","Inspiratory hold"],"Pausa inspiratoria al prossimo respiro":["Inspiratorischer Hold beim nächsten Atemzug","Pause inspiratoire au prochain cycle","Inspiratory hold on next breath"],"Paziente":["Patient","Patient","Patient"],"Paziente non ventilato":["Patient nicht beatmet","Patient non ventilé","Patient not ventilated"],"Pediatrico":["Pädiatrisch","Pédiatrique","Paediatric"],"Per spegnere, premere power/standby > 3 s.":["Zum Ausschalten Power/Standby > 3 s drücken.","Pour éteindre, appuyer sur power/standby > 3 s.","To switch off, press power/standby > 3 s."],"Perdita":["Leck","Fuite","Leak"],"Perdita cuffia":["Cuff-Leck","Fuite du ballonnet","Cuff leak"],"Pneumotorace iperteso":["Spannungspneumothorax","Pneumothorax compressif","Tension pneumothorax"],"Polmone del paziente":["Lunge des Patienten","Poumon du patient","Patient lung"],"Polmonite":["Pneumonie","Pneumonie","Pneumonia"],"Ppicco":["Pspitze","Pcrête","Ppeak"],"Pressione alta":["Druck hoch","Pression haute","High pressure"],"Pressione controllata (bifasica)":["Druckkontrolliert (biphasisch)","Pression contrôlée (biphasique)","Pressure controlled (biphasic)"],"Reclutabilità con la PEEP":["Rekrutierbarkeit mit PEEP","Recrutabilité avec la PEEP","Recruitability with PEEP"],"Registro":["Logbuch","Journal","Log"],"Resistenza":["Resistance","Résistance","Resistance"],"Respiro manuale":["Manueller Atemhub","Cycle manuel","Manual breath"],"Respiro spontaneo del paziente":["Spontanatmung des Patienten","Respiration spontanée du patient","Patient spontaneous breathing"],"Salva schermata":["Bildschirmfoto","Capture d'écran","Screenshot"],"Schermata salvata":["Bildschirmfoto gespeichert","Capture enregistrée","Screenshot saved"],"Schermo bloccato":["Bildschirm gesperrt","Écran verrouillé","Screen locked"],"Silenzia allarmi 2 minuti":["Alarme 2 Minuten stumm","Silence alarmes 2 minutes","Silence alarms 2 minutes"],"Sistema":["System","Système","System"],"Spazio morto alveolare":["Alveolärer Totraum","Espace mort alvéolaire","Alveolar dead space"],"Spegnere l'umidificatore durante lo standby.":["Befeuchter im Standby ausschalten.","Éteindre l'humidificateur pendant le standby.","Switch off the humidifier during standby."],"Strumenti":["Werkzeuge","Outils","Tools"],"Su un secondo tablet o PC apri questa stessa pagina, tocca":["Öffne auf einem zweiten Tablet oder PC dieselbe Seite, tippe auf","Sur une deuxième tablette ou un PC, ouvre cette même page, touche","On a second tablet or PC open this same page, tap"],"Su un secondo tablet o PC: un ventilatore collegato allo stesso caso. Le impostazioni cambiano FR, EtCO2 e SpO2 sul monitor.":["Auf einem zweiten Tablet oder PC: ein Beatmungsgerät für denselben Fall. Die Einstellungen ändern AF, EtCO2 und SpO2 am Monitor.","Sur une deuxième tablette ou un PC : un ventilateur relié au même cas. Les réglages modifient FR, EtCO2 et SpO2 sur le moniteur.","On a second tablet or PC: a ventilator linked to the same case. Its settings change RR, EtCO2 and SpO2 on the monitor."],"T alta":["T hoch","T haut","T high"],"T bassa":["T tief","T bas","T low"],"Tempo apnea 20 s. Senza respiro spontaneo il ventilatore passa alla ventilazione di backup.":["Apnoezeit 20 s. Ohne Spontanatmung wechselt das Gerät in die Backup-Beatmung.","Temps d'apnée 20 s. Sans respiration spontanée, le ventilateur passe en ventilation de secours.","Apnea time 20 s. Without spontaneous breathing the ventilator switches to backup ventilation."],"Trig.flusso":["Flowtrigger","Trigger débit","Flow trigger"],"Trigger a flusso, rampa 50 ms, ETS 25%. Altezza e sesso si impostano in standby.":["Flowtrigger, Rampe 50 ms, ETS 25%. Größe und Geschlecht werden im Standby eingestellt.","Trigger débit, rampe 50 ms, ETS 25%. Taille et sexe se règlent en standby.","Flow trigger, ramp 50 ms, ETS 25%. Height and sex are set in standby."],"Ultimo paz.":["Letzter Pat.","Dernier pat.","Last pat."],"Valori":["Werte","Valeurs","Values"],"Ventilatore":["Beatmungsgerät","Ventilateur","Ventilator"],"Ventilatore collegato":["Beatmungsgerät verbunden","Ventilateur connecté","Ventilator connected"],"Ventilatore collegato · in ventilazione ":["Beatmungsgerät verbunden · beatmet in ","Ventilateur connecté · ventile en ","Ventilator connected · ventilating in "],"Ventilatore collegato · standby":["Beatmungsgerät verbunden · Standby","Ventilateur connecté · standby","Ventilator connected · standby"],"Ventilatore didattico simulato (non è un dispositivo medico)":["Simuliertes Lehr-Beatmungsgerät (kein Medizinprodukt)","Ventilateur didactique simulé (pas un dispositif médical)","Simulated teaching ventilator (not a medical device)"],"Ventilatore non raggiungibile (ultime impostazioni note)":["Beatmungsgerät nicht erreichbar (letzte bekannte Einstellungen)","Ventilateur injoignable (derniers réglages connus)","Ventilator unreachable (last known settings)"],"Ventilatore pronto":["Beatmungsgerät bereit","Ventilateur prêt","Ventilator ready"],"Ventilatore: ":["Beatmungsgerät: ","Ventilateur : ","Ventilator: "],"Ventilazione backup apnea":["Apnoe-Backup-Beatmung","Ventilation de secours apnée","Apnea backup ventilation"],"Vol. min. alto":["Minutenvol. hoch","Vol. min. haut","Minute vol. high"],"Vol. min. basso":["Minutenvol. tief","Vol. min. bas","Minute vol. low"],"Vol. minuto":["Minutenvolumen","Volume minute","Minute volume"],"VolMin alto":["MinVol hoch","VolMin haut","MinVol high"],"VolMin basso":["MinVol tief","VolMin bas","MinVol low"],"VolMin target":["MinVol Ziel","VolMin cible","Target MinVol"],"VolMinEsp":["ExpMinVol","VolMinExp","ExpMinVol"],"Volume controllato (adattativa)":["Volumenkontrolliert (adaptiv)","Volume contrôlé (adaptatif)","Volume controlled (adaptive)"],"Vt espirato":["Exsp. Vt","Vt expiré","Expired Vt"],"apnea: EtCO2 0, la SpO2 scende":["Apnoe: EtCO2 0, SpO2 sinkt","apnée : EtCO2 0, la SpO2 baisse","apnoea: EtCO2 0, SpO2 falls"],"atti/min, 0 = sedato":["/min, 0 = sediert","/min, 0 = sédaté","/min, 0 = sedated"],"attivo":["aktiv","actif","on"],"collegato alla regia":["mit der Regie verbunden","connecté à la régie","connected to the control panel"],"disattivato":["deaktiviert","désactivé","off"],"fTotale alta":["fTotal hoch","fTotale haute","fTotal high"],"fTotale":["fTotal","fTotale","fTotal"],"non collegato":["nicht verbunden","non connecté","not connected"],"ventilatore":["Beatmungsgerät","ventilateur","ventilator"],"Ossigeno ":["Sauerstoff ","Oxygène ","Oxygen "],"ΔPcontrollo":["ΔPinsp","ΔPcontrôle","ΔPcontrol"],"ΔPsupporto":["ΔPsupport","ΔPaide","ΔPsupport"],"Inizio ventilaz":["Beatmung starten","Début ventil.","Start ventilation"]};
 function T(s){ if(LIDX==null||typeof s!=='string') return s; const e=TRD[s]; return e&&e[LIDX]!=null ? e[LIDX] : s; }
 function i18nDom(root){
   document.documentElement.lang=LANG;
@@ -807,17 +1070,17 @@ const CASES_CORSO = [
  {id:'f-ps3', corso:true, categoria:'Respiratorio / sepsi', titolo:'PS 3: BPCO riacutizzata e sepsi', monitor:'defib',
   descrizione:'70enne BPCO GOLD 4 senza terapia da una settimana: insufficienza respiratoria, febbre, shock settico, FA da cardiovertire.',
   fasi:[
-   {nome:'Arrivo', note:'I soccorritori portano una donna di 70 anni, annunciata 15 NACA 4 (problema respiratorio). BPCO GOLD 4, fumatrice attiva, condizioni generali ridotte, scarsa compliance. Vive sola; da una settimana non fa la terapia inalatoria perché aveva finito il farmaco.\nA libere. B compromesso: muscoli accessori, sibili e fischi. C stabile. D non compromesso. T compromesso.\nPolso flebile. GCS 15, glicemia 8, T 40.\nAttesi: auscultazione, EGA, NIV, acidosi respiratoria, broncodilatatori, protocollo esacerbazione BPCO, RX; ECG, cardioversione (anticoagulata per FA); laboratorio, colture, antibiotico, trattamento rapido dello shock settico.\nMigliora se si applicano NIV e trattamento di esacerbazione e polmonite.', stato:{rhythm:'af',hr:130,spo2:80,sys:90,dia:60,rr:38,temp10:400,co2On:false}, trend:0, nibp:true},
-   {nome:'Dopo 20 minuti di NIV', note:'Valutare cardioversione.\nSe non sopporta la NIV (spossatezza): valutare IOT, crollo emodinamico, REA.', stato:{rhythm:'af',hr:110,spo2:95,sys:95,dia:50,rr:25,temp10:400,co2On:false}, trend:30, nibp:true},
-   {nome:'Dopo cardioversione', note:'Stop NIV. Carico di amiodarone (Cordarone).', stato:{rhythm:'sinus',hr:80,spo2:95,sys:120,dia:80,rr:20,temp10:400,co2On:false}, trend:0, nibp:true},
+   {nome:'Arrivo', note:'I soccorritori portano una donna di 70 anni, annunciata 15 NACA 4 (problema respiratorio). BPCO GOLD 4, fumatrice attiva, condizioni generali ridotte, scarsa compliance. Vive sola; da una settimana non fa la terapia inalatoria perché aveva finito il farmaco.\nA libere. B compromesso: muscoli accessori, sibili e fischi. C stabile. D non compromesso. T compromesso.\nPolso flebile. GCS 15, glicemia 8, T 40.\nAttesi: auscultazione, EGA, NIV, acidosi respiratoria, broncodilatatori, protocollo esacerbazione BPCO, RX; ECG, cardioversione (anticoagulata per FA); laboratorio, colture, antibiotico, trattamento rapido dello shock settico.\nMigliora se si applicano NIV e trattamento di esacerbazione e polmonite.', stato:{lung:'bpco',lC:60,lR:22,lShunt:5,lRecl:10,lVd:25,lVq:25,vevt:'',drive:38,rhythm:'af',hr:130,spo2:80,sys:90,dia:60,rr:38,temp10:400,co2On:false}, trend:0, nibp:true},
+   {nome:'Dopo 20 minuti di NIV', note:'Valutare cardioversione.\nSe non sopporta la NIV (spossatezza): valutare IOT, crollo emodinamico, REA.', stato:{lung:'bpco',lC:60,lR:22,lShunt:5,lRecl:10,lVd:25,lVq:25,vevt:'',drive:25,rhythm:'af',hr:110,spo2:95,sys:95,dia:50,rr:25,temp10:400,co2On:false}, trend:30, nibp:true},
+   {nome:'Dopo cardioversione', note:'Stop NIV. Carico di amiodarone (Cordarone).', stato:{lung:'bpco',lC:60,lR:22,lShunt:5,lRecl:10,lVd:25,lVq:25,vevt:'',drive:20,rhythm:'sinus',hr:80,spo2:95,sys:120,dia:80,rr:20,temp10:400,co2On:false}, trend:0, nibp:true},
   ]},
  {id:'f-pnx', corso:true, categoria:'Terapia intensiva', titolo:'PNX iperteso in paziente ventilato', monitor:'icu',
   descrizione:'Paziente intubato per ARDS che dopo manovre di reclutamento sviluppa PNX iperteso dx: PEA se non riconosciuto, TV senza polso e ripresa dopo drenaggio.',
   fasi:[
-   {nome:'Peggioramento', note:'Gianni (1954), intubato da 2 giorni per ARDS, SAS 1, noradrenalina 0,03 mcg/kg/min. VGRP: Vt 390 ml, PEEP 11, FiO2 50%, I:E 1:1, FR 24. EGA: lieve acidosi respiratoria, pH 7,31, PCO2 7,3, P/F 21,4.\nAl giro visita si rimanda la pronazione; 3 manovre di reclutamento con pausa inspiratoria, poco beneficio.\nIn tarda mattinata peggiora: FiO2 100%, PEEP 13 per SpO2 89%, noradrenalina a 0,3 mcg/kg/min, PAM 55.\nAnamnesi: iperteso, DM2 in dieta, BPCO GOLD 2 enfisematoso. Presidi: CVC, arteria, SNG, CV.\nEGA: pH 7,31 · pCO2 7,3 · pO2 10,7 · SaO2 89% · K 4,8 · Na 136 · Ca 1,14 · lattati 1,8 · BE -0,5 · HCO3 23,6.\nAttesi: auscultazione (ipoventilazione marcata dx), correzione ipotensione (liquidi, nora), ecografia (sliding pleurico assente a dx, no versamento), RX torace per sospetto PNX iperteso dx.\nSe il problema non viene capito: ramo A (PEA). Se si richiede RX torace: ramo B (TV senza polso).', stato:{rhythm:'sinus',hr:120,spo2:88,sys:88,dia:46,rr:24,etco2:48,temp10:372,artOn:true,co2On:true}, trend:0, nibp:true},
-   {nome:'Ramo A: PEA', note:'Problema non capito, RX torace non richiesta: il paziente va in PEA e muore.\nCurva arteriosa piatta, SpO2 assente.\nLa PEA non si risolve perché la causa non è riconosciuta.', stato:{rhythm:'pea',hr:70,spo2:88,sys:88,dia:46,rr:24,etco2:12,temp10:372,artOn:true,co2On:true}, trend:0},
-   {nome:'Ramo B: TV senza polso', note:'Problema capito e RX torace richiesta: subito dopo la RX il paziente va in TV senza polso.\nSe il PNX viene drenato si riprende dopo alcuni cicli; se non viene drenato va in PEA (ramo A).', stato:{rhythm:'vt',vtPulse:false,hr:180,spo2:88,sys:88,dia:46,rr:24,etco2:14,temp10:372,artOn:true,co2On:true}, trend:0},
-   {nome:'Dopo drenaggio', note:'PNX drenato: ripresa dopo alcuni cicli. Ritmo sinusale.', stato:{rhythm:'sinus',hr:140,spo2:90,sys:70,dia:40,rr:24,etco2:38,temp10:372,artOn:true,co2On:true}, trend:0, nibp:true},
+   {nome:'Peggioramento', note:'Gianni (1954), intubato da 2 giorni per ARDS, SAS 1, noradrenalina 0,03 mcg/kg/min. VGRP: Vt 390 ml, PEEP 11, FiO2 50%, I:E 1:1, FR 24. EGA: lieve acidosi respiratoria, pH 7,31, PCO2 7,3, P/F 21,4.\nAl giro visita si rimanda la pronazione; 3 manovre di reclutamento con pausa inspiratoria, poco beneficio.\nIn tarda mattinata peggiora: FiO2 100%, PEEP 13 per SpO2 89%, noradrenalina a 0,3 mcg/kg/min, PAM 55.\nAnamnesi: iperteso, DM2 in dieta, BPCO GOLD 2 enfisematoso. Presidi: CVC, arteria, SNG, CV.\nEGA: pH 7,31 · pCO2 7,3 · pO2 10,7 · SaO2 89% · K 4,8 · Na 136 · Ca 1,14 · lattati 1,8 · BE -0,5 · HCO3 23,6.\nAttesi: auscultazione (ipoventilazione marcata dx), correzione ipotensione (liquidi, nora), ecografia (sliding pleurico assente a dx, no versamento), RX torace per sospetto PNX iperteso dx.\nSe il problema non viene capito: ramo A (PEA). Se si richiede RX torace: ramo B (TV senza polso).', stato:{lung:'ards',lC:25,lR:12,lShunt:35,lRecl:50,lVd:30,lVq:5,drive:0,vevt:'pnx',rhythm:'sinus',hr:120,spo2:88,sys:88,dia:46,rr:24,etco2:48,temp10:372,artOn:true,co2On:true}, trend:0, nibp:true},
+   {nome:'Ramo A: PEA', note:'Problema non capito, RX torace non richiesta: il paziente va in PEA e muore.\nCurva arteriosa piatta, SpO2 assente.\nLa PEA non si risolve perché la causa non è riconosciuta.', stato:{lung:'ards',lC:25,lR:12,lShunt:35,lRecl:50,lVd:30,lVq:5,drive:0,vevt:'pnx',rhythm:'pea',hr:70,spo2:88,sys:88,dia:46,rr:24,etco2:12,temp10:372,artOn:true,co2On:true}, trend:0},
+   {nome:'Ramo B: TV senza polso', note:'Problema capito e RX torace richiesta: subito dopo la RX il paziente va in TV senza polso.\nSe il PNX viene drenato si riprende dopo alcuni cicli; se non viene drenato va in PEA (ramo A).', stato:{lung:'ards',lC:25,lR:12,lShunt:35,lRecl:50,lVd:30,lVq:5,drive:0,vevt:'pnx',rhythm:'vt',vtPulse:false,hr:180,spo2:88,sys:88,dia:46,rr:24,etco2:14,temp10:372,artOn:true,co2On:true}, trend:0},
+   {nome:'Dopo drenaggio', note:'PNX drenato: ripresa dopo alcuni cicli. Ritmo sinusale.', stato:{lung:'ards',lC:25,lR:12,lShunt:35,lRecl:50,lVd:30,lVq:5,drive:0,vevt:'',rhythm:'sinus',hr:140,spo2:90,sys:70,dia:40,rr:24,etco2:38,temp10:372,artOn:true,co2On:true}, trend:0, nibp:true},
   ]},
  {id:'f-anafilassi', corso:true, categoria:'Allergologico', titolo:'Anafilassi in paziente asmatica', monitor:'defib',
   descrizione:'26enne operata al ginocchio con anafilassi da cotrimossazolo e broncospasmo: silent chest, IOT urgente, FV se non intubata.',
@@ -825,7 +1088,7 @@ const CASES_CORSO = [
    {nome:'Dispnea e ipotensione', note:'Nadia, 26 anni, in chirurgia da 4 giorni per ricostruzione del crociato dx (trauma sciistico). Nessuna terapia abituale, asma allergica in età pediatrica. Ore 22:30 il picchetto del PS viene chiamato per dispnea e malessere.\nTerapia: Voltaren 75 mg x 2, Dafalgan 1 g x 4, Clexane 40 mg. Per infezione urinaria ha ricevuto stasera la prima cp di Bactrim PO.\nA libere. B broncospasmo diffuso, muscoli accessori. C cute fredda e diaforetica. GCS 15, agitata, tachidispnoica. Tachicardia sinusale, polso flebile. PA 70/40 (PAM 50).\nAttesi: O2, volume, antistaminici, steroidi, magnesio, aerosol, adrenalina (inalatoria e parenterale), glucagone 1 mg IV ripetibile se refrattaria.\nPeggiora se non si tratta l\'anafilassi, oppure è refrattaria anche se il trattamento è adeguato.', stato:{rhythm:'sinus',hr:110,spo2:92,sys:70,dia:40,rr:25,co2On:false}, trend:0, nibp:true},
    {nome:'Silent chest', note:'GCS 12, obnubilata. Polso scarsamente apprezzabile, PA non misurabile. Silent chest.\nEGA se chiesto: incipiente aumento della CO2.\nIOT URGENTE. Se non viene intubata va in FV.\nVentilatore nell\'asma grave: FiO2 60-100%, PEEP 0-5 (se instabile disconnettere per evacuare l\'air trapping), Vt 6-8 ml/kg, FR bassa (8-10), I:E ridotto (es. 1:3,3). Ketamina 10-20 mg/h, rocuronio.\nPOCUS se chiesta: torace apicale bilaterale, vena cava inferiore, cuore.', stato:{rhythm:'sinus',hr:160,spo2:88,sys:50,dia:30,rr:30,nibpFail:true,co2On:false}, trend:20, nibp:true},
    {nome:'Ramo: FV (senza IOT)', note:'Non intubata: FV. Algoritmo FV.', stato:{rhythm:'vf',hr:0,spo2:88,sys:50,dia:30,rr:0,co2On:false}, trend:0},
-   {nome:'Ramo: dopo IOT', note:'Intubata e ventilata con impostazioni per asma grave. Ipercapnia.\nValori scelti per la simulazione (il documento non li indica).', stato:{rhythm:'sinus',hr:130,spo2:92,sys:85,dia:50,rr:10,etco2:58,co2On:true}, trend:30, nibp:true},
+   {nome:'Ramo: dopo IOT', note:'Intubata e ventilata con impostazioni per asma grave. Ipercapnia.\nValori scelti per la simulazione (il documento non li indica).', stato:{lung:'asma',lC:45,lR:35,lShunt:5,lRecl:10,lVd:20,lVq:20,drive:0,vevt:'',rhythm:'sinus',hr:130,spo2:92,sys:85,dia:50,rr:10,etco2:58,co2On:true}, trend:30, nibp:true},
   ]},
  {id:'f-tep', corso:true, categoria:'Shock / arresto', titolo:'TEP post-operatoria', monitor:'defib',
   descrizione:'56enne operato per ileo su carcinomatosi che collassa alla mobilizzazione: FA rapida instabile, poi PEA su embolia polmonare.',
@@ -936,9 +1199,196 @@ if(LANG!=='it') for(const c of CASES){ const tr=CASE_TR[c.id]&&CASE_TR[c.id][LAN
   (tr.fasi||[]).forEach((tf,j)=>{ const f=c.fasi[j]; if(!f||!tf) return; if(tf.nome) f.nome=tf.nome; if(tf.note) f.note=tf.note;
     (tf.dopo||[]).forEach((lb,q)=>{ if(f.dopo&&f.dopo[q]&&lb) f.dopo[q]=Object.assign({},f.dopo[q],{label:lb}); }); }); }
 
+/* ================= Ventilation physiology (shared by regia and ventilator) =================
+   Single-compartment lung (equation of motion: Paw = PEEP + V/C + R·flow), exponential filling with tau = R·C.
+   CO2: PaCO2 = 0.863·VCO2 / VA (alveolar ventilation, dead space 2.2 ml/kg PBW + circuit), EtCO2 = PaCO2 − gradient (alveolar dead space).
+   O2: alveolar gas equation, low V/Q component (corrected by FiO2) and true shunt (iso-shunt, a-vDO2 5 ml/dl), PEEP recruits part of the shunt.
+   Haemodynamics: mean airway pressure above ~8 cmH2O lowers venous return (more when hypovolaemic); tension pneumothorax lowers BP.
+   ASV target: %MinVol × 0.1 l/kg/min × PBW (adult), rate from the Otis equation, Vt ≥ 4.4 ml/kg. Teaching model, not a clinical tool. */
+const LUNGS = {
+  normale:  {nome:T('Normale'),      lC:50, lR:10, lShunt:5,  lRecl:30, lVd:5,  lVq:0},
+  ards:     {nome:T('ARDS'),         lC:25, lR:12, lShunt:35, lRecl:50, lVd:30, lVq:5},
+  edema:    {nome:T('Edema polmonare'), lC:35, lR:12, lShunt:25, lRecl:70, lVd:15, lVq:10},
+  polmonite:{nome:T('Polmonite'),    lC:38, lR:12, lShunt:22, lRecl:20, lVd:15, lVq:10},
+  bpco:     {nome:T('BPCO'),         lC:60, lR:22, lShunt:5,  lRecl:10, lVd:25, lVq:25},
+  asma:     {nome:T('Asma grave'),   lC:45, lR:35, lShunt:5,  lRecl:10, lVd:20, lVq:20},
+};
+const VEVTS = {'':T('Nessuno'), disconnessione:T('Disconnessione'), ostruzione:T('Ostruzione tubo'), broncospasmo:T('Broncospasmo'),
+  pnx:T('Pneumotorace iperteso'), selettiva:T('Intubazione selettiva'), perdita:T('Perdita cuffia')};
+const VPAR = {
+  f:   {l:'Freq.',      u:'c/min', min:1,  max:80,  st:1},
+  vt:  {l:'Vt',         u:'ml',    min:20, max:2000,st:10},
+  dpc: {l:'ΔPcontrollo',u:'cmH2O', min:5,  max:60,  st:1},
+  dps: {l:'ΔPsupporto', u:'cmH2O', min:0,  max:60,  st:1},
+  peep:{l:'PEEP/CPAP',  u:'cmH2O', min:0,  max:35,  st:1},
+  fio2:{l:'Ossigeno',   u:'%',     min:21, max:100, st:1},
+  ie:  {l:'I:E',        u:'',      min:0.5,max:4,   st:0.1, fmt:v=>'1:'+v.toFixed(1)},
+  plim:{l:'LimiteP',    u:'cmH2O', min:10, max:60,  st:1},
+  trig:{l:'Trig.flusso',u:'l/min', min:1,  max:20,  st:0.5, fmt:v=>v.toFixed(1)},
+  pmv: {l:'%VolMin',    u:'%',     min:25, max:350, st:5},
+  ph:  {l:'P alta',     u:'cmH2O', min:5,  max:50,  st:1},
+  th:  {l:'T alta',     u:'s',     min:0.2,max:30,  st:0.1, fmt:v=>v.toFixed(1)},
+  tl:  {l:'T bassa',    u:'s',     min:0.2,max:10,  st:0.1, fmt:v=>v.toFixed(1)},
+  hf:  {l:'Flusso',     u:'l/min', min:2,  max:60,  st:1},
+  pHi: {l:'Pressione alta', u:'cmH2O', min:15, max:70, st:1},
+  mvLo:{l:'VolMin basso',u:'l/min', min:0.2,max:30,  st:0.1, fmt:v=>v.toFixed(1)},
+  mvHi:{l:'VolMin alto', u:'l/min', min:1,  max:50,  st:0.5, fmt:v=>v.toFixed(1)},
+  fHi: {l:'fTotale alta',u:'c/min', min:10, max:80,  st:1},
+  h:   {l:'Altezza paz.',u:'cm',    min:30, max:250, st:1},
+};
+const VMODES = {
+  '(S)CMV+':{g:'vc',  p:['f','vt','plim','ie','peep','trig','fio2'], q:['vt','peep','fio2']},
+  'SIMV+':  {g:'vc',  p:['f','vt','plim','ie','dps','peep','trig','fio2'], q:['vt','peep','fio2']},
+  'PCV+':   {g:'pc',  p:['f','dpc','plim','ie','peep','trig','fio2'], q:['dpc','peep','fio2']},
+  'PSIMV+': {g:'pc',  p:['f','dpc','plim','ie','dps','peep','trig','fio2'], q:['dpc','peep','fio2']},
+  'SPONT':  {g:'pc',  p:['dps','plim','peep','trig','fio2'], q:['dps','peep','fio2'], apnea:true},
+  'DuoPAP': {g:'pc',  p:['f','ph','th','plim','dps','peep','trig','fio2'], q:['ph','peep','fio2']},
+  'APRV':   {g:'pc',  p:['ph','th','tl','plim','peep','trig','fio2'], q:['ph','peep','fio2']},
+  'ASV':    {g:'iv',  p:['pmv','plim','peep','trig','fio2'], q:['pmv','peep','fio2']},
+  'NIV':    {g:'niv', p:['dps','plim','peep','trig','fio2'], q:['dps','peep','fio2'], apnea:true, niv:true},
+  'NIV-ST': {g:'niv', p:['f','dps','plim','peep','trig','fio2'], q:['dps','peep','fio2'], niv:true},
+  'HiFlowO2':{g:'niv',p:['hf','fio2'], q:['hf','fio2'], hf:true},
+  'CPR':    {g:'cpr', p:['f','dpc','peep','fio2'], q:['dpc','peep','fio2']},
+};
+const VDEF = {on:false, mode:'ASV', ped:false, sex:'m', h:174, f:12, vt:560, dpc:15, dps:15, peep:5, fio2:50, ie:2, plim:30, trig:5, pmv:100,
+  ph:20, th:1.7, tl:0.5, hf:40, apnea:true, o2:0, pHi:40, mvLo:3.5, mvHi:14, fHi:35, man:0};
+function pbw(sex,h){ return h>=152.4 ? (sex==='f'?45.5:50)+0.91*(h-152.4) : 2.396*Math.exp(0.01863*h); }
+function cleanVent(o){
+  if(!o || typeof o!=='object') return null;
+  const v=Object.assign({}, VDEF);
+  v.on=!!o.on; v.mode=Object.prototype.hasOwnProperty.call(VMODES,o.mode)?o.mode:VDEF.mode; v.ped=!!o.ped; v.sex=o.sex==='f'?'f':'m';
+  v.h=Math.round(Math.min(250,Math.max(30,Number(o.h)||VDEF.h)));
+  for(const k in VPAR){ const p=VPAR[k], x=Number(o[k]); v[k]=Number.isFinite(x)?Math.min(p.max,Math.max(p.min,x)):VDEF[k]; }
+  v.apnea=o.apnea!==false; v.o2=Number(o.o2)||0; v.man=Number(o.man)||0;
+  return v;
+}
+function oSat(p){ p=Math.max(0.1,p); return 1/(23400/(p*p*p+150*p)+1); }
+function physio(s, vIn){
+  const v = vIn || s.vent; if(!v || !v.on) return null;
+  const M=VMODES[v.mode], kg=Math.max(3,pbw(v.sex,v.h)), ev=s.vevt||'';
+  let C=s.lC, R=s.lR, shunt=s.lShunt/100, recl=s.lRecl/100, vdA=s.lVd/100, vq=s.lVq;
+  if(ev==='broncospasmo') R*=3;
+  if(ev==='ostruzione') R*=6;
+  if(ev==='pnx'){ C*=0.5; shunt+=0.2; vdA+=0.15; }
+  if(ev==='selettiva'){ C*=0.6; shunt+=0.15; }
+  const disc = ev==='disconnessione';
+  const leak = ev==='perdita' ? 0.45 : M.niv ? 0.12 : 0;
+  const tau = R*C/1000;                                  // s
+  const drive = Math.max(0, s.drive|0);                  // patient's own breathing rate (0 = sedated / apnoeic)
+  // the patient's own tidal volume (shallower when tachypnoeic, stiff or obstructed lungs)
+  const own = drive>0 ? kg*(drive>28?5:drive>20?6:7)*Math.max(0.45,Math.min(1,Math.sqrt(C/50)))*(R>25?0.8:1) : 0;
+  const pmus = drive>0 ? own/C*1.15 : 0;                 // inspiratory muscle pressure for the waveform, cmH2O
+  let fio2 = (Date.now()<v.o2 ? 100 : v.fio2)/100, peep=v.peep;
+  const A=[]; const al=(p,m)=>A.push({p,m});
+  let fM=0, dP=0, ti=1, fS=0, dPs=v.dps, target=0, adaptive=false, apnea=false, assist=false, te=null, hfPeep=0;
+  const mvTarget = v.pmv/100*kg*(kg>=30?0.1:0.1+(30-kg)/27*0.2);
+  switch(v.mode){
+    case '(S)CMV+': fM=Math.max(v.f,drive); assist=true; adaptive=true; target=v.vt; break;
+    case 'SIMV+': fM=v.f; fS=Math.max(0,drive-v.f); adaptive=true; target=v.vt; break;
+    case 'PCV+': fM=Math.max(v.f,drive); assist=true; dP=v.dpc; break;
+    case 'PSIMV+': fM=v.f; fS=Math.max(0,drive-v.f); dP=v.dpc; break;
+    case 'DuoPAP': fM=v.f; fS=drive; dP=Math.max(0,v.ph-peep); ti=v.th; break;
+    case 'APRV': fM=60/(v.th+v.tl); fS=drive; dP=Math.max(0,v.ph-peep); ti=v.th; te=v.tl; dPs=0; break;
+    case 'CPR': fM=v.f; dP=v.dpc; break;
+    case 'NIV-ST': if(drive>=v.f) fS=drive; else { fS=drive; fM=v.f-drive; dP=v.dps; } break;
+    case 'SPONT': case 'NIV': fS=drive; break;
+    case 'HiFlowO2': fS=drive; dPs=0; hfPeep=v.hf/15; fio2 = v.hf>=40 ? fio2 : 0.21+(fio2-0.21)*v.hf/40; peep=hfPeep; break;
+    case 'ASV': {
+      const VD=2.2*kg/1000, RCe=tau/60; let f=15;
+      for(let i=0;i<25;i++){ const x=(mvTarget-f*VD)/VD; f = x>0 ? (Math.sqrt(1+4*Math.PI*Math.PI*RCe*x)-1)/(2*Math.PI*Math.PI*RCe) : 5; }
+      const fmax=Math.min(mvTarget/(4.4*kg/1000), 20/Math.max(0.05,tau), 60);
+      f=Math.max(kg>=30?5:15-(kg-3)/27*7.5, Math.min(fmax,f));
+      fM=Math.max(0,f-drive); fS=Math.min(drive,f+30); target=Math.max(4.4*kg, mvTarget*1000/Math.max(1,fM+fS)); adaptive=true;
+      if(fS>0) dPs=null; // spontaneous breaths get the same adaptive support
+      v._asv={f:Math.round(f), vt:Math.round(target), mv:mvTarget};
+      break; }
+  }
+  if(M.apnea && drive===0 && v.mode!=='HiFlowO2'){ apnea=true; if(v.apnea){ fM=kg>=30?12:20; dP=Math.max(v.dps,10); fS=0; } }
+  const fTot = fM+fS;
+  const Ttot = fTot>0 ? 60/fTot : 60;
+  if(!(v.mode==='DuoPAP'||v.mode==='APRV')) ti = fM>0 ? (60/Math.max(fM,1))*(1/(1+v.ie)) : 1;
+  if(fM>0 && fS===0) ti = Ttot/(1+v.ie);
+  if(v.mode==='DuoPAP'||v.mode==='APRV') ti=Math.min(ti, Ttot*0.9);
+  const tiS = Math.min(1.0, Ttot*0.4);
+  const fill=t=>1-Math.exp(-t/Math.max(0.02,tau));
+  const dPmax = Math.max(5, v.plim-peep);
+  // mandatory breath pressure (adaptive modes find the pressure that gives the target volume)
+  let autoP=0, vtM=0, vtS=0, dPm=dP, limited=false;
+  const addM = assist ? 0.5*own : 0;
+  let dS = dPs;
+  for(let it=0; it<4; it++){
+    if(adaptive){ const need = (target-addM)/(C*fill(ti)) + autoP; dPm=Math.min(dPmax, Math.max(5, need)); limited = need>dPmax+0.5; }
+    vtM = fM>0 ? Math.max(0, C*(dPm-autoP)*fill(ti) + addM) : 0;
+    dS = dPs==null ? Math.min(dPmax, Math.max(5, (target-own)/(C*fill(tiS)) + autoP*0.5)) : dPs;
+    vtS = fS>0 ? Math.max(0, own*Math.max(0.3,1-dS/20) + C*Math.max(0,dS-autoP*0.5)*fill(tiS)) : 0;   // more support, less own effort
+    if(v.mode==='HiFlowO2') vtS = fS>0 ? Math.max(4*kg, own) : 0;
+    const vtAvg = fTot>0 ? (fM*vtM+fS*vtS)/fTot : 0;
+    const teAvg = te!=null ? te : Math.max(0.15, Ttot-(fM>=fS?ti:tiS));
+    const x = Math.exp(-teAvg/Math.max(0.02,tau));
+    autoP = fTot>0 ? Math.min(25, vtAvg*x/(1-x)/C) : 0;
+  }
+  if(disc){ vtM=0; vtS=0; autoP=0; }
+  const dSup = dS;
+  const vti = fTot>0 ? (fM*vtM+fS*vtS)/fTot : 0;
+  const vte = vti*(1-leak);
+  const mvE = (fM*vtM+fS*vtS)*(1-leak)/1000;
+  const ppeak = disc ? 1 : (fM>0 ? peep+dPm : peep+(dSup||0)) + (fM>0||fS>0 ? 1 : 0);
+  const peepTot = peep+autoP;
+  const pplat = disc ? 0 : peepTot + (fM>0 ? vtM-addM : Math.min(vtS, C*(dS||0)))/C;
+  const pmean = disc ? 0 : peepTot + (fM*ti*(ppeak-peep) + fS*tiS*(dSup||0)*0.7)/60*0.9;
+  // gas exchange
+  const VDan = (2.2*kg + (v.offvent ? 0 : M.niv ? 30 : v.mode==='HiFlowO2' ? -0.7*kg : 0.6*kg))/1000;   // anatomic + circuit/mask, HFNC washes out part of it
+  let VA = (fM*Math.max(0,vtM/1000-VDan) + fS*Math.max(0,vtS/1000-VDan))*(1-vdA);
+  if(disc) VA=0;
+  const temp=(s.temp10||370)/10, vco2 = 3.0*kg*(1+0.1*(temp-37));
+  const paco2 = Math.min(130, VA>0.05 ? 0.863*vco2/VA : 130);
+  const pulse = hasPulse(s);
+  let etco2 = disc ? 0 : Math.max(0, paco2-(3+40*vdA));
+  if(!pulse) etco2 = Math.min(etco2, s.etco2);
+  else if(s.sys<90) etco2*=Math.max(0.45,s.sys/100);   // low cardiac output: less CO2 reaches the lungs
+  const pao2A = Math.max(0, fio2*713 - paco2/0.8);
+  const pc = Math.max(1, pao2A - vq*(0.21/fio2));
+  const rec = Math.max(0,Math.min(1,(peepTot-5)/10));
+  let qs = Math.min(0.8, shunt*(1-recl*rec) + (peepTot<5 ? 0.03*(5-peepTot)/5 : 0) + (disc?0.08:0));
+  const Hb=13, avd = s.sys<80 ? 6.5 : 5;
+  const cc = 1.34*Hb*oSat(pc)+0.003*pc;
+  const ca = Math.max(2, cc - avd*qs/(1-qs));
+  let lo=1, hi=700; for(let i=0;i<40;i++){ const m=(lo+hi)/2; if(1.34*Hb*oSat(m)+0.003*m < ca) lo=m; else hi=m; }
+  const pao2=(lo+hi)/2, spo2=Math.max(40,Math.min(100,Math.round(oSat(pao2)*100)));
+  const dSys = Math.max(-60, -(s.hypo?2.4:0.7)*Math.max(0,pmean-8) - (ev==='pnx'?35:0));
+  const dHr = Math.round(-0.5*dSys);
+  // alarms (priority: hi = red, med = yellow, low = cyan)
+  if(disc) al('hi',T('Disconnessione lato paziente'));
+  if(apnea) { al('hi',T('Apnea')); if(v.apnea) al('med',T('Ventilazione backup apnea')); }
+  if(!disc && ppeak>=v.pHi) al('hi',T('Pressione alta'));
+  if(!disc && limited) al('med',T('Limite di pressione'));
+  if(!adaptive && (v.mode==='PCV+'||v.mode==='PSIMV+'||v.mode==='SPONT'||v.mode==='NIV'||v.mode==='NIV-ST') && peep+(v.mode==='PCV+'||v.mode==='PSIMV+'?v.dpc:v.dps)>v.plim) al('med',T('Controllare LimiteP'));
+  if(!disc && v.mode!=='HiFlowO2' && mvE<v.mvLo) al('hi',T('Vol. min. basso'));
+  if(v.mode!=='HiFlowO2' && mvE>v.mvHi) al('med',T('Vol. min. alto'));
+  if(fTot>v.fHi) al('med',T('fTotale alta'));
+  if(!disc && leak>0.3) al('med',T('Perdita'));
+  if(!disc && autoP>=4) al('low',T('AutoPEEP'));
+  if(ev==='ostruzione' && !disc) al('hi',T('Ostruzione'));
+  return {kg, mvTarget, fTot, fM, fS, ti, tiS, te:te!=null?te:Math.max(0.1,Ttot-ti), vtM, vtS, vti, vte, mv:mvE, ppeak, pplat, pmean, peep, peepTot, autoP,
+    dPm, dSup, C, R, tau, paco2, etco2, pao2, spo2, fio2, dSys, dHr, apnea, limited, disc, leak, A, pmus, assist};
+}
+/* lung + patient keys the regia controls (saved in case phases when present) */
+const VKEYS = ['lung','lC','lR','lShunt','lRecl','lVd','lVq','drive','hypo','vevt'];
+function cleanLung(s,o){
+  const L=LUNGS.normale;
+  s.lung = Object.prototype.hasOwnProperty.call(LUNGS,o.lung) ? o.lung : 'normale';
+  s.lC=num(o.lC,5,150,L.lC); s.lR=num(o.lR,2,80,L.lR); s.lShunt=num(o.lShunt,0,70,L.lShunt); s.lRecl=num(o.lRecl,0,100,L.lRecl);
+  s.lVd=num(o.lVd,0,70,L.lVd); s.lVq=num(o.lVq,0,60,L.lVq); s.drive=num(o.drive,0,60,0); s.hypo=!!o.hypo;
+  s.vevt = typeof o.vevt==='string' && Object.prototype.hasOwnProperty.call(VEVTS,o.vevt) ? o.vevt : '';
+  s.vlink = o.vlink!==false; s.vent = cleanVent(o.vent);
+  const a=(o.vAppl&&typeof o.vAppl==='object')?o.vAppl:{}; s.vAppl={dSys:num(a.dSys,-100,100,0), dHr:num(a.dHr,-100,100,0), act:!!a.act};
+  s.trk={}; if(o.trk&&typeof o.trk==='object') for(const k of ['hr','spo2','rr','etco2','sys','dia']) if(o.trk[k]!=null) s.trk[k]=num(o.trk[k],0,600,0);
+}
+
 const DEF = {skin:'defib',pz:'ADULTO',bed:'LETTO 1',caseId:'',phaseIdx:0,rhythm:'sinus',hr:78,spo2:97,sys:125,dia:78,rr:14,etco2:36,temp10:369,co2On:true,artOn:false,spo2Bad:false,nibpFail:false,pacerSpikes:false,fxK:'',fxN:0,vtPulse:false,leadsOff:false,probeOff:false,
   alarmAudio:true,trend:0,nibpReq:0,silenceReq:0,
-  lim:{hrLo:50,hrHi:120,spo2Lo:90,sysLo:90,sysHi:160,rrLo:8,rrHi:30},rev:0};
+  lim:{hrLo:50,hrHi:120,spo2Lo:90,sysLo:90,sysHi:160,rrLo:8,rrHi:30},
+  lung:'normale',lC:50,lR:10,lShunt:5,lRecl:30,lVd:5,lVq:0,drive:0,hypo:false,vevt:'',vlink:true,vent:null,vAppl:{dSys:0,dHr:0,act:false},trk:{},rev:0};
 const LIMS = {hrLo:[0,300],hrHi:[0,300],spo2Lo:[50,100],sysLo:[30,250],sysHi:[30,280],rrLo:[0,80],rrHi:[0,80]};
 function num(v,lo,hi,d){v=Number(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):d}
 function clean(o){
@@ -959,6 +1409,7 @@ function clean(o){
   s.bed = typeof o.bed==='string' ? o.bed.slice(0,16) : DEF.bed;
   s.caseId = (typeof o.caseId==='string' && /^[A-Za-z0-9_-]{1,40}$/.test(o.caseId)) ? o.caseId : '';
   s.phaseIdx = num(o.phaseIdx,0,99,0);
+  cleanLung(s,o);
   s.rev = Number.isFinite(Number(o.rev)) ? Number(o.rev) : 0;
   return s;
 }
@@ -967,6 +1418,7 @@ function cleanPhase(f){
   if(!f || typeof f!=='object') return null;
   const st=clean(Object.assign({}, f.stato||{}));
   const stato={}; for(const k of PHASE_KEYS) stato[k]=st[k];
+  if(f.stato && typeof f.stato==='object' && 'lung' in f.stato) for(const k of VKEYS) stato[k]=st[k];
   const dopo=(Array.isArray(f.dopo)?f.dopo:[]).slice(0,8).map(d=>d&&typeof d==='object'?{label:str(d.label,80)||T('Evoluzione'), fase:num(d.fase,0,29,0),
     tipo:['ok','ko'].includes(d.tipo)?d.tipo:'', intervento:INTV_IDS.includes(d.intervento)?d.intervento:''}:null).filter(Boolean);
   return {nome:str(f.nome,60)||T('Fase'), note:str(f.note,1200), stato, trend:num(f.trend,0,120,0), nibp:!!f.nibp, dopo};
@@ -999,7 +1451,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 const APP_DATE = '29/11/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -1015,7 +1467,7 @@ const Sync = {
       try{ this.ref = db.doc('sessioni/'+code); }catch(e){ return; }
       this.db = db; if(this.onDb) try{ this.onDb(db); }catch(e){}
       this.dbOk = true; this.changed(); this.flush();
-      if(role==='monitor'){
+      if(role!=='regia'){
         this.ref.onSnapshot(snap=>{ if(snap.exists) this.onState(snap.data(),'db'); },
           e=>{ this.dbOk=false; this.changed(); });
       } else {
@@ -1047,7 +1499,7 @@ const Sync = {
         if(m.t==='init'){ if(this.onInit) this.onInit(m.data); if(m.data) this.onState(m.data,'db'); }
         else if(m.t==='state') this.onState(m.data,'ws');
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
-        else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.changed(); } };
+        else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.changed(); } };
       ws.onclose=()=>{ this.wsOk=false; this.changed(); setTimeout(connect, delay); delay=Math.min(8000,delay*2); };
       ws.onerror=()=>{ try{ ws.close(); }catch(_){} };
     };
@@ -1056,10 +1508,10 @@ const Sync = {
   },
   changed(){ if(this.onPeers) this.onPeers(this.status()); },
   status(){
-    if(TRANSPORT==='ws') return {ws:!!this.wsOk, db:false, room:false, monitors:this.wsMonitors||0};
-    let monitors=0;
-    if(this.nroom){ try{ for(const p of this.nroom.peers()){ if(!p.isMe && p.presence && p.presence.ruolo==='monitor') monitors++; } }catch(e){} }
-    return {db:this.dbOk, room:this.roomOk && !!this.nroom && this.nroom.connected(), monitors};
+    if(TRANSPORT==='ws') return {ws:!!this.wsOk, db:false, room:false, monitors:this.wsMonitors||0, vents:this.wsVents||0};
+    let monitors=0, vents=0;
+    if(this.nroom){ try{ for(const p of this.nroom.peers()){ if(!p.isMe && p.presence && p.presence.ruolo==='monitor') monitors++; if(!p.isMe && p.presence && p.presence.ruolo==='vent') vents++; } }catch(e){} }
+    return {db:this.dbOk, room:this.roomOk && !!this.nroom && this.nroom.connected(), monitors, vents};
   },
   send(state){
     this.latest = state;
@@ -1072,7 +1524,7 @@ const Sync = {
     // db: one write in flight, newest wins
     this.pending=state; this.flush();
   },
-  /* one-shot events from the monitor (shock, pacing, analysis) to the regia; not stored */
+  /* one-shot events from the monitor (shock, pacing, analysis) or the ventilator (settings) to the regia; not stored */
   event(e){
     e=Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), at:Date.now()}, e);
     try{ this.bc && this.bc.postMessage({__evt:e}); }catch(_){}
@@ -1119,13 +1571,14 @@ const Store = {
 };
 
 /* ================= Router ================= */
-const views = {home:document.getElementById('home'), monitor:document.getElementById('monitor'), regia:document.getElementById('regia')};
+const views = {home:document.getElementById('home'), monitor:document.getElementById('monitor'), regia:document.getElementById('regia'), vent:document.getElementById('vent')};
 let started=false;
 function route(){
   const h=(location.hash||'').slice(1);
   let m;
   if((m=/^monitor-(\d{4})$/.exec(h))) return show('monitor',m[1]);
   if((m=/^regia-(\d{4})$/.exec(h))) return show('regia',m[1]);
+  if((m=/^vent-(\d{4})$/.exec(h))) return show('vent',m[1]);
   show('home');
 }
 function show(v,code){
@@ -1133,6 +1586,7 @@ function show(v,code){
   for(const k in views) views[k].hidden = k!==v;
   if(v==='monitor'){ started=true; Monitor.start(code); }
   else if(v==='regia'){ started=true; Regia.start(code); }
+  else if(v==='vent'){ started=true; Vent.start(code); }
 }
 function go(h){ location.hash=h; }
 window.addEventListener('hashchange', ()=>{ if(started) location.reload(); else route(); });
@@ -1140,9 +1594,11 @@ window.addEventListener('hashchange', ()=>{ if(started) location.reload(); else 
 document.getElementById('btnNew').onclick=()=>{ const c=String(Math.floor(1000+Math.random()*9000)); go('regia-'+c); };
 document.getElementById('btnResume').onclick=()=>{ const c=document.getElementById('codeRegia').value.trim(); if(/^\d{4}$/.test(c)) go('regia-'+c); };
 document.getElementById('btnMon').onclick=()=>{ const c=document.getElementById('codeMon').value.trim(); if(/^\d{4}$/.test(c)) go('monitor-'+c); };
-for(const id of ['codeRegia','codeMon']){ const el=document.getElementById(id); el.addEventListener('input',()=>{el.value=el.value.replace(/\D/g,'').slice(0,4)}); }
+document.getElementById('btnVent').onclick=()=>{ const c=document.getElementById('codeVent').value.trim(); if(/^\d{4}$/.test(c)) go('vent-'+c); };
+document.getElementById('codeVent').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('btnVent').click(); });
+for(const id of ['codeRegia','codeMon','codeVent']){ const el=document.getElementById(id); el.addEventListener('input',()=>{el.value=el.value.replace(/\D/g,'').slice(0,4)}); }
 document.getElementById('codeMon').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('btnMon').click(); });
-{ const last=safeGet('simmon-last-mon'); if(last) document.getElementById('codeMon').value=last; const lr=safeGet('simmon-last-regia'); if(lr) document.getElementById('codeRegia').value=lr; }
+{ const last=safeGet('simmon-last-mon'); if(last) document.getElementById('codeMon').value=last; const lr=safeGet('simmon-last-regia'); if(lr) document.getElementById('codeRegia').value=lr; const lv=safeGet('simmon-last-vent'); if(lv) document.getElementById('codeVent').value=lv; }
 
 /* ================= Audio ================= */
 const Audio_ = {
@@ -1421,15 +1877,18 @@ const Monitor = {
     if(n.silenceReq>prev.silenceReq) this.silence();
     if(this.fx && this.fx.hold){ const now=performance.now()/1000; this.fx.until=Math.max(now,this.fx.t0+2.4); this.fx.hold=false; this.nextBeat=this.fx.until; this.beats=[]; }
     if(n.fxN>prev.fxN && n.fxK){ const t0=performance.now()/1000; this.fx={k:n.fxK, t0, until:t0+(n.fxK==='shock'?2.4:6.5)}; this.beats=[]; this.nextBeat=this.fx.until; }
-    this.applyTargets(false);
+    this.applyTargets(false, prev);
     this.render();
   },
   linkStatus(st){ this.link=st; },
-  applyTargets(instant){
-    const s=this.s, T=s.trend;
+  applyTargets(instant, prev){
+    const s=this.s, tk=s.trk||{};
     for(const k of this.DKEYS){
-      if(instant || !T || this.disp[k]==null) { this.disp[k]=s[k]; this.rate[k]=0; }
-      else this.rate[k]=Math.abs(s[k]-this.disp[k])/T;
+      const tr = tk[k]!=null ? tk[k] : s.trend;
+      if(instant || this.disp[k]==null) { this.disp[k]=s[k]; this.rate[k]=0; }
+      else if(prev && prev[k]===s[k] && this.rate[k]) continue;   // value not changed by this update: keep the running ramp
+      else if(!tr) { this.disp[k]=s[k]; this.rate[k]=0; }
+      else this.rate[k]=Math.abs(s[k]-this.disp[k])/tr;
     }
   },
   tick(){
@@ -1774,7 +2233,7 @@ const Regia = {
     document.getElementById('rCode').textContent=code; document.getElementById('rCode2').textContent=code;
     this.build();
     this.myCases=[]; this.phaseStart=Date.now(); this.lastPhaseKey='';
-    this.buildTabs(); this.buildMonitorTab(); this.buildIntv(); this.renderLib();
+    this.buildTabs(); this.buildMonitorTab(); this.buildIntv(); this.buildVent(); this.renderLib();
     document.getElementById('rNewCase').onclick=()=>this.openEditor(null,false);
     if(TRANSPORT==='ws'){ const pi=document.getElementById('rPin'); document.getElementById('rPinSec').hidden=false; pi.value=safeGet('simmon-pin')||''; pi.onchange=()=>safeSet('simmon-pin',pi.value.trim()); }
     Store.subscribe(list=>{
@@ -1799,12 +2258,15 @@ const Regia = {
     if(st.monitors>0){ el.classList.add('ok'); tx.textContent = st.monitors>1 ? st.monitors+T(' monitor collegati') : T('Monitor collegato'); }
     else if(st.db||st.room||st.ws){ el.classList.add('warn'); tx.textContent=T('In attesa del monitor'); }
     else tx.textContent = TRANSPORT==='ws' ? T('Non connesso') : T('Solo questo dispositivo');
+    const nv=st.vents||0; if(nv!==this.vents){ this.vents=nv; this.syncVent(); }
+    if(nv>0 && (st.db||st.room||st.ws)){ if(st.monitors>0) tx.textContent+=' · '+T('ventilatore'); else { el.className='status ok'; tx.textContent=T('Ventilatore collegato'); } }
     w.hidden = !!(st.db||st.room||st.ws);
     if(!w.hidden) w.textContent = TRANSPORT==='ws' ? T('Connessione al server assente. Riprovo da solo: controlla la connessione internet.') : T('La sincronizzazione online non è attiva in questa vista. Apri la pagina dal link dell\'artefatto su claude.ai con il tuo account, sia in regia sia sul monitor.');
   },
   set(patch){
     Object.assign(this.s, patch);
     if(this.s.dia>=this.s.sys) this.s.dia=Math.max(0,this.s.sys-10);
+    this.ventHook(patch);
     this.push();
   },
   push(){ this.s.rev=Math.max(Date.now(), this.s.rev+1); Sync.send(JSON.parse(JSON.stringify(this.s))); this.sync(); },
@@ -1876,7 +2338,7 @@ const Regia = {
     $('mmSpo2').textContent = (s.probeOff||s.spo2Bad||!pulse)?'---':String(s.spo2);
     $('mmPa').textContent = pulse? s.sys+'/'+s.dia : '---';
     $('mmRr').textContent = String(s.rr); $('mmCo2').textContent = s.co2On?String(s.etco2):'---';
-    this.syncCase(); this.syncMonitorTab();
+    this.syncCase(); this.syncMonitorTab(); this.syncVent();
   },
 
   /* ---------- tabs ---------- */
@@ -2032,6 +2494,7 @@ const Regia = {
   },
   onMonitorEvent(e){
     if(!e || !e.k) return; this.seenEv=this.seenEv||new Set(); if(e.id){ if(this.seenEv.has(e.id)) return; this.seenEv.add(e.id); }
+    if(e.k==='vent'){ this.onVentEvent(e); return; }
     const t=new Date(e.at||Date.now()), hm=pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
     let txt='';
     if(e.k==='shock'){ txt=T('Scarica ')+e.j+' J'+(e.sync?' · SINC':'');
@@ -2047,10 +2510,7 @@ const Regia = {
         this.prePace=null; this.toast(txt+(back.length?' · '+back[0]:'')); }
     }
     if(!txt) return;
-    this.evLog=(this.evLog||[]); this.evLog.unshift(hm+'  '+txt); this.evLog.length=Math.min(this.evLog.length,5);
-    const box=document.getElementById('rEvLog'); box.hidden=false; box.textContent='';
-    const h=document.createElement('b'); h.textContent=T('Azioni sul monitor'); box.append(h);
-    for(const l of this.evLog){ const sp=document.createElement('span'); sp.textContent=l; box.append(sp); }
+    this.logAction(hm+'  '+txt);
   },
   openSheet(it, o){
     o=o||{};
@@ -2076,7 +2536,7 @@ const Regia = {
   tickCase(){ if(!this.s.caseId) return; const e=Math.floor((Date.now()-this.phaseStart)/1000); document.getElementById('rCaseTimer').textContent=T('in fase da ')+pad(Math.floor(e/60))+':'+pad(e%60); },
 
   /* ---------- case editor ---------- */
-  currentPhaseState(){ const st={}; for(const k of PHASE_KEYS) st[k]=this.s[k]; return st; },
+  currentPhaseState(){ const st={}; for(const k of PHASE_KEYS) st[k]=this.s[k]; if(this.s.vent) for(const k of VKEYS) st[k]=this.s[k]; return st; },
   openEditor(c, duplicate){
     const base = c ? JSON.parse(JSON.stringify(c)) : {titolo:'',categoria:'',descrizione:'',monitor:this.s.skin,fasi:[]};
     delete base.builtin;
@@ -2156,6 +2616,544 @@ const Regia = {
   async deleteCase(c){
     try{ await Store.remove(c.id); this.toast(T('Caso eliminato')); if(this.s.caseId===c.id) this.set({caseId:'',phaseIdx:0}); }
     catch(e){ this.toast(e && e.code==='pin' ? T('PIN mancante o errato: impostalo nella scheda Casi') : T('Eliminazione non riuscita')); }
+  }
+};
+
+
+/* ---------- Regia: ventilator tab and the link ventilator -> monitor ---------- */
+Object.assign(Regia, {
+  VLP:[
+    {k:'lC',nm:T('Compliance'),u:'ml/cmH2O',min:10,max:120,step:1},
+    {k:'lR',nm:T('Resistenza'),u:'cmH2O/l/s',min:4,max:60,step:1},
+    {k:'lShunt',nm:T('Shunt'),u:'%',min:0,max:60,step:1},
+    {k:'lRecl',nm:T('Reclutabilità con la PEEP'),u:'%',min:0,max:100,step:5},
+    {k:'lVd',nm:T('Spazio morto alveolare'),u:'%',min:0,max:60,step:1},
+    {k:'drive',nm:T('Respiro spontaneo del paziente'),u:T('atti/min, 0 = sedato'),min:0,max:45,step:1},
+  ],
+  buildVent(){
+    const $=id=>document.getElementById(id);
+    $('rCode3').textContent=this.code;
+    for(const id in LUNGS){ const L=LUNGS[id], b=document.createElement('button'); b.type='button'; b.className='rbtn'; b.dataset.id=id; b.append(L.nome);
+      const sm=document.createElement('small'); sm.textContent='C '+L.lC+' · R '+L.lR+' · shunt '+L.lShunt+'%'; b.append(sm);
+      b.onclick=()=>this.set({lung:id, lC:L.lC, lR:L.lR, lShunt:L.lShunt, lRecl:L.lRecl, lVd:L.lVd, lVq:L.lVq}); $('rvLungs').append(b); }
+    this.vpEls={};
+    for(const p of this.VLP){
+      const w=document.createElement('div'); w.className='param';
+      const nm=document.createElement('div'); nm.className='nm'; nm.append(p.nm); const u=document.createElement('small'); u.textContent=p.u; nm.append(u);
+      const st=document.createElement('div'); st.className='step';
+      const mi=document.createElement('button'); mi.type='button'; mi.textContent='−'; mi.setAttribute('aria-label',T('Diminuisci ')+p.nm);
+      const out=document.createElement('output');
+      const pl=document.createElement('button'); pl.type='button'; pl.textContent='+'; pl.setAttribute('aria-label',T('Aumenta ')+p.nm);
+      st.append(mi,out,pl);
+      const rg=document.createElement('input'); rg.type='range'; rg.min=p.min; rg.max=p.max; rg.step=p.step; rg.setAttribute('aria-label',p.nm);
+      w.append(nm,st,rg); $('rvParams').append(w);
+      const bump=d=>this.set({[p.k]:Math.min(p.max,Math.max(p.min,this.s[p.k]+d))});
+      mi.onclick=()=>bump(-p.step); pl.onclick=()=>bump(p.step);
+      let th=null;
+      rg.oninput=()=>{ out.textContent=rg.value; clearTimeout(th); th=setTimeout(()=>this.set({[p.k]:Number(rg.value)}),150); };
+      rg.onchange=()=>{ clearTimeout(th); this.set({[p.k]:Number(rg.value)}); };
+      this.vpEls[p.k]={out,rg};
+    }
+    for(const id in VEVTS){ const b=document.createElement('button'); b.type='button'; b.className='rbtn'+(id&&id!=='perdita'&&id!=='broncospasmo'?' danger':''); b.dataset.id=id; b.textContent=VEVTS[id];
+      b.onclick=()=>this.set({vevt: this.s.vevt===id ? '' : id}); $('rvEvts').append(b); }
+    $('rvLink').onchange=e=>this.set({vlink:e.target.checked});
+    $('rvHypo').onchange=e=>this.set({hypo:e.target.checked});
+    setInterval(()=>{ const v=this.s.vent; if(v && v.o2 && v.o2<Date.now() && !this.o2Done){ this.o2Done=true; this.ventApply(false); this.push(); } if(v && v.o2>Date.now()) this.o2Done=false; }, 2000);
+  },
+  /* called by set(): manual values get the chosen trend again; lung, link or phase changes recompute the ventilator effect */
+  ventHook(patch){
+    const s=this.s; if(!s.trk) s.trk={};
+    for(const k in patch) if(k in s.trk) delete s.trk[k];
+    const phase = 'caseId' in patch && 'phaseIdx' in patch;
+    if(phase || VKEYS.some(k=>k in patch) || 'vlink' in patch) this.ventApply(phase);
+  },
+  ventCalc(){
+    const s=this.s, v=s.vent; if(!v) return null;
+    if(v.on) return physio(s);
+    if(s.drive>0) return physio(s, Object.assign({}, v, {on:true, mode:'SPONT', dps:0, peep:0, fio2:21, apnea:false, o2:0, offvent:true}));
+    return null;
+  },
+  ventApply(rebase){
+    const s=this.s, v=s.vent; if(!v || !s.vlink) return;
+    if(v.on) s.vAppl.act=true;
+    if(!s.vAppl.act) return;                       // the ventilator has never ventilated this patient: leave the monitor alone
+    const P=this.ventCalc(), pulse=hasPulse(s), trk={};
+    const none = !P || P.disc || P.fTot<1;
+    s.rr = none ? 0 : Math.round(P.fTot); trk.rr=0;
+    if(pulse){
+      if(none){
+        const fi=P?P.fio2:0.21, tgt=Math.max(40, Math.min(s.spo2, P?P.spo2:s.spo2)-45);
+        if(s.etco2>0){ s.etco2=0; trk.etco2=3; }
+        if(s.spo2>tgt){ s.spo2=tgt; trk.spo2=Math.round(70+170*fi); }
+      } else {
+        // CO2 stores make EtCO2 move over minutes: rises slower than falls
+        const e=Math.round(P.etco2), d=e-s.etco2; trk.etco2 = s.etco2<5 ? 4 : d>0 ? clampN(d*6,40,600) : clampN(-d*4,30,300); s.etco2=e;
+        trk.spo2 = P.spo2>s.spo2 ? 35 : 50; s.spo2=P.spo2;
+      }
+    }
+    const dS=Math.round(P?P.dSys:0), dH=Math.round(P?P.dHr:0);
+    if(!rebase && pulse){
+      const ds=dS-s.vAppl.dSys, dh=dH-s.vAppl.dHr;
+      if(ds||dh){ s.sys=clampN(s.sys+ds,0,260); s.dia=clampN(s.dia+Math.round(ds*0.6),0,180); s.hr=clampN(s.hr+dh,0,250);
+        if(s.dia>=s.sys) s.dia=Math.max(0,s.sys-10); trk.sys=trk.dia=trk.hr=(s.vevt==='pnx'?25:20); }
+    }
+    s.vAppl.dSys=dS; s.vAppl.dHr=dH;
+    s.trk=Object.assign(s.trk||{}, trk);
+  },
+  onVentEvent(e){
+    const v=cleanVent(e.v); if(!v) return;
+    this.s.vent=v; this.ventApply(false); this.push();
+    if(e.msg){ const t=new Date(e.at||Date.now()), hm=pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
+      this.vLog=this.vLog||[]; this.vLog.unshift(hm+'  '+e.msg); this.vLog.length=Math.min(this.vLog.length,30);
+      this.logAction(hm+'  '+T('Ventilatore: ')+e.msg); }
+  },
+  syncVent(){
+    const s=this.s, $=id=>document.getElementById(id); if(!this.vpEls) return;
+    for(const b of $('rvLungs').children){ const L=LUNGS[b.dataset.id]; b.classList.toggle('on', ['lC','lR','lShunt','lRecl','lVd','lVq'].every(k=>L[k]===s[k])); }
+    for(const p of this.VLP){ const e=this.vpEls[p.k]; e.out.textContent=String(s[p.k]); if(document.activeElement!==e.rg) e.rg.value=s[p.k]; }
+    for(const b of $('rvEvts').children) b.classList.toggle('on', s.vevt===b.dataset.id);
+    $('rvLink').checked=s.vlink; $('rvHypo').checked=s.hypo;
+    const st=$('rvStat'), n=this.vents||0, v=s.vent;
+    st.className='vstat '+(n>0?'ok':v?'warn':''); st.textContent=''; st.append(document.createElement('i'));
+    st.append(n>0 ? (v? (v.on? T('Ventilatore collegato · in ventilazione ')+v.mode : T('Ventilatore collegato · standby')) : T('Ventilatore collegato')) : v ? T('Ventilatore non raggiungibile (ultime impostazioni note)') : T('Nessun ventilatore collegato'));
+    const sum=$('rvSum'); sum.textContent='';
+    const tile=(l,val,cls)=>{ const d=document.createElement('div'); if(cls) d.className=cls; const a=document.createElement('small'); a.textContent=l; const b=document.createElement('b'); b.textContent=val; d.append(a,b); sum.append(d); };
+    const P=this.ventCalc(), kpa=x=>(x/7.5).toFixed(1).replace('.',',');
+    if(v){
+      const M=VMODES[v.mode], set=M.p.filter(k=>k!=='trig').map(k=>T(VPAR[k].l)+' '+(VPAR[k].fmt?VPAR[k].fmt(v[k]):v[k])+(VPAR[k].u&&VPAR[k].u!=='%'?'':VPAR[k].u)).join(' · ');
+      tile(v.mode+(v.on?'':' · '+T('standby')), set+(v.o2>Date.now()?' · O2 100%':''), 'wide');
+    }
+    if(P){
+      tile(T('FR totale'), Math.round(P.fTot)+' /min'); tile(T('Vt espirato'), Math.round(P.vte)+' ml ('+(P.vte/P.kg).toFixed(1).replace('.',',')+'/kg)'); tile(T('Vol. minuto'), P.mv.toFixed(1).replace('.',',')+' l');
+      tile(T('P picco / plateau'), Math.round(P.ppeak)+' / '+Math.round(P.pplat)); tile(T('Driving pressure'), Math.round(P.pplat-P.peepTot)+(P.autoP>=1?' · aPEEP '+Math.round(P.autoP):''));
+      tile('PaCO2', Math.round(P.paco2)+' mmHg · '+kpa(P.paco2)+' kPa'); tile('PaO2', Math.round(P.pao2)+' mmHg · '+kpa(P.pao2)+' kPa');
+      tile('P/F', String(Math.round(P.pao2/P.fio2))); tile(T('Effetto su PA'), (P.dSys>0?'+':'')+Math.round(P.dSys)+' mmHg');
+    } else if(v && s.vAppl.act) tile(T('Paziente non ventilato'), T('apnea: EtCO2 0, la SpO2 scende'), 'wide');
+    const al=$('rvAl'); al.textContent=''; if(P) for(const a of P.A){ const sp=document.createElement('span'); sp.className=a.p; sp.textContent=a.m; al.append(sp); }
+    const lg=$('rvLog'); if(this.vLog&&this.vLog.length){ lg.textContent=''; for(const l of this.vLog){ const d=document.createElement('div'); d.textContent=l; lg.append(d); } }
+  },
+  logAction(line){
+    this.evLog=(this.evLog||[]); this.evLog.unshift(line); this.evLog.length=Math.min(this.evLog.length,5);
+    const box=document.getElementById('rEvLog'); box.hidden=false; box.textContent='';
+    const h=document.createElement('b'); h.textContent=T('Azioni dei partecipanti'); box.append(h);
+    for(const l of this.evLog){ const sp=document.createElement('span'); sp.textContent=l; box.append(sp); }
+  },
+});
+
+/* ================= Ventilator device =================
+   Joins the session as role 'vent'. Reads the shared state (lung model, events set by the regia) and sends its own
+   settings to the regia with Sync.event({k:'vent'}); the regia computes the effect on the monitor.
+   Waveforms come from a single-compartment lung driven by the ventilator pressure and the patient's own effort. */
+const Vent = {
+  s:null, v:null, P:null, code:null, adopted:false, lastSend:0, win:null, wtab:'base', sel:null, draft:null, events:[],
+  silUntil:0, lastAlSnd:0, alIdx:0, locked:false, dim:false, neb:0, holdRes:{}, disp:null,
+  sim:{t:0,V:0,ph:'exp',bt0:-9,ti:1,dp:0,nextM:0,nextEff:1,effT0:-9,vp:0,trig:null,hold:null,hT:0,lastM:-9,man:false,cyc0:0,rec:0,flowS:0},
+  N:600, WIN:12,
+  start(code){
+    const $=id=>document.getElementById(id);
+    this.code=code; safeSet('simmon-last-vent',code);
+    this.s=clean(DEF); this.v=cleanVent(VDEF);
+    $('vCode').textContent=code;
+    this.buf={p:new Float32Array(this.N).fill(NaN), f:new Float32Array(this.N).fill(NaN), v:new Float32Array(this.N).fill(NaN)};
+    Sync.start(code,'vent',(d,src)=>this.receive(d,src),st=>{ this.link=st; });
+    setTimeout(()=>{ if(!this.adopted){ this.adopted=true; this.recalc(); } this.send(''); }, 1800);
+    this.cv=$('vCv'); this.ctx=this.cv.getContext('2d');
+    window.addEventListener('resize',()=>this.fit()); this.fit();
+    $('vStartBtn').onclick=()=>{ Audio_.unlock(); $('vStart').hidden=true; };
+    document.addEventListener('pointerdown',()=>Audio_.unlock());
+    // screen buttons
+    $('vModBtn').onclick=()=>this.openWin(this.win==='mode'?null:'mode');
+    $('vCmd').onclick=()=>this.openWin(this.win==='ctl'?null:'ctl');
+    $('vAlm').onclick=()=>this.openWin(this.win==='alm'?null:'alm');
+    for(const b of $('vBot').querySelectorAll('button')) b.onclick=()=>this.openWin(this.win===b.dataset.w?null:b.dataset.w);
+    $('vGo').onclick=()=>{ this.commitSel(); const n=Object.assign({},this.v,{on:true}); this.commit(n,T('Inizio ventilazione')); this.resetSim(); };
+    $('vPreop').onclick=()=>this.info(T('Controllo preoperativo non necessario nella simulazione'));
+    $('vPedA').onclick=()=>this.patient({ped:false});
+    $('vPedP').onclick=()=>this.patient({ped:true, h:Math.min(this.v.h,140)});
+    $('vSexM').onclick=()=>this.patient({sex:'m'});
+    $('vSexF').onclick=()=>this.patient({sex:'f'});
+    // hardware keys
+    $('vPow').onclick=()=>{ if(this.v.on) this.confirm(T('Attiva standby'), T('La ventilazione del paziente verrà sospesa. Confermare?'), ()=>{ this.commit(Object.assign({},this.v,{on:false}),T('Standby')); this.openWin(null); }); else this.info(T('Per spegnere, premere power/standby > 3 s.')); };
+    $('vSil').onclick=()=>{ this.silUntil=Date.now()+120000; this.renderSil(); this.log(T('Allarme audio sospeso 2 min')); };
+    $('vKO2').onclick=()=>{ if(!this.v.on) return; const n=Object.assign({},this.v,{o2:Date.now()+120000}); this.commit(n,T('O2 100% per 2 min')); };
+    $('vKMan').onclick=()=>{ if(this.v.on){ this.sim.man=true; this.log(T('Respiro manuale')); } };
+    $('vKDay').onclick=()=>{ this.dim=!this.dim; $('vDim').style.opacity=this.dim?'.45':'0'; $('vKDay').classList.toggle('act',this.dim); };
+    $('vKLock').onclick=()=>{ this.locked=!this.locked; $('vLock').hidden=!this.locked; $('vLockIco').hidden=!this.locked; $('vKLock').classList.toggle('act',this.locked); };
+    $('vLock').onclick=()=>{ const l=$('vLock'); l.classList.add('show'); setTimeout(()=>l.classList.remove('show'),1500); };
+    $('vKNeb').onclick=()=>{ this.neb = this.neb>Date.now() ? 0 : Date.now()+30*60000; $('vNeb').hidden=!(this.neb>Date.now()); $('vKNeb').classList.toggle('act',this.neb>Date.now()); this.log(this.neb?T('Nebulizzatore attivo'):T('Nebulizzatore spento')); };
+    $('vKPrt').onclick=()=>this.info(T('Schermata salvata'));
+    this.initKnob();
+    $('vScr').addEventListener('click',e=>{ if(this.sel && this.sel.scope!=='win' && !e.target.closest('.vc')) this.commitSel(); }, true);
+    setInterval(()=>this.tick(),1000); setInterval(()=>this.alarmTick(),500);
+    this.lastF=performance.now(); requestAnimationFrame(t=>this.frame(t));
+    this.recalc();
+  },
+  fit(){
+    const d=document.getElementById('vDev'), W=innerWidth, H=innerHeight, k=Math.min(W/1290, H/730);
+    d.style.transform='translate('+Math.max(0,(W-1280*k)/2)+'px,'+Math.max(0,(H-720*k)/2)+'px) scale('+k+')';
+    const dpr=Math.min(3,(window.devicePixelRatio||1)*k*1.0); this.cv.width=Math.round(630*dpr); this.cv.height=Math.round(548*dpr); this.dpr=dpr;
+  },
+  receive(d,src){
+    const n=clean(d); if(this.s && n.rev<=this.s.rev && this.adopted) return;
+    this.s=n;
+    if(!this.adopted){ this.adopted=true; if(n.vent){ this.v=cleanVent(n.vent); this.renderAll(); } }
+    this.recalc();
+  },
+  send(msg){ this.lastSend=Date.now(); Sync.event({k:'vent', v:cleanVent(this.v), msg:msg||''}); },
+  commit(n,msg){
+    const old=this.v; this.v=cleanVent(n);
+    if(msg==null) msg=this.diff(old,this.v);
+    if(msg) this.log(msg);
+    this.send(msg); this.recalc(); this.renderAll();
+  },
+  diff(a,b){
+    const out=[];
+    if(a.mode!==b.mode) out.push(T('Modalità')+' '+b.mode);
+    for(const k in VPAR){ if(a[k]!==b[k]) out.push(T(VPAR[k].l)+' '+this.fmt(k,a[k])+' → '+this.fmt(k,b[k])); }
+    if(a.sex!==b.sex) out.push(b.sex==='f'?T('Femmina'):T('Maschio'));
+    if(a.apnea!==b.apnea) out.push(T('Backup apnea')+' '+(b.apnea?T('attivo'):T('disattivato')));
+    return out.join(' · ');
+  },
+  fmt(k,v){ const p=VPAR[k]; return p&&p.fmt ? p.fmt(v) : String(Math.round(v)); },
+  patient(p){ const n=Object.assign({},this.v,p), kg=pbw(n.sex,n.h);
+    n.vt=Math.round(8*kg/10)*10; n.f = kg>=30?12:kg>=15?20:28; n.mvLo=Math.max(0.2,Math.round(kg*0.1*0.5*10)/10); n.mvHi=Math.round(kg*0.1*2*2)/2;
+    this.commit(n,null); },
+  recalc(){
+    this.P = this.v.on ? physio(this.s, this.v) : null;
+    this.renderAll();
+  },
+  log(txt,cls){ const t=new Date(); this.events.unshift({t:pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds()), txt, cls:cls||''}); this.events.length=Math.min(this.events.length,80); if(this.win==='evt') this.renderWin(); },
+  info(msg){ this.infoMsg={m:msg, until:Date.now()+3500}; this.renderAlarm(); },
+  confirm(title,text,fn){
+    const c=document.getElementById('vConf'); c.textContent=''; c.hidden=false;
+    const box=document.createElement('div'), h=document.createElement('h4'), p=document.createElement('p'), f=document.createElement('div'); f.className='vfoot';
+    h.textContent=title; p.textContent=text;
+    const no=this.wbtn(T('Annulla'),()=>{ c.hidden=true; }), ok=this.wbtn(T('Conferma'),()=>{ c.hidden=true; fn(); },'ok');
+    f.append(no,ok); box.append(h,p,f); c.append(box);
+  },
+  wbtn(label,fn,cls){ const b=document.createElement('button'); b.type='button'; b.className='vwbtn'+(cls?' '+cls:''); b.textContent=label; b.onclick=fn; return b; },
+  /* ---------- circles + knob ---------- */
+  circ(k,val,opt){
+    opt=opt||{}; const p=VPAR[k];
+    const d=document.createElement('div'); d.className='vc'+(this.sel&&this.sel.k===k&&this.sel.scope===opt.scope?' sel':'')+(opt.chg?' chg':'')+(opt.ro?' ro':'');
+    d.setAttribute('role','button'); d.tabIndex=0;
+    const r=document.createElement('span'); r.className='ring'; const b=document.createElement('b'); b.textContent=opt.txt!=null?opt.txt:this.fmt(k,val);
+    const u=document.createElement('small'); u.textContent=opt.u!=null?opt.u:p.u; r.append(b,u);
+    const l=document.createElement('span'); l.className='cl'; l.textContent=opt.label||T(p.l); d.append(r,l);
+    if(!opt.ro){
+      d.onclick=e=>{ if(e.target.dataset.d) return; this.select(k,opt.scope); };
+      if(d.classList.contains('sel')){ const a=document.createElement('span'); a.className='arr';
+        for(const [dd,tx] of [[-1,'−'],[1,'+']]){ const i=document.createElement('i'); i.textContent=tx; i.dataset.d=dd; i.onclick=e=>{ e.stopPropagation(); this.adjust(dd); }; a.append(i); }
+        d.append(a); }
+    }
+    return d;
+  },
+  select(k,scope){
+    if(this.sel && this.sel.k===k && this.sel.scope===scope){ this.commitSel(); return; }
+    if(this.sel && this.sel.scope==='quick') this.commitSel();
+    if(scope==='quick' || scope==='stby') this.draft=Object.assign({},this.v);
+    this.sel={k,scope}; document.getElementById('vKnob').classList.add('live'); this.renderAll();
+  },
+  adjust(dir){
+    if(!this.sel) return; const k=this.sel.k, p=VPAR[k], D=this.draft;
+    let st=p.st; if(k==='vt' && D.vt>=1000) st=20; if(k==='vt' && D.vt<100) st=5;
+    D[k]=Math.round(Math.min(p.max,Math.max(p.min,D[k]+dir*st))*100)/100;
+    if(k==='pHi' && (D.mode==='ASV')) D.plim=Math.max(10,D.pHi-10);
+    if(k==='mvLo' && D.mvLo>=D.mvHi) D.mvLo=D.mvHi-0.5;
+    this.renderAll();
+  },
+  commitSel(){
+    if(!this.sel) return; const sc=this.sel.scope; this.sel=null; document.getElementById('vKnob').classList.remove('live');
+    if(sc==='quick'){ const n=this.draft; this.draft=null; this.commit(n,null); }
+    else if(sc==='stby'){ const n=this.draft; this.draft=null; this.patient({h:n.h}); }
+    else this.renderAll();
+  },
+  initKnob(){
+    const k=document.getElementById('vKnob'), m=document.getElementById('vKm'); let a0=null, acc=0, moved=false, rot=0;
+    const ang=e=>{ const r=k.getBoundingClientRect(); return Math.atan2(e.clientY-(r.top+r.height/2), e.clientX-(r.left+r.width/2))*180/Math.PI; };
+    k.addEventListener('pointerdown',e=>{ e.preventDefault(); k.setPointerCapture(e.pointerId); a0=ang(e); acc=0; moved=false; });
+    k.addEventListener('pointermove',e=>{ if(a0==null) return; let a=ang(e), d=a-a0; if(d>180) d-=360; if(d<-180) d+=360; a0=a; acc+=d; rot+=d; m.style.transform='rotate('+rot+'deg)'; m.style.transformOrigin='4px 68px';
+      while(Math.abs(acc)>=18){ moved=true; const s=Math.sign(acc); acc-=s*18; this.adjust(s); } });
+    k.addEventListener('pointerup',()=>{ if(a0!=null && !moved) this.commitSel(); a0=null; });
+    k.addEventListener('wheel',e=>{ e.preventDefault(); this.adjust(e.deltaY<0?1:-1); },{passive:false});
+  },
+  /* ---------- windows ---------- */
+  openWin(w){
+    if(this.locked) return;
+    this.commitSel(); this.win=w; this.wtab = w==='alm'?'lim':'base';
+    this.draft = (w==='ctl'||w==='alm') ? Object.assign({},this.v) : null; this.newMode=null;
+    if(w==='mode'){ this.pick=this.v.mode; }
+    this.renderAll();
+  },
+  renderWin(){
+    const W=document.getElementById('vWin'), w=this.win; W.hidden=!w; W.textContent='';
+    document.getElementById('vModBtn').classList.toggle('on',w==='mode'||w==='ctl');
+    document.getElementById('vCmd').classList.toggle('on',w==='ctl'); document.getElementById('vAlm').classList.toggle('on',w==='alm');
+    for(const b of document.querySelectorAll('#vBot>button')) b.classList.toggle('on',b.dataset.w===w);
+    if(!w) return;
+    const tabs=document.createElement('div'); tabs.className='vtabs';
+    const body=document.createElement('div'); body.className='vwbody';
+    const pane=document.createElement('div'); pane.className='vpane';
+    const foot=document.createElement('div'); foot.className='vfoot';
+    const tab=(id,label)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=label; b.classList.toggle('on',this.wtab===id); b.onclick=()=>{ if(this.sel&&this.sel.scope!=='quick') this.sel=null; this.wtab=id; this.renderWin(); }; tabs.append(b); };
+    const close=()=>this.openWin(null);
+    if(w==='mode'){
+      tabs.hidden=true;
+      const G=[[T('Volume controllato (adattativa)'),['(S)CMV+','SIMV+']],[T('Pressione controllata (bifasica)'),['PCV+','PSIMV+','SPONT','DuoPAP','APRV']],['Intelligent Ventilation',['ASV']],[T('Non invasiva'),['NIV','NIV-ST','HiFlowO2']]];
+      for(const [h,ms] of G){ const hh=document.createElement('div'); hh.className='vgh'; hh.textContent=h; pane.append(hh); const r=document.createElement('div'); r.className='vmrow';
+        for(const m of ms){ const b=document.createElement('button'); b.type='button'; b.className='vmb'+(m===this.pick?(m===this.v.mode?' cur':' pick'):''); b.textContent=m; b.onclick=()=>{ this.pick=m; this.renderWin(); }; r.append(b); } pane.append(r); }
+      const cpr=document.createElement('button'); cpr.type='button'; cpr.className='vmb cpr'+(this.pick==='CPR'?(this.v.mode==='CPR'?' cur':' pick'):''); cpr.textContent='CPR'; cpr.onclick=()=>{ this.pick='CPR'; this.renderWin(); };
+      const sp=document.createElement('div'); sp.style.flex='1';
+      const ok=this.wbtn(T('Conferma'),()=>{ this.win='ctl'; this.wtab='base'; this.draft=Object.assign({},this.v,{mode:this.pick}); if(this.pick==='CPR'){ this.draft.f=10; this.draft.dpc=Math.max(this.draft.dpc,15); this.draft.fio2=100; } this.newMode=this.pick; this.renderAll(); },'ok');
+      ok.disabled=this.pick===this.v.mode;
+      foot.append(cpr,sp,this.wbtn(T('Annulla'),close),ok);
+    } else if(w==='ctl'){
+      const D=this.draft, M=VMODES[D.mode];
+      tab('base',T('Base')); tab('altro',T('Altro')); if(M.apnea) tab('apnea',T('Apnea'));
+      const g=document.createElement('div'); g.className='vgrid';
+      if(this.wtab==='base'){
+        for(const k of M.p) if(k!=='trig' || M.p.length<6) g.append(this.circ(k,D[k],{scope:'win',chg:D[k]!==this.v[k]}));
+        pane.append(g);
+        const inf=document.createElement('div'); inf.className='vinfo';
+        const DD=Object.assign({},D,{on:true}), P=physio(this.s, DD), kg=pbw(D.sex,D.h);
+        const add=(l,v)=>{ const s=document.createElement('span'); s.append(l+' '); const b=document.createElement('b'); b.textContent=v; s.append(b); inf.append(s); };
+        if(P){ if(P.fM>0){ add('TI',P.ti.toFixed(2)+' s'); add('TE',Math.max(0.1,60/Math.max(1,P.fTot)-P.ti).toFixed(2)+' s'); }
+          if(D.mode==='ASV'&&DD._asv){ add(T('VolMin target'),DD._asv.mv.toFixed(1)+' l/min'); add('fTarget',DD._asv.f+' c/min'); add('VTtarget',DD._asv.vt+' ml'); }
+          else if(D.mode!=='HiFlowO2') add('Vt/PCI',((D.mode==='(S)CMV+'||D.mode==='SIMV+'?D.vt:P.vti)/kg).toFixed(1)+' ml/kg'); }
+        pane.append(inf);
+      } else if(this.wtab==='altro'){
+        if(M.p.includes('trig')) g.append(this.circ('trig',D.trig,{scope:'win',chg:D.trig!==this.v.trig}));
+        g.append(this.circ('h',D.h,{ro:true,txt:String(D.h),u:'cm',label:T('Altezza paz.')}));
+        g.append(this.circ('h',0,{ro:true,txt:String(Math.round(pbw(D.sex,D.h))),u:'kg',label:T('PCI')}));
+        pane.append(g);
+        const p=document.createElement('p'); p.style.cssText='font-size:16px;color:#555;margin:18px 0 0'; p.textContent=T('Trigger a flusso, rampa 50 ms, ETS 25%. Altezza e sesso si impostano in standby.'); pane.append(p);
+      } else {
+        const r=document.createElement('div'); r.className='vmrow'; r.style.marginTop='20px';
+        for(const [val,l] of [[true,T('Backup ON')],[false,T('Backup OFF')]]){ const b=document.createElement('button'); b.type='button'; b.className='vmb'+(D.apnea===val?' cur':''); b.textContent=l; b.onclick=()=>{ D.apnea=val; this.renderWin(); }; r.append(b); }
+        const p=document.createElement('p'); p.style.cssText='font-size:17px;color:#444'; p.textContent=T('Tempo apnea 20 s. Senza respiro spontaneo il ventilatore passa alla ventilazione di backup.');
+        pane.append(r,p);
+      }
+      const mn=document.createElement('div'); mn.className='vmn'; mn.textContent=D.mode;
+      const ok=this.wbtn(T('Conferma'),()=>{ const n=this.draft; this.sel=null; this.draft=null; this.win=null; this.commit(n,null); if(this.newMode) this.resetSim(); },'ok');
+      foot.append(mn,this.wbtn(T('Annulla'),close),ok);
+    } else if(w==='alm'){
+      tab('lim',T('Limiti')); tab('buf',T('Registro'));
+      if(this.wtab==='lim'){
+        if(!this.draft) this.draft=Object.assign({},this.v);
+        const D=this.draft, g=document.createElement('div'); g.className='vgrid';
+        for(const k of ['pHi','mvLo','mvHi','fHi']) g.append(this.circ(k,D[k],{scope:'win',chg:D[k]!==this.v[k]}));
+        pane.append(g);
+        const ok=this.wbtn(T('Conferma'),()=>{ const n=this.draft; this.sel=null; this.draft=null; this.win=null; this.commit(n,null); },'ok');
+        const sp=document.createElement('div'); sp.style.flex='1'; foot.append(sp,this.wbtn(T('Annulla'),()=>{ this.draft=null; close(); }),ok);
+      } else {
+        const L=document.createElement('div'); L.className='vlog';
+        const list=this.events.filter(e=>e.cls); if(!list.length) L.textContent=T('Nessun allarme registrato');
+        for(const e of list){ const d=document.createElement('div'); d.className=e.cls; d.textContent=e.t+'   '+e.txt; L.append(d); }
+        pane.append(L); const sp=document.createElement('div'); sp.style.flex='1'; foot.append(sp,this.wbtn(T('Chiudi'),close));
+      }
+    } else if(w==='mon'){
+      tab('base',T('Valori'));
+      const P=this.P, t=document.createElement('table'); t.className='vtbl';
+      const f1=x=>x==null?'---':x.toFixed(1), f0=x=>x==null?'---':String(Math.round(x));
+      const rows = P ? [
+        ['Ppicco',f0(P.ppeak),'cmH2O','VTE',f0(P.vte),'ml'],['Pplateau',f0(P.pplat),'cmH2O','VTI',f0(P.vti),'ml'],
+        ['Pmedia',f0(P.pmean),'cmH2O','VolMinEsp',f1(P.mv),'l/min'],['PEEP/CPAP',f0(P.peep),'cmH2O','VolMin spont',f1(P.fTot?P.fS*P.vtS*(1-P.leak)/1000:0),'l/min'],
+        ['AutoPEEP',f1(P.autoP),'cmH2O','fTotale',f0(P.fTot),'c/min'],['Driving P',f0(P.pplat-P.peepTot),'cmH2O','fControl',f0(P.fM),'c/min'],
+        ['Cstat',f0(P.C),'ml/cmH2O','fSpont',f0(P.fS),'c/min'],['Rinsp',f0(P.R),'cmH2O/l/s','TI',P.fM>0?P.ti.toFixed(2):'---','s'],
+        ['RCesp',P.tau.toFixed(2),'s','Perdita',f0(P.leak*100),'%'],['Ossigeno',f0(P.fio2*100),'%','VTE/PCI',(P.vte/P.kg).toFixed(1),'ml/kg'],
+      ] : [[T('Standby'),'','','','','']];
+      for(const r of rows){ const tr=document.createElement('tr'); r.forEach((c,i)=>{ const td=document.createElement('td'); td.textContent=c; tr.append(td); if(i===2){ tr.append(document.createElement('td')); } }); t.append(tr); }
+      pane.append(t); const sp=document.createElement('div'); sp.style.flex='1'; foot.append(sp,this.wbtn(T('Chiudi'),close));
+    } else if(w==='evt'){
+      tab('base',T('Eventi'));
+      const L=document.createElement('div'); L.className='vlog'; if(!this.events.length) L.textContent=T('Nessun evento');
+      for(const e of this.events){ const d=document.createElement('div'); d.className=e.cls; d.textContent=e.t+'   '+e.txt; L.append(d); }
+      pane.append(L); const sp=document.createElement('div'); sp.style.flex='1'; foot.append(sp,this.wbtn(T('Chiudi'),close));
+    } else if(w==='str'){
+      tab('base',T('Manovre'));
+      const box=document.createElement('div'); box.className='vtool';
+      const hr=this.holdRes;
+      box.append(this.wbtn(T('Pausa inspiratoria'),()=>{ if(this.v.on){ this.sim.hold='insp'; this.info(T('Pausa inspiratoria al prossimo respiro')); } }));
+      const p1=document.createElement('p'); p1.textContent=T('Pplateau')+': '+(hr.insp!=null?hr.insp.toFixed(0)+' cmH2O':'---')+'   ·   '+T('Driving P')+': '+(hr.insp!=null&&this.P?(hr.insp-this.P.peepTot).toFixed(0)+' cmH2O':'---'); box.append(p1);
+      box.append(this.wbtn(T('Pausa espiratoria'),()=>{ if(this.v.on){ this.sim.hold='exp'; this.info(T('Pausa espiratoria al prossimo respiro')); } }));
+      const p2=document.createElement('p'); p2.textContent=T('PEEP totale')+': '+(hr.exp!=null?hr.exp.toFixed(1)+' cmH2O':'---')+'   ·   AutoPEEP: '+(hr.exp!=null&&this.P?Math.max(0,hr.exp-this.P.peep).toFixed(1)+' cmH2O':'---'); box.append(p2);
+      pane.append(box); const sp=document.createElement('div'); sp.style.flex='1'; foot.append(sp,this.wbtn(T('Chiudi'),close));
+    } else if(w==='sys'){
+      tab('base',T('Info'));
+      const st=this.link||{}, ok=st.ws||st.room||st.db, kg=pbw(this.v.sex,this.v.h);
+      const box=document.createElement('div'); box.className='vtool';
+      for(const l of [T('Ventilatore didattico simulato (non è un dispositivo medico)'), T('Sessione')+' '+this.code+' · '+(ok?T('collegato alla regia'):T('non collegato')),
+        T('Paziente')+': '+(this.v.sex==='f'?T('Femmina'):T('Maschio'))+', '+this.v.h+' cm, PCI '+Math.round(kg)+' kg', 'SimMonitor '+APP_VERSION]){ const p=document.createElement('p'); p.textContent=l; box.append(p); }
+      box.append(this.wbtn(T('Schermo intero'),()=>{ const el=document.documentElement; try{ if(document.fullscreenElement) document.exitFullscreen(); else (el.requestFullscreen||el.webkitRequestFullscreen).call(el); }catch(e){} }));
+      box.append(this.wbtn(T('Esci dal ventilatore'),()=>{ location.hash=''; }));
+      pane.append(box); const sp=document.createElement('div'); sp.style.flex='1'; foot.append(sp,this.wbtn(T('Chiudi'),close));
+    }
+    const fill=document.createElement('div'); fill.className='vfill'; tabs.append(fill);
+    body.append(pane,foot); if(!tabs.hidden) W.append(tabs); W.append(body);
+  },
+  /* ---------- rendering ---------- */
+  renderAll(){
+    const $=id=>document.getElementById(id), v=this.v, M=VMODES[v.mode];
+    $('vMode').textContent=v.mode;
+    // quick circles
+    const q=$('vQuick'); q.textContent='';
+    const src = this.sel && this.sel.scope==='quick' ? this.draft : v;
+    for(const k of M.q) q.append(this.circ(k,src[k],{scope:'quick',chg:src[k]!==v[k]}));
+    // standby
+    $('vStby').hidden=v.on;
+    if(!v.on){
+      const D=this.sel&&this.sel.scope==='stby'?this.draft:v;
+      $('vPedA').classList.toggle('on',!v.ped); $('vPedP').classList.toggle('on',v.ped);
+      $('vSexM').classList.toggle('on',v.sex==='m'); $('vSexF').classList.toggle('on',v.sex==='f');
+      const h=$('vHt'); h.textContent=''; h.append(this.circ('h',D.h,{scope:'stby',chg:D.h!==v.h,label:T('Altezza paz.')}));
+      $('vPci').textContent=Math.round(pbw(D.sex,D.h));
+    }
+    this.renderNums(); this.renderWin(); this.renderAlarm(); this.renderSil();
+  },
+  renderNums(){
+    const $=id=>document.getElementById(id), P=this.P;
+    const j=x=>x*(1+(Math.random()-0.5)*0.03);
+    if(!P){ for(let i=0;i<4;i++) $('vn'+i).textContent='---'; return; }
+    const ok=this.sim.lastBreath && performance.now()/1000-this.sim.lastBreath<Math.max(8,2.2*60/Math.max(1,P.fTot));
+    if(this.v.mode==='HiFlowO2'){ $('vn0').textContent=P.peep.toFixed(0); $('vn1').textContent='---'; $('vn2').textContent='---'; $('vn3').textContent=P.fTot?String(Math.round(P.fTot)):'---'; return; }
+    $('vn0').textContent = ok ? String(Math.round(j(P.ppeak))) : '---';
+    $('vn1').textContent = P.mv>0 ? j(P.mv).toFixed(1) : '0.0';
+    $('vn2').textContent = ok ? String(Math.max(0,Math.round(j(P.vte)))) : '---';
+    $('vn3').textContent = String(Math.round(P.fTot));
+  },
+  alarms(){
+    const P=this.P, A=P?P.A.slice():[];
+    if(P && this.v.o2>Date.now()) A.push({p:'info',m:T('O2 100% attivo')+' '+Math.ceil((this.v.o2-Date.now())/1000)+' s'});
+    if(this.neb>Date.now()) A.push({p:'info',m:T('Nebulizzatore attivo')});
+    const rank={hi:0,med:1,low:2,info:3}; A.sort((a,b)=>rank[a.p]-rank[b.p]); return A;
+  },
+  renderAlarm(){
+    const el=document.getElementById('vAlarm'); let A=this.alarms();
+    if(this.infoMsg && this.infoMsg.until>Date.now()) A=[{p:'info',m:this.infoMsg.m}].concat(A);
+    if(!A.length){ el.className='valarm'; el.textContent=''; return; }
+    const top=A.filter(a=>a.p===A[0].p), a=top[this.alIdx%top.length];
+    el.className='valarm '+a.p; el.textContent=a.m+(top.length>1?'  ('+(this.alIdx%top.length+1)+'/'+top.length+')':'');
+  },
+  renderSil(){ const left=this.silUntil-Date.now(), b=document.getElementById('vSilBox'); b.hidden=left<=0; if(left>0){ const s=Math.ceil(left/1000); document.getElementById('vSilT').textContent=Math.floor(s/60)+':'+pad(s%60); } },
+  tick(){
+    const d=new Date(), $=id=>document.getElementById(id);
+    $('vDate').textContent=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); $('vTime').textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+    if(this.v.on && this.v.o2 && this.v.o2<Date.now() && !this.o2Done){ this.o2Done=true; this.recalc(); } if(this.v.o2>Date.now()) this.o2Done=false;
+    this.renderNums(); this.renderSil(); this.alIdx++; this.renderAlarm();
+    // keep the regia in step (it may have restarted, or missed an event)
+    if(this.adopted && Date.now()-this.lastSend>3000 && JSON.stringify(cleanVent(this.s.vent))!==JSON.stringify(cleanVent(this.v))) this.send('');
+    if(this.win==='mon' && !this.sel) this.renderWin();
+  },
+  alarmTick(){
+    const A=(this.P?this.P.A:[]), now=Date.now(); const red=document.getElementById('vRed');
+    const hi=A.some(a=>a.p==='hi'); red.classList.toggle('on', hi && (now/500|0)%2===0);
+    // log new alarms
+    const key=A.map(a=>a.m).join('|'); if(key!==this.alKey){ for(const a of A) if(!(this.alKey||'').split('|').includes(a.m)) this.log(a.m,a.p); this.alKey=key; }
+    if(!A.length || now<this.silUntil || !Audio_.running()) return;
+    const p=A.some(a=>a.p==='hi')?'hi':A.some(a=>a.p==='med')?'med':'low', gap={hi:9000,med:16000,low:30000}[p];
+    if(now-this.lastAlSnd>gap){ this.lastAlSnd=now; Audio_[p](); }
+  },
+  /* ---------- breath engine (100 Hz) ---------- */
+  resetSim(){ const S=this.sim; S.V=0; S.ph='exp'; S.nextM=S.t+0.4; S.trig=null; S.cyc0=S.t; this.buf.p.fill(NaN); this.buf.f.fill(NaN); this.buf.v.fill(NaN); S.t0=S.t; },
+  mandRate(){
+    const v=this.v, P=this.P, m=v.mode;
+    if(VMODES[m].apnea && P.apnea) return v.apnea ? P.fM : 0;
+    if(m==='(S)CMV+'||m==='SIMV+'||m==='PCV+'||m==='PSIMV+'||m==='CPR'||m==='NIV-ST') return v.f;
+    if(m==='ASV') return (v._asv&&v._asv.f)||P.fTot;
+    return 0;
+  },
+  breath(t,ty){
+    const S=this.sim, P=this.P;
+    if(S.hold==='exp'){ S.hold=null; S.ph='ehold'; S.hT=t; S.pend=ty; return; }
+    S.ph='insp'; S.bt0=t; S.ty=ty; S.vp=0; S.lastBreath=performance.now()/1000;
+    if(ty==='M'){ S.ti=P.ti; S.dp=P.dPm||P.dSup||0; S.lastM=t; } else { S.ti=P.tiS; S.dp=P.dSup||0; }
+  },
+  onEffort(t){
+    const S=this.sim, v=this.v, P=this.P, m=v.mode; if(P.disc || S.ph!=='exp') return;
+    let ty=null;
+    if(m==='(S)CMV+'||m==='PCV+') ty='M';
+    else if(m==='SIMV+'||m==='PSIMV+') ty=(t-S.lastM)>0.6*60/Math.max(1,v.f)?'M':'S';
+    else if(m==='ASV'||m==='SPONT'||m==='NIV'||m==='NIV-ST') ty='S';
+    else if(m==='DuoPAP') ty=this.baseHigh(t)?null:'S';
+    if(!ty) return;
+    S.trig={at:t+0.08,ty}; const mr=this.mandRate(); if(mr>0 && (m!=='SIMV+'&&m!=='PSIMV+')) S.nextM=t+0.08+60/mr;
+  },
+  baseHigh(t){ const v=this.v, S=this.sim; if(v.mode!=='DuoPAP'&&v.mode!=='APRV') return false; const per=v.mode==='APRV'?v.th+v.tl:60/Math.max(1,v.f); return ((t-S.cyc0)%per) < Math.min(v.th,per*0.9); },
+  step(dt){
+    const S=this.sim, v=this.v, P=this.P, s=this.s; S.t+=dt; const t=S.t;
+    if(!v.on || !P) return null;
+    const C=Math.max(3,P.C), R=Math.max(1,P.R), peep=P.peep, drive=s.drive|0, m=v.mode;
+    if(drive>0 && !P.disc && t>=S.nextEff){ S.effT0=t; S.nextEff=t+60/drive*(0.92+0.16*Math.random()); this.onEffort(t); }
+    const pm=(t-S.effT0)<0.8 ? P.pmus*Math.sin(Math.PI*(t-S.effT0)/0.8) : 0;
+    const mr=this.mandRate();
+    if(mr>0 && t>=S.nextM){ S.nextM=t+60/mr; if(S.ph==='exp') this.breath(t,'M'); }
+    if(S.trig && t>=S.trig.at){ const ty=S.trig.ty; S.trig=null; if(S.ph==='exp') this.breath(t,ty); }
+    if(S.man){ S.man=false; if(S.ph==='exp') this.breath(t,'M'); }
+    if(S.ph==='insp' && t-S.bt0>=S.ti){ if(S.hold==='insp' && S.ty==='M'){ S.hold=null; S.ph='ihold'; S.hT=t; } else S.ph='exp'; }
+    if(S.ph==='ihold' && t-S.hT>=2){ this.holdRes.insp=peep+S.V/C; S.ph='exp'; if(this.win==='str') this.renderWin(); }
+    if(S.ph==='ehold' && t-S.hT>=2){ this.holdRes.exp=peep+S.V/C; S.ph='exp'; if(this.win==='str') this.renderWin(); this.breath(t,S.pend||'M'); }
+    let paw, q, vplot;
+    if(m==='HiFlowO2'){
+      paw=peep+0.5*Math.sin(t*2)-pm*0.25; q=v.hf*1000/60*(1+0.04*Math.sin(t*7)); S.V=0; vplot=NaN;
+      return {paw, flow:q*0.06, vol:vplot};
+    }
+    if(P.disc){
+      const ins=S.ph==='insp'; paw=0.4+(ins?1.2:0)+Math.random()*0.2; q=ins?700:0; S.V=Math.max(0,S.V-S.V*dt/0.3);
+      S.vp+=q*dt; return {paw, flow:q*0.06, vol:Math.min(S.vp,2000)};
+    }
+    let base = this.baseHigh(t) ? v.ph : peep;
+    if(S.ph==='insp') paw = base + S.dp*Math.min(1,(t-S.bt0)/0.06);
+    else paw = base;
+    if(S.trig) paw -= 0.5+pm*0.25;
+    else if(S.ph==='exp' && pm>0 && (m==='APRV'||m==='CPR'||(m==='DuoPAP'&&this.baseHigh(t)))) paw -= pm*0.12;
+    if(m==='CPR' && !hasPulse(s)) paw += 2.2*Math.max(0,Math.sin(2*Math.PI*t*110/60));
+    if(S.ph==='ihold'||S.ph==='ehold'){ paw=peep+S.V/C; q=0; }
+    else q=(paw-(peep+S.V/C-pm))*1000/R;          // ml/s, positive = towards the patient
+    S.V=Math.max(-C*2, S.V+q*dt);
+    const qm = q<0 ? q*(1-P.leak) : q;            // a leak hides part of the expired flow
+    S.vp=Math.max(0,S.vp+qm*dt);
+    return {paw, flow:qm*0.06, vol:S.vp};
+  },
+  frame(now){
+    requestAnimationFrame(t=>this.frame(t));
+    let dt=Math.min(0.25,(now-this.lastF)/1000); this.lastF=now;
+    const S=this.sim, B=this.buf, N=this.N;
+    S.acc=(S.acc||0)+dt;
+    while(S.acc>=0.01){ S.acc-=0.01; const r=this.step(0.01); S.rec=(S.rec+1)%2; if(S.rec) continue;
+      const i=Math.floor(((S.t%this.WIN)/this.WIN)*N)%N;
+      if(r){ B.p[i]=r.paw; B.f[i]=r.flow; B.v[i]=r.vol; } else { B.p[i]=NaN; B.f[i]=NaN; B.v[i]=NaN; }
+      for(let g=1;g<=10;g++){ const k=(i+g)%N; B.p[k]=NaN; B.f[k]=NaN; B.v[k]=NaN; }
+    }
+    this.draw();
+  },
+  draw(){
+    const c=this.ctx, d=this.dpr, v=this.v, P=this.P; if(!c) return;
+    c.setTransform(d,0,0,d,0,0); c.clearRect(0,0,630,548);
+    const pTop=Math.max(40,Math.ceil(v.pHi/10)*10);
+    let fMax=75; if(P && Math.max(((P.dPm||0)+P.pmus)*60/P.R, P.vti/Math.max(0.05,P.tau)*0.06)>90) fMax=150; if(v.mode==='HiFlowO2' && v.hf>70) fMax=150;
+    const vMax = P && P.vti>650 ? (P.vti>1000?1600:1200) : 800;
+    const panels=[
+      {k:'p',name:'Paw',u:'cmH2O',lo:0,hi:pTop,ticks:[0,pTop/2,pTop],col:'#f5d90a'},
+      {k:'f',name:T('Flusso'),u:'l/min',lo:-fMax,hi:fMax,ticks:fMax===75?[75,50,25,0,-25,-50,-75]:[150,100,50,0,-50,-100,-150],col:'#ff4fa8'},
+      {k:'v',name:'Volume',u:'ml',lo:0,hi:vMax,ticks:vMax===800?[0,200,400,600,800]:vMax===1200?[0,400,800,1200]:[0,400,800,1200,1600],col:'#3fd13f'},
+    ];
+    const X0=58, X1=600, H=182;
+    c.font='16px "Segoe UI",Arial,sans-serif'; c.textBaseline='middle';
+    panels.forEach((p,j)=>{
+      const top=j*H+34, bot=j*H+H-24, y=val=>bot-(val-p.lo)/(p.hi-p.lo)*(bot-top);
+      c.fillStyle='#fff'; c.textAlign='left'; c.fillText(p.name,X0+6,j*H+14);
+      c.font='14px "Segoe UI",Arial,sans-serif'; c.fillText(p.u,X0+6,top+10); c.font='15px "Segoe UI",Arial,sans-serif';
+      c.textAlign='right'; for(const tk of p.ticks) c.fillText(String(tk),X0-6,y(tk));
+      c.strokeStyle='#e8e8e8'; c.lineWidth=1; c.beginPath(); c.moveTo(X0,top-4); c.lineTo(X0,bot); c.lineTo(X1+18,bot); c.stroke();
+      if(p.k==='f'){ c.beginPath(); c.moveTo(X0,y(0)); c.lineTo(X1+18,y(0)); c.stroke(); }
+      c.textAlign='center'; for(let s=2;s<=12;s+=2) c.fillText(String(s),X0+(X1-X0)*s/12,bot+13);
+      c.textAlign='left'; c.fillText('s',X1+20,bot-6);
+      if(p.k==='p'){ c.lineWidth=2; c.strokeStyle='#e53935'; c.beginPath(); c.moveTo(X0,y(v.pHi)); c.lineTo(X1+10,y(v.pHi)); c.stroke();
+        if(VMODES[v.mode].p.includes('plim')){ c.strokeStyle='#29a8e0'; c.beginPath(); c.moveTo(X0,y(v.plim)); c.lineTo(X1+18,y(v.plim)); c.stroke(); } }
+      const B=this.buf[p.k]; c.strokeStyle=p.col; c.lineWidth=2; c.beginPath(); let pen=false;
+      for(let i=0;i<this.N;i++){ const val=B[i]; if(Number.isNaN(val)){ pen=false; continue; } const xx=X0+(X1-X0)*i/this.N, yy=Math.max(top-6,Math.min(bot+4,y(val))); if(!pen){ c.moveTo(xx,yy); pen=true; } else c.lineTo(xx,yy); }
+      c.stroke();
+    });
   }
 };
 
