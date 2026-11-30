@@ -851,6 +851,103 @@ details.card[open] summary{margin-bottom:10px}
 .scridle{display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;padding:24px;color:var(--muted)}
 .scridle .brand h1{color:var(--text)}
 .scridle .row{justify-content:center}
+/* ---------- Ward spot-check monitor (skin "spot", v2.12): own full-screen layer over #monitor ---------- */
+#spot{position:fixed;inset:0;z-index:15;background:#08111c;color:#e8f2ff;font-family:var(--f-ui);display:grid;grid-template-rows:7vh 7.5vh 1fr 11vh;user-select:none;-webkit-user-select:none;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);box-sizing:border-box;font-size:2.6vh}
+#spot[hidden]{display:none}
+#spot button{font:inherit;color:inherit;cursor:pointer}
+.sp-top{display:flex;align-items:stretch;background:#101c2a;border-bottom:.3vh solid #1a3a5c}
+.sp-top>div{display:flex;align-items:center;gap:.8vw;padding:0 1.4vw;border-left:.2vh solid #1a3a5c;color:#4fb0ff;font-size:3vh}
+.sp-top>.sp-dev{flex:1;border-left:0;font-weight:600}
+.sp-top svg{height:3.6vh;width:auto;fill:none;stroke:currentColor;stroke-width:2}
+.sp-pt{display:grid;grid-template-columns:30% 10% 15% 1fr auto;align-items:start;padding:.8vh 1.4vw 0;color:#4fb0ff;font-size:2.2vh;gap:0 .6vw}
+.sp-pt small{display:block;color:#9fb8d0;font-size:2vh}
+.sp-pt .sp-pz{color:#4fb0ff}
+.sp-play{width:6.5vw;height:5.5vh;border:.25vh solid #2a6fb0;border-radius:.6vh;background:#0c1a2a;color:#4fb0ff!important;font-size:3vh!important;margin-top:-.2vh}
+.sp-main{display:grid;grid-template-columns:1.1fr .9fr;grid-template-rows:1fr 1fr .72fr;gap:1vh .8vw;padding:1vh 1vw;min-height:0}
+.sp-tile{border:.35vh solid #1f78d1;border-radius:.8vh;background:linear-gradient(#0c1724,#060d16);box-shadow:0 0 1.2vh rgba(40,140,255,.35) inset;display:flex;min-width:0;min-height:0;position:relative}
+.sp-tile .sp-body{flex:1;position:relative;padding:.6vh .8vw;min-width:0}
+.sp-lbl{font-size:2.7vh;font-weight:600}
+.sp-side{flex:0 0 32%;margin:.5vh;border:.25vh solid #2b4a6b;border-radius:.6vh;background:#050b12;display:flex;flex-direction:column;justify-content:center;padding:0 .7vw;color:#4fb0ff;font-size:2.2vh;line-height:1.35;white-space:nowrap;overflow:hidden}
+.sp-side b{font-weight:400;color:#cfe3f7}
+.sp-big{font-family:var(--f-mon);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.sp-unit{font-size:2.3vh;position:absolute;left:.8vw;bottom:.8vh}
+.sp-nibp .sp-lbl,.sp-nibp .sp-unit,.sp-nibp .sp-big{color:#f2c14e}
+.sp-nibp .sp-big{position:absolute;left:.8vw;top:4.4vh;font-size:8.5vh}
+.sp-nibp .sp-map{position:absolute;right:.8vw;top:5vh;font-size:3vh;color:#f2c14e}
+.sp-nibp .sp-note{position:absolute;left:.8vw;top:5.5vh;font-size:2.6vh;color:#f2c14e}
+.sp-avvio{flex:0 0 18%;margin:.5vh 0;border:.25vh solid #2b4a6b;border-radius:.6vh;background:#08121e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4vh;color:#cfe3f7!important;font-weight:700!important;font-size:2.4vh!important}
+.sp-avvio svg{height:5vh;width:auto;fill:#4fb0ff}
+.sp-avvio.on{background:#1f78d1;color:#fff!important}.sp-avvio.on svg{fill:#fff}
+.sp-pr .sp-lbl,.sp-pr .sp-big,.sp-pr .sp-unit{color:#45e65e}
+.sp-pr .sp-big{font-size:9vh;margin-top:.4vh}
+.sp-pr .sp-unit{bottom:3.6vh;display:flex;align-items:center;gap:.3vw}
+.sp-pr .sp-orig{position:absolute;left:.8vw;bottom:.6vh;font-size:2.1vh;color:#4fb0ff}
+.sp-heart{display:inline-block;width:2.4vh;height:2.2vh;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 21 2.5 11.5A6 6 0 0 1 12 4a6 6 0 0 1 9.5 7.5z' fill='none' stroke='black' stroke-width='2.6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 21 2.5 11.5A6 6 0 0 1 12 4a6 6 0 0 1 9.5 7.5z' fill='none' stroke='black' stroke-width='2.6'/%3E%3C/svg%3E") center/contain no-repeat}
+.sp-heart.on{transform:scale(1.25)}
+.sp-spo2 .sp-lbl,.sp-spo2 .sp-big,.sp-spo2 .sp-ip,.sp-spo2 .sp-wv{color:#39a7ff}
+.sp-spo2 .sp-lbl i{font-style:normal;font-size:1.6vh;margin-left:1vw;letter-spacing:-.2vh}
+.sp-spo2 .sp-big{font-size:8vh;margin-top:.6vh}.sp-spo2 .sp-big small{font-size:5vh;margin-left:.3vw}
+.sp-ip{font-size:2.6vh;margin-top:.4vh}
+.sp-bar{position:absolute;right:1vw;top:1.8vh;bottom:1.8vh;width:2.4vw;display:flex;flex-direction:column-reverse;gap:.35vh}
+.sp-bar i{flex:1;background:#123150;border-radius:.2vh}.sp-bar i.on{background:#2f8cf0}
+.sp-wv{position:absolute;left:.8vw;right:20%;top:4vh;bottom:1vh}
+.sp-wv canvas{width:100%;height:100%;display:block}
+.sp-wvnum{position:absolute;right:.6vw;top:5.5vh;text-align:right;color:#39a7ff;font-size:3.2vh;line-height:1.8}.sp-wvnum small{display:block;font-size:2.2vh}
+.sp-temp .sp-big{font-size:8vh;margin-top:.6vh;color:#fff}
+.sp-temp .sp-note{font-size:2.6vh;margin-top:2vh;color:#cfe3f7}
+.sp-rr .sp-lbl{color:#cfe3f7;margin-left:3vw}
+.sp-rr .sp-big{position:absolute;left:12vw;top:.4vh;font-size:6vh;color:#fff}
+.sp-rr .sp-unit{color:#cfe3f7;left:2.4vw;bottom:.4vh;font-size:2vh}
+.sp-acts{display:grid;grid-template-columns:1fr 1fr;gap:.8vw}
+.sp-acts button{border-radius:.8vh;font-size:3.2vh!important;font-weight:700!important}
+.sp-canc{border:.35vh solid #2b4a6b;background:#0a1420}
+.sp-salva{border:0;background:#1f8ff0;color:#cfe8ff!important}
+.sp-tabs{display:flex;align-items:flex-end;gap:.3vw;padding:0 1vw 1vh;background:linear-gradient(#0e3a66,#1a6fc0)}
+.sp-tabs button{flex:0 0 18vw;height:8vh;border:0;border-radius:.8vh .8vh 0 0;background:linear-gradient(#3aa0f5,#1f78d1);color:#dff0ff!important;font-size:3.2vh!important;font-weight:700!important}
+.sp-tabs button.sel{background:linear-gradient(#59b6ff,#3399ee);color:#1b5fa8!important;height:9vh}
+.sp-pane{grid-row:3;margin:1vh 1vw;border:.3vh solid #1f78d1;border-radius:.8vh;background:#0a1420;padding:2vh 2vw;overflow:auto;font-size:2.6vh}
+.sp-pane table{border-collapse:collapse;width:100%}.sp-pane th,.sp-pane td{border-bottom:.2vh solid #1a3a5c;padding:.8vh .6vw;text-align:left;white-space:nowrap}
+.sp-pane th{color:#4fb0ff;font-weight:600}
+.sp-pane .sp-pbtn{margin:1vh 1vw 0 0;padding:1.4vh 2vw;border:.3vh solid #2b4a6b;border-radius:.8vh;background:#102033;font-size:2.8vh}
+.sp-toast{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:#1f78d1;color:#fff;padding:2vh 3vw;border-radius:1vh;font-size:3.2vh;font-weight:700;z-index:3;box-shadow:0 1vh 4vh rgba(0,0,0,.6)}
+/* dialogs (light theme as on the device) */
+.sp-dlg{position:absolute;inset:0;z-index:2;background:rgba(0,10,25,.55);display:flex;align-items:center;justify-content:center}
+.sp-win{width:94vw;height:86vh;background:#bfe0fa;border-radius:.6vh;display:flex;flex-direction:column;color:#1d3e5e;box-shadow:0 1vh 4vh rgba(0,0,0,.6);overflow:hidden}
+.sp-wt{background:linear-gradient(#5aa8e6,#3b8bd0);color:#fff;font-size:2.8vh;padding:.8vh 1vw}
+.sp-wb{flex:1;display:flex;min-height:0;margin:.8vh .8vw;border:.2vh solid #8dbfe6;background:#d4ebfc}
+.sp-lcol{flex:0 0 13vw;background:#0a1420;display:flex;flex-direction:column}
+.sp-lf{flex:1;border-bottom:.3vh solid #2b4a6b;padding:.6vh .6vw;display:flex;flex-direction:column;gap:.4vh;cursor:pointer}
+.sp-lf>div{display:flex;justify-content:space-between;font-size:2.4vh}
+.sp-lf>span{flex:1;border:.3vh solid #2c78c8;border-radius:.5vh;background:#050b12;font:700 3.2vh var(--f-mon);display:flex;align-items:center;padding:0 .5vw;position:relative}
+.sp-lf>span::after,.sp-kfield::after{content:"";position:absolute;right:.4vw;bottom:.5vh;width:2vh;height:2vh;background:radial-gradient(circle,#4a7fb0 30%,transparent 35%) 0 0/33.3% 33.3%}
+.sp-rgrid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr}
+.sp-grp{padding:.5vh .6vw;border-bottom:.2vh solid #a6cdee;display:flex;flex-direction:column;gap:.4vh;min-width:0}
+.sp-grp>div:first-child{font-size:2.5vh;color:#1d3e5e}
+.sp-seg{flex:1;display:flex;max-height:7vh}
+.sp-seg button{flex:1;min-width:0;border:.15vh solid #5d9bd0;background:linear-gradient(#9ccbef,#6eaee3);color:#1d3e5e!important;font-size:2.2vh!important;font-weight:700!important;line-height:1.15;padding:0 .3vw;overflow:hidden}
+.sp-seg button:first-child{border-radius:.5vh 0 0 .5vh}.sp-seg button:last-child{border-radius:0 .5vh .5vh 0}
+.sp-seg button.sel{background:linear-gradient(#2c7fcf,#1d63ad);color:#fff!important}
+.sp-seg button.arr{flex:0 0 2.6vw}
+.sp-sel{flex:1;max-height:7vh;border:.2vh solid #5d9bd0;border-radius:.5vh;background:#e8f4fd;color:#1d3e5e;font-size:2.6vh;padding:0 .6vw}
+.sp-wf{display:flex;gap:1vw;padding:0 .8vw 1vh;align-items:center}
+.sp-wf button{height:7.5vh;border:.15vh solid #4b88bf;border-radius:.5vh;background:linear-gradient(#80b6e3,#5094d0);color:#fff!important;font-size:3vh!important;font-weight:700!important;padding:0 3vw}
+.sp-wf .sp-ok{background:linear-gradient(#2a96ea,#137bd0);margin-left:auto;min-width:13vw}
+.sp-wf .sp-an{min-width:13vw}
+.sp-add{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr)}
+.sp-add>div{border-bottom:.2vh solid #8dbfe6;border-right:.2vh solid #8dbfe6;padding:.8vh .8vw}
+.sp-add>div:nth-child(2n){border-right:0}
+.sp-add .sp-kfield{margin-top:.6vh;width:13vw;height:6vh;border:.3vh solid #2c78c8;border-radius:.5vh;background:#e8f4fd;font:700 3.2vh var(--f-mon);display:flex;align-items:center;padding:0 .6vw;position:relative;cursor:pointer}
+.sp-add .sp-kfield::after{background:radial-gradient(circle,#7aa6cf 30%,transparent 35%) 0 0/33.3% 33.3%}
+.sp-kp{width:min(36vw,60vh);background:linear-gradient(#7cc0f5,#4d9ce0);border:.4vh solid #a9d6fb;border-radius:.8vh;padding:1vh;color:#123;box-shadow:0 1vh 5vh rgba(0,0,0,.7);display:grid;grid-template-columns:repeat(3,1fr);gap:1vh}
+.sp-kp .kt{grid-column:1/-1;font-size:2.5vh}
+.sp-kp .kd{grid-column:1/3;height:7vh;border-radius:.5vh;background:#c9e6fb;border:.2vh solid #3a7fc0;font:700 4vh var(--f-mon);display:flex;align-items:center;padding:0 .8vw}
+.sp-kp .kr{grid-column:1/-1;font-size:2vh;margin-top:-.6vh}
+.sp-kp button{height:8vh;border:.2vh solid #3a7fc0;border-radius:.6vh;background:linear-gradient(#bfe2fb,#86bfec);font-size:3.4vh!important;font-weight:700!important;color:#1d3e5e!important}
+.sp-kp .kb{background:linear-gradient(#2c6aa8,#174d85);color:#fff!important;height:7vh}
+.sp-kp .kok,.sp-kp .kan{grid-column:span 1;height:7vh;background:linear-gradient(#4aa6ef,#2b84d4);color:#fff!important}
+.sp-kp .kok{grid-column:1/2}.sp-kp .kan{grid-column:2/4}
+.sp-kp.err .kd{background:#ffd1d1}
 </style>
 
 <!-- ================= HOME ================= -->
@@ -890,7 +987,7 @@ details.card[open] summary{margin-bottom:10px}
     <div class="choice">
       <h2>Monitor</h2>
       <p>Su qualsiasi schermo (tablet, PC, TV): inserisci il codice mostrato in regia.</p>
-      <div class="row"><button class="btn" id="msReg" type="button">Come in regia</button><button class="btn" id="msDef" type="button">Defibrillatore</button><button class="btn" id="msIcu" type="button">Posto letto</button></div>
+      <div class="row"><button class="btn" id="msReg" type="button">Come in regia</button><button class="btn" id="msDef" type="button">Defibrillatore</button><button class="btn" id="msIcu" type="button">Posto letto</button><button class="btn" id="msSpot" type="button">Reparto</button></div>
       <div class="row"><input class="codeinput" id="codeMon" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Codice sessione"><button class="btn primary" id="btnMon" type="button">Apri monitor</button></div>
     </div>
     <div class="choice">
@@ -1066,6 +1163,7 @@ details.card[open] summary{margin-bottom:10px}
       <p style="font-size:13px">Consiglio: schermo in orizzontale, luminosità alta, audio attivo (su iPhone/iPad modalità silenziosa disattivata).</p>
     </div>
   </div>
+<div id="spot" hidden></div>
 </section>
 
 
@@ -1377,6 +1475,7 @@ Object.assign(TRD, {"Infarto anteriore": ["Vorderwandinfarkt", "Infarctus antér
 Object.assign(TRD, {"(eliminato dall'archivio)":["(aus dem Archiv gelöscht)","(supprimé des archives)","(deleted from the archive)"],"+ Aggiungi riga":["+ Zeile hinzufügen","+ Ajouter une ligne","+ Add row"],"+ Nuovi esami di laboratorio":["+ Neue Laborwerte","+ Nouveaux résultats de laboratoire","+ New lab results"],"Accedi":["Anmelden","Se connecter","Sign in"],"Aggiungi":["Hinzufügen","Ajouter","Add"],"Aggiungi dall'archivio":["Aus dem Archiv hinzufügen","Ajouter depuis les archives","Add from the archive"],"Aggiungi un modello":["Vorlage hinzufügen","Ajouter un modèle","Add a template"],"All'inizio della fase mostra":["Zu Beginn der Phase zeigen","Au début de la phase, afficher","At the start of the phase show"],"Amministrazione":["Verwaltung","Administration","Administration"],"Apri schermo":["Bildschirm öffnen","Ouvrir l'écran","Open screen"],"Archivio della struttura":["Archiv der Einrichtung","Archives de l'établissement","Your organisation's archive"],"Archivio file non ancora attivo sul server":["Dateiarchiv auf dem Server noch nicht aktiv","Archives de fichiers pas encore actives sur le serveur","File storage not yet active on the server"],"Archivio vuoto: carica gli esami nella scheda Esami":["Archiv leer: Befunde im Tab Befunde hochladen","Archives vides : chargez les examens dans l'onglet Examens","Archive empty: upload results in the Results tab"],"Campione":["Probe","Échantillon","Sample"],"Caricamento non riuscito: ":["Hochladen fehlgeschlagen: ","Échec du chargement : ","Upload failed: "],"Caricamento…":["Wird geladen…","Chargement…","Loading…"],"Cerca per nome":["Nach Name suchen","Rechercher par nom","Search by name"],"Chimica clinica":["Klinische Chemie","Chimie clinique","Clinical chemistry"],"Coagulazione":["Gerinnung","Coagulation","Coagulation"],"Codice della struttura":["Code der Einrichtung","Code de l'établissement","Organisation code"],"Codice sessione per lo schermo":["Sitzungscode für den Bildschirm","Code de session pour l'écran","Session code for the screen"],"Collegato alla sessione":["Mit der Sitzung verbunden","Connecté à la session","Connected to the session"],"Creatinina":["Kreatinin","Créatinine","Creatinine"],"D-dimeri":["D-Dimere","D-dimères","D-dimer"],"Documento":["Dokument","Document","Document"],"Dove mostrare":["Wo zeigen","Où afficher","Where to show"],"ECG 12 derivazioni":["12-Kanal-EKG","ECG 12 dérivations","12-lead ECG"],"Eco":["Sono","Écho","Echo"],"Ecografia":["Sonografie","Échographie","Ultrasound"],"Eliminato":["Gelöscht","Supprimé","Deleted"],"Ematocrito":["Hämatokrit","Hématocrite","Haematocrit"],"Emocromo":["Blutbild","Formule sanguine","Full blood count"],"Emogasanalisi arteriosa":["Arterielle Blutgasanalyse","Gazométrie artérielle","Arterial blood gas"],"Emoglobina":["Hämoglobin","Hémoglobine","Haemoglobin"],"Entrambi":["Beide","Les deux","Both"],"Esame":["Untersuchung","Examen","Test"],"Esame non disponibile":["Befund nicht verfügbar","Examen non disponible","Result not available"],"Esami":["Befunde","Examens","Results"],"Esami del caso":["Befunde des Falls","Examens du cas","Case results"],"Esami di laboratorio":["Laborwerte","Résultats de laboratoire","Lab results"],"Esami e immagini del caso":["Befunde und Bilder des Falls","Examens et images du cas","Case results and images"],"Fibrinogeno":["Fibrinogen","Fibrinogène","Fibrinogen"],"File (immagini JPG/PNG, filmati MP4, PDF, fino a 95 MB)":["Datei (Bilder JPG/PNG, Videos MP4, PDF, bis 95 MB)","Fichier (images JPG/PNG, vidéos MP4, PDF, jusqu'à 95 Mo)","File (JPG/PNG images, MP4 clips, PDF, up to 95 MB)"],"File troppo grande (massimo 95 MB): ":["Datei zu gross (max. 95 MB): ","Fichier trop volumineux (max. 95 Mo) : ","File too large (max 95 MB): "],"Formato non supportato. Usa JPG, PNG, MP4 o PDF.":["Format nicht unterstützt. JPG, PNG, MP4 oder PDF verwenden.","Format non pris en charge. Utilisez JPG, PNG, MP4 ou PDF.","Format not supported. Use JPG, PNG, MP4 or PDF."],"Foto":["Foto","Photo","Photo"],"Glucosio":["Glukose","Glucose","Glucose"],"Il mio account":["Mein Konto","Mon compte","My account"],"L'archivio per immagini e filmati non è ancora attivo sul server. Gli esami di laboratorio funzionano già.":["Das Archiv für Bilder und Videos ist auf dem Server noch nicht aktiv. Laborwerte funktionieren bereits.","Les archives pour images et vidéos ne sont pas encore actives sur le serveur. Les résultats de laboratoire fonctionnent déjà.","Storage for images and clips is not active on the server yet. Lab results already work."],"La freccia ↑ ↓ si calcola dal valore di riferimento. Toccala per sceglierla a mano (anche valore critico).":["Der Pfeil ↑ ↓ wird aus dem Referenzbereich berechnet. Antippen, um ihn von Hand zu wählen (auch kritischer Wert).","La flèche ↑ ↓ est calculée à partir de la valeur de référence. Touchez-la pour la choisir à la main (aussi valeur critique).","The ↑ ↓ arrow comes from the reference range. Tap it to set it by hand (critical value too)."],"Lab":["Labor","Labo","Lab"],"Lattati":["Laktat","Lactates","Lactate"],"Leucociti":["Leukozyten","Leucocytes","White cells"],"Marcatori cardiaci":["Herzmarker","Marqueurs cardiaques","Cardiac markers"],"Modifica esami di laboratorio":["Laborwerte bearbeiten","Modifier les résultats de laboratoire","Edit lab results"],"Momento":["Zeitpunkt","Moment","Time"],"Mostra":["Zeigen","Afficher","Show"],"Mostra esame":["Befund zeigen","Afficher l'examen","Show result"],"Mostrato: ":["Gezeigt: ","Affiché : ","Showing: "],"Nascondi":["Ausblenden","Masquer","Hide"],"Nessun esame. Carica immagini, filmati o PDF, oppure crea esami di laboratorio.":["Keine Befunde. Bilder, Videos oder PDF hochladen oder Laborwerte erstellen.","Aucun examen. Chargez des images, vidéos ou PDF, ou créez des résultats de laboratoire.","No results yet. Upload images, clips or PDFs, or create lab results."],"Nessuna connessione con il server.":["Keine Verbindung zum Server.","Pas de connexion au serveur.","No connection to the server."],"Niente":["Nichts","Rien","Nothing"],"Niente: il monitor mostra solo i parametri.":["Nichts: Der Monitor zeigt nur die Parameter.","Rien : le moniteur affiche seulement les paramètres.","Nothing: the monitor shows only the vital signs."],"Nome (visibile ai partecipanti)":["Name (für Teilnehmende sichtbar)","Nom (visible par les participants)","Name (visible to participants)"],"Nome utente":["Benutzername","Nom d'utilisateur","Username"],"Nome utente o password errati.":["Benutzername oder Passwort falsch.","Nom d'utilisateur ou mot de passe incorrect.","Wrong username or password."],"Nota per il formatore (non visibile)":["Notiz für Instruktor (nicht sichtbar)","Note pour le formateur (non visible)","Trainer note (not shown)"],"Nuovi esami di laboratorio":["Neue Laborwerte","Nouveaux résultats de laboratoire","New lab results"],"Ogni dispositivo accede con un account della struttura. Regia e monitor devono essere connessi a internet.":["Jedes Gerät meldet sich mit einem Konto der Einrichtung an. Regie und Monitor brauchen eine Internetverbindung.","Chaque appareil se connecte avec un compte de l'établissement. Régie et moniteur doivent être connectés à internet.","Each device signs in with an account of your organisation. Control and monitor need an internet connection."],"Ora mostrato":["Jetzt gezeigt","Affiché maintenant","Showing now"],"PCR":["CRP","CRP","CRP"],"Password":["Passwort","Mot de passe","Password"],"Piastrine":["Thrombozyten","Plaquettes","Platelets"],"Potassio":["Kalium","Potassium","Potassium"],"Radiografia / TC":["Röntgen / CT","Radiographie / CT","X-ray / CT"],"Riferimento":["Referenz","Référence","Reference"],"Risultato":["Resultat","Résultat","Result"],"Salva":["Speichern","Enregistrer","Save"],"Salvato":["Gespeichert","Enregistré","Saved"],"Scegli dove compare l'esame: sul monitor (a tutto schermo, i partecipanti possono chiuderlo) o sullo schermo partecipanti (proiettore o TV).":["Wählen Sie, wo der Befund erscheint: auf dem Monitor (Vollbild, Teilnehmende können ihn schliessen) oder auf dem Teilnehmerbildschirm (Beamer oder TV).","Choisissez où l'examen apparaît : sur le moniteur (plein écran, les participants peuvent le fermer) ou sur l'écran des participants (projecteur ou TV).","Choose where the result appears: on the monitor (full screen, participants can close it) or on the participants' screen (projector or TV)."],"Scegli…":["Wählen…","Choisir…","Choose…"],"Schermo partecipanti":["Teilnehmerbildschirm","Écran des participants","Participants' screen"],"Schermo partecipanti · sessione":["Teilnehmerbildschirm · Sitzung","Écran des participants · session","Participants' screen · session"],"SimMonitor · simulazione didattica":["SimMonitor · Simulationstraining","SimMonitor · simulation pédagogique","SimMonitor · simulation training"],"Sodio":["Natrium","Sodium","Sodium"],"Spazio esaurito: chiedi più spazio al fornitore":["Speicher voll: beim Anbieter mehr Speicher anfragen","Espace épuisé : demandez plus d'espace au fournisseur","Storage full: ask your provider for more space"],"Spazio usato: ":["Belegter Speicher: ","Espace utilisé : ","Storage used: "],"Strumento didattico. Non è un dispositivo medico. Hai dimenticato la password? Chiedi all'amministratore della tua struttura.":["Lehrmittel, kein Medizinprodukt. Passwort vergessen? Wenden Sie sich an die Verwaltung Ihrer Einrichtung.","Outil pédagogique, pas un dispositif médical. Mot de passe oublié ? Demandez à l'administrateur de votre établissement.","Training tool, not a medical device. Forgot your password? Ask your organisation's administrator."],"Struttura non trovata: controlla il codice.":["Einrichtung nicht gefunden: Code prüfen.","Établissement introuvable : vérifiez le code.","Organisation not found: check the code."],"Su un proiettore o una TV: mostra radiografie, ECG, ecografie ed esami di laboratorio quando li scegli in regia.":["Auf einem Beamer oder TV: zeigt Röntgenbilder, EKG, Sonografien und Laborwerte, sobald Sie sie in der Regie wählen.","Sur un projecteur ou une TV : affiche radiographies, ECG, échographies et résultats de laboratoire quand vous les choisissez en régie.","On a projector or TV: shows X-rays, ECGs, ultrasound and lab results when you pick them in the control panel."],"Tocca per cambiare: auto, alto, basso, critico":["Antippen zum Ändern: auto, hoch, tief, kritisch","Touchez pour changer : auto, haut, bas, critique","Tap to change: auto, high, low, critical"],"Togli":["Entfernen","Retirer","Remove"],"Togli dallo schermo":["Vom Bildschirm nehmen","Retirer de l'écran","Take off the screen"],"Togli riga":["Zeile entfernen","Retirer la ligne","Remove row"],"Troponina T hs":["Troponin T hs","Troponine T hs","Troponin T hs"],"Troppi tentativi. Riprova tra 15 minuti.":["Zu viele Versuche. In 15 Minuten erneut versuchen.","Trop de tentatives. Réessayez dans 15 minutes.","Too many attempts. Try again in 15 minutes."],"Tutti":["Alle","Tous","All"],"Urea":["Harnstoff","Urée","Urea"],"Usa solo immagini anonimizzate o con licenza d'uso, senza dati di pazienti reali.":["Nur anonymisierte oder lizenzierte Bilder ohne echte Patientendaten verwenden.","Utilisez uniquement des images anonymisées ou sous licence, sans données de patients réels.","Use only anonymised or licensed images, with no real patient data."],"Valori di riferimento":["Referenzwerte","Valeurs de référence","Reference range"],"es. Emogas all'arrivo":["z. B. BGA bei Eintritt","p. ex. gazométrie à l'arrivée","e.g. ABG on arrival"],"es. ore 10:40":["z. B. 10:40 Uhr","p. ex. 10h40","e.g. 10:40"],"es. sangue arterioso":["z. B. arterielles Blut","p. ex. sang artériel","e.g. arterial blood"],"schermo":["Bildschirm","écran","screen"],"su monitor e schermo":["auf Monitor und Bildschirm","sur moniteur et écran","on monitor and screen"],"sul monitor":["auf dem Monitor","sur le moniteur","on the monitor"],"sullo schermo":["auf dem Bildschirm","sur l'écran","on the screen"],"Monitor multiparametrico per simulazione didattica":["Multiparameter-Monitor für Simulationstraining","Moniteur multiparamétrique pour la simulation","Multiparameter monitor for simulation training"]," di ":[" von "," sur "," of "]});
 Object.assign(TRD, {"Password dimenticata?":["Passwort vergessen?","Mot de passe oublié ?","Forgot your password?"],"Prova senza accesso":["Ohne Anmeldung ausprobieren","Essayer sans connexion","Try it without signing in"],"Regia, monitor e ventilatore con i casi di esempio. Nella demo non si salvano casi e non ci sono esami o dati delle strutture.":["Regie, Monitor und Beatmungsgerät mit den Beispielfällen. In der Demo werden keine Fälle gespeichert und es gibt keine Befunde oder Daten von Einrichtungen.","Régie, moniteur et ventilateur avec les cas d'exemple. Dans la démo, aucun cas n'est enregistré et il n'y a ni examens ni données d'établissements.","Control panel, monitor and ventilator with the sample cases. The demo saves no cases and has no results or organisation data."],"Apri la demo":["Demo öffnen","Ouvrir la démo","Open the demo"],"Demo":["Demo","Démo","Demo"],"Modalità demo: i casi non si salvano.":["Demo-Modus: Fälle werden nicht gespeichert.","Mode démo : les cas ne sont pas enregistrés.","Demo mode: cases are not saved."],"Accedi":["Anmelden","Se connecter","Sign in"],"Nella demo i casi non si salvano. Accedi con l'account della tua struttura.":["In der Demo werden keine Fälle gespeichert. Melden Sie sich mit dem Konto Ihrer Einrichtung an.","Dans la démo, les cas ne sont pas enregistrés. Connectez-vous avec le compte de votre établissement.","The demo does not save cases. Sign in with your organisation's account."],"Per la demo apri anche il monitor con \"Apri la demo\" e lo stesso codice.":["Öffnen Sie für die Demo auch den Monitor über «Demo öffnen» mit demselben Code.","Pour la démo, ouvrez aussi le moniteur avec « Ouvrir la démo » et le même code.","For the demo, open the monitor too with \"Open the demo\" and the same code."]});
 Object.assign(TRD, {"Cattura automatica del pacing":["Automatischer Pacing-Capture","Capture automatique de la stimulation","Automatic pacing capture"],"Spento: quando il team avvia il pacing scegli tu l'esito":["Aus: Startet das Team das Pacing, wählst du das Ergebnis","Désactivé : quand l'équipe lance la stimulation, tu choisis le résultat","Off: when the team starts pacing, you choose the outcome"],"Soglia di cattura":["Capture-Schwelle","Seuil de capture","Capture threshold"],"Cattura da ":["Capture ab ","Capture dès ","Capture from "],", sotto solo spike":[", darunter nur Spikes",", en dessous seulement des spikes",", below only spikes"],"cattura":["Capture","capture","capture"],"perdita di cattura":["Capture-Verlust","perte de capture","loss of capture"],"nessuna cattura":["kein Capture","pas de capture","no capture"],"soglia ":["Schwelle ","seuil ","threshold "]});
+Object.assign(TRD, {"Reparto": ["Station", "Service", "Ward"], "Monitor di reparto (rilevazione parametri)": ["Stationsmonitor (Vitalzeichenmessung)", "Moniteur de service (relevé des paramètres)", "Ward monitor (vital signs check)"], "Rilevazione puntuale per infermieri di reparto: NIBP con AVVIO, polso e SpO2, temperatura, FR inserita a mano, salvataggio con sede e particolarità.": ["Punktuelle Messung für die Stationspflege: NIBD mit START, Puls und SpO2, Temperatur, AF manuell, Speichern mit Messort und Besonderheiten.", "Relevé ponctuel pour infirmiers de service : PNI avec DÉMARRER, pouls et SpO2, température, FR saisie à la main, enregistrement avec site et particularités.", "Spot check for ward nurses: NIBP with START, pulse and SpO2, temperature, RR entered by hand, save with site and details."], "NOME PAZIENTE": ["PATIENTENNAME", "NOM DU PATIENT", "PATIENT NAME"], "TIPO :": ["TYP :", "TYPE :", "TYPE :"], "D d N :": ["GebD :", "DdN :", "DOB :"], "ID PAZIENTE": ["PATIENTEN-ID", "ID PATIENT", "PATIENT ID"], "SIS/DIA mmHg": ["SYS/DIA mmHg", "SYS/DIA mmHg", "SYS/DIA mmHg"], "F POLS": ["PULSF", "F POULS", "PR"], "ORIGINE": ["QUELLE", "SOURCE", "SOURCE"], "TEMPERATURA": ["TEMPERATUR", "TEMPÉRATURE", "TEMPERATURE"], "Cancella": ["Löschen", "Effacer", "Clear"], "Salva": ["Speichern", "Enregistrer", "Save"], "Home": ["Home", "Accueil", "Home"], "Paziente": ["Patient", "Patient", "Patient"], "Riesamina": ["Überprüfen", "Revoir", "Review"], "Impostazioni": ["Einstellungen", "Paramètres", "Settings"], "AVVIO": ["START", "DÉMARRER", "START"], "STOP": ["STOPP", "ARRÊT", "STOP"], "Misurazione non riuscita": ["Messung fehlgeschlagen", "Mesure échouée", "Measurement failed"], "Misurazione…": ["Messung…", "Mesure…", "Measuring…"], "Nessuna rilevazione salvata.": ["Keine gespeicherten Messungen.", "Aucun relevé enregistré.", "No saved readings."], "Ora": ["Zeit", "Heure", "Time"], "Temp": ["Temp", "Temp", "Temp"], "I dati anagrafici del paziente non sono usati nella simulazione.": ["Patientendaten werden in der Simulation nicht verwendet.", "Les données du patient ne sont pas utilisées dans la simulation.", "Patient details are not used in the simulation."], "Schermo intero": ["Vollbild", "Plein écran", "Full screen"], "Esci dal monitor": ["Monitor verlassen", "Quitter le moniteur", "Exit monitor"], "AA": ["RL", "AA", "RA"], "Modific.": ["Ändern", "Modifier", "Edit"], "FP": ["PF", "FP", "PR"], "NIBP-Sede": ["NIBD-Ort", "PNI-Site", "NIBP site"], "NIBP-Particolarità": ["NIBD-Besonderheit", "PNI-Particularité", "NIBP detail"], "SPO2-Ossigeno (l/min)": ["SpO2-Sauerstoff (l/min)", "SpO2-Oxygène (l/min)", "SpO2 oxygen (l/min)"], "SPO2-Posizioni": ["SpO2-Position", "SpO2-Position", "SpO2 position"], "FC-Ritmo": ["HF-Rhythmus", "FC-Rythme", "HR rhythm"], "FC-Sede": ["HF-Ort", "FC-Site", "HR site"], "Temp-sede": ["Temp-Ort", "Temp-Site", "Temp site"], "Non definito": ["Nicht definiert", "Non défini", "Not defined"], "Non definita": ["Nicht definiert", "Non définie", "Not defined"], "Braccio sinistro": ["Linker Arm", "Bras gauche", "Left arm"], "Braccio destro": ["Rechter Arm", "Bras droit", "Right arm"], "Gamba sinistra": ["Linkes Bein", "Jambe gauche", "Left leg"], "Gamba destra": ["Rechtes Bein", "Jambe droite", "Right leg"], "Seduto": ["Sitzend", "Assis", "Sitting"], "Supino": ["Liegend", "Couché", "Supine"], "Ortostatico": ["Orthostatisch", "Orthostatique", "Orthostatic"], "Supina": ["Liegend", "Couchée", "Supine"], "Seduta": ["Sitzend", "Assise", "Sitting"], "In piedi": ["Stehend", "Debout", "Standing"], "Regolare": ["Regelmässig", "Régulier", "Regular"], "Aritmico": ["Arrhythmisch", "Irrégulier", "Irregular"], "Polso radiale": ["Radialispuls", "Pouls radial", "Radial pulse"], "Polso centrale": ["Zentraler Puls", "Pouls central", "Central pulse"], "Timpanica": ["Tympanal", "Tympanique", "Tympanic"], "Ascellare": ["Axillär", "Axillaire", "Axillary"], "Rettale": ["Rektal", "Rectale", "Rectal"], "Inguinale": ["Inguinal", "Inguinale", "Groin"], "Orale": ["Oral", "Orale", "Oral"], "Aria ambiente": ["Raumluft", "Air ambiant", "Room air"], "Parametri aggiuntivi": ["Zusätzliche Parameter", "Paramètres supplémentaires", "Additional parameters"], "Frequenza resp.": ["Atemfrequenz", "Fréquence resp.", "Resp. rate"], "Avanti": ["Weiter", "Suivant", "Next"], "Rilevazione salvata": ["Messung gespeichert", "Relevé enregistré", "Reading saved"], "nessun valore": ["keine Werte", "aucune valeur", "no values"], "Dati salvati": ["Daten gespeichert", "Données enregistrées", "Data saved"], "Frequenza polso": ["Pulsfrequenz", "Fréquence du pouls", "Pulse rate"]});
 function T(s){ if(LIDX==null||typeof s!=='string') return s; const e=TRD[s]; return e&&e[LIDX]!=null ? e[LIDX] : s; }
 function i18nDom(root){
   document.documentElement.lang=LANG;
@@ -1406,6 +1505,7 @@ const RHYTHMS = {
 /* Monitor library: add a new look-alike model here + a CSS block "#monitor.skin-<id>" */
 const MONITORS = {
   defib:{nome:T('Defibrillatore / monitor'), desc:T('Layout da defibrillatore per emergenza e trasporto: tasti funzione, comandi di defibrillazione e stimolazione, schermata standard a scelta.'), thumb:'defib'},
+  spot:{nome:T('Monitor di reparto (rilevazione parametri)'), desc:T('Rilevazione puntuale per infermieri di reparto: NIBP con AVVIO, polso e SpO2, temperatura, FR inserita a mano, salvataggio con sede e particolarità.'), thumb:'spot'},
   icu:{nome:T('Monitor posto letto (terapia intensiva)'), desc:T('Layout da monitor di reparto: tracce a sinistra, quattro parametri incolonnati a destra, etichetta del letto.'), thumb:'icu'},
 };
 const PZ = ['ADULTO','PEDIATRICO','NEONATO'];
@@ -1904,7 +2004,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.11';
+const APP_VERSION = '2.12';
 const APP_DATE = '30/11/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -2029,7 +2129,7 @@ let started=false;
 function route(){
   const h=(location.hash||'').slice(1);
   let m;
-  if((m=/^monitor-(\d{4})(?:-(defib|icu))?$/.exec(h))){ Monitor.skinOv=m[2]||''; return show('monitor',m[1]); }
+  if((m=/^monitor-(\d{4})(?:-(defib|icu|spot))?$/.exec(h))){ Monitor.skinOv=m[2]||''; return show('monitor',m[1]); }
   if((m=/^regia-(\d{4})$/.exec(h))) return show('regia',m[1]);
   if((m=/^vent-(\d{4})$/.exec(h))) return show('vent',m[1]);
   if((m=/^ventem-(\d{4})$/.exec(h))) return show('ventem',m[1]);
@@ -2051,9 +2151,9 @@ window.addEventListener('hashchange', ()=>{ if(started) location.reload(); else 
 document.getElementById('btnNew').onclick=()=>{ const c=String(Math.floor(1000+Math.random()*9000)); go('regia-'+c); };
 document.getElementById('btnResume').onclick=()=>{ const c=document.getElementById('codeRegia').value.trim(); if(/^\d{4}$/.test(c)) go('regia-'+c); };
 /* monitor layout for this screen: as chosen in the regia, or fixed (e.g. bedside monitor + defibrillator on two screens of the same session) */
-let monSkin = ['defib','icu'].includes(safeGet('simmon-mon-skin')) ? safeGet('simmon-mon-skin') : '';
-function monSkinUI(){ for(const [id,k] of [['msReg',''],['msDef','defib'],['msIcu','icu']]) document.getElementById(id).classList.toggle('sel',monSkin===k); }
-for(const [id,k] of [['msReg',''],['msDef','defib'],['msIcu','icu']]) document.getElementById(id).onclick=()=>{ monSkin=k; safeSet('simmon-mon-skin',k); monSkinUI(); };
+let monSkin = ['defib','icu','spot'].includes(safeGet('simmon-mon-skin')) ? safeGet('simmon-mon-skin') : '';
+function monSkinUI(){ for(const [id,k] of [['msReg',''],['msDef','defib'],['msIcu','icu'],['msSpot','spot']]) document.getElementById(id).classList.toggle('sel',monSkin===k); }
+for(const [id,k] of [['msReg',''],['msDef','defib'],['msIcu','icu'],['msSpot','spot']]) document.getElementById(id).onclick=()=>{ monSkin=k; safeSet('simmon-mon-skin',k); monSkinUI(); };
 monSkinUI();
 document.getElementById('btnMon').onclick=()=>{ const c=document.getElementById('codeMon').value.trim(); if(/^\d{4}$/.test(c)) go('monitor-'+c+(monSkin?'-'+monSkin:'')); };
 let ventDev = safeGet('simmon-vent-dev')==='em' ? 'em' : 't1';
@@ -2492,7 +2592,7 @@ const Monitor = {
     const A=this.computeAlarms(); this.alarmList=A;
     const top = A.some(a=>a.p==='hi')?'hi':A.some(a=>a.p==='med')?'med':A.some(a=>a.p==='low')?'low':null;
     const now=Date.now();
-    const audible = top && this.s.alarmAudio && now>this.silencedUntil && Audio_.ctx;
+    const audible = top && this.s.skin!=='spot' && this.s.alarmAudio && now>this.silencedUntil && Audio_.ctx;
     if(audible){
       const period = top==='hi'?6000:top==='med'?9000:20000;
       if(top!==this.lastAlarmPri || now-this.lastAlarmSound>period){ Audio_[top](); this.lastAlarmSound=now; }
@@ -2511,6 +2611,7 @@ const Monitor = {
     const cls='skin-'+s.skin+(s.skin==='defib'?' dl-'+s.dlay:'')+(s.artOn?' art-on':'')+(s.co2On?' co2-on':'');
     const vis=this.visibleTraces(), key=vis.join(',');
     if(key!==this.visKey){ this.visKey=key; for(const tr of this.traces){ const i=vis.indexOf(tr.cfg.id); tr.div.hidden=i<0; tr.div.style.order=String(i); } }
+    Spot.show(s.skin==='spot');
     if(views.monitor.className!==cls || this.skinKey!==cls+key){ views.monitor.className=cls; this.skinKey=cls+key; this.applySkin(); }
     const pzT=T(s.pz); $('mPt').textContent = s.skin==='defib' ? pzT.charAt(0)+pzT.slice(1).toLowerCase() : pzT;
     $('mBed').textContent=T(s.bed); $('kCo2').setAttribute('aria-pressed', String(!!s.co2On));
@@ -2757,7 +2858,7 @@ const Monitor = {
         b.beeped=true;
         if(now-(b.t0+0.19)<0.25 && !s.leadsOff){
           const d=this.derived();
-          if((this.qrsBeep || this.s.skin==='defib') && Audio_.ctx) Audio_.beep(d.spo2);
+          if(this.s.skin!=='spot' && (this.qrsBeep || this.s.skin==='defib') && Audio_.ctx) Audio_.beep(d.spo2);
           const h=document.getElementById('mHeart'); h.classList.add('on'); setTimeout(()=>h.classList.remove('on'),140);
         }
       }
@@ -2769,6 +2870,221 @@ const Monitor = {
 const cssCache={};
 function getCss(n){ const k=views.monitor.className+n; return cssCache[k]||(cssCache[k]=getComputedStyle(views.monitor).getPropertyValue(n).trim()); }
 
+
+/* ================= Ward spot-check monitor (skin 'spot', v2.12) =================
+   Look-alike of a ward vital-signs monitor (no brand): NIBP on demand (AVVIO), pulse rate + SpO2 from the oximeter,
+   temperature on demand, RR entered by hand. Salva -> Modific. (sites/notes) -> Parametri aggiuntivi -> saved record,
+   sent to the regia as an event {k:'spot'}. Values come from Monitor (same session state, same NIBP cycle). */
+const Spot = {
+  on:false, built:false, tab:'home', wave:false, temp:{st:'idle',t0:0,v:null}, rr:null, ann:{}, recs:[], draft:null, toastT:0,
+  OPT:{
+    nsede:['Non definito','Braccio sinistro','Braccio destro','Gamba sinistra','Gamba destra'],
+    npart:['Non definito','Seduto','Supino','Ortostatico'],
+    spos:['Non definita','Supina','Seduta','In piedi'],
+    ritmo:['Non definito','Regolare','Aritmico','Fibrillazione atriale'],
+    fcsede:['Polso radiale','Polso centrale'],
+    tsede:['Timpanica','Ascellare','Rettale','Inguinale','Orale'],
+  },
+  O2:['Aria ambiente','0,5','1','2','3','4','5','6','7','8','9','10','12','15'],
+  show(on){ if(on===this.on) return; this.on=on; if(on && !this.built) this.build(); document.getElementById('spot').hidden=!on; },
+  build(){
+    this.built=true;
+    const root=document.getElementById('spot'), L=T;
+    root.innerHTML=`
+<div class="sp-top"><div class="sp-dev"><svg viewBox="0 0 16 28"><path d="M8 2v24M4 7c0-3 8-3 8 0s-8 3-8 6 8 3 8 6-8 3-8 6"/></svg><span id="spDev"></span></div>
+ <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span id="spClk"></span></div>
+ <div><svg viewBox="0 0 30 24"><path d="M2 3l6 8 6-8M8 11v11"/><rect x="15" y="15" width="3" height="7" fill="currentColor"/><rect x="20" y="10" width="3" height="12" fill="currentColor"/><rect x="25" y="5" width="3" height="17" fill="currentColor"/></svg></div>
+ <div><svg viewBox="0 0 30 24"><circle cx="10" cy="7" r="4"/><path d="M3 22v-5a7 7 0 0 1 14 0v5"/><circle cx="21" cy="9" r="3"/><path d="M17 22v-3a5 5 0 0 1 10 0v3"/></svg></div>
+ <div><svg viewBox="0 0 34 18"><rect x="1" y="2" width="28" height="14" rx="3" fill="currentColor"/><rect x="30" y="6" width="3" height="6"/></svg><span>(96%)</span></div></div>
+<div class="sp-pt"><div>${L('NOME PAZIENTE')}</div><div>${L('TIPO :')}<small>${L('D d N :')}</small></div><div class="sp-pz" id="spPz"></div><div>${L('ID PAZIENTE')}</div><button class="sp-play" type="button" aria-label="${L('Paziente')}">▶</button></div>
+<div class="sp-main" id="spMain">
+ <div class="sp-tile sp-nibp"><div class="sp-body"><div class="sp-lbl">NIBP</div><div class="sp-big" id="spNb"></div><div class="sp-map" id="spMap"></div><div class="sp-note" id="spNbN"></div><div class="sp-unit">${L('SIS/DIA mmHg')}</div></div>
+  <button class="sp-avvio" id="spAvvio" type="button"><svg viewBox="0 0 24 30"><circle cx="11" cy="5" r="4.5"/><path d="M4 12h12l2 9h-4l2 8H8l-2-8H3z"/><path d="M15 16l7 5-2 3-7-5z"/></svg><span id="spAvL"></span></button>
+  <div class="sp-side"><div>Pr_S: <b data-a="nsede"></b></div><div>Pr.p: <b data-a="npart"></b></div></div></div>
+ <div class="sp-tile sp-pr"><div class="sp-body"><div class="sp-lbl">${L('F POLS')}</div><div class="sp-big" id="spPr"></div><div class="sp-unit"><i class="sp-heart" id="spHeart"></i>/MIN</div><div class="sp-orig">${L('ORIGINE')} : SpO2</div></div>
+  <div class="sp-side"><div>Ritm: <b data-a="ritmo"></b></div><div>Sede: <b data-a="fcsede"></b></div></div></div>
+ <div class="sp-tile sp-spo2" id="spSpo2"><div class="sp-body"><div class="sp-lbl">SpO2<i>●○</i></div>
+   <div id="spNum"><div class="sp-big"><span id="spSat"></span><small>%</small></div><div class="sp-ip" id="spIp"></div><div class="sp-bar" id="spBar"></div></div>
+   <div id="spWave" hidden><div class="sp-wv"><canvas id="spCv"></canvas></div><div class="sp-wvnum"><span id="spSat2"></span><small>25 mm/sec</small></div></div></div>
+  <div class="sp-side"><div>O2: <b data-a="o2"></b></div><div>Pos: <b data-a="spos"></b></div><div>Stat: <b>-----</b></div></div></div>
+ <div class="sp-tile sp-temp" id="spTempT"><div class="sp-body"><div class="sp-lbl">${L('TEMPERATURA')}</div><div class="sp-big" id="spTemp"></div><div class="sp-note" id="spTempN"></div><div class="sp-unit">°C</div></div>
+  <div class="sp-side"><div>Sed: <b data-a="tsede"></b></div></div></div>
+ <div class="sp-tile sp-rr" id="spRrT"><div class="sp-body"><div class="sp-lbl">${L('FR')}</div><div class="sp-big" id="spRr"></div><div class="sp-unit">${L('atti/min')}</div></div></div>
+ <div class="sp-acts"><button class="sp-canc" id="spCanc" type="button">${L('Cancella')}</button><button class="sp-salva" id="spSalva" type="button">${L('Salva')}</button></div>
+</div>
+<div class="sp-pane" id="spPane" hidden></div>
+<div class="sp-tabs" id="spTabs"></div>`;
+    const $=id=>document.getElementById(id);
+    for(let i=0;i<12;i++) $('spBar').append(document.createElement('i'));
+    for(const [k,lb] of [['home','Home'],['paz','Paziente'],['ries','Riesamina'],['imp','Impostazioni']]){
+      const b=document.createElement('button'); b.type='button'; b.textContent=L(lb); b.dataset.k=k; b.onclick=()=>{ this.tab=k; this.pane(); }; $('spTabs').append(b); }
+    const tap=(id,fn)=>{ $(id).onclick=e=>{ e.stopPropagation(); Audio_.unlock(); fn(); this.render(); }; };
+    tap('spAvvio',()=>{ const nb=Monitor.nibp; if(nb.phase!=='idle'){ Audio_.cuffStop(); nb.phase='idle'; } else { nb.sys=nb.dia=nb.map=null; nb.failed=false; Monitor.measureNibp(); } });
+    tap('spSpo2',()=>{ this.wave=!this.wave; this.cvLast=null; });
+    tap('spTempT',()=>{ if(this.temp.st!=='meas'){ this.temp={st:'meas',t0:Date.now(),v:null}; } });
+    tap('spRrT',()=>this.keypad('rr',this.rr,v=>{ this.rr=v; this.render(); }));
+    tap('spCanc',()=>this.clear());
+    tap('spSalva',()=>this.salva());
+    setInterval(()=>this.render(),250);
+    requestAnimationFrame(()=>this.frame());
+    this.pane(); this.render();
+  },
+  pane(){
+    const $=id=>document.getElementById(id), home=this.tab==='home', p=$('spPane');
+    for(const b of $('spTabs').children) b.classList.toggle('sel',b.dataset.k===this.tab);
+    $('spMain').hidden=!home; p.hidden=home; if(home) return;
+    p.replaceChildren();
+    if(this.tab==='ries'){
+      if(!this.recs.length){ p.textContent=T('Nessuna rilevazione salvata.'); return; }
+      const tb=document.createElement('table'), hr=tb.insertRow();
+      for(const h of [T('Ora'),'NIBP','F POLS','SpO2',T('Temp'),T('FR')]){ const th=document.createElement('th'); th.textContent=h; hr.append(th); }
+      for(const r of this.recs){ const tr=tb.insertRow(); for(const v of [r.time, r.nibp?r.nibp.s+'/'+r.nibp.d:'-----', r.hr??'-----', r.spo2!=null?r.spo2+'%':'-----', r.temp!=null?this.tFmt(r.temp):'-----', r.rr??'-----']) tr.insertCell().textContent=String(v); }
+      p.append(tb); return;
+    }
+    if(this.tab==='paz'){ p.textContent=T('I dati anagrafici del paziente non sono usati nella simulazione.'); return; }
+    const mk=(t,fn)=>{ const b=document.createElement('button'); b.type='button'; b.className='sp-pbtn'; b.textContent=t; b.onclick=fn; p.append(b); };
+    mk(T('Schermo intero'),()=>Monitor.fullscreen());
+    mk(T('Esci dal monitor'),()=>{ location.hash=''; });
+  },
+  tFmt(v){ return v.toFixed(1).replace('.',','); },
+  live(){ const d=Monitor.derived(); return {spo2:d.spo2, hr:d.spo2!=null ? Math.round(Monitor.disp.hr) : null}; },
+  clear(){ const nb=Monitor.nibp; if(nb.phase!=='idle'){ Audio_.cuffStop(); nb.phase='idle'; } nb.sys=nb.dia=nb.map=null; nb.failed=false;
+    this.temp={st:'idle',t0:0,v:null}; this.rr=null; this.ann={}; },
+  render(){
+    if(!this.on||!this.built) return;
+    const $=id=>document.getElementById(id), s=Monitor.s, nb=Monitor.nibp, lv=this.live(), now=new Date();
+    $('spDev').textContent=T(s.bed); $('spClk').textContent=pad(now.getHours())+':'+pad(now.getMinutes());
+    const pz=T(s.pz); $('spPz').textContent=pz.charAt(0)+pz.slice(1).toLowerCase();
+    const busy=nb.phase!=='idle';
+    $('spAvL').textContent=busy?T('STOP'):T('AVVIO'); $('spAvvio').classList.toggle('on',busy);
+    $('spNb').textContent = busy ? String(nb.cuff) : nb.sys!=null ? nb.sys+'/'+nb.dia : '';
+    $('spMap').textContent = !busy && nb.sys!=null ? '('+nb.map+')' : '';
+    $('spNbN').textContent = !busy && nb.failed ? T('Misurazione non riuscita') : '';
+    $('spPr').textContent = lv.hr==null ? '---' : String(lv.hr);
+    const sat = lv.spo2==null ? '---' : String(lv.spo2);
+    $('spSat').textContent=sat; $('spSat2').textContent=lv.spo2==null?'---':sat+'%';
+    $('spIp').textContent = lv.spo2==null ? '' : '( IP '+Math.max(0.2,Math.min(6,(Monitor.disp.sys-55)/20)).toFixed(1)+' )';
+    $('spNum').hidden=this.wave; $('spWave').hidden=!this.wave;
+    const tp=this.temp;
+    if(tp.st==='meas' && Date.now()-tp.t0>4000){ tp.st='idle'; tp.v=Math.round(Monitor.disp.temp10)/10; }
+    $('spTemp').textContent = tp.st==='meas' ? '' : tp.v!=null ? this.tFmt(tp.v) : '';
+    $('spTempN').textContent = tp.st==='meas' ? T('Misurazione…') : '';
+    $('spRr').textContent = this.rr==null ? '' : String(this.rr);
+    for(const e of document.querySelectorAll('#spot [data-a]')){ const v=this.ann[e.dataset.a]; e.textContent = v ? this.short(e.dataset.a,v) : '-----'; }
+    if(this.toastT && Date.now()>this.toastT){ this.toastT=0; const t=$('spToast'); if(t) t.remove(); }
+  },
+  short(k,v){ return k==='o2' ? (v==='Aria ambiente'?T('AA'):v+' l/min') : T(v); },
+  frame(){
+    requestAnimationFrame(()=>this.frame());
+    if(!this.on) return;
+    const now=performance.now()/1000, lv=this.live(), M=Monitor;
+    // perfusion bar
+    const bar=document.getElementById('spBar'); if(bar){ const n=lv.spo2==null?0:Math.round(Math.max(0,Math.min(1,(M.plethVal(now)-0.08)/0.8))*12); let i=0; for(const c of bar.children) c.classList.toggle('on',i++<n); }
+    // heart blink on each detected pulse
+    const h=document.getElementById('spHeart'); if(h) h.classList.toggle('on', lv.spo2!=null && M.beats.some(b=>!b.drop && now>=b.t0+0.24 && now<b.t0+0.4));
+    if(!this.wave) return;
+    const cv=document.getElementById('spCv'); if(!cv) return;
+    const r=cv.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1), w=Math.max(1,r.width), hh=Math.max(1,r.height);
+    if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(hh*dpr)){ cv.width=Math.round(w*dpr); cv.height=Math.round(hh*dpr); this.cvLast=null; }
+    const c=cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0);
+    const pps=w/4, step=1/120; let t=this.cvT&&now-this.cvT<0.5?this.cvT:now-0.02;
+    c.strokeStyle='#39a7ff'; c.lineWidth=2; c.beginPath();
+    let last=this.cvLast;
+    while(t<now){ t+=step; const x=(t*pps)%w, y=hh*0.92-(lv.spo2==null?0.05:Math.max(0,Math.min(1.1,M.plethVal(t))))*hh*0.8;
+      if(last && x>=last[0]){ c.clearRect(last[0]+0.5,0,Math.min(12,w-last[0]),hh); c.moveTo(last[0],last[1]); c.lineTo(x,y); }
+      else c.clearRect(0,0,12,hh);
+      last=[x,y]; }
+    c.stroke(); this.cvLast=last; this.cvT=now;
+  },
+  toast(m){ const old=document.getElementById('spToast'); if(old) old.remove(); const t=document.createElement('div'); t.className='sp-toast'; t.id='spToast'; t.textContent=m; document.getElementById('spot').append(t); this.toastT=Date.now()+2500; },
+  /* ---------- Salva: Modific. -> Parametri aggiuntivi -> record ---------- */
+  salva(){
+    const nb=Monitor.nibp, lv=this.live();
+    this.draft={ nibp: nb.phase==='idle'&&nb.sys!=null ? {s:nb.sys,d:nb.dia} : null, spo2:lv.spo2, hr:lv.hr, temp:this.temp.st==='idle'?this.temp.v:null, rr:this.rr, ann:Object.assign({},this.ann) };
+    this.modific();
+  },
+  dlg(title){ this.close(); const d=document.createElement('div'); d.className='sp-dlg'; d.id='spDlg'; const w=document.createElement('div'); w.className='sp-win';
+    const t=document.createElement('div'); t.className='sp-wt'; t.textContent=title; w.append(t); d.append(w); document.getElementById('spot').append(d); return w; },
+  close(){ const d=document.getElementById('spDlg'); if(d) d.remove(); },
+  foot(w,left,ok,an){ const f=document.createElement('div'); f.className='sp-wf';
+    const mk=(t,cls,fn)=>{ const b=document.createElement('button'); b.type='button'; b.className=cls; b.textContent=t; b.onclick=()=>{ Audio_.unlock(); fn(); }; f.append(b); };
+    mk(left[0],'',left[1]); mk(ok[0],'sp-ok',ok[1]); mk(T('Annulla'),'sp-an',an); w.append(f); },
+  modific(){
+    const D=this.draft, w=this.dlg(T('Modific.')), body=document.createElement('div'); body.className='sp-wb';
+    const lcol=document.createElement('div'); lcol.className='sp-lcol';
+    const lf=(lab,unit,col,val,fn)=>{ const f=document.createElement('div'); f.className='sp-lf'; const h=document.createElement('div'); const a=document.createElement('span'); a.textContent=lab; a.style.color=col; const u=document.createElement('span'); u.textContent=unit; u.style.color=col; h.append(a,u);
+      const v=document.createElement('span'); v.textContent=val??''; v.style.color=col; f.append(h,v); f.onclick=fn; lcol.append(f); };
+    lf('NIBP','mmHg','#f2c14e',D.nibp?D.nibp.s+'/'+D.nibp.d:'',()=>this.keypad('nibp',D.nibp,v=>{ D.nibp=v; this.modific(); }));
+    lf('SpO2','%','#39a7ff',D.spo2,()=>this.keypad('spo2',D.spo2,v=>{ D.spo2=v; this.modific(); }));
+    lf(T('FP'),'bpm','#45e65e',D.hr,()=>this.keypad('hr',D.hr,v=>{ D.hr=v; this.modific(); }));
+    lf('Temp','°C','#fff',D.temp!=null?this.tFmt(D.temp):'',()=>this.keypad('temp',D.temp,v=>{ D.temp=v; this.modific(); }));
+    const g=document.createElement('div'); g.className='sp-rgrid';
+    const grp=(lab,key)=>{ const c=document.createElement('div'); c.className='sp-grp'; const h=document.createElement('div'); h.textContent=lab; c.append(h); g.append(c);
+      if(!key) return c;
+      const seg=document.createElement('div'); seg.className='sp-seg'; c.append(seg);
+      const opts=this.OPT[key], per=4; let page=Math.max(0,Math.floor(opts.indexOf(D.ann[key]||opts[0])/per));
+      const draw=()=>{ seg.replaceChildren(); const sl=opts.slice(page*per,page*per+per);
+        for(const o of sl){ const b=document.createElement('button'); b.type='button'; b.textContent=T(o); b.classList.toggle('sel',(D.ann[key]||'')===(o.startsWith('Non defin')?'':o));
+          b.onclick=()=>{ D.ann[key]=o.startsWith('Non defin')?'':o; draw(); }; seg.append(b); }
+        if(opts.length>per){ const b=document.createElement('button'); b.type='button'; b.className='arr'; b.textContent=page?'◂':'▸'; b.onclick=()=>{ page=page?0:1; draw(); }; seg.append(b); } };
+      draw(); return c; };
+    grp(T('NIBP-Sede'),'nsede'); grp(T('NIBP-Particolarità'),'npart');
+    const o2=grp(T('SPO2-Ossigeno (l/min)')); const sel=document.createElement('select'); sel.className='sp-sel';
+    for(const v of ['',...this.O2]){ const o=document.createElement('option'); o.value=v; o.textContent=v==='Aria ambiente'?T(v):v; sel.append(o); }
+    sel.value=D.ann.o2||''; sel.onchange=()=>{ D.ann.o2=sel.value; }; o2.append(sel);
+    grp(T('SPO2-Posizioni'),'spos'); grp(T('FC-Ritmo'),'ritmo'); grp(T('FC-Sede'),'fcsede'); grp(T('Temp-sede'),'tsede'); grp('');
+    body.append(lcol,g); w.append(body);
+    this.foot(w,[T('Parametri aggiuntivi'),()=>this.aggiuntivi()],['OK',()=>this.aggiuntivi()],()=>{ this.draft=null; this.close(); });
+  },
+  aggiuntivi(){
+    const D=this.draft, w=this.dlg(T('Parametri aggiuntivi')), body=document.createElement('div'); body.className='sp-wb';
+    const grid=document.createElement('div'); grid.className='sp-add';
+    const c=document.createElement('div'); const h=document.createElement('div'); h.innerHTML='<span>'+T('Frequenza resp.')+'</span> <small style="color:#4a7fb0">'+T('atti/min')+'</small>';
+    const f=document.createElement('div'); f.className='sp-kfield'; f.textContent=D.rr??''; f.onclick=()=>this.keypad('rr',D.rr,v=>{ D.rr=v; f.textContent=v??''; });
+    c.append(h,f); grid.append(c); for(let i=0;i<7;i++) grid.append(document.createElement('div'));
+    body.append(grid); w.append(body);
+    this.foot(w,[T('Modific.'),()=>this.modific()],[T('Avanti'),()=>this.commit()],()=>{ this.draft=null; this.close(); });
+  },
+  commit(){
+    const D=this.draft; if(!D) return; this.close(); this.draft=null;
+    const t=new Date(), A=D.ann, an=k=>A[k]?T(A[k]).toLowerCase():'';
+    const rec=Object.assign({time:pad(t.getHours())+':'+pad(t.getMinutes())}, D); this.recs.unshift(rec); if(this.recs.length>50) this.recs.pop();
+    const parts=[];
+    if(D.nibp) parts.push('PA '+D.nibp.s+'/'+D.nibp.d+[an('nsede'),an('npart')].filter(Boolean).map(x=>' '+x).join(','));
+    if(D.hr!=null) parts.push(T('FP')+' '+D.hr+[an('ritmo'),an('fcsede')].filter(Boolean).map(x=>' '+x).join(','));
+    if(D.spo2!=null) parts.push('SpO2 '+D.spo2+'%'+(A.o2?' ('+this.short('o2',A.o2)+')':'')+(A.spos?' '+an('spos'):''));
+    if(D.temp!=null) parts.push('T '+this.tFmt(D.temp)+' °C'+(A.tsede?' '+an('tsede'):''));
+    if(D.rr!=null) parts.push(T('FR')+' '+D.rr);
+    Sync.event({k:'spot', rec, msg:T('Rilevazione salvata')+': '+(parts.join(' · ')||T('nessun valore'))});
+    this.clear(); this.toast(T('Dati salvati')); this.render(); if(this.tab==='ries') this.pane();
+  },
+  /* ---------- numeric keypad ---------- */
+  KP:{rr:['Frequenza respiratoria',0,80,'atti/min',''], spo2:['SpO2',0,100,'%',''], hr:['Frequenza polso',0,300,'bpm',''], temp:['Temperatura',26,43,'°C',','], nibp:['NIBP',20,300,'mmHg','/']},
+  keypad(kind,init,cb){
+    const [title,lo,hi,unit,extra]=this.KP[kind], spot=document.getElementById('spot');
+    const ov=document.createElement('div'); ov.className='sp-dlg'; ov.style.zIndex='4'; const kp=document.createElement('div'); kp.className='sp-kp'; ov.append(kp); spot.append(ov);
+    let txt = init==null ? '' : kind==='nibp' ? init.s+'/'+init.d : kind==='temp' ? this.tFmt(init) : String(init);
+    const el=(tag,cls,t)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(t!=null) e.textContent=t; kp.append(e); return e; };
+    el('div','kt',T(title)); const disp=el('div','kd',txt);
+    const bs=el('button','kb','⌫'); bs.type='button'; bs.onclick=()=>{ txt=txt.slice(0,-1); disp.textContent=txt; };
+    el('div','kr','('+(kind==='temp'?lo+',0 - '+hi+',0':lo+' - '+hi)+') '+T(unit));
+    const key=k=>{ const b=el('button','',k); b.type='button'; b.onclick=()=>{ if(txt.length<7){ txt+=k; disp.textContent=txt; } }; };
+    for(const k of ['7','8','9','4','5','6','1','2','3','0']) key(k); if(extra) key(extra);
+    if(!extra) el('div'); el('div');
+    const ok=el('button','kok','OK'); ok.type='button'; const an=el('button','kan',T('Annulla')); an.type='button';
+    an.onclick=()=>ov.remove();
+    ok.onclick=()=>{
+      let v=null, good=true;
+      if(txt!==''){
+        if(kind==='nibp'){ const m=/^(\d{2,3})\/(\d{2,3})$/.exec(txt); good=!!m && +m[1]>=lo && +m[1]<=hi && +m[2]<+m[1]; if(good) v={s:+m[1],d:+m[2]}; }
+        else if(kind==='temp'){ const n=Number(txt.replace(',','.')); good=/^\d{2}(,\d)?$/.test(txt) && n>=lo && n<=hi; v=Math.round(n*10)/10; }
+        else { const n=Number(txt); good=/^\d+$/.test(txt) && n>=lo && n<=hi; v=n; }
+      }
+      if(!good){ kp.classList.add('err'); setTimeout(()=>kp.classList.remove('err'),700); return; }
+      ov.remove(); cb(v);
+    };
+  },
+};
 
 /* ================= Regia ================= */
 const Regia = {
@@ -2955,7 +3271,12 @@ const Regia = {
     const add=(tag,at)=>{ const e=document.createElementNS(ns,tag); for(const k in at) e.setAttribute(k,at[k]); sv.append(e); return e; };
     add('rect',{width:76,height:56,fill:'#000'});
     add('rect',{width:76,height:5,fill:kind==='icu'?'#152131':'#222'});
-    if(kind==='icu'){
+    if(kind==='spot'){
+      add('rect',{x:3,y:9,width:40,height:18,fill:'none',stroke:'#1f78d1'}); add('rect',{x:46,y:9,width:27,height:18,fill:'none',stroke:'#1f78d1'});
+      add('rect',{x:3,y:30,width:40,height:14,fill:'none',stroke:'#1f78d1'}); add('rect',{x:46,y:30,width:27,height:14,fill:'none',stroke:'#1f78d1'});
+      add('text',{x:8,y:22,fill:'#f2c14e','font-size':9}).textContent='120/80'; add('text',{x:50,y:23,fill:'#45e65e','font-size':11}).textContent='79'; add('text',{x:8,y:41,fill:'#39a7ff','font-size':10}).textContent='97%';
+      add('rect',{x:0,y:48,width:76,height:8,fill:'#1f78d1'});
+    } else if(kind==='icu'){
       add('polyline',{points:'2,14 14,14 16,9 18,18 20,14 50,14',fill:'none',stroke:'#27f04a','stroke-width':1.2});
       add('polyline',{points:'2,28 10,22 16,28 24,22 30,28 38,22 44,28 50,22',fill:'none',stroke:'#36d1ff','stroke-width':1.2});
       add('polyline',{points:'2,42 14,36 26,42 38,36 50,42',fill:'none',stroke:'#ffe04d','stroke-width':1.2});
@@ -3097,7 +3418,7 @@ const Regia = {
   onMonitorEvent(e){
     if(!e || !e.k) return; this.seenEv=this.seenEv||new Set(); if(e.id){ if(this.seenEv.has(e.id)) return; this.seenEv.add(e.id); }
     if(e.k==='vent'){ this.onVentEvent(e); return; }
-    if(e.k==='co2'||e.k==='ecg12'){ if(e.k==='co2') this.set({co2On:!!e.on});
+    if(e.k==='co2'||e.k==='ecg12'||e.k==='spot'){ if(e.k==='spot') this.toast(e.msg||''); if(e.k==='co2') this.set({co2On:!!e.on});
       const t0=new Date(e.at||Date.now()); this.logAction(pad(t0.getHours())+':'+pad(t0.getMinutes())+':'+pad(t0.getSeconds())+'  '+T('Monitor: ')+(e.msg||'')); return; }
     if(e.k==='lim'){ const l=Object.assign({}, this.s.lim); for(const k in (e.lim||{})) if(k in l) l[k]=Number(e.lim[k]); this.set({lim:l});
       const t0=new Date(e.at||Date.now()); this.logAction(pad(t0.getHours())+':'+pad(t0.getMinutes())+':'+pad(t0.getSeconds())+'  '+T('Monitor: ')+(e.msg||T('limiti di allarme modificati'))); return; }
