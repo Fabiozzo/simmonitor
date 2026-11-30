@@ -42,9 +42,8 @@ Corretto nel codice perché diverso dal manuale:
 - **Monitor posto letto**: limiti FC 15-300 (passi di 1 sotto 40), SpO2 sup. 50-100, Desat non sopra il limite inferiore, Resp inf. fino a 95, etCO2 inf. 10-90 mmHg (kPa: sup. 2-13, inf. 1-12), Temp a passi di 0,1 °C, Δ allarme grave pressione 0-25 mmHg. I limiti FR sopra 80 non vengono più tagliati a 80.
 - **Ventilatori**: Plimit e Pressione alta legati (+10) in tutte le modalità; la pressione erogata non supera mai Plimit (allarmi "Limitazione pressione" e "Controllare Plimit", anche in DuoPAP/APRV). Intervalli: I:E 1:9-4:1, Plimit 5-60, Trigger 0,5-20 l/min, P alta fino a 60, T alta 0,1-40 s, T bassa 0,2-40 s, VolMin basso/alto 0,1-50 l/min, fTotale alta 1-99 (default 40). PSIMV+ tolto dal ventilatore d'emergenza (non esiste sull'EM7).
 
-Differenze lasciate così (da decidere):
+Decisioni del 30/11/2026 (v2.6):
 
-- EM7: (S)CMV e SIMV sono a volume e flusso controllato; il simulatore usa il modello adattivo dei modi "+" del T1.
-- EM7: Trigger a livelli 1-2-3 e P-Rampa Lenta/Media/Veloce; il simulatore mostra l/min e ms. Terapia O2 a 2-15 l/min (il simulatore usa l'alto flusso fino a 60 l/min). Modalità CPAP e DuoPAP non presenti nel layout EM.
-- Default diversi dal manuale: T1 I:E 1:4 (simulatore 1:2), T1 HiFlowO2 15 l/min (simulatore 40), EM7 Ossigeno 60% (simulatore 50%), MX etCO2 sup. 60 (simulatore 50), MX ABP allarmi da Sist. e Media 110/70 (simulatore Media 120/55, presi dal monitor di reparto).
-- Tempo di carica del defibrillatore 2,8 s (reale fino a 7 s, varia con l'energia).
+- Ventilatore d'emergenza come l'EM7 in uso: (S)CMV a volume e flusso costante (onda di flusso quadra, la pressione segue Vt/C + flusso×R, l'inspirazione si interrompe a Pressione alta); niente SIMV, PSIMV+, APRV, DuoPAP, CPAP. Trigger a livelli 1-2-3 e P-Rampa Lenta/Intermedia/Veloce.
+- Valori di default del reparto mantenuti (monitor posto letto). Tempo di carica del defibrillatore volutamente breve (2,8 s) per non allungare la simulazione.
+- Differenze ancora aperte: Terapia O2 dell'EM7 (2-15 l/min) contro l'alto flusso fino a 60 l/min; default T1 (I:E 1:4, HiFlowO2 15 l/min) e EM7 (Ossigeno 60%).
