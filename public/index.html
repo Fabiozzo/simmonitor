@@ -197,6 +197,14 @@ button{font:inherit;color:inherit}
 .rk .nav{display:flex;flex-direction:column;align-items:center;gap:.6vh}
 .rk .nav button{height:6.2vh}.rk #kSel svg{width:2.4vh;height:2.4vh}
 .skin-defib #kNibp,.skin-defib #kSil{display:none}
+.skin-defib .key[aria-pressed="true"]#kCo2{background:#fff;color:#000;opacity:1}
+.skin-defib .k12{font-size:4.4vh;line-height:.9;display:flex!important;flex-direction:column;align-items:center}.skin-defib .k12 svg{width:4.4vh;height:1.4vh}
+#m12{position:absolute;z-index:8;background:#000;border:2px solid #9fb7c9;display:flex;flex-direction:column;color:#fff;font:2vh Arimo,Arial,sans-serif}
+#m12[hidden]{display:none}
+#m12 .h{display:flex;justify-content:space-between;align-items:center;padding:.4vh .6vw;background:#1d3df0;font-weight:700}
+#m12 .h button{appearance:none;background:#fff;color:#000;border:0;border-radius:.6vh;font:700 2vh Arimo,Arial,sans-serif;padding:.4vh 1.2vw;cursor:pointer}
+#m12 canvas{flex:1;min-height:0;width:100%}
+#m12 .f{padding:.3vh .6vw;font-size:1.8vh;color:#9fb7c9}
 .skin-defib .box.navsel{outline:.5vh solid #fff;outline-offset:-.5vh}
 /* ---- Defibrillator controls (defib skin only): hardware keys, defib panel, energy list, pacing ---- */
 .skin-defib .key[aria-pressed="true"]#kSync{background:#fff;color:#000}
@@ -927,6 +935,8 @@ details.card[open] summary{margin-bottom:10px}
   <div class="abar"><span class="dash">–</span><div class="amsg" id="mAlarmMsg"></div></div>
   <div class="keys">
     <button class="key" id="kLead" type="button"><span class="kt" id="kLeadTxt">I, II,<br>III…</span><span class="kl">Derivazione</span></button>
+    <button class="key defonly" id="k12" type="button" aria-label="ECG 12 derivazioni"><span class="kt k12">12<svg viewBox="0 0 40 12" fill="none" stroke="currentColor" stroke-width="2"><path d="M0 9h12l3-7 3 10 3-6h19"/></svg></span></button>
+    <button class="key defonly" id="kCo2" type="button" aria-pressed="false"><span class="kt">CO2</span></button>
     <button class="key" id="kNibp" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="13" height="8" rx="2"/><path d="M16 12h3a2 2 0 0 0 2-2V7"/></svg><span class="kt">NIBP</span><span class="kl">NIBP</span><span class="ki">Via/Stop NBP</span></button>
     <button class="key" id="kSil" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/><path d="M3 3l18 18"/></svg><span class="kl">Sospendi allarmi</span><span class="ki">Accetta</span></button>
     <button class="key" id="kBeep" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg><span class="kl">Tono QRS</span><span class="ki">Volume QRS</span></button>
@@ -1867,7 +1877,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.7';
+const APP_VERSION = '2.8';
 const APP_DATE = '30/11/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -2145,6 +2155,8 @@ const Monitor = {
       $('hSel').onclick=u(()=>{ if(this.zd){ this.zCommit(); return; } const b=this.navB; if(b) this.zOpen({bHr:'hr',bSpo2:'spo2',bAbp:'abp',bNibp:'nbp',bEtco2:'co2',bRr:'co2',bTemp:'temp'}[b]); else this.navMove(1); });
     }
     document.getElementById('kLead').onclick=()=>this.nextLead();
+    document.getElementById('k12').onclick=()=>{ Audio_.unlock(); this.ecg12(); };
+    document.getElementById('kCo2').onclick=()=>{ Audio_.unlock(); const on=!this.s.co2On; this.s.co2On=on; this.render(); Sync.event({k:'co2', on, msg:on?T('capnografia attivata'):T('capnografia disattivata')}); };
     this.initMenus();
     this.initZoll();
     document.getElementById('kBeep').onclick=e=>{ this.qrsBeep=!this.qrsBeep; e.currentTarget.setAttribute('aria-pressed',String(this.qrsBeep)); };
@@ -2263,6 +2275,40 @@ const Monitor = {
     const P=this.pace, s=this.s; if(!P.on || P.ma<=0 || s.rhythm==='paced' || s.leadsOff) return 0;
     if(P.mode==='dom' && !['vf','asys'].includes(s.rhythm) && (this.disp.hr||0)>=P.rate) return 0;
     const pp=60/P.rate, ph=(((t-P.t0)%pp)+pp)%pp; return ph<0.008 ? 1.5 : 0;
+  },
+  /* 12-lead ECG: 10 s of the current rhythm computed from the same beat model, shown as 4 columns x 3 leads + rhythm strip II */
+  ecg12(){
+    const s=this.s, $=id=>document.getElementById(id);
+    if(s.leadsOff){ this.say2(T('Collegare gli elettrodi'),5,true); this.render(); return; }
+    let ov=$('m12'); if(!ov){ ov=document.createElement('div'); ov.id='m12'; ov.innerHTML='<div class="h"><span></span><button type="button"></button></div><canvas></canvas><div class="f"></div>';
+      views.monitor.append(ov); ov.querySelector('button').onclick=e=>{ e.stopPropagation(); ov.hidden=true; }; $('hHome').addEventListener('click',()=>{ ov.hidden=true; }); }
+    ov.querySelector('button').textContent=T('Chiudi');
+    const a=document.querySelector('#monitor .traces').getBoundingClientRect(), b=document.querySelector('#monitor .side').getBoundingClientRect(), m=views.monitor.getBoundingClientRect();
+    const L=Math.min(a.left,b.left), T0=Math.min(a.top,b.top), Rr=Math.max(a.right,b.right), B=Math.max(a.bottom,b.bottom);
+    Object.assign(ov.style,{left:(L-m.left)+'px',top:(T0-m.top)+'px',width:(Rr-L)+'px',height:(B-T0)+'px'}); ov.hidden=false;
+    // sample lead II for 10 s with a private copy of the beat scheduler
+    const keep={beats:this.beats,nextBeat:this.nextBeat,avI:this.avI,leadIdx:this.leadIdx,fx:this.fx}, SPS=250, N=SPS*10, t0=performance.now()/1000+1000, x=new Float32Array(N);
+    this.beats=[]; this.nextBeat=t0; this.leadIdx=0; this.fx=null;
+    for(let i=0;i<N;i++){ const t=t0+i/SPS; if(i%25===0) this.scheduleBeats(t); x[i]=this.ecgVal(t); }
+    Object.assign(this, keep);
+    const now=new Date(), hr=this.derived().hr;
+    ov.querySelector('.h span').textContent=T('ECG 12 derivazioni')+'  '+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds())+'  ·  '+T('FC ')+(hr==null?'---':hr);
+    ov.querySelector('.f').textContent='25 mm/s · 10 mm/mV · 0,5–40 Hz';
+    const G={I:.55,II:1,III:.45,aVR:-.75,aVL:.25,aVF:.7,V1:-.6,V2:-.35,V3:.35,V4:.9,V5:1.05,V6:.85};
+    const cols=[['I','II','III'],['aVR','aVL','aVF'],['V1','V2','V3'],['V4','V5','V6']];
+    const cv=ov.querySelector('canvas'), r=cv.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
+    cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr); const c=cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0);
+    const W=r.width, H=r.height, rowH=H/4, mm=W/250; // 10 s at 25 mm/s = 250 mm
+    c.strokeStyle='rgba(143,209,79,.16)'; c.lineWidth=1; c.beginPath();
+    for(let gx=0;gx<=W;gx+=mm*5){ c.moveTo(gx,0); c.lineTo(gx,H); } for(let gy=0;gy<=H;gy+=mm*5){ c.moveTo(0,gy); c.lineTo(W,gy); } c.stroke();
+    const amp=mm*10*0.9, draw=(lead,i0,i1,x0,y0)=>{ const g=G[lead]; c.beginPath();
+      for(let i=i0;i<i1;i++){ const px=x0+(i-i0)/SPS*25*mm, py=y0-x[i]*g*amp; i===i0?c.moveTo(px,py):c.lineTo(px,py); } c.stroke();
+      c.fillText(lead,x0+4,y0-rowH*0.32); };
+    c.strokeStyle=getCss('--ecg'); c.fillStyle='#fff'; c.lineWidth=1.4; c.font=Math.round(rowH*0.16)+'px Arimo,Arial,sans-serif';
+    cols.forEach((col,ci)=>col.forEach((lead,ri)=>draw(lead,ci*N/4,(ci+1)*N/4,ci*W/4,rowH*(ri+0.62))));
+    draw('II',0,N,0,rowH*3.62);
+    c.strokeStyle='rgba(255,255,255,.5)'; c.beginPath(); for(let ci=1;ci<4;ci++){ c.moveTo(ci*W/4,0); c.lineTo(ci*W/4,rowH*3); } c.stroke();
+    Sync.event({k:'ecg12', msg:T('ECG 12 derivazioni acquisito')});
   },
   nextLead(){ this.leadIdx=(this.leadIdx+1)%LEADS.length; this.traces[0].lab.textContent=LEADS[this.leadIdx]; },
   applySkin(){
@@ -2439,7 +2485,7 @@ const Monitor = {
     if(key!==this.visKey){ this.visKey=key; for(const tr of this.traces){ const i=vis.indexOf(tr.cfg.id); tr.div.hidden=i<0; tr.div.style.order=String(i); } }
     if(views.monitor.className!==cls || this.skinKey!==cls+key){ views.monitor.className=cls; this.skinKey=cls+key; this.applySkin(); }
     const pzT=T(s.pz); $('mPt').textContent = s.skin==='defib' ? pzT.charAt(0)+pzT.slice(1).toLowerCase() : pzT;
-    $('mBed').textContent=T(s.bed);
+    $('mBed').textContent=T(s.bed); $('kCo2').setAttribute('aria-pressed', String(!!s.co2On));
     $('vHr').textContent = d.hr==null?'---':String(d.hr);
     $('vSpo2').textContent = d.spo2==null?'---':String(d.spo2);
     $('vRr').textContent = String(d.rr); $('vBr').textContent=String(d.rr);
@@ -3000,6 +3046,8 @@ const Regia = {
   onMonitorEvent(e){
     if(!e || !e.k) return; this.seenEv=this.seenEv||new Set(); if(e.id){ if(this.seenEv.has(e.id)) return; this.seenEv.add(e.id); }
     if(e.k==='vent'){ this.onVentEvent(e); return; }
+    if(e.k==='co2'||e.k==='ecg12'){ if(e.k==='co2') this.set({co2On:!!e.on});
+      const t0=new Date(e.at||Date.now()); this.logAction(pad(t0.getHours())+':'+pad(t0.getMinutes())+':'+pad(t0.getSeconds())+'  '+T('Monitor: ')+(e.msg||'')); return; }
     if(e.k==='lim'){ const l=Object.assign({}, this.s.lim); for(const k in (e.lim||{})) if(k in l) l[k]=Number(e.lim[k]); this.set({lim:l});
       const t0=new Date(e.at||Date.now()); this.logAction(pad(t0.getHours())+':'+pad(t0.getMinutes())+':'+pad(t0.getSeconds())+'  '+T('Monitor: ')+(e.msg||T('limiti di allarme modificati'))); return; }
     const t=new Date(e.at||Date.now()), hm=pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
