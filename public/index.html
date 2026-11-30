@@ -196,7 +196,7 @@ button{font:inherit;color:inherit}
 .rk svg{width:4.4vh;height:4.4vh}
 .rk .nav{display:flex;flex-direction:column;align-items:center;gap:.6vh}
 .rk .nav button{height:6.2vh}.rk #kSel svg{width:2.4vh;height:2.4vh}
-.skin-defib #kNibp,.skin-defib #kSil{display:none}
+.skin-defib #kNibp,.skin-defib #kSil,.skin-defib #kBeep{display:none}
 .skin-defib .key[aria-pressed="true"]#kCo2{background:#fff;color:#000;opacity:1}
 .skin-defib .k12{font-size:4.4vh;line-height:.9;display:flex!important;flex-direction:column;align-items:center}.skin-defib .k12 svg{width:4.4vh;height:1.4vh}
 #m12{position:absolute;z-index:8;background:#000;border:2px solid #9fb7c9;display:flex;flex-direction:column;color:#fff;font:2vh Arimo,Arial,sans-serif}
@@ -1885,7 +1885,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.9';
+const APP_VERSION = '2.10';
 const APP_DATE = '30/11/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -2724,7 +2724,7 @@ const Monitor = {
         b.beeped=true;
         if(now-(b.t0+0.19)<0.25 && !s.leadsOff){
           const d=this.derived();
-          if(this.qrsBeep && Audio_.ctx) Audio_.beep(d.spo2);
+          if((this.qrsBeep || this.s.skin==='defib') && Audio_.ctx) Audio_.beep(d.spo2);
           const h=document.getElementById('mHeart'); h.classList.add('on'); setTimeout(()=>h.classList.remove('on'),140);
         }
       }
