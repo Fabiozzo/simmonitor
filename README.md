@@ -56,3 +56,7 @@ Italiano, tedesco, francese e inglese. La lingua si sceglie in prima pagina (ric
 npm install
 npm run dev
 ```
+
+## Manuali di riferimento
+
+Indice dei manuali operatore usati per le verifiche (defibrillatore, monitor posto letto, ventilatori) e sezioni utili: [docs/manuali.md](docs/manuali.md). I PDF non sono nel repository.
