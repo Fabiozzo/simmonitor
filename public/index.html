@@ -959,6 +959,7 @@ details.card[open] summary{margin-bottom:10px}
 .sp-kp .kok{grid-column:1/2}.sp-kp .kan{grid-column:2/4}
 .sp-kp.err .kd{background:#ffd1d1}
 </style>
+<link rel="stylesheet" href="/command-center.css">
 
 <!-- ================= HOME ================= -->
 <!-- ================= LOGIN (multi-client) ================= -->
@@ -1469,6 +1470,8 @@ details.card[open] summary{margin-bottom:10px}
   </div>
 </div>
 
+<script src="/physiology-core.js"></script>
+<script src="/command-center.js"></script>
 <script>
 "use strict";
 /* ================= Languages ================= */
@@ -1852,11 +1855,11 @@ function physio(s, vIn){
   const fTot = fM+fS;
   const Ttot = fTot>0 ? 60/fTot : 60;
   if(!(v.mode==='DuoPAP'||v.mode==='APRV')) ti = fM>0 ? (60/Math.max(fM,1))*(1/(1+v.ie)) : 1;
-  if(fM>0 && fS===0) ti = Ttot/(1+v.ie);
-  if(v.mode==='DuoPAP'||v.mode==='APRV') ti=Math.min(ti, Ttot*0.9);
+  if(fM>0 && fS===0 && v.mode!=='APRV' && v.mode!=='DuoPAP') ti = Ttot/(1+v.ie);
+  if(v.mode==='DuoPAP'||v.mode==='APRV') ti=SimtactPhysiology.mandatoryInspiratoryTime({mode:v.mode,frequency:fM,totalFrequency:fTot,spontaneousFrequency:fS,ie:v.ie,highTime:v.th});
   const tiS = Math.min(1.0, Ttot*0.4);
   const fill=t=>1-Math.exp(-t/Math.max(0.02,tau));
-  const dPmax = Math.max(5, v.plim-peep);
+  const dPmax = SimtactPhysiology.pressureHeadroom(v.plim,peep);
   // mandatory breath pressure (adaptive modes find the pressure that gives the target volume)
   let autoP=0, vtM=0, vtS=0, dPm=dP, limited=false;
   const addM = assist ? 0.5*own : 0;
@@ -2016,7 +2019,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.15';
+const APP_VERSION = '2.16-dev';
 const APP_DATE = '01/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -3134,6 +3137,7 @@ const Regia = {
     this.build();
     this.myCases=[]; this.phaseStart=Date.now(); this.lastPhaseKey='';
     this.buildTabs(); this.buildMonitorTab(); this.buildIntv(); this.buildVent(); this.renderLib();
+    if(typeof SimtactCommandCenter!=='undefined') SimtactCommandCenter.mount(this);
     document.getElementById('rNewCase').onclick=()=>this.openEditor(null,false);
     if(TRANSPORT==='ws'){ const pi=document.getElementById('rPin'); document.getElementById('rPinSec').hidden=false; pi.value=safeGet('simmon-pin')||''; pi.onchange=()=>safeSet('simmon-pin',pi.value.trim()); }
     Store.subscribe(list=>{
@@ -3264,6 +3268,7 @@ const Regia = {
     $('mmPa').textContent = pulse? s.sys+'/'+s.dia : '---';
     $('mmRr').textContent = String(s.rr); $('mmCo2').textContent = s.co2On?co2Fmt(s.etco2,s.co2u):'---';
     this.syncCase(); this.syncMonitorTab(); this.syncVent();
+    if(typeof SimtactCommandCenter!=='undefined') SimtactCommandCenter.sync(this);
   },
 
   /* ---------- tabs ---------- */
