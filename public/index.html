@@ -632,6 +632,7 @@ details.card[open] summary{margin-bottom:10px}
 .egear{width:116px;background:#15233b;display:flex;align-items:center;justify-content:center}
 .egear svg{width:64px;height:52px;fill:none;stroke:#8d9bb3;stroke-width:2.2}
 .emode{position:absolute;left:22px;top:116px;font-size:44px;letter-spacing:.01em}
+.emode.long{font-size:30px;top:124px}
 .epbar{position:absolute;left:254px;top:132px;width:250px;height:30px;background:#141a24;box-shadow:inset 0 0 0 1px #0a0e14;overflow:hidden}
 .epbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#174a86,#2d8be0)}
 .epbar b{position:absolute;top:0;bottom:0;width:3px;background:#e6edf5}
@@ -675,6 +676,8 @@ details.card[open] summary{margin-bottom:10px}
 .etile.ro{opacity:.85;cursor:default}
 .etile .eico{position:absolute;right:12px;bottom:10px;width:84px;height:62px}
 .etile .ehint{position:absolute;left:12px;bottom:8px;font-size:18px;opacity:.8}
+.etile .esub{position:absolute;right:14px;top:42px;font-size:17px;font-style:normal;opacity:.8}
+.etile.emv>b{font-size:44px}
 .etile .earr{position:absolute;right:8px;top:8px;display:flex;gap:6px}
 .etile .earr i{font-style:normal;width:40px;height:36px;border-radius:4px;background:#2f8be0;color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;line-height:1}
 .emodes{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);grid-auto-flow:row}
@@ -1478,6 +1481,7 @@ Object.assign(TRD, {"(eliminato dall'archivio)":["(aus dem Archiv gelöscht)","(
 Object.assign(TRD, {"Password dimenticata?":["Passwort vergessen?","Mot de passe oublié ?","Forgot your password?"],"Prova senza accesso":["Ohne Anmeldung ausprobieren","Essayer sans connexion","Try it without signing in"],"Regia, monitor e ventilatore con i casi di esempio. Nella demo non si salvano casi e non ci sono esami o dati delle strutture.":["Regie, Monitor und Beatmungsgerät mit den Beispielfällen. In der Demo werden keine Fälle gespeichert und es gibt keine Befunde oder Daten von Einrichtungen.","Régie, moniteur et ventilateur avec les cas d'exemple. Dans la démo, aucun cas n'est enregistré et il n'y a ni examens ni données d'établissements.","Control panel, monitor and ventilator with the sample cases. The demo saves no cases and has no results or organisation data."],"Apri la demo":["Demo öffnen","Ouvrir la démo","Open the demo"],"Demo":["Demo","Démo","Demo"],"Modalità demo: i casi non si salvano.":["Demo-Modus: Fälle werden nicht gespeichert.","Mode démo : les cas ne sont pas enregistrés.","Demo mode: cases are not saved."],"Accedi":["Anmelden","Se connecter","Sign in"],"Nella demo i casi non si salvano. Accedi con l'account della tua struttura.":["In der Demo werden keine Fälle gespeichert. Melden Sie sich mit dem Konto Ihrer Einrichtung an.","Dans la démo, les cas ne sont pas enregistrés. Connectez-vous avec le compte de votre établissement.","The demo does not save cases. Sign in with your organisation's account."],"Per la demo apri anche il monitor con \"Apri la demo\" e lo stesso codice.":["Öffnen Sie für die Demo auch den Monitor über «Demo öffnen» mit demselben Code.","Pour la démo, ouvrez aussi le moniteur avec « Ouvrir la démo » et le même code.","For the demo, open the monitor too with \"Open the demo\" and the same code."]});
 Object.assign(TRD, {"Cattura automatica del pacing":["Automatischer Pacing-Capture","Capture automatique de la stimulation","Automatic pacing capture"],"Spento: quando il team avvia il pacing scegli tu l'esito":["Aus: Startet das Team das Pacing, wählst du das Ergebnis","Désactivé : quand l'équipe lance la stimulation, tu choisis le résultat","Off: when the team starts pacing, you choose the outcome"],"Soglia di cattura":["Capture-Schwelle","Seuil de capture","Capture threshold"],"Cattura da ":["Capture ab ","Capture dès ","Capture from "],", sotto solo spike":[", darunter nur Spikes",", en dessous seulement des spikes",", below only spikes"],"cattura":["Capture","capture","capture"],"perdita di cattura":["Capture-Verlust","perte de capture","loss of capture"],"nessuna cattura":["kein Capture","pas de capture","no capture"],"soglia ":["Schwelle ","seuil ","threshold "]});
 Object.assign(TRD, {"Reparto": ["Station", "Service", "Ward"], "Monitor di reparto (rilevazione parametri)": ["Stationsmonitor (Vitalzeichenmessung)", "Moniteur de service (relevé des paramètres)", "Ward monitor (vital signs check)"], "Rilevazione puntuale per infermieri di reparto: NIBP con AVVIO, polso e SpO2, temperatura, FR inserita a mano, salvataggio con sede e particolarità.": ["Punktuelle Messung für die Stationspflege: NIBD mit START, Puls und SpO2, Temperatur, AF manuell, Speichern mit Messort und Besonderheiten.", "Relevé ponctuel pour infirmiers de service : PNI avec DÉMARRER, pouls et SpO2, température, FR saisie à la main, enregistrement avec site et particularités.", "Spot check for ward nurses: NIBP with START, pulse and SpO2, temperature, RR entered by hand, save with site and details."], "NOME PAZIENTE": ["PATIENTENNAME", "NOM DU PATIENT", "PATIENT NAME"], "TIPO :": ["TYP :", "TYPE :", "TYPE :"], "D d N :": ["GebD :", "DdN :", "DOB :"], "ID PAZIENTE": ["PATIENTEN-ID", "ID PATIENT", "PATIENT ID"], "SIS/DIA mmHg": ["SYS/DIA mmHg", "SYS/DIA mmHg", "SYS/DIA mmHg"], "F POLS": ["PULSF", "F POULS", "PR"], "ORIGINE": ["QUELLE", "SOURCE", "SOURCE"], "TEMPERATURA": ["TEMPERATUR", "TEMPÉRATURE", "TEMPERATURE"], "Cancella": ["Löschen", "Effacer", "Clear"], "Salva": ["Speichern", "Enregistrer", "Save"], "Home": ["Home", "Accueil", "Home"], "Paziente": ["Patient", "Patient", "Patient"], "Riesamina": ["Überprüfen", "Revoir", "Review"], "Impostazioni": ["Einstellungen", "Paramètres", "Settings"], "AVVIO": ["START", "DÉMARRER", "START"], "STOP": ["STOPP", "ARRÊT", "STOP"], "Misurazione non riuscita": ["Messung fehlgeschlagen", "Mesure échouée", "Measurement failed"], "Misurazione…": ["Messung…", "Mesure…", "Measuring…"], "Nessuna rilevazione salvata.": ["Keine gespeicherten Messungen.", "Aucun relevé enregistré.", "No saved readings."], "Ora": ["Zeit", "Heure", "Time"], "Temp": ["Temp", "Temp", "Temp"], "I dati anagrafici del paziente non sono usati nella simulazione.": ["Patientendaten werden in der Simulation nicht verwendet.", "Les données du patient ne sont pas utilisées dans la simulation.", "Patient details are not used in the simulation."], "Schermo intero": ["Vollbild", "Plein écran", "Full screen"], "Esci dal monitor": ["Monitor verlassen", "Quitter le moniteur", "Exit monitor"], "AA": ["RL", "AA", "RA"], "Modific.": ["Ändern", "Modifier", "Edit"], "FP": ["PF", "FP", "PR"], "NIBP-Sede": ["NIBD-Ort", "PNI-Site", "NIBP site"], "NIBP-Particolarità": ["NIBD-Besonderheit", "PNI-Particularité", "NIBP detail"], "SPO2-Ossigeno (l/min)": ["SpO2-Sauerstoff (l/min)", "SpO2-Oxygène (l/min)", "SpO2 oxygen (l/min)"], "SPO2-Posizioni": ["SpO2-Position", "SpO2-Position", "SpO2 position"], "FC-Ritmo": ["HF-Rhythmus", "FC-Rythme", "HR rhythm"], "FC-Sede": ["HF-Ort", "FC-Site", "HR site"], "Temp-sede": ["Temp-Ort", "Temp-Site", "Temp site"], "Non definito": ["Nicht definiert", "Non défini", "Not defined"], "Non definita": ["Nicht definiert", "Non définie", "Not defined"], "Braccio sinistro": ["Linker Arm", "Bras gauche", "Left arm"], "Braccio destro": ["Rechter Arm", "Bras droit", "Right arm"], "Gamba sinistra": ["Linkes Bein", "Jambe gauche", "Left leg"], "Gamba destra": ["Rechtes Bein", "Jambe droite", "Right leg"], "Seduto": ["Sitzend", "Assis", "Sitting"], "Supino": ["Liegend", "Couché", "Supine"], "Ortostatico": ["Orthostatisch", "Orthostatique", "Orthostatic"], "Supina": ["Liegend", "Couchée", "Supine"], "Seduta": ["Sitzend", "Assise", "Sitting"], "In piedi": ["Stehend", "Debout", "Standing"], "Regolare": ["Regelmässig", "Régulier", "Regular"], "Aritmico": ["Arrhythmisch", "Irrégulier", "Irregular"], "Polso radiale": ["Radialispuls", "Pouls radial", "Radial pulse"], "Polso centrale": ["Zentraler Puls", "Pouls central", "Central pulse"], "Timpanica": ["Tympanal", "Tympanique", "Tympanic"], "Ascellare": ["Axillär", "Axillaire", "Axillary"], "Rettale": ["Rektal", "Rectale", "Rectal"], "Inguinale": ["Inguinal", "Inguinale", "Groin"], "Orale": ["Oral", "Orale", "Oral"], "Aria ambiente": ["Raumluft", "Air ambiant", "Room air"], "Parametri aggiuntivi": ["Zusätzliche Parameter", "Paramètres supplémentaires", "Additional parameters"], "Frequenza resp.": ["Atemfrequenz", "Fréquence resp.", "Resp. rate"], "Avanti": ["Weiter", "Suivant", "Next"], "Rilevazione salvata": ["Messung gespeichert", "Relevé enregistré", "Reading saved"], "nessun valore": ["keine Werte", "aucune valeur", "no values"], "Dati salvati": ["Daten gespeichert", "Données enregistrées", "Data saved"], "Frequenza polso": ["Pulsfrequenz", "Fréquence du pouls", "Pulse rate"]});
+Object.assign(TRD, {"Terapia O2":["O2-Therapie","Thérapie O2","O2 therapy"],"Freq. 10 c/min, Ossigeno 100%, PEEP 0, I:E 1:5, trigger disattivato. Confermare?":["Freq. 10 /min, Sauerstoff 100 %, PEEP 0, I:E 1:5, Trigger aus. Bestätigen?","Fréq. 10 c/min, oxygène 100 %, PEEP 0, I:E 1:5, trigger désactivé. Confirmer ?","Rate 10 b/min, oxygen 100%, PEEP 0, I:E 1:5, trigger off. Confirm?"]});
 function T(s){ if(LIDX==null||typeof s!=='string') return s; const e=TRD[s]; return e&&e[LIDX]!=null ? e[LIDX] : s; }
 function i18nDom(root){
   document.documentElement.lang=LANG;
@@ -2006,7 +2010,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.13';
+const APP_VERSION = '2.14';
 const APP_DATE = '01/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -4115,9 +4119,30 @@ const Vent = {
 /* ================= Emergency ventilator (compact, EM layout) =================
    Same session role, settings and physiology as the transport ventilator (Vent); only the screen differs:
    tabs Modalità / Comandi di base / Comandi estesi, square setting tiles, VTE + fTotale on the left, mbar units. */
-const EM_MODES = ['(S)CMV','PCV+','SPONT','ASV','NIV','NIV-ST','HiFlowO2'];   // as on the EM7 in use: (S)CMV volume controlled, no SIMV / PSIMV+ / APRV / DuoPAP / CPAP
-const EM_NAME = {'(S)CMV+':'(S)CMV','SIMV+':'SIMV'};
-const emName = m => EM_NAME[m]||m;
+const EM_MODES = ['ASV','PCV+','(S)CMV','NIV','HiFlowO2'];   // service configuration: invasive ASV, PCV+, (S)CMV (+ CPR on its key), noninvasive NIV, O2 therapy
+const EM_NAME = {'(S)CMV+':'(S)CMV','SIMV+':'SIMV','HiFlowO2':'Terapia O2'};
+const emName = m => T(EM_NAME[m]||m);
+/* start settings per mode (service configuration); trig/ramp in the shared model units: trig 2/5/10 = level 1/2/3, ramp 200/100/50 = slow/medium/fast */
+const EM_START = {
+  'ASV':     {fio2:60, pmv:100, peep:5, ramp:50, trig:5},
+  'PCV+':    {fio2:60, dpc:15, f:12, peep:5, ie:2, ramp:50, trig:5},
+  '(S)CMV':  {fio2:60, vtkg:8, f:12, peep:5, ie:2, ramp:50, trig:5},
+  'NIV':     {fio2:100, dps:3, peep:1, ramp:100, trig:2},
+  'CPR':     {fio2:100, dpc:15, f:10, peep:0, ie:5, ramp:50},
+  'HiFlowO2':{fio2:100, hf:15},
+};
+const emType = m => m==='HiFlowO2' ? 'o2' : VMODES[m]&&VMODES[m].niv ? 'niv' : 'inv';
+/* full: all start settings of the mode; otherwise (mode change within the same therapy type) only the settings the old mode did not have */
+function emStart(v, mode, full){
+  const n=Object.assign({},v,{mode}), S=EM_START[mode]||{}, old=(VMODES[v.mode]||{}).p||[];
+  if(!full && emType(v.mode)!==emType(mode)) full=true;
+  for(const k in S){
+    const key = k==='vtkg' ? 'vt' : k;
+    if(!full && (old.includes(key) || key==='ramp')) continue;
+    n[key] = k==='vtkg' ? Math.round(S.vtkg*pbw(n.sex,n.h)/10)*10 : S[k];
+  }
+  return n;
+}
 /* tile slots, column by column: [c1r1, c1r2, c2r1, c2r2, c3r1, c3r2] */
 const EM_GRID = {
   '(S)CMV+': {b:['peep','fio2','vt','f',null,null],      e:[null,null,null,null,'trig','ie']},
@@ -4134,7 +4159,7 @@ const EM_GRID = {
   'DuoPAP':  {b:['peep','fio2','ph','f','th','dps'],     e:[null,null,'ets','ramp','trig',null]},
   'APRV':    {b:['peep','fio2','ph','th','tl',null],     e:[null,null,null,'ramp','trig',null]},
 };
-const EM_LBL = {peep:'PEEP', fio2:'Ossigeno', vt:'Vt', f:'Freq.', dps:'ΔPsupporto', dpc:'ΔPcontrollo', plim:'LimiteP', mvl:'VolMin', pins:'ΔPinsp',
+const EM_LBL = {peep:'PEEP', fio2:'Ossigeno', vt:'Vt', f:'Freq.', dps:'ΔPsupporto', dpc:'ΔPcontrollo', plim:'LimiteP', mvl:'%VolMin', pins:'ΔPinsp',
   ets:'ETS', ramp:'P-Rampa', trig:'Trigger', ie:'I:E', hf:'Flusso', ph:'P alta', th:'T alta', tl:'T bassa',
   pHi:'Pressione', mvLo:'VolMin basso', mvHi:'VolMin alto', fHi:'fTotale alta', h:'Altezza paz.'};
 const EM_ALM = {'Vol. min. basso':'Volume minuto basso', 'Vol. min. alto':'Volume minuto alto', 'Disconnessione lato paziente':'Disconnessione lato paziente'};
@@ -4150,7 +4175,7 @@ const VentEM = Object.assign(Object.create(Vent), {
     const tpl=$('tplEm'), node=tpl.content.cloneNode(true); i18nDom(node);
     $('vDev').replaceWith(node);
     this.code=code; safeSet('simmon-last-vent',code); safeSet('simmon-vent-dev','em');
-    this.s=clean(DEF); this.v=cleanVent(VDEF);
+    this.s=clean(DEF); this.v=cleanVent(emStart(Object.assign({},VDEF,{h:174}),'ASV',true));
     $('vCode').textContent=code;
     this.buf={p:new Float32Array(this.N).fill(NaN), f:new Float32Array(this.N).fill(NaN), v:new Float32Array(this.N).fill(NaN)};
     Sync.start(code,'vent',(d,src)=>this.receive(d,src),st=>{ this.link=st; });
@@ -4167,8 +4192,8 @@ const VentEM = Object.assign(Object.create(Vent), {
     $('vKDay').onclick=()=>{ this.dim=!this.dim; $('vDim').style.opacity=this.dim?'.45':'0'; $('vKDay').classList.toggle('act',this.dim); };
     $('eCpr').onclick=()=>{
       if(this.v.mode==='CPR' && this.v.on){ this.info(T('Ventilazione RCP già attiva')); return; }
-      this.confirm(T('Ventilazione RCP'), T('Freq. 10 c/min, Ossigeno 100%, trigger disattivato. Confermare?'), ()=>{
-        const n=Object.assign({},this.v,{on:true, mode:'CPR', f:10, dpc:Math.max(this.v.dpc,15), fio2:100}); this.win=null; this.commit(n,T('Ventilazione RCP')); this.resetSim(); });
+      this.confirm(T('Ventilazione RCP'), T('Freq. 10 c/min, Ossigeno 100%, PEEP 0, I:E 1:5, trigger disattivato. Confermare?'), ()=>{
+        const n=Object.assign(emStart(this.v,'CPR',true),{on:true}); this.win=null; this.commit(n,T('Ventilazione RCP')); this.resetSim(); });
     };
     this.initKnob();
     $('eScr').addEventListener('click',e=>{ if(this.sel && !e.target.closest('.etile,.epm')) this.commitSel(); }, true);
@@ -4191,17 +4216,16 @@ const VentEM = Object.assign(Object.create(Vent), {
     k.addEventListener('wheel',e=>{ e.preventDefault(); this.adjust(e.deltaY<0?1:-1); },{passive:false});
   },
   /* ---------- values ---------- */
-  unit(k){ if(k==='mvl'||k==='mvLo'||k==='mvHi'||k==='hf') return 'l/min'; if(k==='pins') return 'mbar'; const u=VPAR[k]?VPAR[k].u:''; return u==='cmH2O'?'mbar':u; },
+  unit(k){ if(k==='mvl') return '%'; if(k==='mvLo'||k==='mvHi'||k==='hf') return 'l/min'; if(k==='pins') return 'mbar'; const u=VPAR[k]?VPAR[k].u:''; return u==='cmH2O'?'mbar':u; },
   val(k,D){
-    if(k==='mvl') return (D.pmv*emMvF(D)).toFixed(1);
+    if(k==='mvl') return String(Math.round(D.pmv));
     if(k==='pins') return this.P&&this.v.mode==='ASV' ? String(Math.round(this.P.dPm||0)) : '--';
     if(k==='ie') return D.ie<1 ? ieFmt(D.ie) : '1:'+(Math.abs(D.ie-Math.round(D.ie))<0.05?String(Math.round(D.ie)):D.ie.toFixed(1));
     return this.fmt(k,D[k]);
   },
   adjust(dir){
     if(!this.sel) return;
-    if(this.sel.k==='mvl'){ const D=this.draft, F=emMvF(D), L=D.pmv*F, st=L>=10?0.5:0.1;
-      const nl=Math.round((L+dir*st)/st)*st; D.pmv=Math.round(Math.min(VPAR.pmv.max,Math.max(VPAR.pmv.min,nl/F))*10)/10; this.renderAll(); return; }
+    if(this.sel.k==='mvl'){ const D=this.draft, p=VPAR.pmv; D.pmv=Math.min(p.max,Math.max(p.min,Math.round((D.pmv+dir*p.st)/p.st)*p.st)); this.renderAll(); return; }
     if(this.sel.k==='trig'||this.sel.k==='ramp'){ const D=this.draft, k=this.sel.k, L=k==='trig'?EM_TRIG:EM_RAMP, i=Math.min(L.length-1,Math.max(0,emLvl(L,D[k])+dir)); D[k]=L[i]; this.renderAll(); return; }
     if(this.sel.k==='ets'){ const D=this.draft, p=VPAR[this.sel.k]; D[this.sel.k]=Math.min(p.max,Math.max(p.min,D[this.sel.k]+dir*p.st)); this.renderAll(); return; }
     Vent.adjust.call(this,dir);
@@ -4226,6 +4250,7 @@ const VentEM = Object.assign(Object.create(Vent), {
       const b=document.createElement('b'); b.textContent=opt.txt!=null?opt.txt:this.val(k,D);
       const u=opt.u!=null?opt.u:this.unit(k); if(u){ const sm=document.createElement('small'); sm.textContent=u; b.append(sm); }
       d.append(b);
+      if(k==='mvl'){ d.classList.add('emv'); const q=document.createElement('i'); q.className='esub'; q.textContent=(D.pmv*emMvF(D)).toFixed(1)+' l/min'; d.append(q); }
     }
     if(ro){ d.onclick=()=>{ if(k==='pins') this.info(T('ΔPinsp è calcolata da ASV ad ogni respiro')); }; return d; }
     d.onclick=()=>this.select(k,opt.scope||'win');
@@ -4261,7 +4286,7 @@ const VentEM = Object.assign(Object.create(Vent), {
         pane.classList.add('emodes');
         for(const m of EM_MODES){ const b=document.createElement('button'); b.type='button'; b.textContent=emName(m);
           if(m===this.v.mode) b.classList.add('cur'); if(m===D.mode && m!==this.v.mode) b.classList.add('pick');
-          b.onclick=()=>{ this.draft=Object.assign({},this.draft,{mode:m}); this.wtab='base'; this.renderAll(); }; pane.append(b); }
+          b.onclick=()=>{ this.draft = m===this.v.mode ? Object.assign({},this.draft,{mode:m}) : emStart(this.v,m,false); this.wtab='base'; this.renderAll(); }; pane.append(b); }
       } else for(const k of (this.wtab==='ext'?G.e:G.b)) pane.append(this.tile(k,D));
     } else if(w==='alm'){
       tab('lim',T('Limiti')); tab('buf',T('Registro'));
@@ -4323,19 +4348,19 @@ const VentEM = Object.assign(Object.create(Vent), {
     const h=document.createElement('h4'); h.textContent=T('Standby'); const p=document.createElement('p'); p.textContent=T('La ventilazione del paziente è sospesa.');
     const r1=document.createElement('div'); r1.className='erow';
     const btn=(row,l,on,fn,cls)=>{ const b=document.createElement('button'); b.type='button'; b.className='ebtn'+(on?' on':'')+(cls?' '+cls:''); b.textContent=l; b.onclick=fn; row.append(b); };
-    btn(r1,T('Adulto'),!v.ped,()=>this.patient({ped:false})); btn(r1,T('Pediatrico'),v.ped,()=>this.patient({ped:true,h:Math.min(v.h,140)}));
+    btn(r1,T('Adulto'),!v.ped,()=>{ if(v.ped) this.patient({ped:false,h:174}); }); btn(r1,T('Pediatrico'),v.ped,()=>{ if(!v.ped) this.patient({ped:true,h:100}); });
     btn(r1,T('Maschio'),v.sex==='m',()=>this.patient({sex:'m'})); btn(r1,T('Femmina'),v.sex==='f',()=>this.patient({sex:'f'}));
     const r2=document.createElement('div'); r2.className='erow'; r2.style.gap='20px';
     r2.append(this.tile('h',D,{scope:'stby',noChg:true}));
     const pc=document.createElement('div'); pc.className='epci'; pc.append('PCI '); const b=document.createElement('b'); b.textContent=Math.round(pbw(D.sex,D.h)); pc.append(b,' kg'); r2.append(pc);
     const sp=document.createElement('div'); sp.style.flex='1'; r2.append(sp);
-    btn(r2,T('Avvia ventilazione'),false,()=>{ this.commitSel(); this.commit(Object.assign({},this.v,{on:true}),T('Inizio ventilazione')); this.resetSim(); },'go');
+    btn(r2,T('Avvia ventilazione'),false,()=>{ this.commitSel(); this.commit(Object.assign(emStart(this.v,this.v.mode==='CPR'?'ASV':this.v.mode,true),{on:true}),T('Inizio ventilazione')); this.resetSim(); },'go');
     E.classList.remove('tight'); E.append(h,p,r1,r2);
     if(E.scrollHeight>E.clientHeight+8) E.classList.add('tight');
   },
   renderAll(){
     const $=id=>document.getElementById(id), v=this.v;
-    $('vMode').textContent=v.on?emName(v.mode):T('Standby');
+    $('vMode').textContent=v.on?emName(v.mode):T('Standby'); $('vMode').classList.toggle('long',$('vMode').textContent.length>9);
     const o2=v.o2>Date.now(); $('eO2').classList.toggle('act',o2);
     this.renderStby(); this.renderNums(); this.renderWin(); this.renderAlarm(); this.renderSil();
   },
