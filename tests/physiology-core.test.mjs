@@ -23,3 +23,18 @@ test('APRV and DuoPAP retain configured high time rather than I:E',()=>{
  for(const mode of ['APRV','DuoPAP'])assert.equal(t({mode,frequency:12,totalFrequency:12,spontaneousFrequency:0,ie:2,highTime:3}),3);
  assert.equal(t({mode:'PCV+',frequency:12,totalFrequency:12,spontaneousFrequency:0,ie:2,highTime:3}),5/3);
 });
+
+test('linked state round trip and relative volume changes',()=>{
+ const e=globalThis.SimtactPhysiology;
+ const x=e.cleanHemodynamicState({linked:true,inputs:{volume:70},transition:30});
+ assert.deepEqual(e.cleanHemodynamicState(JSON.parse(JSON.stringify(x))),x);
+ const y=e.volumeChange(x,10);
+ assert.equal(y.inputs.volume,80);assert.equal(x.inputs.volume,70);
+ assert.ok(e.targetPatch(y).sys>e.targetPatch(x).sys);
+ assert.equal(e.volumeChange({inputs:{volume:125}},10).inputs.volume,130);
+});
+test('link restricted to free nonventilated adult sinus patient',()=>{
+ const e=globalThis.SimtactPhysiology,base={rhythm:'sinus',hr:78,pz:'ADULTO',caseId:'',vent:null,vAppl:{act:false}};
+ assert.equal(e.canLink(base),true);
+ for(const patch of [{caseId:'x'},{pz:'PEDIATRICO'},{rhythm:'af'},{vent:{on:true}},{vAppl:{act:true}},{hr:0}])assert.equal(e.canLink({...base,...patch}),false);
+});
