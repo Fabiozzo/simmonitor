@@ -32,5 +32,24 @@
     const sys=dia+pp;
     return {hr,sv,co,map,sys,dia,pp,svr};
   }
-  root.SimtactPhysiology=Object.freeze({pressureHeadroom,mandatoryInspiratoryTime,hemodynamics});
+  const bounds={volume:[30,130,100],contractility:[20,150,100],svr:[25,180,100],hr:[30,200,75],obstruction:[0,85,0],compliance:[0.7,3,1.65]};
+  function cleanHemodynamicState(raw){
+    if(!raw||typeof raw!=='object')return null;
+    const inputs={};for(const [k,[lo,hi,d]] of Object.entries(bounds))inputs[k]=bounded(raw.inputs?.[k]??d,lo,hi,d);
+    return {linked:raw.linked===true,inputs,transition:bounded(raw.transition??20,5,120,20)};
+  }
+  function canLink(s){return !!s&&s.rhythm==='sinus'&&s.hr>0&&s.pz==='ADULTO'&&!s.caseId&&!s.vent?.on&&!s.vAppl?.act;}
+  function targetPatch(h){
+    const model=cleanHemodynamicState(h);if(!model)return null;
+    const x=hemodynamics(model.inputs);
+    if(x.sys>260||x.dia>180||x.sys-x.dia<3)return null;
+    return {hr:Math.round(x.hr),sys:Math.round(x.sys),dia:Math.round(x.dia)};
+  }
+  // Explicit relative effective volume change, not a patient fluid-dose calculation.
+  function volumeChange(h,delta){
+    const model=cleanHemodynamicState(h);if(!model)return null;
+    model.inputs.volume=bounded(model.inputs.volume+bounded(delta,-30,30,0),30,130,100);
+    return model;
+  }
+  root.SimtactPhysiology=Object.freeze({pressureHeadroom,mandatoryInspiratoryTime,hemodynamics,cleanHemodynamicState,canLink,targetPatch,volumeChange});
 })(globalThis);
