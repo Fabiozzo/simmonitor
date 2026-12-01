@@ -1,6 +1,6 @@
 # Sprint 2.19-dev — dynamic haemodynamics and baroreflex
 
-Status on 2026-12-01: implemented and verified locally on the development branch. Clinical review pending.
+Status on 2026-12-01: implemented and verified locally on the development branch. Published to DEV after the baseline follow-up. Clinical review pending.
 
 ## Objective
 An adult free patient in sinus rhythm responds progressively to changes in effective circulating volume, contractility and vascular tone. A fall in arterial pressure stimulates compensatory chronotropy and vasoconstriction, with optional bounded inotropy. Restoration of pressure relaxes the response. Compensatory capacity can be impaired. The model must not magically restore pressure under severe shock. This is a didactic lumped model, not a claim of validated human physiology.
@@ -48,4 +48,4 @@ Owner disconnect or four seconds without an accepted heartbeat freezes the last 
 
 - `node --test tests/*.test.mjs` and `node --test --test-isolation=none tests/*.test.mjs` passed. The second command reports all 16 individual tests. Coverage includes legacy state, APRV and pressure headroom, equilibrium, directional response, recovery, reduced reserve, severe shock, finite bounds, serialization, relative events, ownership, pause/resume and manual, phase and ventilation priority.
 - Local Wrangler with `wrangler.dev.jsonc` and isolated storage served the Playwright/Chromium checks. The browser exercised one-shot and linked modes, two Regie competing for authority, live target evolution on a participant monitor, HR/BP override, socket reconnect, heartbeat expiry, a built-in phase transition and ventilation. Preview canvas drawing, resize, modal expand/Escape and focus return were checked at 360, 390, 768, 1024 and 1440 px, and at 667 × 375 px in landscape. IT/DE/FR/EN labels and page overflow were checked at 360 px. Desktop and mobile screenshots were captured and reviewed.
-- Tested with headless Chromium and the DEV bindings. Physical touch devices, Safari/Firefox, long-duration load, production tenant bindings and clinical calibration remain to be verified. No deployment was performed.
+- Tested with headless Chromium and the DEV bindings. Physical touch devices, Safari/Firefox, long-duration load, production tenant bindings and clinical calibration remain to be verified. The first local verification preceded the [DEV deployment](REVIEW-2.18.md#pubblicazione-dev).

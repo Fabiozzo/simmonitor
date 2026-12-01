@@ -28,3 +28,7 @@ I manuali sono stati consultati nelle edizioni ufficiali del produttore indicate
 - Con due Worker locali separati, confronto della 2.18-dev originale con la build corretta. I target di Regia osservati in due fasi del caso PNX con il ventilatore da trasporto e due fasi del caso BPCO/sepsi con il ventilatore d’emergenza in NIV coincidono. Monitor e ventilatore seguono la fase corretta. Nel caso di prova APRV con T alta 5 s e T bassa 0,2 s il modello ora conserva 5 s anche con drive spontaneo. DuoPAP a 6 cicli/min con T alta 8 s restituisce 8 s e 2 s. Provati i menu di modalità di entrambi i dispositivi.
 - Ripetuta la verifica del collegamento Regia–Monitor, due Regie concorrenti, takeover manuale da tastiera, riconnessione e ripresa, scadenza del clock, scenari e ventilazione. Provati 360, 390, 768, 1024, 1440 px e 667 × 375 px in orizzontale.
 - `npx wrangler deploy --config wrangler.dev.jsonc --dry-run --outdir /tmp/simtact-dev-bundle` conferma esclusivamente `ASSETS`, `SESSION` e `LIBRARY`. La verifica riguarda i binding risolti da Wrangler e non accede alle risorse di produzione.
+
+## Pubblicazione DEV
+
+La build del commit `09f5e9f` è stata pubblicata il 1 dicembre 2026 con `npx wrangler deploy --config wrangler.dev.jsonc`. Versione Cloudflare `1aab2774-2abb-4cd8-adf7-fde4c9d264c8`. Verificati sul Worker pubblicato i cinque asset aggiornati, identici byte per byte al commit, l’avvio della sessione WebSocket, `/api/me` in modalità sito singolo e l’assenza dell’API media. [Worker SIMTACT DEV](https://simtact-dev.fabiolanzi.workers.dev)
