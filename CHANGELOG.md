@@ -1,0 +1,28 @@
+# SIMTACT Medical — development changelog
+
+The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
+
+## 2.18-dev — 2026-12-01
+- Added serializable haemodynamic inputs, opt-in linked model, HR/BP targets and per-key transition timing.
+- Relative effective-volume changes; manual override and unsupported modes unlink the model.
+- Removed redundant desktop Live vitals strip; retained mobile/other-tab summary and added MAP in local preview.
+- Added regression tests for state round trip, volume response and link eligibility. Selected pure-function checks and JS syntax verified; full browser/integration QA pending.
+- No continuous integrator, baroreflex, or confirmed actual remote telemetry.
+
+## 2.17-dev — 2026-12-01
+- Reorganized Live workspace into scenario/device, preview/physiology and interventions/events.
+- Local passive animated monitor projection, expandable, using shared waveform functions.
+- Mobile section shortcuts, collapsed technical settings, manual controls panel and device counts.
+- Instructor screenshot confirms basic desktop layout; comprehensive browser and mobile QA not recorded.
+
+## 2.16-dev — 2026-12-01
+- Initial separated physiology core, regression tests and responsive Command Center.
+- Extracted pressure-headroom and APRV/DuoPAP time helpers; experimental static haemodynamic calculator.
+- Isolated wrangler.dev.jsonc, Worker simtact-dev; first DEV deployment confirmed by instructor. No production D1/R2 bindings.
+
+## Documentation handoff — 2026-12-01
+- Added AGENTS.md, roadmap, physiology model description, design principles and 2.19 sprint specification.
+- Documentation only; version remains 2.18-dev. No production changes or deployment.
+
+## Planned: 2.19-dev
+- Dynamic baroreflex/compensatory haemodynamics and single-authority simulation clock, subject to tests and clinical review. See docs/SPRINT-2.19.md.
