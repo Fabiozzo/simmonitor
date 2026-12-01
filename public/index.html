@@ -1951,7 +1951,7 @@ function cleanLung(s,o){
 const DEF = {isch:'',skin:'defib',dlay:'basso',pz:'ADULTO',bed:'LETTO 1',caseId:'',phaseIdx:0,rhythm:'sinus',hr:78,spo2:97,sys:125,dia:78,rr:14,etco2:36,co2u:'mmHg',temp10:369,co2On:false,artOn:false,spo2Bad:false,nibpFail:false,pacerSpikes:false,fxK:'',fxN:0,vtPulse:false,leadsOff:false,probeOff:false,
   alarmAudio:true,trend:0,nibpReq:0,silenceReq:0,
   lim:{hrLo:50,hrHi:120,spo2Lo:90,sysLo:90,sysHi:160,rrLo:8,rrHi:30},
-  lung:'normale',lC:50,lR:10,lShunt:5,lRecl:30,lVd:5,lVq:0,drive:0,hypo:false,vevt:'',vlink:true,vent:null,vAppl:{dSys:0,dHr:0,act:false},trk:{},show:null,rev:0};
+  lung:'normale',lC:50,lR:10,lShunt:5,lRecl:30,lVd:5,lVq:0,drive:0,hypo:false,vevt:'',vlink:true,vent:null,vAppl:{dSys:0,dHr:0,act:false},trk:{},hemo:null,show:null,rev:0};
 const LIMS = {hrLo:[0,300],hrHi:[0,300],spo2Lo:[50,100],sysLo:[30,250],sysHi:[30,280],rrLo:[0,150],rrHi:[0,150]};
 function num(v,lo,hi,d){v=Number(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):d}
 function clean(o){
@@ -1974,6 +1974,7 @@ function clean(o){
   s.caseId = (typeof o.caseId==='string' && /^[A-Za-z0-9_-]{1,40}$/.test(o.caseId)) ? o.caseId : '';
   s.phaseIdx = num(o.phaseIdx,0,99,0);
   cleanLung(s,o);
+  s.hemo = SimtactPhysiology.cleanHemodynamicState(o.hemo);
   s.show = typeof cleanShow==='function' ? cleanShow(o.show) : null;
   s.isch = Object.prototype.hasOwnProperty.call(ISCH,o.isch) ? o.isch : '';
   s.paceAuto=!!o.paceAuto; s.paceThr=num(o.paceThr,5,140,60);
@@ -2020,7 +2021,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.17-dev';
+const APP_VERSION = '2.18-dev';
 const APP_DATE = '01/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -3169,7 +3170,13 @@ const Regia = {
     if(!w.hidden) w.textContent = TRANSPORT==='ws' ? T('Connessione al server assente. Riprovo da solo: controlla la connessione internet.') : T('La sincronizzazione online non è attiva in questa vista. Apri la pagina dal link dell\'artefatto su claude.ai con il tuo account, sia in regia sia sul monitor.');
   },
   set(patch){
+    // Existing scenario phases, rhythm changes and direct vital overrides retain priority.
+    if(this.s.hemo?.linked && !Object.prototype.hasOwnProperty.call(patch,'hemo') &&
+      ['hr','sys','dia','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch)){
+      patch=Object.assign({},patch,{hemo:{...this.s.hemo,linked:false}});
+    }
     Object.assign(this.s, patch);
+    if(this.s.hemo?.linked&&!SimtactPhysiology.canLink(this.s))this.s.hemo={...this.s.hemo,linked:false};
     if(this.s.dia>=this.s.sys) this.s.dia=Math.max(0,this.s.sys-10);
     this.ventHook(patch);
     this.push();
@@ -3646,6 +3653,7 @@ Object.assign(Regia, {
   ventApply(rebase){
     const s=this.s, v=s.vent; if(!v || !s.vlink) return;
     if(v.on) s.vAppl.act=true;
+    if(s.hemo?.linked && s.vAppl.act)s.hemo={...s.hemo,linked:false};
     if(!s.vAppl.act) return;                       // the ventilator has never ventilated this patient: leave the monitor alone
     const P=this.ventCalc(), pulse=hasPulse(s), trk={};
     const none = !P || P.disc || P.fTot<1;
@@ -3672,7 +3680,7 @@ Object.assign(Regia, {
   },
   onVentEvent(e){
     const v=cleanVent(e.v); if(!v) return;
-    this.s.vent=v; this.ventApply(false); this.push();
+    this.s.vent=v; if(v.on&&this.s.hemo?.linked)this.s.hemo={...this.s.hemo,linked:false}; this.ventApply(false); this.push();
     if(e.msg){ const t=new Date(e.at||Date.now()), hm=pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
       this.vLog=this.vLog||[]; this.vLog.unshift(hm+'  '+e.msg); this.vLog.length=Math.min(this.vLog.length,30);
       this.logAction(hm+'  '+T('Ventilatore: ')+e.msg); }
