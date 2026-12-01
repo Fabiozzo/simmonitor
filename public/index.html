@@ -1975,6 +1975,8 @@ function clean(o){
   s.phaseIdx = num(o.phaseIdx,0,99,0);
   cleanLung(s,o);
   s.hemo = SimtactPhysiology.cleanHemodynamicState(o.hemo);
+  s.hemoRun = typeof o.hemoRun==='string'?o.hemoRun:'';
+  s.hemoReason = ['manual','unsupported','connection','range'].includes(o.hemoReason)?o.hemoReason:'';
   s.show = typeof cleanShow==='function' ? cleanShow(o.show) : null;
   s.isch = Object.prototype.hasOwnProperty.call(ISCH,o.isch) ? o.isch : '';
   s.paceAuto=!!o.paceAuto; s.paceThr=num(o.paceThr,5,140,60);
@@ -2021,14 +2023,14 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.18-dev';
+const APP_VERSION = '2.19-dev';
 const APP_DATE = '01/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
   dbOk:false, roomOk:false, writing:false, pending:null, lastEmit:0, emitTimer:null, latest:null,
   async start(code, role, onState, onPeers){
     this.code=code; this.role=role; this.onState=onState; this.onPeers=onPeers;
-    try{ this.bc=new BroadcastChannel('simmonitor-'+code); this.bc.onmessage=e=>{ const d=e.data; if(d&&d.__evt){ if(this.onEvent) this.onEvent(d.__evt); return; } this.onState(d,'bc'); }; }catch(e){}
+    try{ this.bc=new BroadcastChannel('simmonitor-'+code); this.bc.onmessage=e=>{ if(TRANSPORT==='ws' && this.wsOk) return; const d=e.data; if(d?.hemo?.autonomic) return; if(d&&d.__evt){ if(this.onEvent) this.onEvent(d.__evt); return; } this.onState(d,'bc'); }; }catch(e){}
     if(TRANSPORT==='ws'){ this.startWs(); return; }
     const c = window.claude;
     if(!c || typeof c.use!=='function'){ this.changed(); return; }
@@ -2064,17 +2066,31 @@ const Sync = {
     const connect=()=>{
       let ws; try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+this.code+'?role='+this.role+(typeof Account!=='undefined'&&Account.demo?'&demo=1':'')); }catch(e){ return; }
       this.ws=ws;
-      ws.onopen=()=>{ this.wsOk=true; delay=500; this.changed(); };
+      ws.onopen=()=>{ delay=500; };
       ws.onmessage=e=>{ let m; try{ m=JSON.parse(e.data); }catch(_){ return; }
-        if(m.t==='init'){ if(this.onInit) this.onInit(m.data); if(m.data) this.onState(m.data,'db'); }
-        else if(m.t==='state') this.onState(m.data,'ws');
+        if(m.t==='init'){
+          this.wsOk=true;
+          if(this.onInit) this.onInit(m.data);
+          if(m.data) this.onState(m.data,'init');
+          this.changed();
+        }
+        else if(m.t==='state'){ if(!m.data?.hemo?.autonomic || this.hemoOwner!==m.data.hemoRun) this.hemoOwner=null; this.onState(m.data,'ws'); }
+        else if(m.t==='hemo-owner') this.hemoOwner=m.data;
+        else if(m.t==='hemo-rejected') this.onHemoRejected?.(m.data);
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
-      ws.onclose=()=>{ this.wsOk=false; this.changed(); setTimeout(connect, delay); delay=Math.min(8000,delay*2); };
+      ws.onclose=()=>{ this.wsOk=false; this.hemoOwner=null; this.changed(); setTimeout(connect, delay); delay=Math.min(8000,delay*2); };
       ws.onerror=()=>{ try{ ws.close(); }catch(_){} };
     };
     connect();
-    setInterval(()=>{ if(this.ws && this.ws.readyState===1) this.ws.send('{"t":"ping"}'); }, 25000);
+    setInterval(()=>this.command('ping'),25000);
+    if(this.role==='regia') setInterval(()=>{ if(this.hemoOwner) this.command('hemo-tick',this.hemoOwner); },500);
+  },
+  command(t,data){
+    if(TRANSPORT==='ws' && this.wsOk && this.ws?.readyState===1 && (t!=='hemo-tick'||this.ws.bufferedAmount<16384)){
+      this.ws.send(JSON.stringify({t,data})); return true;
+    }
+    return false;
   },
   changed(){ if(this.onPeers) this.onPeers(this.status()); },
   status(){
@@ -2083,10 +2099,15 @@ const Sync = {
     if(this.nroom){ try{ for(const p of this.nroom.peers()){ if(!p.isMe && p.presence && p.presence.ruolo==='monitor') monitors++; if(!p.isMe && p.presence && p.presence.ruolo==='vent') vents++; } }catch(e){} }
     return {db:this.dbOk, room:this.roomOk && !!this.nroom && this.nroom.connected(), monitors, vents};
   },
-  send(state){
+  send(state,changes,seed){
     this.latest = state;
+    if(TRANSPORT==='ws' && this.wsOk){
+      // Manual commands keep priority even when a heartbeat was coalesced.
+      if(this.ws?.readyState===1) this.ws.send(JSON.stringify({t:seed?'seed':'edit',data:seed?state:changes}));
+      return;
+    }
     try{ this.bc && this.bc.postMessage(state); }catch(e){}
-    if(TRANSPORT==='ws'){ if(this.ws && this.ws.readyState===1) this.ws.send(JSON.stringify({t:'state',data:state})); return; }
+    if(TRANSPORT==='ws') return;
     // room: throttle to ~5/s, always deliver the newest
     const now=Date.now(), wait=Math.max(0,200-(now-this.lastEmit));
     clearTimeout(this.emitTimer);
@@ -2098,7 +2119,7 @@ const Sync = {
   event(e){
     e=Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), at:Date.now()}, e);
     try{ this.bc && this.bc.postMessage({__evt:e}); }catch(_){}
-    if(TRANSPORT==='ws'){ if(this.ws && this.ws.readyState===1) this.ws.send(JSON.stringify({t:'evt',data:e})); return; }
+    if(TRANSPORT==='ws'){ this.command('evt',e); return; }
     if(this.nroom && this.nroom.connected()) this.nroom.emit('evento', e).catch(()=>{});
   },
   emitNow(s){ this.lastEmit=Date.now(); if(this.nroom && this.nroom.connected()) this.nroom.emit('stato', s).catch(()=>{}); },
@@ -2522,7 +2543,7 @@ const Monitor = {
   async wake(){ try{ if(navigator.wakeLock) this.lock=await navigator.wakeLock.request('screen'); }catch(e){} },
   receive(d,src){
     const n=clean(d); if(this.skinOv) n.skin=this.skinOv;
-    if(this.gotFirst && n.rev<=this.s.rev) return;
+    if(this.gotFirst && (n.rev===this.s.rev || (n.rev<this.s.rev && src!=='init'))) return;
     const prev=this.s;
     this.lastRx=Date.now();
     if(!this.gotFirst){ this.gotFirst=true; this.s=n; this.applyTargets(true); this.render(); return; }
@@ -2540,7 +2561,7 @@ const Monitor = {
     for(const k of this.DKEYS){
       const tr = tk[k]!=null ? tk[k] : s.trend;
       if(instant || this.disp[k]==null) { this.disp[k]=s[k]; this.rate[k]=0; }
-      else if(prev && prev[k]===s[k] && this.rate[k]) continue;   // value not changed by this update: keep the running ramp
+      else if(prev && prev[k]===s[k] && this.rate[k] && !(tk[k]===0 && prev.trk?.[k]!==0)) continue;   // value not changed by this update: keep the running ramp
       else if(!tr) { this.disp[k]=s[k]; this.rate[k]=0; }
       else this.rate[k]=Math.abs(s[k]-this.disp[k])/tr;
     }
@@ -3146,13 +3167,21 @@ const Regia = {
       this.myCases=list.map(([id,d])=>cleanCase(d,id)).filter(Boolean).sort((a,b)=>a.titolo.localeCompare(b.titolo,'it'));
       this.renderLib(); this.sync();
     });
-    Sync.onInit = data=>{ if(!data && !adopted){ adopted=true; this.push(); } };
+    Sync.onInit = data=>{
+      if(!data){
+        if(this.s.hemo?.autonomic) this.unlinkHemodynamics('connection');
+        adopted=true; this.push({},true);
+      }
+    };
     setInterval(()=>this.tickCase(),1000);
     let adopted=false;
     Sync.onEvent = e=>this.onMonitorEvent(e);
     Sync.start(code,'regia',(d,src)=>{
       // resume an existing session (from db) or follow another regia device
-      const n=clean(d); if(n.rev>this.s.rev || (!adopted && src==='db')){ adopted=true; this.s=n; this.sync(); }
+      const n=clean(d);
+      if(src==='init' || src==='ws' || n.rev>this.s.rev || (!adopted && src==='db')){
+        adopted=true; this.s=n; this.sentState=structuredClone(n); this.sync();
+      }
     }, st=>this.status(st));
     this.sync();
     if(TRANSPORT!=='ws') setTimeout(()=>{ if(!adopted) this.push(); }, 1500);
@@ -3160,31 +3189,58 @@ const Regia = {
   },
   status(st){
     const el=document.getElementById('rStatus'), tx=document.getElementById('rStatusTxt'), w=document.getElementById('rWarn');
+    const online=!!(st.db||st.room||st.ws);
+    if(!online && this.s.hemo?.autonomic){
+      this.unlinkHemodynamics('connection'); this.sentState=structuredClone(this.s); this.sync();
+    }
     el.className='status';
-    if(st.monitors>0){ el.classList.add('ok'); tx.textContent = st.monitors>1 ? st.monitors+T(' monitor collegati') : T('Monitor collegato'); }
+    if(online && st.monitors>0){ el.classList.add('ok'); tx.textContent = st.monitors>1 ? st.monitors+T(' monitor collegati') : T('Monitor collegato'); }
     else if(st.db||st.room||st.ws){ el.classList.add('warn'); tx.textContent=T('In attesa del monitor'); }
     else tx.textContent = TRANSPORT==='ws' ? T('Non connesso') : T('Solo questo dispositivo');
     const nv=st.vents||0; if(nv!==this.vents){ this.vents=nv; this.syncVent(); }
     if(nv>0 && (st.db||st.room||st.ws)){ if(st.monitors>0) tx.textContent+=' · '+T('ventilatore'); else { el.className='status ok'; tx.textContent=T('Ventilatore collegato'); } }
     w.hidden = !!(st.db||st.room||st.ws);
     if(!w.hidden) w.textContent = TRANSPORT==='ws' ? T('Connessione al server assente. Riprovo da solo: controlla la connessione internet.') : T('La sincronizzazione online non è attiva in questa vista. Apri la pagina dal link dell\'artefatto su claude.ai con il tuo account, sia in regia sia sul monitor.');
+    if(this.ccRefresh) this.ccRefresh();
+  },
+  unlinkHemodynamics(reason){
+    this.s.hemo=SimtactPhysiology.cleanHemodynamicState({...this.s.hemo,linked:false,autonomic:null,
+      paused:reason==='connection'?this.s.hemo?.autonomic:null});
+    this.s.hemoReason=reason; this.s.hemoRun='';
   },
   set(patch){
     // Existing scenario phases, rhythm changes and direct vital overrides retain priority.
-    if(this.s.hemo?.linked && !Object.prototype.hasOwnProperty.call(patch,'hemo') &&
+    if((this.s.hemo?.linked||this.s.hemo?.paused) && !Object.prototype.hasOwnProperty.call(patch,'hemo') &&
       ['hr','sys','dia','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch)){
-      patch=Object.assign({},patch,{hemo:{...this.s.hemo,linked:false}});
+      this.unlinkHemodynamics('manual');
     }
+    const wasLinked=this.s.hemo?.linked;
     Object.assign(this.s, patch);
-    if(this.s.hemo?.linked&&!SimtactPhysiology.canLink(this.s))this.s.hemo={...this.s.hemo,linked:false};
+    if((wasLinked||patch.hemo?.linked)&&!SimtactPhysiology.canLink(this.s))this.unlinkHemodynamics('unsupported');
     if(this.s.dia>=this.s.sys) this.s.dia=Math.max(0,this.s.sys-10);
     this.ventHook(patch);
     if(patch.hemo && ['hr','sys','dia'].every(k=>k in patch)){
       for(const k of ['hr','sys','dia']) this.s.trk[k]=patch.hemo.transition;
     }
-    this.push();
+    this.push(patch);
   },
-  push(){ this.s.rev=Math.max(Date.now(), this.s.rev+1); Sync.send(JSON.parse(JSON.stringify(this.s))); this.sync(); },
+  push(intent={},seed=false){
+    if(!Sync.wsOk) this.s.rev=Math.max(Date.now(),this.s.rev+1);
+    const snapshot=structuredClone(this.s), previous=this.sentState||{};
+    const changes={};
+    for(const [key,value] of Object.entries(snapshot)){
+      if(Object.hasOwn(intent,key)||JSON.stringify(value)!==JSON.stringify(previous[key])) changes[key]=value;
+    }
+    if(changes.trk){
+      changes.trk={};
+      for(const key of new Set([...Object.keys(previous.trk||{}),...Object.keys(snapshot.trk)])){
+        if(snapshot.trk[key]!==previous.trk?.[key]) changes.trk[key]=snapshot.trk[key]??null;
+      }
+    }
+    this.sentState=snapshot;
+    Sync.send(snapshot,changes,seed);
+    this.sync();
+  },
   build(){
     const $=id=>document.getElementById(id);
     // rhythms
@@ -3656,7 +3712,7 @@ Object.assign(Regia, {
   ventApply(rebase){
     const s=this.s, v=s.vent; if(!v || !s.vlink) return;
     if(v.on) s.vAppl.act=true;
-    if(s.hemo?.linked && s.vAppl.act)s.hemo={...s.hemo,linked:false};
+    if(s.hemo?.linked && s.vAppl.act)this.unlinkHemodynamics('unsupported');
     if(!s.vAppl.act) return;                       // the ventilator has never ventilated this patient: leave the monitor alone
     const P=this.ventCalc(), pulse=hasPulse(s), trk={};
     const none = !P || P.disc || P.fTot<1;
@@ -3683,7 +3739,7 @@ Object.assign(Regia, {
   },
   onVentEvent(e){
     const v=cleanVent(e.v); if(!v) return;
-    this.s.vent=v; if(v.on&&this.s.hemo?.linked)this.s.hemo={...this.s.hemo,linked:false}; this.ventApply(false); this.push();
+    this.s.vent=v; if(v.on&&this.s.hemo?.linked)this.unlinkHemodynamics('unsupported'); this.ventApply(false); this.push();
     if(e.msg){ const t=new Date(e.at||Date.now()), hm=pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
       this.vLog=this.vLog||[]; this.vLog.unshift(hm+'  '+e.msg); this.vLog.length=Math.min(this.vLog.length,30);
       this.logAction(hm+'  '+T('Ventilatore: ')+e.msg); }
@@ -3775,7 +3831,7 @@ const Vent = {
     const dpr=Math.min(3,(window.devicePixelRatio||1)*k*1.0); this.cv.width=Math.round(630*dpr); this.cv.height=Math.round(548*dpr); this.dpr=dpr;
   },
   receive(d,src){
-    const n=clean(d); if(this.s && n.rev<=this.s.rev && this.adopted) return;
+    const n=clean(d); if(this.s && (n.rev===this.s.rev || (n.rev<this.s.rev && src!=='init')) && this.adopted) return;
     this.s=n;
     if(!this.adopted){ this.adopted=true; if(n.vent){ this.v=cleanVent(n.vent); this.renderAll(); } }
     this.recalc();
@@ -4989,7 +5045,7 @@ const Screen = {
     this.s=clean(DEF);
     $('scrFull').onclick=()=>{ const d=document.documentElement; try{ (d.requestFullscreen||d.webkitRequestFullscreen).call(d); }catch(e){} };
     $('scrExit').onclick=()=>{ location.hash=''; };
-    Sync.start(code,'screen',d=>{ const n=clean(d); if(n.rev<this.s.rev) return; this.s=n; MediaView.update(n.show,'screen'); },
+    Sync.start(code,'screen',(d,src)=>{ const n=clean(d); if(n.rev<this.s.rev && src!=='init') return; this.s=n; MediaView.update(n.show,'screen'); },
       st=>{ $('scrStat').textContent = st.ws ? T('Collegato alla sessione') : T('Connessione…'); });
   }
 };

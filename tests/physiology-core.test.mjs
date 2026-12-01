@@ -38,3 +38,45 @@ test('link restricted to free nonventilated adult sinus patient',()=>{
  assert.equal(e.canLink(base),true);
  for(const patch of [{caseId:'x'},{pz:'PEDIATRICO'},{rhythm:'af'},{vent:{on:true}},{vAppl:{act:true}},{hr:0}])assert.equal(e.canLink({...base,...patch}),false);
 });
+
+const engine=globalThis.SimtactPhysiology;
+function advance(state, inputs, seconds, dt=0.25, reserve=100){
+ for(let i=0;i<Math.round(seconds/dt);i++) state=engine.stepAutonomicState(state,dt,inputs,reserve);
+ return state;
+}
+test('autonomic initialization is neutral at the chosen baseline',()=>{
+ const inputs={hr:68,svr:90};
+ const state=engine.initializeAutonomicState(inputs);
+ assert.equal(state.referenceMap,h(inputs).map);
+ assert.deepEqual(advance(state,inputs,30),state);
+ assert.equal(engine.cleanHemodynamicState({linked:true}).autonomic,undefined);
+});
+test('volume loss recruits bounded compensation and restoration relaxes it',()=>{
+ const initial=engine.initializeAutonomicState();
+ const inputs={volume:55};
+ const early=advance(initial,inputs,1);
+ const late=advance(initial,inputs,45);
+ const weak=advance(initial,inputs,45,0.25,20);
+ const effective=engine.deriveHemodynamics(inputs,late);
+ assert.ok(early.response>0&&early.response<late.response);
+ assert.ok(effective.hr>75&&effective.svr>16&&effective.map>h(inputs).map);
+ assert.ok(late.response>weak.response);
+ assert.ok(Math.abs(late.response-advance(initial,inputs,45,0.5).response)<0.02);
+ assert.ok(Math.abs(advance(late,{},45).response)<0.01);
+});
+test('severe combined shock remains hypotensive and state round-trips',()=>{
+ const inputs={volume:30,contractility:20,svr:25};
+ const state=advance(engine.initializeAutonomicState(),inputs,120);
+ const model=engine.cleanHemodynamicState({linked:true,inputs,autonomic:state});
+ assert.ok(engine.deriveHemodynamics(inputs,state).map<45);
+ assert.ok(engine.targetPatch(model).sys<45);
+ assert.deepEqual(engine.cleanHemodynamicState(JSON.parse(JSON.stringify(model))),model);
+ for(const dt of [-1,0,Infinity,NaN,'0.5']) assert.deepEqual(engine.stepAutonomicState(state,dt,inputs),state);
+ assert.equal(engine.cleanHemodynamicState({linked:true,autonomic:{version:2}}).linked,false);
+ for(const hr of [-Infinity,0,1e9,NaN]){
+  const extreme={hr,volume:1e9,contractility:NaN,svr:-1e9};
+  const stepped=advance(state,extreme,20);
+  assert.ok(Math.abs(stepped.response)<=1);
+  assert.ok(Object.values(engine.deriveHemodynamics(extreme,stepped)).every(Number.isFinite));
+ }
+});

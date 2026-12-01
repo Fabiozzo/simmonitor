@@ -17,6 +17,8 @@ Dark navy canvas (approximately #0e1823); panel #172635; elevated controls #2337
 ## Modes and information
 Manual and linked physiology are explicit modes; never silently activate automation. Scenario phases and existing scripted workflows retain priority. Clearly distinguish baseline/driver inputs, effective physiology, predicted equilibrium and measured/observed values. On override or auto-unlink explain why. Avoid a wall of numeric inputs: common controls first, advanced controls collapsible. Clearly label relative volume changes as percentage points. Use a single source of truth for session state.
 
+In 2.19-dev the baroreflex toggle reports its shared active state. The adjacent manual button releases physiological control and opens the vital controls. Reserve and relative volume actions stay visible. Additional parameters and static transition time sit under a collapsible control. The engine shows intrinsic → effective HR and effective SVR beside patient CO, MAP and the reference MAP. The preview retains an explicit target label.
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

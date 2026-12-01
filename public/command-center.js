@@ -62,13 +62,18 @@ function mount(regia){
  const manualMode=node("button","btn",tr("Manuale","Manuell","Manuel","Manual"));manualMode.type="button";
  const linkedMode=node("button","btn",tr("Collega fisiologia","Physiologie koppeln","Lier la physiologie","Link physiology"));linkedMode.type="button";
  mode.append(manualMode,linkedMode);hemo.append(mode);
- const status=node("p","cc-hemo-state");hemo.append(status);
+ const status=node("p","cc-hemo-state");status.setAttribute("role","status");hemo.append(status);
+ const reflex=node("button","btn cc-reflex",tr("Compensazione baroriflessa","Baroreflex-Kompensation","Compensation baroréflexe","Baroreflex compensation"));
+ reflex.type="button";hemo.append(reflex);
+ const reserveLabel=node("label","cc-transition",tr("Riserva riflessa (%)","Reflexreserve (%)","Réserve réflexe (%)","Reflex reserve (%)"));
+ const reserve=node("input");reserve.type="number";reserve.min=0;reserve.max=100;reserve.value=100;reserve.inputMode="numeric";
+ reserveLabel.append(reserve);hemo.append(reserveLabel);
  const grid=node("div","cc-hemo-grid");
  const defs=[
  ["volume",tr("Volemia efficace (%)","Effektives Volumen (%)","Volémie efficace (%)","Effective volume (%)"),30,130,100],
  ["contractility",tr("Contrattilità (%)","Kontraktilität (%)","Contractilité (%)","Contractility (%)"),20,150,100],
  ["svr",tr("Tono vascolare (%)","Gefäßtonus (%)","Tonus vasculaire (%)","Vascular tone (%)"),25,180,100],
- ["hr",tr("FC (bpm)","HF (bpm)","FC (bpm)","HR (bpm)"),30,200,75],
+ ["hr",tr("FC intrinseca (bpm)","Intrinsische HF (bpm)","FC intrinsèque (bpm)","Intrinsic HR (bpm)"),30,200,75],
  ["obstruction",tr("Ostacolo (%)","Obstruktion (%)","Obstruction (%)","Obstruction (%)"),0,85,0],
  ["compliance",tr("Compliance arteriosa (ml/mmHg)","Arterielle Compliance (ml/mmHg)","Compliance artérielle (ml/mmHg)","Arterial compliance (ml/mmHg)"),0.7,3,1.65]
  ];
@@ -77,45 +82,125 @@ function mount(regia){
   const l=node("label","",label),i=node("input");i.type="number";i.min=min;i.max=max;i.step=id==="compliance"?"0.05":"1";i.value=val;i.inputMode="decimal";
   l.append(i);grid.append(l);fields[id]=i;
  }
- hemo.append(grid);
+ const advanced=node("details","cc-hemo-advanced");
+ advanced.append(node("summary","",tr("Parametri del modello","Modellparameter","Paramètres du modèle","Model parameters")),grid);
+ hemo.append(advanced);
  const transitionLabel=node("label","cc-transition",tr("Transizione emodinamica","Hämodynamischer Übergang","Transition hémodynamique","Hemodynamic transition"));
- const transition=node("select");for(const v of [5,10,20,30,60,120]){const o=node("option","",v+" s");o.value=v;transition.append(o);}transition.value="20";transitionLabel.append(transition);hemo.append(transitionLabel);
+ const transition=node("select");for(const v of [5,10,20,30,60,120]){const o=node("option","",v+" s");o.value=v;transition.append(o);}transition.value="20";transitionLabel.append(transition);advanced.append(transitionLabel);
  const output=node("div","cc-hemo-output");hemo.append(output);
  const apply=node("button","btn primary",tr("Applica FC e PA una volta","HF und BD einmal übernehmen","Appliquer FC et PA une fois","Apply HR and BP once"));apply.type="button";
- const feedback=node("p","note");
+ const feedback=node("p","note");feedback.setAttribute("role","status");
+ Sync.onHemoRejected=reason=>{
+  feedback.textContent=reason==="active"?
+   tr("Compensazione già attiva nella sessione.","Kompensation ist in der Sitzung bereits aktiv.","Compensation déjà active dans la session.","Compensation is already active in this session."):
+   tr("La sessione è cambiata. Verifica lo stato e riprova.","Die Sitzung hat sich geändert. Status prüfen und erneut versuchen.","La session a changé. Vérifiez son état et réessayez.","The session changed. Check its state and try again.");
+ };
  const volumeActions=node("div","cc-hemo-mode");
- for(const [delta,label] of [[-10,tr("Perdita −10 punti","Verlust −10 Punkte","Perte −10 points","Loss −10 points")],[10,tr("Volume +10 punti","Volumen +10 Punkte","Volume +10 points","Volume +10 points")]]){
-   const b=node("button","btn",label);b.type="button";b.onclick=()=>{const h=read();if(!h)return;const next=root.SimtactPhysiology.volumeChange(h,delta);fields.volume.value=next.inputs.volume;change();};volumeActions.append(b);
+ for(const [delta,label] of [[-10,tr("Perdita −10 p.p.","Verlust −10 Pp.","Perte −10 pts","Loss −10 pp")],[10,tr("Volume +10 p.p.","Volumen +10 Pp.","Volume +10 pts","Volume +10 pp")]]){
+   const b=node("button","btn",label);b.type="button";
+   b.title=tr("Volemia efficace, punti percentuali","Effektives Volumen, Prozentpunkte","Volémie efficace, points de pourcentage","Effective volume, percentage points");
+   b.onclick=()=>{
+    if(regia.s?.hemo?.autonomic){
+     sendDynamic({volumeDelta:delta});
+     return;
+    }
+    const h=read();if(!h)return;
+    const next=root.SimtactPhysiology.volumeChange(h,delta);
+    fields.volume.value=next.inputs.volume;change('volume');
+   };volumeActions.append(b);
  }
  hemo.append(volumeActions,apply,feedback);
  const engine=root.SimtactPhysiology;
- let seenHemo="",result=null;
- function read(){if(Object.values(fields).some(i=>!i.checkValidity()||i.value===""))return null;return engine.cleanHemodynamicState({linked:!!regia.s?.hemo?.linked,inputs:Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,Number(i.value)])),transition:Number(transition.value)});}
- function calc(){
-  const h=read();result=h?engine.hemodynamics(h.inputs):null;
-  const valid=h&&engine.targetPatch(h);
-  output.textContent=result?"CO "+result.co.toFixed(1)+" L/min   ·   SV "+Math.round(result.sv)+" ml\nMAP "+Math.round(result.map)+" mmHg   ·   "+Math.round(result.sys)+"/"+Math.round(result.dia):"—";
-  apply.disabled=!valid||!regia.s||!hasPulse(regia.s)||regia.s.rhythm!=="sinus"||!!regia.s.hemo?.linked;
-  linkedMode.disabled=!valid||!engine.canLink(regia.s)||!!regia.s.hemo?.linked;
-  manualMode.disabled=!regia.s?.hemo?.linked;
-  apply.hidden=!!regia.s?.hemo?.linked;
-  status.textContent=regia.s?.hemo?.linked?tr("COLLEGATO · FC e PA seguono il modello","GEKOPPELT · HF und BD folgen dem Modell","LIÉ · FC et PA suivent le modèle","LINKED · HR and BP follow the model"):tr("MANUALE · i risultati sono una previsione","MANUELL · Ergebnisse sind eine Vorschau","MANUEL · résultats prévisionnels","MANUAL · calculated preview");
-  status.classList.toggle("linked",!!regia.s?.hemo?.linked);
+ const reasons={
+  manual:tr("Controllo manuale attivato.","Manuelle Steuerung aktiviert.","Contrôle manuel activé.","Manual control activated."),
+  connection:tr("Compensazione sospesa per perdita della connessione di controllo. Riattivala esplicitamente.","Kompensation wegen Verbindungsverlust pausiert. Bitte erneut aktivieren.","Compensation suspendue après perte de la connexion de contrôle. Réactivez-la.","Compensation paused after losing the controller connection. Enable it again to resume."),
+  unsupported:tr("Serve un adulto libero in ritmo sinusale con polso e senza ventilazione attiva o applicata.","Erfordert einen freien Erwachsenen im Sinusrhythmus mit Puls und ohne aktive oder angewandte Beatmung.","Adulte libre en rythme sinusal avec pouls et sans ventilation active ou appliquée requis.","Requires a free adult in sinus rhythm with a pulse and no active or applied ventilation."),
+  range:tr("Pressione fuori dal campo del modello.","Druck außerhalb des Modellbereichs.","Pression hors du domaine du modèle.","Pressure outside model range.")
+ };
+ const unavailable=tr("La compensazione richiede la connessione al server.","Die Kompensation erfordert eine Serververbindung.","La compensation nécessite une connexion au serveur.","Compensation requires a server connection.");
+ let seenHemo="";
+ function read(){
+  if([reserve,...Object.values(fields)].some(i=>!i.checkValidity()||i.value===""))return null;
+  return engine.cleanHemodynamicState({linked:!!regia.s?.hemo?.linked,
+    inputs:Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,Number(i.value)])),
+    transition:Number(transition.value),reserve:Number(reserve.value)});
  }
- function send(h,force){
-  if(!h)return;const targets=engine.targetPatch(h);
+ function calc(){
+  const h=read(), active=regia.s?.hemo, dynamic=!!active?.autonomic;
+  const result=dynamic?engine.deriveHemodynamics(active.inputs,active.autonomic):h&&engine.hemodynamics(h.inputs);
+  const valid=h&&engine.targetPatch(h), eligible=engine.canLink(regia.s);
+  const canStart=h&&engine.targetPatch({...h,linked:true,
+   autonomic:active?.paused||engine.initializeAutonomicState(h.inputs)});
+  const hr=tr("FC intrinseca → effettiva","HF intrinsisch → effektiv","FC intrinsèque → effective","Intrinsic → effective HR");
+  output.textContent=result?(dynamic?tr("Stato paziente","Patientenzustand","État du patient","Patient state"):
+   tr("Previsione del modello","Modellprognose","Prévision du modèle","Model prediction"))+"\n"+
+   hr+" "+(dynamic?Math.round(active.autonomic.drivers.hr):h.inputs.hr)+" → "+Math.round(result.hr)+" bpm · SVR "+result.svr.toFixed(1)+" mmHg·min/L\n"+
+   "CO "+result.co.toFixed(1)+" L/min · MAP "+Math.round(result.map)+" mmHg"+
+   (dynamic?" / "+Math.round(active.autonomic.referenceMap)+" "+tr("rif.","Ref.","réf.","ref."):"")+
+   "\n"+tr("PA","BD","PA","BP")+" "+Math.round(result.sys)+"/"+Math.round(result.dia)+" mmHg · SV "+Math.round(result.sv)+" mL":"—";
+  apply.disabled=!valid||!regia.s||!hasPulse(regia.s)||regia.s.rhythm!=="sinus"||!!active?.linked;
+  linkedMode.disabled=!valid||!eligible||!!active?.linked;
+  apply.hidden=!!active?.linked;
+  reflex.setAttribute("aria-pressed",String(dynamic));
+  reflex.disabled=dynamic?!Sync.wsOk:!canStart||!eligible||!Sync.wsOk;
+  transition.disabled=dynamic;
+  const reason=regia.s?.hemoReason;
+  const message=dynamic?tr("COMPENSAZIONE ATTIVA","KOMPENSATION AKTIV","COMPENSATION ACTIVE","COMPENSATION ACTIVE"):
+   active?.linked?tr("COLLEGATO · transizione del monitor","GEKOPPELT · Monitorübergang","LIÉ · transition du moniteur","LINKED · monitor transition"):
+   tr("MANUALE","MANUELL","MANUEL","MANUAL");
+  const detail=reason==="connection"||reason==="range"?reasons[reason]:!eligible?reasons.unsupported:
+   !dynamic&&h&&!valid?reasons.range:!Sync.wsOk?unavailable:reasons[reason]||"";
+  const label=message+(detail?" · "+detail:"");
+  if(status.textContent!==label)status.textContent=label;
+  status.classList.toggle("linked",!!active?.linked);
+ }
+ function sendDynamic(changes){
+  feedback.textContent=Sync.command("hemo-edit",{run:regia.s.hemoRun,changes:{...changes,linked:true}})?"":unavailable;
+ }
+ function send(h,force,field){
+  if(!h)return;
+  if(regia.s?.hemo?.autonomic && h.linked){
+   const changes=field==="reserve"?{reserve:h.reserve}:{inputs:{[field]:h.inputs[field]}};
+   sendDynamic(changes);
+   return;
+  }
+  const targets=engine.targetPatch(h);
   if(h.linked&&!engine.canLink(regia.s))return;
-  if((h.linked||force)&&!targets){feedback.textContent=tr("Valori fuori dal campo del modello.","Werte außerhalb des Modells.","Valeurs hors du modèle.","Values outside model range.");return;}
+  if((h.linked||force)&&!targets){feedback.textContent=reasons.range;return;}
   regia.set(Object.assign({hemo:h},(h.linked||force)?targets:{}));
   feedback.textContent="";
  }
- function change(){const h=read();calc();if(h)send(h,false);}
- for(const i of Object.values(fields)){i.addEventListener("input",calc);i.addEventListener("change",change);}
- transition.onchange=change;
+ function change(field){const h=read();calc();if(h)send(h,false,field);}
+ for(const [key,input] of [...Object.entries(fields),["reserve",reserve]]){
+  input.addEventListener("input",calc);input.addEventListener("change",()=>change(key));
+ }
+ transition.onchange=()=>change("transition");
  linkedMode.onclick=()=>{const h=read();if(h){h.linked=true;send(h,false);}};
- manualMode.onclick=()=>{const h=read()||regia.s.hemo;if(h)send({...h,linked:false},false);};
+ function takeover(){
+  const h=regia.s?.hemo;
+  if(h?.linked||h?.paused)send({...h,linked:false,autonomic:null,paused:null},false);
+  manual.open=true;
+ }
+ manualMode.onclick=takeover;
+ reflex.onclick=()=>{
+  if(regia.s?.hemo?.autonomic)takeover();
+  else{
+   const h=read();
+   if(h) feedback.textContent=Sync.command("hemo-start",h)?"":unavailable;
+  }
+  calc();
+ };
  apply.onclick=()=>{const h=read();if(h)send({...h,linked:false},true);};
- function syncHemodynamics(){const h=regia.s?.hemo,key=JSON.stringify(h);if(h&&key!==seenHemo){for(const [k,i] of Object.entries(fields))if(document.activeElement!==i)i.value=h.inputs[k];transition.value=String(h.transition);}seenHemo=key;calc();}
+ function syncHemodynamics(){
+  const h=regia.s?.hemo;
+  const key=h?JSON.stringify([h.inputs,h.transition,h.reserve]):"";
+  if(h&&key!==seenHemo){
+   for(const [k,i] of Object.entries(fields))if(document.activeElement!==i)i.value=h.inputs[k];
+   if(document.activeElement!==reserve)reserve.value=h.reserve??100;
+   transition.value=String(h.transition);
+  }
+  seenHemo=key;calc();
+ }
  center.append(hemo,manual);work.append(left,center,right);tab.append(work);
  // Navigation on narrow screens avoids hunting through a long control page.
  for(const [target,label] of [[preview.el,tr("Monitor","Monitor","Moniteur","Monitor")],[actions,tr("Interventi","Interventionen","Interventions","Actions")],[scenario,tr("Scenario","Szenario","Scénario","Scenario")],[hemo,tr("Fisiologia","Physiologie","Physiologie","Physiology")],[manual,tr("Manuale","Manuell","Manuel","Manual")]]){

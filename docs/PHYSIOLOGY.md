@@ -23,8 +23,26 @@ Link allowed only for free adult patient, sinus rhythm, HR >0, no active/applied
 ## Respiratory baseline
 Existing physio() and ventilation code in index.html use a single-compartment model, compliance/resistance, ventilation alveolar approximation, shunt/recruitment and gas-exchange approximations. Helpers for pressure headroom and APRV/DuoPAP time were extracted. Unit tests do not establish full mode fidelity; review ventilator behavior against device manuals and clinician-reviewed examples. Known limitations to revisit: fixed Hb, simplified EtCO2/perfusion relation, equilibrium CO2 approximation, drive set manually, binary hypovolemia, no unified spontaneous breathing model.
 
-## Next model: controlled autonomic response
-See [sprint 2.19](SPRINT-2.19.md). Distinguish intrinsic HR/vascular tone/contractility from bounded reflex increments, and measured MAP from reference MAP. Baroreflex is systemic pressure feedback; local organ autoregulation is a different mechanism and remains out of scope until explicitly modelled.
+## Controlled autonomic response (2.19-dev)
+
+Compensation is opt-in. The static calculator and linked target transitions retain the 2.18 equations. On fresh activation, the versioned autonomic state starts with the selected intrinsic inputs and their derived MAP as reference. Starting from another patient target can move the monitor to the chosen model baseline. Intrinsic HR is in bpm. Vascular tone and contractility are percentages of their nominal values. MAP is in mmHg and SVR in mmHg·min/L.
+
+The active model filters changes to the chosen intrinsic inputs with a 2 s time constant. It derives MAP from those inputs and the preceding reflex response, then calculates a signed pressure error `(reference MAP − derived MAP) / reference MAP`. The response target is twice that error, saturated to ±1 and multiplied by the 0–100% reflex reserve. The response follows this target with a 6 s time constant. At full positive response, the model can add up to 35 bpm, 65 percentage points of nominal vascular tone and 15 percentage points of contractility before applying the existing input limits. A pressure above reference reduces these contributions. The gain, time constants and adjustment limits are illustrative engineering values chosen for a visible, bounded teaching response. They have no clinical calibration or reviewer approval.
+
+For dynamic calculations the pulse-pressure split is bounded to keep DBP non-negative and preserve derived MAP. The monitor receives separately rounded HR and pressures, with at least 1 mmHg between projected SBP and DBP. The projection stops if SBP exceeds 260 or DBP exceeds 180 mmHg. The monitor still applies its own sensor, NIBP and display behavior. The instructor preview shows the local targets. Its MAP is reconstructed from rounded targets and can differ from raw patient MAP. This is systemic pressure feedback. Local organ autoregulation, respiratory coupling, drugs, oxygen transport and electrical/mechanical dissociation remain outside the model.
+
+Example model trajectories with a 0.5 s step and a 100% reserve unless specified:
+
+| Inputs and elapsed simulated time | HR (bpm) | MAP (mmHg) | CO (L/min) | SVR (mmHg·min/L) |
+| --- | ---: | ---: | ---: | ---: |
+| Nominal baseline | 75 | 89 | 5.25 | 16.0 |
+| Volume at 55%, after 1 s | 76 | 78 | 4.42 | 16.4 |
+| Volume at 55%, after 45 s | 87 | 74 | 3.52 | 19.6 |
+| Volume at 55%, after 45 s, 20% reserve | 80 | 59 | 3.13 | 17.4 |
+| Volume restored to 100%, after 45 s | 75 | 89 | 5.25 | 16.0 |
+| Volume 30%, contractility 20%, vascular tone 25%, after 120 s | 110 | 17 | 0.81 | 14.4 |
+
+Relative volume actions change effective-volume setpoints in percentage points. Clinical review should assess the qualitative trajectories, especially the fixed CVP, simplified filling and afterload assumptions, and the behavior at extreme pressures.
 
 ## Future validation examples
 - Normovolemic steady state, graded hemorrhage with initially maintained pressure then decompensation; volume restoration and recovery.

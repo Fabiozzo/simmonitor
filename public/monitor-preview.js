@@ -17,7 +17,7 @@ function create(regia,tr){
  for(const [id,label,color] of [["ecg","ECG II","#39ef67"],["pleth","SpO₂","#43d8ff"],["art","ART","#ff6565"],["resp","RESP","#ffe04d"],["co2","CO₂","#ff75b8"]]){
   const row=make("div","cc-trace");row.style.color=color;const lab=make("span","",label);const canvas=make("canvas");canvas.setAttribute("aria-hidden","true");row.append(lab,canvas);signals.append(row);rows[id]={row,canvas,ctx:canvas.getContext("2d"),last:null};
  }
- for(const [id,label,color] of [["hr","FC","#39ef67"],["spo2","SpO₂","#43d8ff"],["pa","PA target","#f5f6f8"],["map","MAP","#ff8181"],["rr","FR","#ffe04d"],["co2","EtCO₂","#ff75b8"]]){
+ for(const [id,label,color] of [["hr",tr("FC","HF","FC","HR"),"#39ef67"],["spo2","SpO₂","#43d8ff"],["pa",tr("PA target","Ziel-BD","PA cible","Target BP"),"#f5f6f8"],["map","MAP","#ff8181"],["rr",tr("FR","AF","FR","RR"),"#ffe04d"],["co2","EtCO₂","#ff75b8"]]){
   const v=make("div","cc-number");v.style.color=color;v.append(make("small","",label));const n=make("strong","","—");v.append(n);numbers.append(v);vals[id]=n;
  }
  const foot=make("div","cc-preview-foot");

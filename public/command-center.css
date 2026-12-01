@@ -139,3 +139,8 @@
 #regia .cc-hemo-state.linked{color:var(--ui-accent)}
 #regia .cc-transition{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
 #regia .cc-transition select{min-height:44px;background:var(--ui-card2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px}
+#regia .cc-hemo-advanced{margin-block:8px}
+#regia .cc-hemo-advanced>summary{padding-block:10px}
+#regia .cc-reflex{min-height:44px;margin-bottom:8px;white-space:normal}
+#regia .cc-reflex[aria-pressed="true"]{border-color:var(--ui-accent);background:#19413b}
+#regia .cc-transition input{width:78px;min-height:44px;padding:6px;color:var(--text);background:var(--ui-card2);border:1px solid var(--line);border-radius:8px;font-size:16px}

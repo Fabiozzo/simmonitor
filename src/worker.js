@@ -4,6 +4,7 @@
 //   cases per client in D1, case media (X-rays, ECG, ultrasound clips) in R2, lab results in D1.
 // - Without DB the site works as before (single shared library, optional EDIT_PIN).
 import { DurableObject } from "cloudflare:workers";
+import {applySessionEdit, clockTimeout, startCompensation, stopCompensation, tickCompensation} from "./session-physiology.js";
 
 const json = (data, status = 200, extra) =>
   new Response(JSON.stringify(data), {
@@ -716,38 +717,94 @@ export class Session extends DurableObject {
     const role = WS_ROLES.includes(r) ? r : "regia";
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    this.ctx.acceptWebSocket(server, [role]);
-    const state = (await this.ctx.storage.get("state")) || null;
-    server.send(JSON.stringify({ t: "init", data: state }));
-    this.broadcastPeers();
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const current = await this.loadLive();
+      this.ctx.acceptWebSocket(server, [role]);
+      server.serializeAttachment(crypto.randomUUID());
+      server.send(JSON.stringify({ t: "init", data: current.state }));
+      this.broadcastPeers();
+    });
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async loadLive() {
+    const values = await this.ctx.storage.get(["state", "clock"]);
+    const state = values.get("state") || null;
+    const clock = values.get("clock") || null;
+    if (state?.hemo?.autonomic && (!clock || Date.now() >= clock.at + clockTimeout)) {
+      return {state:await this.saveLive(state, {state:stopCompensation(state,"connection"), clock:null}), clock:null};
+    }
+    return {state, clock};
+  }
+
+  async saveLive(previous, next) {
+    const now = Date.now();
+    const state = {...next.state, rev:Math.max(now, (Number(previous?.rev) || 0) + 1)};
+    await this.ctx.storage.put({state, clock:next.clock});
+    await this.ctx.storage.setAlarm(next.clock ? next.clock.at + clockTimeout : now + 7 * 24 * 3600 * 1000);
+    const out = JSON.stringify({t:"state",data:state});
+    for (const peer of this.ctx.getWebSockets()) { try { peer.send(out); } catch {} }
+    return state;
   }
 
   async webSocketMessage(ws, message) {
     if (typeof message !== "string" || message.length > MAX_STATE) return;
     let m;
     try { m = JSON.parse(message); } catch { return; }
-    if (m.t === "ping") return;
-    if (m.t === "evt") { // one-shot action from the monitor or the ventilator (shock, pacing, settings): relay to the regia, not stored
+    if (!m || typeof m !== "object" || m.t === "ping") return;
+    if (m.t === "evt") {
       if (!m.data || typeof m.data !== "object") return;
       const out = JSON.stringify({ t: "evt", data: m.data });
       for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
       return;
     }
-    if (m.t !== "state" || !m.data || typeof m.data !== "object") return;
-    if (!this.ctx.getTags(ws).includes("regia")) return; // only the regia changes the scenario
-    const prev = await this.ctx.storage.get("state");
-    const rev = Number(m.data.rev) || 0;
-    if (prev && Number(prev.rev) >= rev) return; // keep the newest only
-    await this.ctx.storage.put("state", m.data);
-    const out = JSON.stringify({ t: "state", data: m.data });
-    for (const peer of this.ctx.getWebSockets()) if (peer !== ws) { try { peer.send(out); } catch {} }
-    // sessions expire 7 days after the last change
-    await this.ctx.storage.setAlarm(Date.now() + 7 * 24 * 3600 * 1000);
+    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick"].includes(m.t) ||
+        !this.ctx.getTags(ws).includes("regia")) return;
+    if (m.t !== "hemo-tick" && (!m.data || typeof m.data !== "object" || Array.isArray(m.data))) return;
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const {state,clock} = await this.loadLive();
+      const owner = ws.deserializeAttachment();
+      let next;
+      if (m.t === "hemo-start" && state && owner) {
+        next = startCompensation(state,m.data,owner,Date.now(),crypto.randomUUID());
+      } else if (m.t === "hemo-tick" && state && owner && m.data === clock?.run) {
+        next = tickCompensation(state,clock,owner,Date.now());
+      } else if (m.t === "hemo-edit" && state && m.data.run === clock?.run) {
+        next = applySessionEdit(state,{hemo:m.data.changes},clock,true);
+      } else if (m.t === "seed" && !state) {
+        next = applySessionEdit({},m.data,null,false,true);
+      } else if (m.t === "edit" || m.t === "state") {
+        const legacy = m.t === "state";
+        if (!legacy || !state || Number(m.data.rev) > Number(state.rev)) {
+          next = applySessionEdit(state || {},m.data,clock,false,legacy);
+        }
+      }
+      if (next) {
+        await this.saveLive(state,next);
+        if (m.t === "hemo-start") ws.send(JSON.stringify({t:"hemo-owner",data:next.clock.run}));
+      } else if (m.t === "hemo-start" || m.t === "hemo-edit") {
+        ws.send(JSON.stringify({t:"hemo-rejected",data:state?.hemo?.autonomic?"active":"unavailable"}));
+      } else if (m.t === "seed" && state) {
+        ws.send(JSON.stringify({t:"state",data:state}));
+      }
+    });
   }
 
-  async webSocketClose(ws, code) { try { ws.close(code, "bye"); } catch {} this.broadcastPeers(ws); }
-  async webSocketError(ws) { this.broadcastPeers(ws); }
+  async endConnection(ws) {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const {state,clock} = await this.loadLive();
+      if (clock && clock.owner === ws.deserializeAttachment()) {
+        await this.saveLive(state,{state:stopCompensation(state,"connection"),clock:null});
+      }
+      this.broadcastPeers(ws);
+    });
+  }
+
+  async webSocketClose(ws, code) {
+    try { ws.close(code, "bye"); } catch {}
+    await this.endConnection(ws);
+  }
+  async webSocketError(ws) { await this.endConnection(ws); }
 
   broadcastPeers(leaving) {
     const all = this.ctx.getWebSockets().filter((w) => w !== leaving);
@@ -756,7 +813,20 @@ export class Session extends DurableObject {
     for (const w of all) { try { w.send(out); } catch {} }
   }
 
-  async alarm() { await this.ctx.storage.deleteAll(); }
+  async alarm() {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const clock = await this.ctx.storage.get("clock");
+      if (clock) {
+        const current = await this.loadLive();
+        if (current.clock) await this.ctx.storage.setAlarm(current.clock.at + clockTimeout);
+      } else {
+        const state = await this.ctx.storage.get("state");
+        const expires = Number(state?.rev) + 7 * 24 * 3600 * 1000;
+        if (expires > Date.now()) await this.ctx.storage.setAlarm(expires);
+        else await this.ctx.storage.deleteAll();
+      }
+    });
+  }
 }
 
 /* ---------------- shared case library of the single-site version ---------------- */

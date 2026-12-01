@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.19-dev — 2026-12-01
+- Added opt-in systemic baroreflex with paced intrinsic inputs, bounded reserve and explicit manual takeover.
+- Added Durable Object clock ownership, persisted pause and explicit resume. Manual vitals, scenario phases and ventilation take priority.
+- Made connected clients use server-ordered edits and re-adopt authoritative state on reconnect. Dynamic HR/BP targets bypass the monitor ramp.
+- Verified legacy and dynamic workflows in Node and local Chromium. Clinical review and deployment are pending. See [sprint verification](docs/SPRINT-2.19.md).
+
 ## 2.18-dev — 2026-12-01
 - Added serializable haemodynamic inputs, opt-in linked model, HR/BP targets and per-key transition timing.
 - Relative effective-volume changes; manual override and unsupported modes unlink the model.
@@ -23,6 +29,3 @@ The original SimMonitor history remains in Git. This file records SIMTACT DEV mi
 ## Documentation handoff — 2026-12-01
 - Added AGENTS.md, roadmap, physiology model description, design principles and 2.19 sprint specification.
 - Documentation only; version remains 2.18-dev. No production changes or deployment.
-
-## Planned: 2.19-dev
-- Dynamic baroreflex/compensatory haemodynamics and single-authority simulation clock, subject to tests and clinical review. See docs/SPRINT-2.19.md.

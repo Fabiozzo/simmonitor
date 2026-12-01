@@ -1,6 +1,6 @@
 # Sprint 2.19-dev — dynamic haemodynamics and baroreflex
 
-Status: specification only; not implemented at documentation handoff. Work on DEV branch. Begin by reviewing existing implementation, known limitations and any feedback from other agents. Preserve 2.18 behavior when reflex mode is off.
+Status on 2026-12-01: implemented and verified locally on the development branch. Clinical review pending.
 
 ## Objective
 An adult free patient in sinus rhythm responds progressively to changes in effective circulating volume, contractility and vascular tone. A fall in arterial pressure stimulates compensatory chronotropy and vasoconstriction, with optional bounded inotropy. Restoration of pressure relaxes the response. Compensatory capacity can be impaired. The model must not magically restore pressure under severe shock. This is a didactic lumped model, not a claim of validated human physiology.
@@ -27,3 +27,23 @@ Actual remote telemetry, CPR/ROSC, drug kinetics, integrated ventilation, pediat
 
 ## Release
 Bump APP_VERSION/APP_DATE only once changes are integrated; update CHANGELOG and PHYSIOLOGY. Commit to DEV, never main. Deploy DEV only with exact command in AGENTS.md after tests and review; if credentials unavailable, provide the command, do not work around access. Report commit, changes, limitations and test evidence.
+
+
+## Implementation and verification — 2026-12-01
+
+### 2.18-dev review
+
+- The original seven Node tests passed. Chromium smoke on the pristine baseline covered the local preview at 360 and 390 px, monitor connection, direct HR/BP override, a built-in scenario with a phase change and activation of ventilation. Those flows worked.
+- Code inspection identified full-state writes ordered by each Regia clock, a reconnect path that could keep an unacknowledged local state, and a live same-browser path that could show edits before the server accepted them. Existing monitor ramps also kept running when an unchanged target was handed from an active ramp to a zero-duration transition. These paths now use server ordering, authoritative initialization on reconnect, and explicit immediate HR/BP transitions when dynamics take control.
+
+### Ownership and reconnect
+
+The Durable Object serializes live commits and owns the ordered revision, persisted trajectory and clock lease. It binds the clock to the activating Regia socket and to a unique run. The owner requests a step about every 500 ms. The server verifies both identifiers, rejects early ticks and caps each step at 0.5 s. Dynamic edits preserve other controls and relative volume changes accumulate against the server setpoint. Only HR, SBP and DBP use zero-duration monitor transitions during dynamics. Respiratory transition settings keep their existing behavior.
+
+Owner disconnect or four seconds without an accepted heartbeat freezes the last targets and persists the trajectory. Reconnect adopts the stored state without replaying local edits or advancing simulation time. Explicit reactivation resumes the paused trajectory on an eligible patient. Manual overrides or unsupported states clear it. A throttled or suspended owner tab can consequently pause an active run. Older clients may send complete snapshots for their existing controls. The server treats accepted legacy snapshots during a dynamic run as manual takeovers.
+
+### Tests and remaining limits
+
+- `node --test tests/*.test.mjs` and `node --test --test-isolation=none tests/*.test.mjs` passed. The second command reports all 16 individual tests. Coverage includes legacy state, APRV and pressure headroom, equilibrium, directional response, recovery, reduced reserve, severe shock, finite bounds, serialization, relative events, ownership, pause/resume and manual, phase and ventilation priority.
+- Local Wrangler with `wrangler.dev.jsonc` and isolated storage served the Playwright/Chromium checks. The browser exercised one-shot and linked modes, two Regie competing for authority, live target evolution on a participant monitor, HR/BP override, socket reconnect, heartbeat expiry, a built-in phase transition and ventilation. Preview canvas drawing, resize, modal expand/Escape and focus return were checked at 360, 390, 768, 1024 and 1440 px, and at 667 × 375 px in landscape. IT/DE/FR/EN labels and page overflow were checked at 360 px. Desktop and mobile screenshots were captured and reviewed.
+- Tested with headless Chromium and the DEV bindings. Physical touch devices, Safari/Firefox, long-duration load, production tenant bindings and clinical calibration remain to be verified. No deployment was performed.
