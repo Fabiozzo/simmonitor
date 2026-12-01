@@ -55,9 +55,14 @@ function mount(regia){
  details.append(node("summary","",tr("Dispositivi e impostazioni","Geräte und Einstellungen","Appareils et réglages","Devices and settings")),pacing,sensors,alarms,connection);
  tech.append(details);left.append(tech);
  const hemo=node("details","cc-hemo");hemo.open=true;hemo.id="ccPhysiology";
- hemo.append(node("summary","",tr("Emodinamica · anteprima sperimentale","Hämodynamik · experimentelle Vorschau","Hémodynamique · aperçu expérimental","Hemodynamics · experimental preview")));
- const note=node("p","note",tr("Modello didattico non validato. Nessun effetto sui monitor finché non applichi i valori. Solo per pazienti con circolo spontaneo.","Nicht validiertes Lehrmodell. Keine Monitoränderung bis zur Übernahme. Nur bei Spontankreislauf.","Modèle didactique non validé. Aucun effet avant application. Uniquement en circulation spontanée.","Unvalidated teaching model. No monitor changes until applied. Spontaneous circulation only."));
+ hemo.append(node("summary","",tr("Emodinamica · modello sperimentale","Hämodynamik · experimentelles Modell","Hémodynamique · modèle expérimental","Hemodynamics · experimental model")));
+ const note=node("p","note",tr("Modello didattico non validato. Collegamento automatico solo per adulto, ritmo sinusale, paziente libero, senza ventilazione collegata.","Nicht validiertes Lehrmodell. Automatik nur bei freiem erwachsenem Patienten im Sinusrhythmus ohne gekoppelte Beatmung.","Modèle didactique non validé. Liaison automatique réservée à l’adulte libre en rythme sinusal sans ventilation couplée.","Unvalidated teaching model. Auto-link only for free adult patient, sinus rhythm, without linked ventilation."));
  hemo.append(note);
+ const mode=node("div","cc-hemo-mode");
+ const manualMode=node("button","btn",tr("Manuale","Manuell","Manuel","Manual"));manualMode.type="button";
+ const linkedMode=node("button","btn",tr("Collega fisiologia","Physiologie koppeln","Lier la physiologie","Link physiology"));linkedMode.type="button";
+ mode.append(manualMode,linkedMode);hemo.append(mode);
+ const status=node("p","cc-hemo-state");hemo.append(status);
  const grid=node("div","cc-hemo-grid");
  const defs=[
  ["volume",tr("Volemia efficace (%)","Effektives Volumen (%)","Volémie efficace (%)","Effective volume (%)"),30,130,100],
@@ -73,29 +78,50 @@ function mount(regia){
   l.append(i);grid.append(l);fields[id]=i;
  }
  hemo.append(grid);
- const output=node("div","cc-hemo-output");output.setAttribute("aria-live","polite");hemo.append(output);
- const apply=node("button","btn primary",tr("Applica FC e PA alla regia","HF und BD übernehmen","Appliquer FC et PA","Apply HR and BP"));apply.type="button";
- const feedback=node("p","note");hemo.append(apply,feedback);
- let result=null;
- function calc(){
-  result=null;
-  if(Object.values(fields).some(i=>!i.checkValidity()||i.value==="")){output.textContent="—";apply.disabled=true;return;}
-  result=root.SimtactPhysiology.hemodynamics(Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,Number(i.value)])));
-  output.textContent="CO "+result.co.toFixed(1)+" L/min   ·   SV "+Math.round(result.sv)+" ml\nMAP "+Math.round(result.map)+" mmHg   ·   "+Math.round(result.sys)+"/"+Math.round(result.dia);
-  apply.disabled=!regia.s||!hasPulse(regia.s)||regia.s.rhythm!=="sinus"||result.sys>260||result.dia>180;
+ const transitionLabel=node("label","cc-transition",tr("Transizione emodinamica","Hämodynamischer Übergang","Transition hémodynamique","Hemodynamic transition"));
+ const transition=node("select");for(const v of [5,10,20,30,60,120]){const o=node("option","",v+" s");o.value=v;transition.append(o);}transition.value="20";transitionLabel.append(transition);hemo.append(transitionLabel);
+ const output=node("div","cc-hemo-output");hemo.append(output);
+ const apply=node("button","btn primary",tr("Applica FC e PA una volta","HF und BD einmal übernehmen","Appliquer FC et PA une fois","Apply HR and BP once"));apply.type="button";
+ const feedback=node("p","note");
+ const volumeActions=node("div","cc-hemo-mode");
+ for(const [delta,label] of [[-10,tr("Perdita −10 punti","Verlust −10 Punkte","Perte −10 points","Loss −10 points")],[10,tr("Volume +10 punti","Volumen +10 Punkte","Volume +10 points","Volume +10 points")]]){
+   const b=node("button","btn",label);b.type="button";b.onclick=()=>{const h=read();if(!h)return;const next=root.SimtactPhysiology.volumeChange(h,delta);fields.volume.value=next.inputs.volume;change();};volumeActions.append(b);
  }
- for(const i of Object.values(fields))i.addEventListener("input",calc);
- apply.onclick=()=>{
-  calc();if(apply.disabled||!result)return;
-  regia.set({hr:Math.round(result.hr),sys:Math.round(result.sys),dia:Math.round(result.dia)});
-  feedback.textContent=tr("Valori target applicati; modello non collegato continuamente.","Zielwerte übernommen; kein kontinuierlicher Modellbetrieb.","Valeurs cibles appliquées ; modèle non continu.","Target values applied; model is not continuously linked.");
- };
+ hemo.append(volumeActions,apply,feedback);
+ const engine=root.SimtactPhysiology;
+ let seenHemo="",result=null;
+ function read(){if(Object.values(fields).some(i=>!i.checkValidity()||i.value===""))return null;return engine.cleanHemodynamicState({linked:!!regia.s?.hemo?.linked,inputs:Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,Number(i.value)])),transition:Number(transition.value)});}
+ function calc(){
+  const h=read();result=h?engine.hemodynamics(h.inputs):null;
+  const valid=h&&engine.targetPatch(h);
+  output.textContent=result?"CO "+result.co.toFixed(1)+" L/min   ·   SV "+Math.round(result.sv)+" ml\nMAP "+Math.round(result.map)+" mmHg   ·   "+Math.round(result.sys)+"/"+Math.round(result.dia):"—";
+  apply.disabled=!valid||!regia.s||!hasPulse(regia.s)||regia.s.rhythm!=="sinus"||!!regia.s.hemo?.linked;
+  linkedMode.disabled=!valid||!engine.canLink(regia.s)||!!regia.s.hemo?.linked;
+  manualMode.disabled=!regia.s?.hemo?.linked;
+  apply.hidden=!!regia.s?.hemo?.linked;
+  status.textContent=regia.s?.hemo?.linked?tr("COLLEGATO · FC e PA seguono il modello","GEKOPPELT · HF und BD folgen dem Modell","LIÉ · FC et PA suivent le modèle","LINKED · HR and BP follow the model"):tr("MANUALE · i risultati sono una previsione","MANUELL · Ergebnisse sind eine Vorschau","MANUEL · résultats prévisionnels","MANUAL · calculated preview");
+  status.classList.toggle("linked",!!regia.s?.hemo?.linked);
+ }
+ function send(h,force){
+  if(!h)return;const targets=engine.targetPatch(h);
+  if(h.linked&&!engine.canLink(regia.s))return;
+  if((h.linked||force)&&!targets){feedback.textContent=tr("Valori fuori dal campo del modello.","Werte außerhalb des Modells.","Valeurs hors du modèle.","Values outside model range.");return;}
+  regia.set(Object.assign({hemo:h},(h.linked||force)?targets:{}));
+  feedback.textContent="";
+ }
+ function change(){const h=read();calc();if(h)send(h,false);}
+ for(const i of Object.values(fields)){i.addEventListener("input",calc);i.addEventListener("change",change);}
+ transition.onchange=change;
+ linkedMode.onclick=()=>{const h=read();if(h){h.linked=true;send(h,false);}};
+ manualMode.onclick=()=>{const h=read()||regia.s.hemo;if(h)send({...h,linked:false},false);};
+ apply.onclick=()=>{const h=read();if(h)send({...h,linked:false},true);};
+ function syncHemodynamics(){const h=regia.s?.hemo,key=JSON.stringify(h);if(h&&key!==seenHemo){for(const [k,i] of Object.entries(fields))if(document.activeElement!==i)i.value=h.inputs[k];transition.value=String(h.transition);}seenHemo=key;calc();}
  center.append(hemo,manual);work.append(left,center,right);tab.append(work);
  // Navigation on narrow screens avoids hunting through a long control page.
  for(const [target,label] of [[preview.el,tr("Monitor","Monitor","Moniteur","Monitor")],[actions,tr("Interventi","Interventionen","Interventions","Actions")],[scenario,tr("Scenario","Szenario","Scénario","Scenario")],[hemo,tr("Fisiologia","Physiologie","Physiologie","Physiology")],[manual,tr("Manuale","Manuell","Manuel","Manual")]]){
   const b=node("button","",label);b.type="button";b.onclick=()=>{if(tab.hidden)regia.showTab("comandi");if(target===manual)manual.open=true;target.scrollIntoView({block:"start",behavior:"auto"});};shortcuts.append(b);
  }
- regia.ccRefresh=()=>{calc();preview.sync();free.hidden=!by("rCase").hidden;const s=regia.s;mapTile.lastElementChild.textContent=hasPulse(s)?Math.round(s.dia+(s.sys-s.dia)/3):"—";refreshDevices();};
+ regia.ccRefresh=()=>{syncHemodynamics();preview.sync();free.hidden=!by("rCase").hidden;const s=regia.s;mapTile.lastElementChild.textContent=hasPulse(s)?Math.round(s.dia+(s.sys-s.dia)/3):"—";refreshDevices();};
  regia.ccRefresh();
 }
 function sync(regia){if(regia.ccRefresh)regia.ccRefresh();}
