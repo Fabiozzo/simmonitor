@@ -3179,6 +3179,9 @@ const Regia = {
     if(this.s.hemo?.linked&&!SimtactPhysiology.canLink(this.s))this.s.hemo={...this.s.hemo,linked:false};
     if(this.s.dia>=this.s.sys) this.s.dia=Math.max(0,this.s.sys-10);
     this.ventHook(patch);
+    if(patch.hemo && ['hr','sys','dia'].every(k=>k in patch)){
+      for(const k of ['hr','sys','dia']) this.s.trk[k]=patch.hemo.transition;
+    }
     this.push();
   },
   push(){ this.s.rev=Math.max(Date.now(), this.s.rev+1); Sync.send(JSON.parse(JSON.stringify(this.s))); this.sync(); },
