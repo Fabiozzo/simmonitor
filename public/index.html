@@ -1471,6 +1471,7 @@ details.card[open] summary{margin-bottom:10px}
 </div>
 
 <script src="/physiology-core.js"></script>
+<script src="/monitor-preview.js"></script>
 <script src="/command-center.js"></script>
 <script>
 "use strict";
@@ -2019,7 +2020,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.16-dev';
+const APP_VERSION = '2.17-dev';
 const APP_DATE = '01/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -3401,7 +3402,7 @@ const Regia = {
     const ph=$('rPhases'); ph.textContent='';
     c.fasi.forEach((x,j)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=(j+1)+'. '+x.nome;
       if(j===i) b.className='on'; else if(j<i) b.className='done';
-      b.onclick=()=>this.applyPhase(c,j); ph.append(b); if(j===i) setTimeout(()=>b.scrollIntoView({block:'nearest',inline:'center'}),0); });
+      b.onclick=()=>this.applyPhase(c,j); ph.append(b); if(j===i && ph.scrollWidth>ph.clientWidth) ph.scrollLeft=Math.max(0,b.offsetLeft-ph.offsetLeft-(ph.clientWidth-b.offsetWidth)/2); });
     const pn=$('rPhaseNote'); pn.textContent='';
     const t=document.createElement('span'); t.className='pn'; t.textContent=T('Fase ')+(i+1)+T(' di ')+c.fasi.length+': '+f.nome; pn.append(t, f.note||T('Nessuna nota.'));
     $('rPrev').disabled = i===0;
