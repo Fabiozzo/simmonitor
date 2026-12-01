@@ -1,0 +1,42 @@
+# SIMTACT Medical — product roadmap
+
+**Train together. Act as one.** Clinical Simulation & Team Training.
+
+## Vision
+Simulate the patient, not merely its monitor numbers. Realistic medical devices, credible patient responses, excellent instructor ergonomics, scenario control and human factors/debriefing. Rescue and XR are explicitly deferred.
+
+## Current baseline — 2.18-dev
+- Existing simulated monitor/defibrillator, ICU/spot monitor, ventilators, scenario library and branched phases, diagnostic-media features in multi-tenant environment.
+- Instructor Live Command Center with desktop three-column layout, mobile shortcuts, persistent mobile vitals, local animated monitor projection, device counts and recent events.
+- Experimental algebraic haemodynamics, session-persisted inputs, explicit linkage to HR and BP targets, existing monitor interpolation. Restricted to free adult sinus-rhythm patient without active/applied ventilation. Existing scenarios remain manual/scripted.
+- DEV deployment isolated from production, no production D1/R2. Production feature parity cannot be inferred from DEV.
+
+## Ordered work
+| Stage | Deliverable | Status |
+| --- | --- | --- |
+| 1 | Extract pure physiology primitives; respiratory pressure/time regression tests | Initial implementation |
+| 2 | Live Command Center; mobile; passive monitor preview | Initial implementation, browser QA incomplete |
+| 3 | Linked haemodynamics | Initial implementation, no continuous integrator yet |
+| 4 | Dynamic baroreflex and compensatory haemodynamics | Next: [2.19 sprint](SPRINT-2.19.md) |
+| 5 | Actual remote device telemetry, selectable monitors, alarms/NIBP state | Planned |
+| 6 | Resuscitation model: electrical vs mechanical activity, CPR-generated flow, capnography, ROSC | Planned |
+| 7 | Therapeutic model: fluids, blood, vasopressors/inotropes, sedatives; effects over time | Planned |
+| 8 | Integrated cardiopulmonary interactions and spontaneous respiration | Planned |
+| 9 | Oxygen transport, metabolism, acid-base, dynamic EGA/lab samples | Planned |
+| 10 | Physiologic disease presets and scenario integration; adult first, pediatric separately | Planned |
+| 11 | Complete session event history, trends, CRM observation/debrief/export | Planned |
+| ongoing | Device fidelity: ECG, pleth, ART, capnography, ventilator curves and artefacts | Planned / incremental |
+
+Priorities can shift after instructor feedback; do not stack fragile features on an untested baseline. First fix regressions and verify the mobile console and session synchronization.
+
+## Architecture direction
+Patient state → derived physiology → sensor/device measurement → rendered instrument. Interventions and pathology change state; the instructor retains explicit override. Scenario phases can eventually set physiology or prescribe target values; existing case schemas stay compatible. Separate simulation time and rendering time. A device may intentionally report wrong or delayed values independently of the patient.
+
+## Validation gates
+1. Deterministic unit tests and integration tests.
+2. Browser/device compatibility, mobile touch, disconnect/reconnect, two-device sessions and competing regia controls.
+3. Clinician review with agreed expected trajectories and documented limits.
+4. Instructor pilot with representative scenarios.
+5. Production rollout only after explicit authorization.
+
+Consider Pulse/BioGears as references or alternative engine research, not a commitment to migrate.
