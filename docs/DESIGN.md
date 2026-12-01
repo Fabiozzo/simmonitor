@@ -1,0 +1,29 @@
+# SIMTACT Medical — UX and design system
+
+## Product principle
+The instructor console is a control room, not another medical device and not a long settings page. It should minimize time looking at the screen while the instructor observes the team. Participant monitors/ventilators retain real-device-inspired controls, appearance, behavior and clinical waveform fidelity.
+
+## Live workspace
+Desktop (approximately 1050 px and above): scenario, phase and device connectivity on the left; passive monitor preview and patient engine in the middle; rapid interventions and recent events on the right. Technical settings are collapsed by default. Manual control remains one obvious action away. Hide the duplicate header vitals on desktop Live when preview is present; retain them on other tabs. Keep session code and connection status accessible. MAP is included in preview.
+
+Mobile: same functionality, different hierarchy. Compact sticky vital summary and connection status; monitor preview, rapid interventions, current scenario, physiology, manual override, events and technical settings. Provide direct section shortcuts. Target comfortable one-handed usage with 44 px touch targets where practical, no horizontal scrolling, safe-area support and clear feedback. On short landscape screens avoid a header that consumes the entire viewport. Tablet adapts fluidly. Never assume desktop is the only instructor interface.
+
+## Monitor preview
+Instructor request: see what participants see, at a glance, with a larger view on demand. Current implementation is a local silent projection of target state using existing waveform functions; it must be labelled as such. It neither joins as a monitor nor sends device events. The next fidelity improvement is remote per-device telemetry (actual displayed values, NIBP result/time, alarm status, local settings/skin and connection freshness). Do not mislabel targets as actual remote values. Avoid another WebSocket participant solely for preview. When telemetry is available, allow selection and fall back visibly to target projection on loss; handle multiple monitors separately.
+
+## Style
+Dark navy canvas (approximately #0e1823); panel #172635; elevated controls #233747; border #324757; text #eef4f8; muted #a7b9c9; turquoise accent #4bd5bd. Use semantic danger/warning colors sparingly. Preserve device-specific colors for signals, not as decoration in the instructor interface. Use system/UI sans for controls and monospaced tabular numerals for physiological data. Consistent spacing, compact sections, rounded panels, strong visual hierarchy. Avoid low-contrast tiny labels and excessive borders. Visible focus states and accessible labels.
+
+## Modes and information
+Manual and linked physiology are explicit modes; never silently activate automation. Scenario phases and existing scripted workflows retain priority. Clearly distinguish baseline/driver inputs, effective physiology, predicted equilibrium and measured/observed values. On override or auto-unlink explain why. Avoid a wall of numeric inputs: common controls first, advanced controls collapsible. Clearly label relative volume changes as percentage points. Use a single source of truth for session state.
+
+## Planned information architecture
+Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
+
+## Acceptance checks
+- Test widths 360, 390, 768, 1024, 1440 px, plus short landscape; no horizontal overflow.
+- Check scenario active/free, disconnected/reconnected and multiple device states.
+- Test preview expand/close, focus return, canvas rendering after resize and hidden tabs.
+- Check language expansion in IT/DE/FR/EN, especially on mobile.
+- Confirm manual overrides, rhythm changes, interventions, device settings, alarm and sensor actions remain accessible.
+- For usability review, capture actual desktop/mobile screenshots. Do not pass off mockups as tested UI.
