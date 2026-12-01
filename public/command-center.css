@@ -127,3 +127,15 @@
  #regia .cc-top{position:relative}
  #regia .cc-workspace :is(.cc-preview,.cc-actions,.cc-case,.cc-hemo,.cc-manual){scroll-margin-top:10px}
 }
+
+/* 2.18: remove redundant vital strip on desktop Live only. */
+@media(min-width:1050px){
+ #regia:has([data-tab="comandi"]:not([hidden])) .cc-top .mini,
+ #regia:has([data-tab="comandi"]:not([hidden])) .cc-top .cc-meta{display:none}
+}
+#regia .cc-hemo-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+#regia .cc-hemo-mode .btn{min-height:44px;white-space:normal}
+#regia .cc-hemo-state{margin:8px 0;color:var(--muted);font-size:12px;font-weight:700}
+#regia .cc-hemo-state.linked{color:var(--ui-accent)}
+#regia .cc-transition{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+#regia .cc-transition select{min-height:44px;background:var(--ui-card2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px}
