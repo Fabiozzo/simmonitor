@@ -1,0 +1,38 @@
+/* SIMTACT Command Center — scoped to instructor interface, not device skins. */
+#regia{--ui-bg:#0e1823;--ui-card:#172635;--ui-card2:#233747;--ui-accent:#4bd5bd;--line:#324757;--muted:#a7b9c9;max-width:1600px;margin:auto;color:#eef4f8}
+#regia .cc-top{position:sticky;top:0;z-index:8;background:var(--ui-bg);padding-top:env(safe-area-inset-top,0px);padding-bottom:6px;box-shadow:0 8px 16px #0e182355}
+#regia .rhead{position:static;padding:8px 0 6px}
+#regia .cc-brand{font-size:15px;font-weight:800;letter-spacing:.11em;color:var(--ui-accent);margin-bottom:2px}
+#regia .rhead .code{font-size:20px;letter-spacing:.12em}
+#regia .mini{margin:6px 0 3px;gap:4px}
+#regia .mini div{background:#152331;border:1px solid #304251;font-size:clamp(14px,3.5vw,23px);padding:5px 2px}
+#regia .tabs{margin-top:6px}
+#regia .tabs button{font-size:clamp(11px,2.6vw,14px);padding:9px 2px}
+#regia .cc-meta{font-size:11px;color:var(--muted);margin:3px 0}
+#regia .casebar{background:#172b32;border-color:#36575b}
+#regia .rbtn.on{background:#19413b;border-color:var(--ui-accent)}
+#regia .cc-workspace{display:flex;flex-direction:column;gap:0}
+#regia .cc-column{display:contents}
+#regia .cc-case{order:0} #regia .cc-actions{order:1} #regia .cc-vitals{order:2} #regia .cc-rhythms{order:3}
+#regia .cc-hemo{order:4} #regia .cc-technical{order:5}
+#regia .cc-workspace .sec{margin-top:12px}
+#regia .cc-hemo{margin-top:12px;background:var(--ui-card);border:1px solid var(--line);border-radius:12px;padding:12px}
+#regia .cc-hemo summary{cursor:pointer;font-weight:700}
+#regia .cc-hemo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+#regia .cc-hemo-grid label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+#regia .cc-hemo-grid input{width:100%;box-sizing:border-box;background:#0e1823;color:#eef4f8;border:1px solid #425b6d;border-radius:7px;font:600 17px var(--f-mon);padding:8px}
+#regia .cc-hemo-output{font:600 15px var(--f-mon);padding:10px;background:#0e1823;border-radius:7px;color:var(--ui-accent);margin:8px 0;white-space:pre-wrap}
+#regia .cc-technical details{margin-top:12px}
+#regia .cc-technical details>summary{padding:6px;cursor:pointer;font-weight:700}
+#regia .cc-actions .igrid button{min-height:44px}
+@media(min-width:1050px){
+ #regia .cc-workspace{display:grid;grid-template-columns:minmax(220px,0.9fr) minmax(340px,1.45fr) minmax(235px,1fr);gap:16px;align-items:start}
+ #regia .cc-column{display:block;min-width:0}
+ #regia .cc-case .casebar{margin-top:12px}
+ #regia .cc-vitals #rParams{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #regia .cc-vitals .param{padding:8px;display:flex;flex-wrap:wrap;justify-content:space-between}
+ #regia .cc-vitals .param input[type=range]{flex-basis:100%}
+ #regia .cc-vitals .step button{width:34px;height:36px}
+ #regia .cc-vitals .step output{min-width:42px;font-size:20px}
+ #regia .mini div{font-size:25px}
+}
