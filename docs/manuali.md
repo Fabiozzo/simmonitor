@@ -47,3 +47,7 @@ Decisioni del 30/11/2026 (v2.6):
 - Ventilatore d'emergenza come l'EM7 in uso: (S)CMV a volume e flusso costante (onda di flusso quadra, la pressione segue Vt/C + flusso×R, l'inspirazione si interrompe a Pressione alta); niente SIMV, PSIMV+, APRV, DuoPAP, CPAP. Trigger a livelli 1-2-3 e P-Rampa Lenta/Intermedia/Veloce.
 - Valori di default del reparto mantenuti (monitor posto letto). Tempo di carica del defibrillatore volutamente breve (2,8 s) per non allungare la simulazione.
 - Differenze ancora aperte: Terapia O2 dell'EM7 (2-15 l/min) contro l'alto flusso fino a 60 l/min; default T1 (I:E 1:4, HiFlowO2 15 l/min) e EM7 (Ossigeno 60%).
+
+## Revisione 2.18-dev
+
+La [verifica comparativa](REVIEW-2.18.md#riscontro-sui-ventilatori) riporta i riferimenti ufficiali per Plimit, APRV e DuoPAP e distingue i modi disponibili nei manuali dai profili di servizio simulati.

@@ -6,7 +6,9 @@ The original SimMonitor history remains in Git. This file records SIMTACT DEV mi
 - Added opt-in systemic baroreflex with paced intrinsic inputs, bounded reserve and explicit manual takeover.
 - Added Durable Object clock ownership, persisted pause and explicit resume. Manual vitals, scenario phases and ventilation take priority.
 - Made connected clients use server-ordered edits and re-adopt authoritative state on reconnect. Dynamic HR/BP targets bypass the monitor ramp.
-- Verified legacy and dynamic workflows in Node and local Chromium. Clinical review and deployment are pending. See [sprint verification](docs/SPRINT-2.19.md).
+- Integrated the baseline review from Claude. Fixed the update banner for `-dev` versions and completed IT/DE/FR/EN monitor preview labels and numeric formatting.
+- Unified APRV and DuoPAP timing between respiratory calculations and waveforms. Preserved the pressure headroom above PEEP and corrected the emergency constant-flow high-pressure cutoff.
+- Verified legacy and dynamic workflows in Node and local Chromium. Clinical review remains pending. See [sprint verification](docs/SPRINT-2.19.md) and the [baseline review](docs/REVIEW-2.18.md).
 
 ## 2.18-dev — 2026-12-01
 - Added serializable haemodynamic inputs, opt-in linked model, HR/BP targets and per-key transition timing.

@@ -6,6 +6,8 @@ Status on 2026-12-01: implemented and verified locally on the development branch
 An adult free patient in sinus rhythm responds progressively to changes in effective circulating volume, contractility and vascular tone. A fall in arterial pressure stimulates compensatory chronotropy and vasoconstriction, with optional bounded inotropy. Restoration of pressure relaxes the response. Compensatory capacity can be impaired. The model must not magically restore pressure under severe shock. This is a didactic lumped model, not a claim of validated human physiology.
 
 ## Step 0 — baseline and blockers
+La [revisione 2.18-dev](REVIEW-2.18.md) registra le osservazioni di Claude, il confronto con i manuali e i riscontri di regressione.
+
 Run Node tests and local browser smoke tests, including preview rendering, 360/390 px mobile, monitor connection, phase changes, direct HR/BP overrides and ventilation activation. Inspect concurrency and server persistence in src/worker.js. Fix reproducible critical defects first. Record feedback and regression evidence in docs, not only chat. Existing one-shot and linked modes must remain functional.
 
 ## Step 1 — pure model

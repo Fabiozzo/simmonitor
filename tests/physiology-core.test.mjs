@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../public/physiology-core.js';
-const {hemodynamics:h, pressureHeadroom:p, mandatoryInspiratoryTime:t}=globalThis.SimtactPhysiology;
+const {hemodynamics:h, pressureHeadroom:p, bilevelTiming:t}=globalThis.SimtactPhysiology;
 test('baseline finite, physiological teaching range',()=>{
  const x=h(); assert.ok(x.co>4&&x.co<7); assert.ok(x.map>70&&x.map<110); assert.ok(x.sys>x.dia);
 });
@@ -19,9 +19,10 @@ test('bounded and finite for extreme input',()=>{
 test('pressure ceiling never invents headroom',()=>{
  assert.equal(p(20,20),0); assert.equal(p(15,20),0);assert.equal(p(25,10),15);
 });
-test('APRV and DuoPAP retain configured high time rather than I:E',()=>{
- for(const mode of ['APRV','DuoPAP'])assert.equal(t({mode,frequency:12,totalFrequency:12,spontaneousFrequency:0,ie:2,highTime:3}),3);
- assert.equal(t({mode:'PCV+',frequency:12,totalFrequency:12,spontaneousFrequency:0,ie:2,highTime:3}),5/3);
+test('APRV and DuoPAP phase durations use mode-specific controls',()=>{
+ assert.deepEqual(t({mode:'APRV',f:12,th:5,tl:0.2,ie:9}),{ti:5,te:0.2});
+ assert.deepEqual(t({mode:'DuoPAP',f:6,th:8,tl:0.2,ie:9}),{ti:8,te:2});
+ assert.equal(t({mode:'PCV+',f:12,ie:2}),null);
 });
 
 test('linked state round trip and relative volume changes',()=>{

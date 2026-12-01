@@ -7,22 +7,39 @@ function create(regia,tr){
  const el=document.createElement("section");el.className="cc-preview cc-panel";el.id="ccPreview";
  const make=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n;};
  const header=make("div","cc-panel-head");
- const title=make("h3","",tr("Anteprima monitor","Monitorvorschau","Aperçu du moniteur","Monitor preview"));
+ const title=make("h3","",tr("Anteprima monitor","Monitorvorschau","Aperçu du moniteur","Monitor preview"));title.id="ccPreviewTitle";
  const toggle=make("button","btn cc-expand",tr("Espandi","Vergrößern","Agrandir","Expand"));toggle.type="button";toggle.setAttribute("aria-expanded","false");
  header.append(title,toggle);
- const notice=make("p","cc-preview-notice",tr("Proiezione locale dei valori target, non copia dello schermo remoto.","Lokale Vorschau der Zielwerte, kein Fernbild.","Projection locale des valeurs cibles, pas une copie de l’écran distant.","Local target projection, not a copy of the remote screen."));
+ const notice=make("p","cc-preview-notice",tr("Proiezione locale dei valori obiettivo.","Lokale Vorschau der Zielwerte.","Projection locale des valeurs cibles.","Local projection of target values."));
  const panel=make("div","cc-monitor");
  const signals=make("div","cc-signals"),numbers=make("div","cc-numbers");panel.append(signals,numbers);
  const rows={}, vals={};
- for(const [id,label,color] of [["ecg","ECG II","#39ef67"],["pleth","SpO₂","#43d8ff"],["art","ART","#ff6565"],["resp","RESP","#ffe04d"],["co2","CO₂","#ff75b8"]]){
+ const decimalMark=tr(",",",",",",".");
+ const traces=[
+  ["ecg",tr("ECG II","EKG II","ECG II","ECG II"),"#39ef67"],
+  ["pleth","SpO₂","#43d8ff"],
+  ["art",tr("PAI","IBD","PAI","ABP"),"#ff6565"],
+  ["resp",tr("Resp.","Atmung","Resp.","Resp."),"#ffe04d"],
+  ["co2","CO₂","#ff75b8"]
+ ];
+ for(const [id,label,color] of traces){
   const row=make("div","cc-trace");row.style.color=color;const lab=make("span","",label);const canvas=make("canvas");canvas.setAttribute("aria-hidden","true");row.append(lab,canvas);signals.append(row);rows[id]={row,canvas,ctx:canvas.getContext("2d"),last:null};
  }
- for(const [id,label,color] of [["hr",tr("FC","HF","FC","HR"),"#39ef67"],["spo2","SpO₂","#43d8ff"],["pa",tr("PA target","Ziel-BD","PA cible","Target BP"),"#f5f6f8"],["map","MAP","#ff8181"],["rr",tr("FR","AF","FR","RR"),"#ffe04d"],["co2","EtCO₂","#ff75b8"]]){
+ const readings=[
+  ["hr",tr("FC","HF","FC","HR"),"#39ef67"],
+  ["spo2","SpO₂","#43d8ff"],
+  ["pa",tr("PA obiettivo","Ziel-BD","PA cible","Target BP"),"#f5f6f8"],
+  ["map",tr("PAM","MAD","PAM","MAP"),"#ff8181"],
+  ["rr",tr("FR","AF","FR","RR"),"#ffe04d"],
+  ["co2","EtCO₂","#ff75b8"]
+ ];
+ for(const [id,label,color] of readings){
   const v=make("div","cc-number");v.style.color=color;v.append(make("small","",label));const n=make("strong","","—");v.append(n);numbers.append(v);vals[id]=n;
  }
  const foot=make("div","cc-preview-foot");
  el.append(header,notice,panel,foot);
  const dialog=make("dialog","cc-preview-dialog");
+ dialog.setAttribute("aria-labelledby",title.id);
  // Keep one renderer; move the same panel temporarily into the modal.
  const anchor=document.createComment("preview");el.before(anchor);
  const mount=()=>{if(!anchor.parentNode)el.before(anchor);};
@@ -47,12 +64,16 @@ function create(regia,tr){
    for(const k of model.DKEYS)model.disp[k]=s[k];
   }
   prev={...s};
-  const pulse=hasPulse(s);vals.hr.textContent=s.leadsOff||["vf","asys"].includes(s.rhythm)?"—":s.hr;vals.spo2.textContent=s.probeOff||s.spo2Bad||!pulse?"—":s.spo2+"%";vals.pa.textContent=pulse?s.sys+"/"+s.dia:"—";vals.map.textContent=pulse?Math.round(s.dia+(s.sys-s.dia)/3):"—";vals.rr.textContent=s.rr;vals.co2.textContent=s.co2On?co2Fmt(s.etco2,s.co2u)+" "+s.co2u:"—";
+  const pulse=hasPulse(s);vals.hr.textContent=s.leadsOff||["vf","asys"].includes(s.rhythm)?"—":s.hr;vals.spo2.textContent=s.probeOff||s.spo2Bad||!pulse?"—":s.spo2+"%";vals.pa.textContent=pulse?s.sys+"/"+s.dia:"—";vals.map.textContent=pulse?Math.round(s.dia+(s.sys-s.dia)/3):"—";vals.rr.textContent=s.rr;
+  vals.co2.textContent=s.co2On?co2Fmt(s.etco2,s.co2u).replace(",",decimalMark)+" "+s.co2u:"—";
   rows.art.row.hidden=!s.artOn;rows.co2.row.hidden=!s.co2On;rows.resp.row.hidden=!!s.co2On;
  }
  function peerStatus(){
   const st=Sync.status(),online=!!(st.ws||st.db||st.room);
-  foot.textContent=!online?tr("Server non connesso","Server nicht verbunden","Serveur déconnecté","Server disconnected"):st.monitors?tr("Monitor collegati: ","Verbundene Monitore: ","Moniteurs connectés : ","Connected monitors: ")+st.monitors:tr("Nessun monitor collegato","Kein Monitor verbunden","Aucun moniteur connecté","No monitor connected");
+  if(!online)foot.textContent=tr("Server non connesso","Server nicht verbunden","Serveur déconnecté","Server disconnected");
+  else if(st.monitors===1)foot.textContent=tr("1 monitor collegato","1 Monitor verbunden","1 moniteur connecté","1 monitor connected");
+  else if(st.monitors>1)foot.textContent=tr(`${st.monitors} monitor collegati`,`${st.monitors} Monitore verbunden`,`${st.monitors} moniteurs connectés`,`${st.monitors} monitors connected`);
+  else foot.textContent=tr("Nessun monitor collegato","Kein Monitor verbunden","Aucun moniteur connecté","No monitor connected");
  }
  function draw(ms){
   requestAnimationFrame(draw);

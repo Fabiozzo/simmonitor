@@ -8,11 +8,12 @@
     return Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
   }
   function pressureHeadroom(limit,peep){return Math.max(0,limit-peep);}
-  function mandatoryInspiratoryTime({mode,frequency,totalFrequency,spontaneousFrequency,ie,highTime}){
-    if(mode==='APRV'||mode==='DuoPAP'){
-      return Math.min(highTime,60/Math.max(totalFrequency,1)*0.9);
-    }
-    return frequency>0?60/frequency/(1+ie):1;
+  function bilevelTiming({mode,f,th,tl}){
+    if(mode==='APRV')return {ti:th,te:tl};
+    if(mode!=='DuoPAP')return null;
+    const period=60/f;
+    // Keep a low phase when a legacy setting requests the entire cycle or more.
+    return th<period?{ti:th,te:period-th}:{ti:period-0.1,te:0.1};
   }
   function hemodynamics(input={}){
     const volume=bounded(input.volume,30,130,100)/100;
@@ -104,5 +105,5 @@
     model.inputs.volume=bounded(model.inputs.volume+bounded(delta,-30,30,0),30,130,100);
     return model;
   }
-  root.SimtactPhysiology=Object.freeze({pressureHeadroom,mandatoryInspiratoryTime,hemodynamics,cleanHemodynamicState,canLink,targetPatch,volumeChange,initializeAutonomicState,stepAutonomicState,deriveHemodynamics});
+  root.SimtactPhysiology=Object.freeze({pressureHeadroom,bilevelTiming,hemodynamics,cleanHemodynamicState,canLink,targetPatch,volumeChange,initializeAutonomicState,stepAutonomicState,deriveHemodynamics});
 })(globalThis);
