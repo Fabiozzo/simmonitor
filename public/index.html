@@ -699,6 +699,8 @@ details.card[open] summary{margin-bottom:10px}
 .estby .etile{width:200px;height:118px}
 .estby .epci{font-size:24px}
 .estby .epci b{font-size:46px;font-weight:500}
+/* long labels (e.g. German) would push the start button under the bottom bar: compact layout */
+.estby.tight{gap:8px}.estby.tight h4{font-size:32px}.estby.tight .ebtn{font-size:22px;padding:10px 14px}
 /* hardware */
 .ekeys{position:absolute;left:986px;top:60px;width:250px;height:290px;background:#1b1d20;border-radius:18px;box-shadow:inset 0 0 0 2px #2b2e33;padding:16px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:96px 96px 40px;gap:14px}
 .ekey{border:0;border-radius:12px;background:linear-gradient(#2a2d31,#1d1f22);box-shadow:inset 0 0 0 2px #34373c;color:#7ee04a;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}
@@ -2004,8 +2006,8 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.12';
-const APP_DATE = '30/11/2026';
+const APP_VERSION = '2.13';
+const APP_DATE = '01/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
   dbOk:false, roomOk:false, writing:false, pending:null, lastEmit:0, emitTimer:null, latest:null,
@@ -4328,7 +4330,8 @@ const VentEM = Object.assign(Object.create(Vent), {
     const pc=document.createElement('div'); pc.className='epci'; pc.append('PCI '); const b=document.createElement('b'); b.textContent=Math.round(pbw(D.sex,D.h)); pc.append(b,' kg'); r2.append(pc);
     const sp=document.createElement('div'); sp.style.flex='1'; r2.append(sp);
     btn(r2,T('Avvia ventilazione'),false,()=>{ this.commitSel(); this.commit(Object.assign({},this.v,{on:true}),T('Inizio ventilazione')); this.resetSim(); },'go');
-    E.append(h,p,r1,r2);
+    E.classList.remove('tight'); E.append(h,p,r1,r2);
+    if(E.scrollHeight>E.clientHeight+8) E.classList.add('tight');
   },
   renderAll(){
     const $=id=>document.getElementById(id), v=this.v;
