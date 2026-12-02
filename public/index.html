@@ -1471,6 +1471,7 @@ details.card[open] summary{margin-bottom:10px}
 </div>
 
 <script src="/physiology-core.js"></script>
+<script src="/device-telemetry.js"></script>
 <script src="/monitor-preview.js"></script>
 <script src="/command-center.js"></script>
 <script>
@@ -2029,8 +2030,8 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.19-dev';
-const APP_DATE = '01/12/2026';
+const APP_VERSION = '2.20-dev';
+const APP_DATE = '02/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
   dbOk:false, roomOk:false, writing:false, pending:null, lastEmit:0, emitTimer:null, latest:null,
@@ -2069,28 +2070,100 @@ const Sync = {
   },
   startWs(){
     let delay=500;
+    const demo=typeof Account!=='undefined'&&Account.demo;
+    const scope=(typeof Account!=='undefined'&&Account.tenant?.slug)||(demo?'demo':'site');
+    const deviceKey='simtact-monitor:'+scope+':'+this.code;
+    const transport=globalThis.SimtactDeviceTelemetry;
+    let deviceId=null;
+    if(this.role==='monitor'&&transport){
+      try{ deviceId=sessionStorage.getItem(deviceKey); }catch(_){}
+      if(!deviceId) deviceId=globalThis.crypto?.randomUUID?.()||null;
+    }
     const connect=()=>{
-      let ws; try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+this.code+'?role='+this.role+(typeof Account!=='undefined'&&Account.demo?'&demo=1':'')); }catch(e){ return; }
+      const params=new URLSearchParams({role:this.role});
+      if(demo) params.set('demo','1');
+      if(deviceId) params.set('device',deviceId);
+      let ws; try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+this.code+'?'+params); }catch(e){ return; }
       this.ws=ws;
       ws.onopen=()=>{ delay=500; };
-      ws.onmessage=e=>{ let m; try{ m=JSON.parse(e.data); }catch(_){ return; }
+      ws.onmessage=e=>{
+        if(this.ws!==ws) return;
+        let m; try{ m=JSON.parse(e.data); }catch(_){ return; }
+        if(!m||typeof m!=='object') return;
         if(m.t==='init'){
           this.wsOk=true;
+          this.telemetryEpoch=Number.isSafeInteger(m.serverNow)
+            ? m.serverNow-performance.now()
+            : null;
           if(this.onInit) this.onInit(m.data);
           if(m.data) this.onState(m.data,'init');
+          if(this.role==='monitor'&&transport?.isDeviceId(m.deviceId)){
+            deviceId=m.deviceId;
+            try{ sessionStorage.setItem(deviceKey,deviceId); }catch(_){}
+            this.telemetryPublisher={seq:0,last:null};
+            this.flushTelemetry();
+          }
           this.changed();
+        }
+        else if(this.role==='regia'&&this.wsOk&&m.t==='telemetry'&&transport){
+          if(!this.telemetryRegistry) this.telemetryRegistry=new Map();
+          const now=performance.now();
+          const serverNow=this.telemetryEpoch==null?undefined:this.telemetryEpoch+now;
+          if(transport.updateRegistry(this.telemetryRegistry,m.data,now,serverNow)) this.onTelemetry?.();
+        }
+        else if(this.role==='regia'&&this.wsOk&&m.t==='telemetry-offline'&&transport){
+          if(this.telemetryRegistry&&transport.removeDevice(this.telemetryRegistry,m.data)) this.onTelemetry?.();
         }
         else if(m.t==='state'){ if(!m.data?.hemo?.autonomic || this.hemoOwner!==m.data.hemoRun) this.hemoOwner=null; this.onState(m.data,'ws'); }
         else if(m.t==='hemo-owner') this.hemoOwner=m.data;
         else if(m.t==='hemo-rejected') this.onHemoRejected?.(m.data);
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
-      ws.onclose=()=>{ this.wsOk=false; this.hemoOwner=null; this.changed(); setTimeout(connect, delay); delay=Math.min(8000,delay*2); };
+      ws.onclose=()=>{
+        if(this.ws!==ws) return;
+        this.wsOk=false; this.hemoOwner=null;
+        this.telemetryPublisher=null;
+        clearTimeout(this.telemetryTimer); this.telemetryTimer=null;
+        this.telemetryRegistry?.clear(); this.onTelemetry?.();
+        this.changed(); setTimeout(connect, delay); delay=Math.min(8000,delay*2);
+      };
       ws.onerror=()=>{ try{ ws.close(); }catch(_){} };
     };
     connect();
     setInterval(()=>this.command('ping'),25000);
     if(this.role==='regia') setInterval(()=>{ if(this.hemoOwner) this.command('hemo-tick',this.hemoOwner); },500);
+  },
+  offerTelemetry(snapshot){
+    if(TRANSPORT!=='ws'||this.role!=='monitor'||!globalThis.SimtactDeviceTelemetry) return;
+    this.telemetrySnapshot=snapshot;
+    this.flushTelemetry();
+  },
+  flushTelemetry(){
+    const publisher=this.telemetryPublisher, snapshot=this.telemetrySnapshot;
+    if(!publisher||!snapshot||!this.wsOk||this.ws?.readyState!==1) return;
+    const transport=globalThis.SimtactDeviceTelemetry, now=performance.now();
+    const mark=transport.mark(snapshot,now);
+    // Give arrival-time limiting room for ordinary network jitter around the cadence.
+    const wait=publisher.last?publisher.last.at+transport.sendInterval(publisher.last,mark)+25-now:0;
+    if(wait>0||this.ws.bufferedAmount>=8192){
+      const delay=wait>0?Math.ceil(wait):250;
+      if(this.telemetryTimer==null||this.telemetryDue>now+delay){
+        clearTimeout(this.telemetryTimer);
+        this.telemetryDue=now+delay;
+        this.telemetryTimer=setTimeout(()=>{
+          this.telemetryTimer=null; this.flushTelemetry();
+        },delay);
+      }
+      return;
+    }
+    clearTimeout(this.telemetryTimer); this.telemetryTimer=null;
+    this.ws.send(JSON.stringify({t:'telemetry',data:{seq:++publisher.seq,snapshot}}));
+    publisher.last=mark;
+  },
+  telemetryDevices(){
+    return this.wsOk&&this.telemetryRegistry
+      ? globalThis.SimtactDeviceTelemetry.freshDevices(this.telemetryRegistry,performance.now())
+      : [];
   },
   command(t,data){
     if(TRANSPORT==='ws' && this.wsOk && this.ws?.readyState===1 && (t!=='hemo-tick'||this.ws.bufferedAmount<16384)){
@@ -2297,10 +2370,11 @@ const TRACES = [
   {id:'resp',  color:'--resp', label:T('Resp'), sub:''},
 ];
 const LEADS=['II','III','aVR','aVL','aVF','I'];
+const monitorAlarm=(p,code,box,m=T(code))=>({p,code,box,m});
 const Monitor = {
   s:null, code:null, gotFirst:false, lastRx:0,
   disp:{}, rate:{}, DKEYS:['hr','spo2','rr','etco2','sys','dia','temp10'],
-  nibp:{phase:'idle',sys:null,dia:null,map:null,time:null,cuff:0,t0:0},
+  nibp:{phase:'idle',sys:null,dia:null,map:null,time:null,at:null,cuff:0,t0:0},
   beats:[], nextBeat:0, respPhase:0, lastSim:0, leadIdx:0, qrsBeep:true,
   silencedUntil:0, lastAlarmSound:0, lastAlarmPri:null, startTime:Date.now(), alarmList:[], alarmIdx:0,
   start(code){
@@ -2482,7 +2556,7 @@ const Monitor = {
     c.strokeStyle='rgba(255,255,255,.5)'; c.beginPath(); for(let ci=1;ci<4;ci++){ c.moveTo(ci*W/4,0); c.lineTo(ci*W/4,rowH*3); } c.stroke();
     Sync.event({k:'ecg12', msg:T('ECG 12 derivazioni acquisito')});
   },
-  nextLead(){ this.leadIdx=(this.leadIdx+1)%LEADS.length; this.traces[0].lab.textContent=LEADS[this.leadIdx]; },
+  nextLead(){ this.leadIdx=(this.leadIdx+1)%LEADS.length; this.traces[0].lab.textContent=LEADS[this.leadIdx]; this.offerTelemetry(); },
   applySkin(){
     const s=this.s, icu=s.skin==='icu', st=views.monitor.style;
     if(icu){
@@ -2540,6 +2614,7 @@ const Monitor = {
     document.getElementById('kVolTxt').textContent=txt;
     document.getElementById('kVolLbl').textContent=off?T('Audio spento: tocca'):Audio_.level===0?T('Volume: muto'):T('Volume ')+Audio_.level+'/3';
     k.classList.toggle('audio-off',off||Audio_.level===0);
+    this.offerTelemetry();
   },
   begin(){ Audio_.unlock(); document.getElementById('mStart').hidden=true; this.fullscreen(); this.wake(); },
   fullscreen(){
@@ -2593,7 +2668,7 @@ const Monitor = {
   measureNibp(){ if(this.nibp.phase!=='idle') return; Audio_.cuff(); this.nibp.phase='infl'; this.nibp.t0=Date.now(); this.nibp.cuff=0; this.render(); },
   finishNibp(){
     const s=this.s, nb=this.nibp; nb.phase='idle';
-    const d=new Date(); nb.time=pad(d.getHours())+':'+pad(d.getMinutes());
+    const d=new Date(); nb.at=d.getTime(); nb.time=pad(d.getHours())+':'+pad(d.getMinutes());
     if(hasPulse(s) && !s.nibpFail && s.sys>=30){ nb.sys=s.sys; nb.dia=Math.min(s.dia,s.sys-5); nb.map=Math.round(nb.dia+(nb.sys-nb.dia)/3); nb.failed=false; }
     else { nb.sys=nb.dia=nb.map=null; nb.failed=true; }
   },
@@ -2612,24 +2687,52 @@ const Monitor = {
     if(s.artOn){ if(pulse){ const sy=Math.round(D.sys), di=Math.min(Math.round(D.dia),sy-3); art={s:sy,d:di,m:Math.round(di+(sy-di)/3)}; } else art={s:16,d:13,m:14}; }
     return {pulse, hr, spo2, rr:Math.round(D.rr), etco2: s.co2On ? Math.round(D.etco2) : null, etco2v: s.co2On ? D.etco2 : null, temp:(Math.round(D.temp10)/10).toFixed(1).replace('.',','), art};
   },
+  telemetrySnapshot(d=this.derived(), now=Date.now(), spot=null){
+    const s=this.s, nb=this.nibp, ms=this.ms, icu=s.skin==='icu';
+    const co2=d.etco2v==null?null:Number(co2Fmt(d.etco2v,s.co2u).replace(',','.'));
+    const values=spot?{hr:d.hr,spo2:d.spo2,rr:spot.rr,etco2:null,temp:spot.temp.v}:
+      {hr:d.hr,spo2:d.spo2,rr:d.rr,etco2:co2,temp:Number(d.temp.replace(',','.'))};
+    const artBox=icu||s.dlay==='basso';
+    const zeroing=now<ms.zeroUntil, zeroedDisplay=artBox&&zeroing, soloMedia=artBox&&!!ms.soloMedia;
+    let art=null;
+    if(!spot&&d.art){
+      art={s:soloMedia?null:zeroedDisplay?0:d.art.s,d:soloMedia?null:zeroedDisplay?0:d.art.d,
+        m:zeroedDisplay?0:d.art.m,zeroing,zeroAt:ms.zeroAtMs??null};
+    }
+    return {
+      values,
+      nibp:{phase:nb.phase,s:nb.sys,d:nb.dia,m:nb.map,at:nb.at,failed:!!nb.failed,cuff:nb.phase==='idle'?null:nb.cuff},
+      art,
+      alarms:spot?[]:this.alarmList.map(a=>({code:a.code,priority:a.p})),
+      audio:{enabled:!spot&&s.alarmAudio,silencedUntil:!spot&&now<this.silencedUntil?this.silencedUntil:null,
+        muted:!Audio_.running()||Audio_.level===0},
+      config:{skin:s.skin,layout:s.dlay,lead:spot?null:LEADS[this.leadIdx],co2Unit:s.co2u,
+        traces:spot?(spot.wave?['pleth']:[]):this.visibleTraces(),leadsOff:s.leadsOff,probeOff:s.probeOff,
+        spo2Bad:s.spo2Bad,freeze:icu&&ms.freeze,artLabel:spot?null:ms.abpLabel,
+        soloMedia:!spot&&soloMedia,rhythm:s.rhythm,vtPulse:s.vtPulse,pacerSpikes:s.pacerSpikes}
+    };
+  },
+  offerTelemetry(d,now,spot){
+    if((this.s.skin==='spot')===!!spot) Sync.offerTelemetry?.(this.telemetrySnapshot(d,now,spot));
+  },
   rrBox(){ return this.s.skin==='defib' ? 'bEtco2' : 'bRr'; },
   computeAlarms(){
     const s=this.s, d=this.derived(), L=s.lim, A=[];
     if(!s.leadsOff){
-      if(s.rhythm==='vf') A.push({p:'hi',m:T('FV'),box:'bHr'});
-      else if(s.rhythm==='vt'||s.rhythm==='tdp') A.push({p:'hi',m:T('TV'),box:'bHr'});
-      else if(s.rhythm==='asys') A.push({p:'hi',m:T('Asistolia'),box:'bHr'});
+      if(s.rhythm==='vf') A.push(monitorAlarm('hi','FV','bHr'));
+      else if(s.rhythm==='vt'||s.rhythm==='tdp') A.push(monitorAlarm('hi','TV','bHr'));
+      else if(s.rhythm==='asys') A.push(monitorAlarm('hi','Asistolia','bHr'));
     }
-    if(d.hr!=null && s.rhythm!=='vt' && s.rhythm!=='tdp'){ if(d.hr>L.hrHi) A.push({p:'med',m:T('FC alta'),box:'bHr'}); else if(d.hr<L.hrLo) A.push({p:'med',m:T('FC bassa'),box:'bHr'}); }
-    if(d.spo2!=null && d.spo2<L.spo2Lo) A.push({p:'med',m:T('SpO2 bassa'),box:'bSpo2'});
-    if(!s.probeOff && !d.pulse) A.push({p:'med',m:T('SpO2 polso non rilevato'),box:'bSpo2'});
-    else if(!s.probeOff && s.spo2Bad) A.push({p:'low',m:T('SpO2 segnale debole'),box:'bSpo2'});
+    if(d.hr!=null && s.rhythm!=='vt' && s.rhythm!=='tdp'){ if(d.hr>L.hrHi) A.push(monitorAlarm('med','FC alta','bHr')); else if(d.hr<L.hrLo) A.push(monitorAlarm('med','FC bassa','bHr')); }
+    if(d.spo2!=null && d.spo2<L.spo2Lo) A.push(monitorAlarm('med','SpO2 bassa','bSpo2'));
+    if(!s.probeOff && !d.pulse) A.push(monitorAlarm('med','SpO2 polso non rilevato','bSpo2'));
+    else if(!s.probeOff && s.spo2Bad) A.push(monitorAlarm('low','SpO2 segnale debole','bSpo2'));
     const nb=this.nibp;
-    if(nb.sys!=null){ if(nb.sys>L.sysHi) A.push({p:'med',m:T('NIBP sist. alta'),box:'bNibp'}); else if(nb.sys<L.sysLo) A.push({p:'med',m:T('NIBP sist. bassa'),box:'bNibp'}); }
+    if(nb.sys!=null){ if(nb.sys>L.sysHi) A.push(monitorAlarm('med','NIBP sist. alta','bNibp')); else if(nb.sys<L.sysLo) A.push(monitorAlarm('med','NIBP sist. bassa','bNibp')); }
     const rb=this.rrBox();
-    if(d.rr>L.rrHi) A.push({p:'med',m:T('FR alta'),box:rb}); else if(d.rr<L.rrLo) A.push({p:'med',m:d.rr===0?T('Apnea'):T('FR bassa'),box:rb});
-    if(s.leadsOff) A.push({p:'low',m:T('Derivazione staccata'),box:'bHr'});
-    if(s.probeOff) A.push({p:'low',m:T('SpO2 controllare sensore'),box:'bSpo2'});
+    if(d.rr>L.rrHi) A.push(monitorAlarm('med','FR alta',rb)); else if(d.rr<L.rrLo) A.push(monitorAlarm('med',d.rr===0?'Apnea':'FR bassa',rb));
+    if(s.leadsOff) A.push(monitorAlarm('low','Derivazione staccata','bHr'));
+    if(s.probeOff) A.push(monitorAlarm('low','SpO2 controllare sensore','bSpo2'));
     return this.menuAlarms(A,d);
   },
   alarmTick(){
@@ -2651,7 +2754,7 @@ const Monitor = {
     return ['ecg', s.artOn&&'art', s.co2On?'co2':'resp', 'pleth'].filter(Boolean);
   },
   render(){
-    const s=this.s, d=this.derived(), $=id=>document.getElementById(id), L=s.lim;
+    const s=this.s, d=this.derived(), $=id=>document.getElementById(id), L=s.lim, now=Date.now();
     const cls='skin-'+s.skin+(s.skin==='defib'?' dl-'+s.dlay:'')+(s.artOn?' art-on':'')+(s.co2On?' co2-on':'');
     const vis=this.visibleTraces(), key=vis.join(',');
     if(key!==this.visKey){ this.visKey=key; for(const tr of this.traces){ const i=vis.indexOf(tr.cfg.id); tr.div.hidden=i<0; tr.div.style.order=String(i); } }
@@ -2674,7 +2777,7 @@ const Monitor = {
     const av=$('vArt'); av.textContent='';
     $('vAs').textContent=d.art?String(d.art.s):'---'; $('vAd').textContent=d.art?String(d.art.d):'---'; $('vAm').textContent='('+(d.art?d.art.m:'---')+')';
     lim('lAbp',this.ms.abpHi[this.ms.abpSrc],this.ms.abpLo[this.ms.abpSrc]);
-    if(Date.now()<this.ms.zeroUntil){ $('vAs').textContent='0'; $('vAd').textContent='0'; $('vAm').textContent='(0)'; }
+    if(now<this.ms.zeroUntil){ $('vAs').textContent='0'; $('vAd').textContent='0'; $('vAm').textContent='(0)'; }
     $('bAbp').classList.toggle('solomedia', this.ms.soloMedia);
     { const pv=document.querySelector('#bC2d .ppvl'); if(pv) pv.style.visibility=this.ms.ppv?'':'hidden'; }
     if(s.skin!=='icu' && this.ms.menu) this.closeMenu();
@@ -2699,7 +2802,7 @@ const Monitor = {
       el.classList.toggle('flash-hi',pri.includes('hi')); el.classList.toggle('flash-med',!pri.includes('hi')&&pri.includes('med'));
     }
     // bell
-    const bell=$('mBell'); const now=Date.now(); bell.textContent='';
+    const bell=$('mBell'); bell.textContent='';
     const icon=(crossed)=>{ const ns='http://www.w3.org/2000/svg'; const sv=document.createElementNS(ns,'svg'); sv.setAttribute('viewBox','0 0 24 24'); sv.setAttribute('fill','none'); sv.setAttribute('stroke','currentColor'); sv.setAttribute('stroke-width','2');
       const p=document.createElementNS(ns,'path'); p.setAttribute('d','M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4'); sv.append(p);
       if(crossed){ const x=document.createElementNS(ns,'path'); x.setAttribute('d','M3 3l18 18'); sv.append(x);} return sv; };
@@ -2711,6 +2814,7 @@ const Monitor = {
     if(s.skin==='icu') this.renderIcu(d);
     const lk=$('mLink'); const st=this.link||{};
     lk.className='link'+((st.room||st.db||st.ws)?(this.gotFirst?' ok':' warn'):'');
+    this.offerTelemetry(d,now);
   },
 
   /* ---------- waveform synthesis ---------- */
@@ -2963,7 +3067,7 @@ const Spot = {
     for(const [k,lb] of [['home','Home'],['paz','Paziente'],['ries','Riesamina'],['imp','Impostazioni']]){
       const b=document.createElement('button'); b.type='button'; b.textContent=L(lb); b.dataset.k=k; b.onclick=()=>{ this.tab=k; this.pane(); }; $('spTabs').append(b); }
     const tap=(id,fn)=>{ $(id).onclick=e=>{ e.stopPropagation(); Audio_.unlock(); fn(); this.render(); }; };
-    tap('spAvvio',()=>{ const nb=Monitor.nibp; if(nb.phase!=='idle'){ Audio_.cuffStop(); nb.phase='idle'; } else { nb.sys=nb.dia=nb.map=null; nb.failed=false; Monitor.measureNibp(); } });
+    tap('spAvvio',()=>{ const nb=Monitor.nibp; if(nb.phase!=='idle'){ Audio_.cuffStop(); nb.phase='idle'; } else { nb.sys=nb.dia=nb.map=nb.at=null; nb.failed=false; Monitor.measureNibp(); } });
     tap('spSpo2',()=>{ this.wave=!this.wave; this.cvLast=null; });
     tap('spTempT',()=>{ if(this.temp.st!=='meas'){ this.temp={st:'meas',t0:Date.now(),v:null}; } });
     tap('spRrT',()=>this.keypad('rr',this.rr,v=>{ this.rr=v; this.render(); }));
@@ -2992,7 +3096,7 @@ const Spot = {
   },
   tFmt(v){ return v.toFixed(1).replace('.',','); },
   live(){ const d=Monitor.derived(); return {spo2:d.spo2, hr:d.spo2!=null ? Math.round(Monitor.disp.hr) : null}; },
-  clear(){ const nb=Monitor.nibp; if(nb.phase!=='idle'){ Audio_.cuffStop(); nb.phase='idle'; } nb.sys=nb.dia=nb.map=null; nb.failed=false;
+  clear(){ const nb=Monitor.nibp; if(nb.phase!=='idle'){ Audio_.cuffStop(); nb.phase='idle'; } nb.sys=nb.dia=nb.map=nb.at=null; nb.failed=false;
     this.temp={st:'idle',t0:0,v:null}; this.rr=null; this.ann={}; },
   render(){
     if(!this.on||!this.built) return;
@@ -3016,6 +3120,7 @@ const Spot = {
     $('spRr').textContent = this.rr==null ? '' : String(this.rr);
     for(const e of document.querySelectorAll('#spot [data-a]')){ const v=this.ann[e.dataset.a]; e.textContent = v ? this.short(e.dataset.a,v) : '-----'; }
     if(this.toastT && Date.now()>this.toastT){ this.toastT=0; const t=$('spToast'); if(t) t.remove(); }
+    Monitor.offerTelemetry(lv,now.getTime(),this);
   },
   short(k,v){ return k==='o2' ? (v==='Aria ambiente'?T('AA'):v+' l/min') : T(v); },
   frame(){
@@ -4572,7 +4677,7 @@ Object.assign(Monitor, {
     const lo=Math.max(0,Math.floor((d.art.d-20)/10)*10), hi=Math.ceil((d.art.s+20)/10)*10, sp=hi-lo;
     this.ms.abpScale='opt'; this.setTraceScale('art',[lo-sp*0.06,hi+sp*0.06],[hi,Math.round((hi+lo)/2),lo]); this.info(this.abpName()+' '+T('Scala ottimizzata')); },
   zeroAbp(){ if(!this.s.artOn){ this.info(T('ABP non disponibile')); return; }
-    const t=new Date(); this.ms.zeroUntil=Date.now()+3500; this.ms.zeroAt=pad(t.getDate())+' '+['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'].map(T)[t.getMonth()]+' '+pad(t.getHours())+':'+pad(t.getMinutes());
+    const t=new Date(); this.ms.zeroAtMs=t.getTime(); this.ms.zeroUntil=this.ms.zeroAtMs+3500; this.ms.zeroAt=pad(t.getDate())+' '+['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'].map(T)[t.getMonth()]+' '+pad(t.getHours())+':'+pad(t.getMinutes());
     this.info(this.abpName()+' '+T('azzeramento in corso')); setTimeout(()=>this.info(this.abpName()+' '+T('azzeramento eseguito')+' '+this.ms.zeroAt),3600); },
   sendLim(patch,txt){ Object.assign(this.s.lim,patch); Sync.event({k:'lim', lim:patch, msg:txt}); this.info(txt); },
   /* ---------- menu model ---------- */
@@ -4699,12 +4804,12 @@ Object.assign(Monitor, {
   menuAlarms(A,d){
     const m=this.ms, s=this.s, grp={bHr:'hr',bSpo2:'spo2',bNibp:'nbp',bRr:'rr',bEtco2:'co2',bAbp:'abp',bTemp:'temp'};
     if(d.art && s.artOn && Date.now()>m.zeroUntil){ const v={'Sist.':d.art.s,'Diast.':d.art.d,'Media':d.art.m}[m.abpSrc], A0=this.abpName()+' '+T(m.abpSrc);
-      if(v>m.abpHi[m.abpSrc]) A.push({p:v>m.abpHi[m.abpSrc]+m.dHiGr?'hi':'med',m:A0+' '+T('alta'),box:'bAbp'});
-      else if(v<m.abpLo[m.abpSrc]) A.push({p:v<m.abpLo[m.abpSrc]-m.dLoGr?'hi':'med',m:A0+' '+T('bassa'),box:'bAbp'}); }
-    if(d.etco2!=null && s.co2On){ if(d.etco2>m.co2Hi) A.push({p:'med',m:T('EtCO2 alta'),box:'bEtco2'}); else if(d.etco2<m.co2Lo && d.etco2>0) A.push({p:'med',m:T('EtCO2 bassa'),box:'bEtco2'}); }
-    if(d.spo2!=null && d.spo2<m.desat){ const i=A.findIndex(a=>a.box==='bSpo2'&&a.p==='med'); if(i>=0) A.splice(i,1); A.push({p:'hi',m:T('Desat'),box:'bSpo2'}); }
-    else if(d.spo2!=null && d.spo2>m.spo2Hi) A.push({p:'med',m:T('SpO2 alta'),box:'bSpo2'});
-    const t=s.temp10/10; { if(t>m.tHi) A.push({p:'med',m:T('Temp alta'),box:'bTemp'}); else if(t<m.tLo) A.push({p:'med',m:T('Temp bassa'),box:'bTemp'}); }
+      if(v>m.abpHi[m.abpSrc]) A.push(monitorAlarm(v>m.abpHi[m.abpSrc]+m.dHiGr?'hi':'med','ART '+m.abpSrc+' alta','bAbp',A0+' '+T('alta')));
+      else if(v<m.abpLo[m.abpSrc]) A.push(monitorAlarm(v<m.abpLo[m.abpSrc]-m.dLoGr?'hi':'med','ART '+m.abpSrc+' bassa','bAbp',A0+' '+T('bassa'))); }
+    if(d.etco2!=null && s.co2On){ if(d.etco2>m.co2Hi) A.push(monitorAlarm('med','EtCO2 alta','bEtco2')); else if(d.etco2<m.co2Lo && d.etco2>0) A.push(monitorAlarm('med','EtCO2 bassa','bEtco2')); }
+    if(d.spo2!=null && d.spo2<m.desat){ const i=A.findIndex(a=>a.box==='bSpo2'&&a.p==='med'); if(i>=0) A.splice(i,1); A.push(monitorAlarm('hi','Desat','bSpo2')); }
+    else if(d.spo2!=null && d.spo2>m.spo2Hi) A.push(monitorAlarm('med','SpO2 alta','bSpo2'));
+    const t=s.temp10/10; { if(t>m.tHi) A.push(monitorAlarm('med','Temp alta','bTemp')); else if(t<m.tLo) A.push(monitorAlarm('med','Temp bassa','bTemp')); }
     return A.filter(a=>{ const g=grp[a.box]; return a.p==='hi' || !(g && m.off[g]); });
   },
 });

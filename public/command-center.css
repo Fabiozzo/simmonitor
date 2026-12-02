@@ -144,3 +144,33 @@
 #regia .cc-reflex{min-height:44px;margin-bottom:8px;white-space:normal}
 #regia .cc-reflex[aria-pressed="true"]{border-color:var(--ui-accent);background:#19413b}
 #regia .cc-transition input{width:78px;min-height:44px;padding:6px;color:var(--text);background:var(--ui-card2);border:1px solid var(--line);border-radius:8px;font-size:16px}
+
+/* Device telemetry lives inside the instructor preview, including its dialog. */
+.cc-monitor-source{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}
+.cc-device-select{min-width:0;max-width:100%;flex:1 1 11rem;min-height:44px;padding:8px;border:1px solid #536a7c;border-radius:8px;background:#233747;color:#eef4f8;font:inherit}
+.cc-device-select:focus-visible,.cc-preview .cc-expand:focus-visible{outline:2px solid #4bd5bd;outline-offset:2px}
+.cc-telemetry-status{border:1px solid #536a7c;border-radius:5px;padding:3px 6px;font-size:12px;font-weight:700;line-height:1.2;color:#d4e2eb}
+.cc-telemetry-status[data-status="live"]{border-color:#4bd5bd;color:#b1f1e7;background:#143a39}
+.cc-telemetry-age,.cc-device-info,.cc-device-audio,.cc-device-no-alarms,.cc-pressure-state,.cc-pressure-time{font-size:12px;line-height:1.4;color:#b5c8d6}
+.cc-telemetry-age{font-variant-numeric:tabular-nums}
+.cc-monitor-numbers-only{grid-template-columns:1fr}
+.cc-monitor-numbers-only .cc-signals{display:none}
+.cc-monitor-numbers-only .cc-numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(5rem,1fr));gap:8px;border:0;padding:0}
+.cc-remote-details{margin-top:8px}
+.cc-device-pressures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.cc-device-pressure{display:flex;min-width:0;flex-direction:column;gap:2px;padding:8px;background:#0e1823;border:1px solid #324757;border-radius:8px;overflow-wrap:anywhere}
+.cc-device-pressure strong{font-size:12px;color:#d8e4ed}
+.cc-pressure-reading{font:650 13px/1.3 var(--f-mon,monospace);font-variant-numeric:tabular-nums}
+.cc-pressure-state:empty{display:none}
+.cc-device-warnings{margin-top:8px}
+.cc-device-audio,.cc-device-no-alarms,.cc-device-info{margin:4px 0}
+.cc-device-alarms{display:flex;flex-wrap:wrap;gap:5px;line-height:1.3;margin:5px 0;padding:0;list-style:none}
+.cc-device-alarm{min-width:0;max-width:100%;padding:4px 6px;border:1px solid #536a7c;border-radius:5px;color:#e3edf6;background:#233747;font-size:12px;overflow-wrap:anywhere}
+.cc-device-alarm strong{margin-inline-end:5px}
+.cc-device-alarm[data-priority="hi"]{border-color:#ec8989;color:#ffe1e1;background:#41262d}
+.cc-device-alarm[data-priority="med"]{border-color:#e0b364;color:#ffe6b7;background:#3a3125}
+.cc-device-info{overflow-wrap:anywhere}
+@media(max-width:560px){
+ .cc-monitor-source select{flex-basis:100%;font-size:16px}
+ .cc-preview-dialog .cc-number strong{font-size:clamp(17px,4vw,25px)}
+}

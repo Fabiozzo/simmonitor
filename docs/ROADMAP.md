@@ -5,9 +5,9 @@
 ## Vision
 Simulate the patient, not merely its monitor numbers. Realistic medical devices, credible patient responses, excellent instructor ergonomics, scenario control and human factors/debriefing. Rescue and XR are explicitly deferred.
 
-## Current development build — 2.19-dev
+## Current development build — 2.20-dev
 - Existing simulated monitor/defibrillator, ICU/spot monitor, ventilators, scenario library and branched phases, diagnostic-media features in multi-tenant environment.
-- Instructor Live Command Center with desktop three-column layout, mobile shortcuts, persistent mobile vitals, local animated monitor projection, device counts and recent events.
+- Instructor Live Command Center with desktop three-column layout, mobile shortcuts, persistent mobile vitals, selectable monitor telemetry with a local target projection fallback, device counts and recent events.
 - Experimental algebraic haemodynamics, session-persisted inputs, explicit linkage to HR and BP targets, existing monitor interpolation. Restricted to free adult sinus-rhythm patient without active/applied ventilation. Existing scenarios remain manual/scripted.
 - Optional dynamic baroreflex with bounded reserve and session-owned clock. Local browser verification completed. Clinical review pending.
 - DEV deployment isolated from production, no production D1/R2. Production feature parity cannot be inferred from DEV.
@@ -19,7 +19,7 @@ Simulate the patient, not merely its monitor numbers. Realistic medical devices,
 | 2 | Live Command Center; mobile; passive monitor preview | Initial implementation, browser QA incomplete |
 | 3 | Linked haemodynamics | Initial implementation, no continuous integrator yet |
 | 4 | Dynamic baroreflex and compensatory haemodynamics | Implemented locally, clinical review pending. [2.19 sprint](SPRINT-2.19.md) |
-| 5 | Actual remote device telemetry, selectable monitors, alarms/NIBP state | Planned |
+| 5 | Actual remote device telemetry, selectable monitors, alarms/NIBP state | [2.20 sprint](SPRINT-2.20.md) |
 | 6 | Resuscitation model: electrical vs mechanical activity, CPR-generated flow, capnography, ROSC | Planned |
 | 7 | Therapeutic model: fluids, blood, vasopressors/inotropes, sedatives; effects over time | Planned |
 | 8 | Integrated cardiopulmonary interactions and spontaneous respiration | Planned |

@@ -2,6 +2,11 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.20-dev — 2026-12-02
+- Added ephemeral numeric telemetry for individual connected monitors, including NIBP, ART, alarms, audio, sensors and layout.
+- Reused the session WebSocket with role and schema validation, bounded cadence and explicit stale-data fallback. Preserved the physiology clock and legacy client protocol.
+- Added a monitor selector, freshness state and labelled reconstructed traces to the expandable instructor view in IT/DE/FR/EN. See [sprint 2.20](docs/SPRINT-2.20.md).
+
 ## 2.19-dev — 2026-12-01
 - Added opt-in systemic baroreflex with paced intrinsic inputs, bounded reserve and explicit manual takeover.
 - Added Durable Object clock ownership, persisted pause and explicit resume. Manual vitals, scenario phases and ventilation take priority.

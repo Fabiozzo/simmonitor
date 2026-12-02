@@ -5,6 +5,10 @@
 // - Without DB the site works as before (single shared library, optional EDIT_PIN).
 import { DurableObject } from "cloudflare:workers";
 import {applySessionEdit, clockTimeout, startCompensation, stopCompensation, tickCompensation} from "./session-physiology.js";
+import "../public/device-telemetry.js";
+
+const telemetry = globalThis.SimtactDeviceTelemetry;
+const telemetryEncoder = new TextEncoder();
 
 const json = (data, status = 200, extra) =>
   new Response(JSON.stringify(data), {
@@ -12,6 +16,14 @@ const json = (data, status = 200, extra) =>
     headers: Object.assign({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }, extra || {}),
   });
 const err = (code, status) => json({ error: code }, status);
+function invalidSocketUpgrade(request, url) {
+  if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+    return new Response("WebSocket richiesto", { status: 426 });
+  }
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== url.origin) return new Response("Origine non permessa", { status: 403 });
+  return null;
+}
 
 export default {
   async fetch(request, env) {
@@ -31,7 +43,8 @@ export default {
 async function legacy(request, env, url) {
   let m;
   if ((m = url.pathname.match(/^\/ws\/(\d{4})$/))) {
-    if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket richiesto", { status: 426 });
+    const invalid = invalidSocketUpgrade(request,url);
+    if (invalid) return invalid;
     return env.SESSION.get(env.SESSION.idFromName("s-" + m[1])).fetch(request);
   }
   if (url.pathname === "/api/me") return json({ multi: false });
@@ -238,14 +251,16 @@ async function multi(request, env, url) {
   }
   // public demo: live sessions only (built-in cases), nothing saved, no client data
   if (!a && (m = p.match(/^\/ws\/(\d{4})$/)) && url.searchParams.get("demo") === "1") {
-    if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket richiesto", { status: 426 });
+    const invalid = invalidSocketUpgrade(request,url);
+    if (invalid) return invalid;
     return env.SESSION.get(env.SESSION.idFromName("demo-" + m[1])).fetch(request);
   }
   if (!a) return p.startsWith("/ws/") ? new Response("Accesso richiesto", { status: 401 }) : err("auth", 401);
 
   /* ---- live session ---- */
   if ((m = p.match(/^\/ws\/(\d{4})$/))) {
-    if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket richiesto", { status: 426 });
+    const invalid = invalidSocketUpgrade(request,url);
+    if (invalid) return invalid;
     if (a.role === "super") return new Response("Usa un account della struttura", { status: 403 });
     const role = url.searchParams.get("role");
     if ((role === "regia" || !["monitor", "vent", "screen"].includes(role)) && !isTrainer(a)) return new Response("Ruolo non permesso", { status: 403 });
@@ -713,18 +728,54 @@ const WS_ROLES = ["monitor", "vent", "screen"];
 
 export class Session extends DurableObject {
   async fetch(request) {
-    const r = new URL(request.url).searchParams.get("role");
+    const params = new URL(request.url).searchParams;
+    const r = params.get("role");
     const role = WS_ROLES.includes(r) ? r : "regia";
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     await this.ctx.blockConcurrencyWhile(async () => {
       const current = await this.loadLive();
+      const attachment = role === "monitor" ? this.monitorAttachment(params.get("device")) : crypto.randomUUID();
       this.ctx.acceptWebSocket(server, [role]);
-      server.serializeAttachment(crypto.randomUUID());
-      server.send(JSON.stringify({ t: "init", data: current.state }));
+      server.serializeAttachment(attachment);
+      server.send(JSON.stringify({t:"init", data:current.state,
+        ...(role === "monitor" ? {deviceId:attachment.id} : {}),
+        ...(role === "regia" ? {serverNow:Date.now()} : {})}));
       this.broadcastPeers();
     });
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  monitorAttachment(requested) {
+    let startedAt = Math.max(Date.now(), (this.lastMonitorStart || 0) + 1);
+    let canReuse = telemetry.isDeviceId(requested);
+    for (const peer of this.ctx.getWebSockets("monitor")) {
+      if (peer.readyState !== 1) continue;
+      const attachment = peer.deserializeAttachment();
+      startedAt = Math.max(startedAt,(attachment?.startedAt || 0) + 1);
+      if (attachment?.id === requested) canReuse = false;
+    }
+    this.lastMonitorStart = startedAt;
+    return {id:canReuse ? requested : crypto.randomUUID(), connection:crypto.randomUUID(), startedAt, seq:0, last:null};
+  }
+
+  relayTelemetry(message) {
+    const out = JSON.stringify(message);
+    for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
+  }
+
+  monitorTelemetry(ws, data, message) {
+    if (!this.ctx.getTags(ws).includes("monitor") || message.length > telemetry.MAX_MESSAGE_BYTES ||
+      telemetryEncoder.encode(message).byteLength > telemetry.MAX_MESSAGE_BYTES) return;
+    const attachment = ws.deserializeAttachment();
+    const now = Date.now();
+    if (!telemetry.isDeviceId(attachment?.id) || attachment.offline || data?.seq <= attachment.seq ||
+      (attachment.last && now-attachment.last.at < telemetry.MIN_SEND_MS) || !telemetry.validMonitorPacket(data)) return;
+    const last = telemetry.mark(data.snapshot,now);
+    if (!telemetry.canSend(attachment.last,last)) return;
+    const {id,connection,startedAt} = attachment;
+    ws.serializeAttachment({...attachment,seq:data.seq,last});
+    this.relayTelemetry({t:"telemetry",data:{id,connection,startedAt,sentAt:now,seq:data.seq,snapshot:data.snapshot}});
   }
 
   async loadLive() {
@@ -752,6 +803,10 @@ export class Session extends DurableObject {
     let m;
     try { m = JSON.parse(message); } catch { return; }
     if (!m || typeof m !== "object" || m.t === "ping") return;
+    if (m.t === "telemetry") {
+      this.monitorTelemetry(ws,m.data,message);
+      return;
+    }
     if (m.t === "evt") {
       if (!m.data || typeof m.data !== "object") return;
       const out = JSON.stringify({ t: "evt", data: m.data });
@@ -791,6 +846,17 @@ export class Session extends DurableObject {
   }
 
   async endConnection(ws) {
+    if (this.ctx.getTags(ws).includes("monitor")) {
+      const attachment = ws.deserializeAttachment();
+      if (telemetry.isDeviceId(attachment?.id) && !attachment.offline) {
+        const {id,connection,startedAt} = attachment;
+        // The socket might have already closed. Duplicate offline notices are harmless.
+        try { ws.serializeAttachment({...attachment,offline:true}); } catch {}
+        this.relayTelemetry({t:"telemetry-offline",data:{id,connection,startedAt}});
+      }
+      this.broadcastPeers(ws);
+      return;
+    }
     await this.ctx.blockConcurrencyWhile(async () => {
       const {state,clock} = await this.loadLive();
       if (clock && clock.owner === ws.deserializeAttachment()) {
