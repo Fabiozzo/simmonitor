@@ -2091,12 +2091,19 @@ const Sync = {
         let m; try{ m=JSON.parse(e.data); }catch(_){ return; }
         if(!m||typeof m!=='object') return;
         if(m.t==='init'){
+          if(this.wsOk) return;
           this.wsOk=true;
+          this.wsState=null;
+          this.wsRun='';
+          this.editId=0;
+          this.pendingEdits=this.role==='regia'&&m.editAcks===true
+            ? {fields:new Map(),trends:new Map()}
+            : null;
           this.telemetryEpoch=Number.isSafeInteger(m.serverNow)
             ? m.serverNow-performance.now()
             : null;
           if(this.onInit) this.onInit(m.data);
-          if(m.data) this.onState(m.data,'init');
+          if(m.data) this.receiveWsState(m.data);
           if(this.role==='monitor'&&transport?.isDeviceId(m.deviceId)){
             deviceId=m.deviceId;
             try{ sessionStorage.setItem(deviceKey,deviceId); }catch(_){}
@@ -2114,14 +2121,14 @@ const Sync = {
         else if(this.role==='regia'&&this.wsOk&&m.t==='telemetry-offline'&&transport){
           if(this.telemetryRegistry&&transport.removeDevice(this.telemetryRegistry,m.data)) this.onTelemetry?.();
         }
-        else if(m.t==='state'){ if(!m.data?.hemo?.autonomic || this.hemoOwner!==m.data.hemoRun) this.hemoOwner=null; this.onState(m.data,'ws'); }
-        else if(m.t==='hemo-owner') this.hemoOwner=m.data;
+        else if(m.t==='state'&&this.wsOk) this.receiveWsState(m.data,m.ack);
+        else if(m.t==='hemo-owner'&&this.wsOk&&m.data&&m.data===this.wsRun) this.hemoOwner=m.data;
         else if(m.t==='hemo-rejected') this.onHemoRejected?.(m.data);
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
       ws.onclose=()=>{
         if(this.ws!==ws) return;
-        this.wsOk=false; this.hemoOwner=null;
+        this.wsOk=false; this.hemoOwner=null; this.pendingEdits=null;
         this.telemetryPublisher=null;
         clearTimeout(this.telemetryTimer); this.telemetryTimer=null;
         this.telemetryRegistry?.clear(); this.onTelemetry?.();
@@ -2132,6 +2139,37 @@ const Sync = {
     connect();
     setInterval(()=>this.command('ping'),25000);
     if(this.role==='regia') setInterval(()=>{ if(this.hemoOwner) this.command('hemo-tick',this.hemoOwner); },500);
+  },
+  receiveWsState(state,ack){
+    if(!Number.isSafeInteger(state?.rev)||state.rev<0) return;
+    const source=this.wsState?'ws':'init';
+    const newer=!this.wsState||state.rev>this.wsState.rev;
+    if(newer){
+      this.wsState=state;
+      this.wsRun=state.hemo?.autonomic?state.hemoRun:'';
+      if(this.hemoOwner!==this.wsRun) this.hemoOwner=null;
+    }
+    const pending=this.pendingEdits;
+    if(!pending){
+      if(newer) this.onState(state,source);
+      return;
+    }
+    const accepted=Number.isSafeInteger(ack)&&ack>0&&ack<=this.editId?ack:0;
+    if(!newer&&!accepted) return;
+    // Keep only the newest local intent for each field until its own commit is received.
+    // A delayed acknowledgement may clear intent but cannot replace the canonical base.
+    const view={...this.wsState,trk:{...this.wsState.trk}};
+    let changed=newer;
+    for(const [key,edit] of pending.fields){
+      if(edit.id<=accepted){ pending.fields.delete(key); changed=true; }
+      else view[key]=edit.value;
+    }
+    for(const [key,edit] of pending.trends){
+      if(edit.id<=accepted){ pending.trends.delete(key); changed=true; }
+      else if(edit.value===null) delete view.trk[key];
+      else view.trk[key]=edit.value;
+    }
+    if(changed) this.onState(view,source);
   },
   offerTelemetry(snapshot){
     if(TRANSPORT!=='ws'||this.role!=='monitor'||!globalThis.SimtactDeviceTelemetry) return;
@@ -2182,8 +2220,18 @@ const Sync = {
     this.latest = state;
     if(TRANSPORT==='ws' && this.wsOk){
       // Manual commands keep priority even when a heartbeat was coalesced.
-      if(this.ws?.readyState===1) this.ws.send(JSON.stringify({t:seed?'seed':'edit',data:seed?state:changes}));
-      return;
+      if(this.ws?.readyState!==1) return;
+      const packet={t:seed?'seed':'edit',data:seed?state:changes};
+      if(!seed&&this.pendingEdits){
+        const id=++this.editId;
+        packet.editId=id;
+        for(const [key,value] of Object.entries(changes)){
+          if(key==='trk'){
+            for(const [metric,trend] of Object.entries(value)) this.pendingEdits.trends.set(metric,{id,value:trend});
+          } else if(key!=='rev') this.pendingEdits.fields.set(key,{id,value});
+        }
+      }
+      this.ws.send(JSON.stringify(packet)); return;
     }
     try{ this.bc && this.bc.postMessage(state); }catch(e){}
     if(TRANSPORT==='ws') return;
@@ -2624,7 +2672,9 @@ const Monitor = {
   async wake(){ try{ if(navigator.wakeLock) this.lock=await navigator.wakeLock.request('screen'); }catch(e){} },
   receive(d,src){
     const n=clean(d); if(this.skinOv) n.skin=this.skinOv;
-    if(this.gotFirst && (n.rev===this.s.rev || (n.rev<this.s.rev && src!=='init'))) return;
+    const reconnectFromLocal=src==='init'&&this.lastStateSource==='bc';
+    if(this.gotFirst && ((n.rev===this.s.rev&&!reconnectFromLocal) || (n.rev<this.s.rev && src!=='init'))) return;
+    this.lastStateSource=src;
     const prev=this.s;
     this.lastRx=Date.now();
     if(!this.gotFirst){ this.gotFirst=true; this.s=n; this.applyTargets(true); this.render(); return; }
@@ -3942,7 +3992,9 @@ const Vent = {
     const dpr=Math.min(3,(window.devicePixelRatio||1)*k*1.0); this.cv.width=Math.round(630*dpr); this.cv.height=Math.round(548*dpr); this.dpr=dpr;
   },
   receive(d,src){
-    const n=clean(d); if(this.s && (n.rev===this.s.rev || (n.rev<this.s.rev && src!=='init')) && this.adopted) return;
+    const n=clean(d), reconnectFromLocal=src==='init'&&this.lastStateSource==='bc';
+    if(this.s&&this.adopted&&((n.rev===this.s.rev&&!reconnectFromLocal) || (n.rev<this.s.rev&&src!=='init'))) return;
+    this.lastStateSource=src;
     this.s=n;
     if(!this.adopted){ this.adopted=true; if(n.vent){ this.v=cleanVent(n.vent); this.renderAll(); } }
     this.recalc();

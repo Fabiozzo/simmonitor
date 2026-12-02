@@ -44,6 +44,8 @@ Example model trajectories with a 0.5 s step and a 100% reserve unless specified
 
 Relative volume actions change effective-volume setpoints in percentage points. Clinical review should assess the qualitative trajectories, especially the fixed CVP, simplified filling and afterload assumptions, and the behavior at extreme pressures.
 
+The [2.21 prerequisite review for Fabio](REVIEW-BAROREFLEX-2.21.md) compares nine paired trajectories and identifies the timing, reserve and filling behavior that needs clinical review.
+
 ## Future validation examples
 - Normovolemic steady state, graded hemorrhage with initially maintained pressure then decompensation; volume restoration and recovery.
 - Distributive shock with low SVR and varying cardiac reserve; cardiogenic shock with impaired contractility; obstructive shock with impaired filling.

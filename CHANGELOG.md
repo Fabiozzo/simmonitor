@@ -2,6 +2,10 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## Unreleased — 2.21 prerequisites
+- Reproduced the optimistic Regia rollback and recorded synchronization regressions.
+- Prepared paired autonomic trajectories for clinical review and verified multi-tenant routing with synthetic data. Documented the separate staging gate. [Prerequisite review](docs/REVIEW-2.21-PREREQUISITES.md)
+
 ## 2.20-dev — 2026-12-02
 - Added ephemeral numeric telemetry for individual connected monitors, including NIBP, ART, alarms, audio, sensors and layout.
 - Reused the session WebSocket with role and schema validation, bounded cadence and explicit stale-data fallback. Preserved the physiology clock and legacy client protocol.

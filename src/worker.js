@@ -740,7 +740,7 @@ export class Session extends DurableObject {
       server.serializeAttachment(attachment);
       server.send(JSON.stringify({t:"init", data:current.state,
         ...(role === "monitor" ? {deviceId:attachment.id} : {}),
-        ...(role === "regia" ? {serverNow:Date.now()} : {})}));
+        ...(role === "regia" ? {serverNow:Date.now(), editAcks:true} : {})}));
       this.broadcastPeers();
     });
     return new Response(null, { status: 101, webSocket: client });
@@ -788,13 +788,16 @@ export class Session extends DurableObject {
     return {state, clock};
   }
 
-  async saveLive(previous, next) {
+  async saveLive(previous, next, editor, editId) {
     const now = Date.now();
     const state = {...next.state, rev:Math.max(now, (Number(previous?.rev) || 0) + 1)};
     await this.ctx.storage.put({state, clock:next.clock});
     await this.ctx.storage.setAlarm(next.clock ? next.clock.at + clockTimeout : now + 7 * 24 * 3600 * 1000);
-    const out = JSON.stringify({t:"state",data:state});
-    for (const peer of this.ctx.getWebSockets()) { try { peer.send(out); } catch {} }
+    const packet = {t:"state",data:state};
+    const out = JSON.stringify(packet);
+    for (const peer of this.ctx.getWebSockets()) {
+      try { peer.send(peer === editor ? JSON.stringify({...packet,ack:editId}) : out); } catch {}
+    }
     return state;
   }
 
@@ -835,7 +838,8 @@ export class Session extends DurableObject {
         }
       }
       if (next) {
-        await this.saveLive(state,next);
+        const editId = m.t === "edit" && Number.isSafeInteger(m.editId) && m.editId > 0 ? m.editId : null;
+        await this.saveLive(state,next,editId === null ? undefined : ws,editId);
         if (m.t === "hemo-start") ws.send(JSON.stringify({t:"hemo-owner",data:next.clock.run}));
       } else if (m.t === "hemo-start" || m.t === "hemo-edit") {
         ws.send(JSON.stringify({t:"hemo-rejected",data:state?.hemo?.autonomic?"active":"unavailable"}));

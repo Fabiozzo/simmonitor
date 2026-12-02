@@ -20,7 +20,7 @@ Simulate the patient, not merely its monitor numbers. Realistic medical devices,
 | 3 | Linked haemodynamics | Initial implementation, no continuous integrator yet |
 | 4 | Dynamic baroreflex and compensatory haemodynamics | Implemented locally, clinical review pending. [2.19 sprint](SPRINT-2.19.md) |
 | 5 | Actual remote device telemetry, selectable monitors, alarms/NIBP state | [2.20 sprint](SPRINT-2.20.md) |
-| 6 | Resuscitation model: electrical vs mechanical activity, CPR-generated flow, capnography, ROSC | Planned |
+| 6 | Resuscitation model: electrical vs mechanical activity, CPR-generated flow, capnography, ROSC | [Prerequisite review](REVIEW-2.21-PREREQUISITES.md) |
 | 7 | Therapeutic model: fluids, blood, vasopressors/inotropes, sedatives; effects over time | Planned |
 | 8 | Integrated cardiopulmonary interactions and spontaneous respiration | Planned |
 | 9 | Oxygen transport, metabolism, acid-base, dynamic EGA/lab samples | Planned |

@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash, randomBytes, randomUUID} from 'node:crypto';
+import {createHash, pbkdf2Sync, randomBytes, randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {build} from 'esbuild';
 import {convertV4MiniflareOptions,Miniflare} from 'miniflare';
 
 const origin = 'http://simtact.local';
+const customOrigin = 'https://training.example.test';
+const baseDomain = 'clients.example.test';
+const alphaOrigin = 'https://alpha.'+baseDomain;
+const betaOrigin = 'https://beta.'+baseDomain;
 const patient = {hr:78, sys:125, dia:78, rhythm:'sinus', pz:'ADULTO'};
 const snapshot = {
   values:{hr:78, spo2:97, rr:14, etco2:null, temp:36.9},
@@ -16,12 +20,16 @@ const snapshot = {
     rhythm:'sinus', vtPulse:false, pacerSpikes:false},
 };
 
-async function fixture(db, tenant, role) {
+async function fixture(db, tenant, role, password) {
   const user = tenant + '-' + role;
   await db.prepare('INSERT OR IGNORE INTO tenants (id,slug,name,created) VALUES (?,?,?,?)')
     .bind(tenant,tenant,tenant,0).run();
+  const salt = randomBytes(16);
+  const hashPw = password
+    ? 'pbkdf2$100000$'+salt.toString('base64')+'$'+pbkdf2Sync(password,salt,100000,32,'sha256').toString('base64')
+    : '';
   await db.prepare('INSERT INTO users (id,tenant_id,username,role,pw,created) VALUES (?,?,?,?,?,?)')
-    .bind(user,tenant,role,role,'',0).run();
+    .bind(user,tenant,role,role,hashPw,0).run();
   const token = randomBytes(32).toString('hex');
   const hash = createHash('sha256').update(token).digest('hex');
   await db.prepare('INSERT INTO sessions (id,user_id,tenant_id,role,expires) VALUES (?,?,?,?,?)')
@@ -38,13 +46,14 @@ async function until(messages, predicate) {
   assert.fail('Expected WebSocket message did not arrive: '+messages.map(m=>m.t).join(', '));
 }
 
-test('telemetry crosses only authorized Regia WebSockets and leaves physiology unchanged', async () => {
+test('telemetry stays within authenticated tenant, session and role on supported hostnames', async () => {
   const {outputFiles} = await build({entryPoints:['src/worker.js'],bundle:true,format:'esm',
     external:['cloudflare:workers'],write:false});
   const mf = new Miniflare(convertV4MiniflareOptions({
     name:'telemetry-integration',
     modules:[{type:'ESModule',path:'worker.js',contents:outputFiles[0].text}],
     compatibilityDate:'2025-11-01',
+    bindings:{BASE_DOMAIN:baseDomain},
     durableObjects:{SESSION:{className:'Session',useSQLite:true}, LIBRARY:{className:'Library',useSQLite:true}},
     d1Databases:{DB:'synthetic-tenant-test'},
   }));
@@ -52,13 +61,14 @@ test('telemetry crosses only authorized Regia WebSockets and leaves physiology u
   try {
     assert.equal((await mf.dispatchFetch(origin+'/api/me')).status,200);
     const db = await mf.getD1Database('DB');
-    const trainer = await fixture(db,'alpha','formatore');
+    const password = randomUUID();
+    const trainer = await fixture(db,'alpha','formatore',password);
     const device = await fixture(db,'alpha','dispositivo');
     const otherTenant = await fixture(db,'beta','formatore');
-    async function open(query,token,status=101,code='5812',requestOrigin=origin) {
+    async function open(query,token,{status=101,code='5812',host=origin,requestOrigin=host}={}) {
       const headers = {Upgrade:'websocket',Origin:requestOrigin};
       if (token) headers.Cookie = 'sm_sess='+token;
-      const response = await mf.dispatchFetch(origin+'/ws/'+code+'?'+query,{headers});
+      const response = await mf.dispatchFetch(host+'/ws/'+code+'?'+query,{headers});
       assert.equal(response.status,status,query);
       if (status!==101) return;
       const ws = response.webSocket, messages = [];
@@ -68,17 +78,53 @@ test('telemetry crosses only authorized Regia WebSockets and leaves physiology u
         send:(t,data)=>ws.send(JSON.stringify({t,data}))};
     }
 
-    await open('role=regia',device,403);
-    await open('role=regia',null,401);
-    await open('role=regia',trainer,403,'5812','http://outside.local');
+    async function login(host, body) {
+      return mf.dispatchFetch(host+'/api/login',{
+        method:'POST',
+        headers:{'content-type':'application/json','x-sm':'1'},
+        body:JSON.stringify({username:'formatore',password,...body}),
+      });
+    }
+
+    await open('role=regia',device,{status:403});
+    await open('role=regia',null,{status:401});
+    await open('role=regia',trainer,{status:403,requestOrigin:'http://outside.local'});
+    await open('role=regia',trainer,{host:alphaOrigin,requestOrigin:betaOrigin,status:403});
+    await open('role=regia',trainer,{host:alphaOrigin,requestOrigin:alphaOrigin.replace('https:','http:'),status:403});
+    await open('role=regia',trainer,{host:alphaOrigin,requestOrigin:alphaOrigin+':8443',status:403});
+    await open('role=regia&demo=1',null,{host:alphaOrigin,requestOrigin:betaOrigin,status:403});
+    await open('role=regia',otherTenant,{host:alphaOrigin,status:401});
+    await open('role=regia',trainer,{host:betaOrigin,status:401});
+
+    const onSubdomain = await login(alphaOrigin,{tenant:'beta'});
+    const onAlias = await login(customOrigin,{tenant:'alpha'});
+    const aliasCookie = onAlias.headers.get('set-cookie');
+    const clientCookie = onSubdomain.headers.get('set-cookie');
+    for (const [result,cookie] of [[onAlias,aliasCookie],[onSubdomain,clientCookie]]) {
+      assert.equal(result.status,200);
+      assert.match(cookie,/; HttpOnly; SameSite=Lax; Max-Age=\d+; Secure$/);
+      assert.doesNotMatch(cookie,/;\s*Domain=/i);
+    }
+    const aliasTrainer = /^sm_sess=([0-9a-f]{64});/.exec(aliasCookie)[1];
+    const subdomainTrainer = /^sm_sess=([0-9a-f]{64});/.exec(clientCookie)[1];
+    const aliasMe = await mf.dispatchFetch(customOrigin+'/api/me',{headers:{Cookie:'sm_sess='+aliasTrainer}}).then(r=>r.json());
+    const subdomainMe = await mf.dispatchFetch(alphaOrigin+'/api/me',{headers:{Cookie:'sm_sess='+subdomainTrainer}}).then(r=>r.json());
+    assert.equal(aliasMe.hostTenant,false);
+    assert.equal(subdomainMe.hostTenant,true);
+    assert.equal(aliasMe.tenant.slug,'alpha');
+    assert.equal(subdomainMe.tenant.slug,'alpha');
+
     const a=await open('role=regia',trainer);
-    const other=await open('role=regia',otherTenant);
-    const secondCode=await open('role=regia',trainer,101,'5813');
-    const demo=await open('role=regia&demo=1',null);
+    const aliasRegia=await open('role=regia',aliasTrainer,{host:customOrigin});
+    const subdomainRegia=await open('role=regia',subdomainTrainer,{host:alphaOrigin});
+    const other=await open('role=regia',otherTenant,{host:betaOrigin});
+    const secondCode=await open('role=regia',trainer,{host:alphaOrigin,code:'5813'});
+    const demo=await open('role=regia&demo=1',null,{host:alphaOrigin});
     const legacy=await open('role=monitor',device);
     const vent=await open('role=vent',device);
+    const screen=await open('role=screen',device,{host:alphaOrigin});
     const requested=randomUUID();
-    const m=await open('role=monitor&device='+requested,device);
+    const m=await open('role=monitor&device='+requested,device,{host:alphaOrigin});
     const collision=await open('role=monitor&device='+requested,device);
     assert.equal(m.init.deviceId,requested);
     assert.notEqual(collision.init.deviceId,m.init.deviceId);
@@ -98,6 +144,9 @@ test('telemetry crosses only authorized Regia WebSockets and leaves physiology u
     assert.equal(first.data.id,requested);
     assert.equal(first.data.seq,1);
     assert.deepEqual(first.data.snapshot,snapshot);
+    for(const sameTenant of [aliasRegia,subdomainRegia]){
+      assert.deepEqual((await until(sameTenant.messages,x=>x.t==='telemetry')).data,first.data);
+    }
     m.send('telemetry',{seq:2,snapshot:{...snapshot, values:{...snapshot.values,hr:99}}});
     await delay(570);
     m.send('telemetry',{seq:3,snapshot:{...snapshot, values:{...snapshot.values,hr:81}}});
@@ -121,7 +170,7 @@ test('telemetry crosses only authorized Regia WebSockets and leaves physiology u
       x.data.connection!==first.data.connection);
     assert.equal(resumed.data.seq,1);
     assert.equal(a.messages.filter(x=>x.t==='telemetry').length,3);
-    for(const bystander of [other,secondCode,demo,legacy,vent,collision]){
+    for(const bystander of [other,secondCode,demo,legacy,vent,screen,collision]){
       assert.equal(bystander.messages.some(x=>x.t.startsWith('telemetry')),false);
     }
   } finally {
