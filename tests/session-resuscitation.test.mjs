@@ -57,7 +57,9 @@ test('organized electrical activity is independent of no-flow, compression flow 
 
 test('one lease transfers from haemodynamics through arrest, compressions and explicit ROSC handoff', () => {
   const inputs = {volume:43,svr:49,contractility:58,obstruction:33};
-  const beating = startCompensation(adult,{inputs},'owner',1000,'hemo');
+  const model = globalThis.SimtactPhysiology;
+  const vitals = model.targetPatch({linked:true,inputs,autonomic:model.initializeAutonomicState(inputs)});
+  const beating = startCompensation({...adult,...vitals},{inputs},'owner',1000,'hemo');
   const before = advance(beating,4);
   const command = {type:'arrest',run:'hemo',rhythm:'pea',hr:65};
   assert.deepEqual(issueResuscitation(before.state,before.clock,command,'other',4000,'other'),{reason:'active'});

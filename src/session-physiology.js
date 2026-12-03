@@ -1,18 +1,34 @@
 import '../public/physiology-core.js';
 import {advanceResuscitation, editDuringResuscitation, mayHandOffResuscitation, pauseSessionResuscitation} from './session-resuscitation.js';
-import {advanceTherapy, conventionalTherapyEffects} from './session-therapy.js';
+import {advanceTherapy, conventionalTherapyEffects, issueTherapy as applyTherapyCommand} from './session-therapy.js';
 export {issueResuscitation} from './session-resuscitation.js';
-export {issueTherapy} from './session-therapy.js';
 
 const engine = globalThis.SimtactPhysiology;
 const vitalKeys = ['hr', 'sys', 'dia'];
 export const overrideKeys = [...vitalKeys, 'rhythm', 'caseId', 'phaseIdx', 'pz'];
 export const clockTimeout = 4000;
 const handoffDuration = 6;
+const nominalInputs = engine.cleanHemodynamicState({}).inputs;
 
 function mergeReserves(previous, incoming) {
   if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return previous;
   return {...previous, ...incoming};
+}
+
+function configuredInputs(model) {
+  if (model?.configured) return model.configured;
+  return Object.keys(nominalInputs).filter(key=>model?.inputs && model.inputs[key]!==nominalInputs[key]);
+}
+
+function prepareProfile(previous,profile) {
+  const saved = configuredInputs(previous);
+  const incoming = engine.cleanHemodynamicState(profile);
+  const selected = configuredInputs(incoming).filter(key=>!saved.includes(key));
+  const inputs = {...previous?.inputs};
+  for (const key of selected) inputs[key] = incoming.inputs[key];
+  return engine.cleanHemodynamicState({linked:true,inputs,configured:[...saved,...selected],
+    transition:previous?.transition??profile?.transition, reserve:previous?.reserve??profile?.reserve,
+    reserves:mergeReserves(profile?.reserves,previous?.reserves)});
 }
 
 export function stopCompensation(state, reason) {
@@ -22,25 +38,54 @@ export function stopCompensation(state, reason) {
     ...(reason!=='connection' && state.hemoHandoff ? {hemoHandoff:null} : {})};
 }
 
+function canStartCompensation(state) {
+  return engine.canLink(state) && (!state.resus || mayHandOffResuscitation(state));
+}
+
 export function startCompensation(state, profile, owner, now, run = owner) {
-  if (state.hemo?.autonomic || !engine.canLink(state) ||
-      (state.resus && !mayHandOffResuscitation(state))) return null;
+  if (state?.hemo?.autonomic || !canStartCompensation(state)) return null;
   const previous = engine.cleanHemodynamicState(state.hemo);
-  // Restore the retained substrate during the handoff. Further edits use the usual controls.
-  if (state.resus || state.hemoHandoff) profile = {};
-  const hemo = engine.cleanHemodynamicState({linked:true,
-    inputs:{...previous?.inputs,...profile?.inputs}, transition:profile?.transition??previous?.transition,
-    reserve:profile?.reserve??previous?.reserve, reserves:mergeReserves(previous?.reserves,profile?.reserves)});
-  hemo.autonomic = previous?.paused || engine.initializeAutonomicState(hemo.inputs);
+  const settings = prepareProfile(previous,previous?.paused ? {} : profile);
+  const clock = {owner,at:now,run};
   let starting = state;
-  if (state.resus) {
-    const {hr,sys,dia} = state;
-    const co = state.resus.perfusion.spontaneous;
-    starting = {...state,resus:null,resusPacing:null,hemoHandoff:{from:{hr,sys,dia,co},co,elapsed:0}};
-    if (state.therapyElectrical) starting.therapyElectrical = null;
+  const sameVitals = sample=>sample && vitalKeys.every(key=>sample[key]===state[key]);
+  const finish = sample=>sample && {state:{...sample,hemoReason:'',hemoRun:run},clock};
+  if (previous?.paused) {
+    const hemo = {...settings,autonomic:previous.paused};
+    if (state.resus) {
+      starting = {...beginHandoff(state,state.resus.perfusion.spontaneous),resus:null,resusPacing:null};
+      if (state.therapyElectrical) starting.therapyElectrical = null;
+    }
+    const next = project(starting,hemo);
+    if (sameVitals(next) || state.resus) return finish(next);
+    if (state.hemoHandoff) return finish(project(beginHandoff(state,state.hemoHandoff.co),hemo));
+    // A therapy override can change the projection while the clock is paused.
+    // Reconstruct from the last committed sample for v2. Retain the saved v1 model on resume.
+    if (previous.paused.version===1) return null;
   }
-  const next = project(starting, hemo);
-  return next && {state:{...next, hemoReason:'', hemoRun:run}, clock:{owner, at:now, run}};
+  const effectsAt = state.therapy ? hr=>conventionalTherapyEffects(state,{inputs:{hr}}) : undefined;
+  const hemo = engine.fitHemodynamicState(state,settings,{effectsAt});
+  const next = hemo && project(state,hemo);
+  return sameVitals(next) ? finish(next) : null;
+}
+
+function beginHandoff(state,co) {
+  const {hr,sys,dia} = state;
+  return {...state,hemoHandoff:{from:{hr,sys,dia,co},co,elapsed:0}};
+}
+
+export function requestCompensation(state,profile,clock,owner,now,run = owner) {
+  if (state?.hemo?.autonomic) return {reason:'active'};
+  if (!owner || !canStartCompensation(state) || (state.resus ? clock?.owner!==owner : !!clock)) {
+    return {reason:'unavailable'};
+  }
+  return startCompensation(state,profile,owner,now,run) ?? {reason:'unrepresentable'};
+}
+
+export function issueTherapy(state,clock,action,owner,now,run = owner) {
+  return applyTherapyCommand(state,clock,action,()=>state.resus
+    ? {reason:'unavailable'}
+    : requestCompensation(state,{},clock,owner,now,run));
 }
 
 function project(state, hemo, seconds=0) {
@@ -107,12 +152,15 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   if (dynamicEdit) {
     if (state.resus) return null;
     if (!clock || !state.hemo?.autonomic || changes.hemo?.linked !== true) return null;
+    const volumeDelta = changes.hemo.volumeDelta;
+    const edited = Object.keys(nominalInputs).filter(key=>Number.isFinite(changes.hemo.inputs?.[key]));
+    if (Number.isFinite(volumeDelta) && volumeDelta!==0) edited.push('volume');
     const hemo = engine.cleanHemodynamicState({
       ...state.hemo, ...changes.hemo, inputs:{...state.hemo.inputs, ...changes.hemo.inputs},
+      configured:[...new Set([...configuredInputs(state.hemo),...edited])],
       reserves:mergeReserves(state.hemo.reserves,changes.hemo.reserves),
       linked:true, autonomic:state.hemo.autonomic
     });
-    const volumeDelta = changes.hemo.volumeDelta;
     const updated = Number.isFinite(volumeDelta) ? engine.volumeChange(hemo,volumeDelta) : hemo;
     return {state:{...state, hemo:updated}, clock};
   }

@@ -347,21 +347,21 @@ function mount(regia){
  hemo.append(note);
  const mode=node("div","cc-hemo-mode");
  const manualMode=node("button","btn",tr("Manuale","Manuell","Manuel","Manual"));manualMode.type="button";
- const linkedMode=node("button","btn",tr("Collega fisiologia","Physiologie koppeln","Lier la physiologie","Link physiology"));linkedMode.type="button";
- mode.append(manualMode,linkedMode);hemo.append(mode);
+ const linkedMode=node("button","btn",tr("Collega FC e PA ai target","HF und BD mit Zielwerten koppeln","Lier la FC et la PA aux cibles","Link HR and BP to targets"));linkedMode.type="button";
+ mode.append(manualMode);hemo.append(mode);
  const status=node("p","cc-hemo-state");status.setAttribute("role","status");hemo.append(status);
  const reflexLabel=tr("Compensazione baroriflessa","Baroreflex-Kompensation","Compensation baroréflexe","Baroreflex compensation");
  const handoffLabel=tr("Passa al baroriflesso","Zum Baroreflex wechseln","Passer au baroréflexe","Switch to baroreflex");
  const reflex=node("button","btn cc-reflex",reflexLabel);
- reflex.type="button";hemo.append(reflex);
+ reflex.type="button";mode.append(reflex);
  function reserveControl(container,key,label){
   const wrapper=node("label","cc-transition",label),input=node("input");
   input.type="number";input.min=0;input.max=100;input.step="any";input.value=100;input.inputMode="decimal";
   input.dataset.reserve=key;wrapper.append(input);container.append(wrapper);return input;
  }
- const reserve=reserveControl(hemo,"global",tr("Riserva riflessa globale (%)","Globale Reflexreserve (%)","Réserve réflexe globale (%)","Global reflex reserve (%)"));
  const reserveOptions=node("details","cc-hemo-advanced cc-hemo-reserves");
- reserveOptions.append(node("summary","",tr("Riserve per risposta","Reflexreserven nach Wirkung","Réserves par réponse","Reserves by response")));
+ reserveOptions.append(node("summary","",tr("Riserve del baroriflesso","Baroreflexreserven","Réserves du baroréflexe","Baroreflex reserves")));
+ const reserve=reserveControl(reserveOptions,"global",tr("Riserva riflessa globale (%)","Globale Reflexreserve (%)","Réserve réflexe globale (%)","Global reflex reserve (%)"));
  const reserveHelp=node("p","note cc-reserve-help",tr("La riserva globale moltiplica ciascuna riserva specifica.","Die globale Reserve skaliert jede einzelne Reserve.","La réserve globale multiplie chaque réserve spécifique.","Global reserve scales each individual reserve."));
  const legacyReserveHelp=node("p","note cc-reserve-help",tr("Questa traiettoria usa il modello precedente. Le riserve specifiche sono disponibili alla prossima nuova attivazione.","Dieser Verlauf nutzt das frühere Modell. Die Einzelreserven sind beim nächsten Neustart verfügbar.","Cette trajectoire utilise le modèle précédent. Les réserves spécifiques seront disponibles à la prochaine nouvelle activation.","This trajectory uses the previous model. Individual reserves are available on the next fresh activation."));
  reserveOptions.append(reserveHelp,legacyReserveHelp);
@@ -382,7 +382,8 @@ function mount(regia){
  ];
  const fields={};
  for(const [id,label,min,max,val] of defs){
-  const l=node("label","",label),i=node("input");i.type="number";i.min=min;i.max=max;i.step=id==="compliance"?"0.05":"1";i.value=val;i.inputMode="decimal";
+  const l=node("label","",label),i=node("input");i.type="number";i.min=min;i.max=max;i.step="any";i.value=val;i.inputMode="decimal";
+  i.dataset.hemoInput=id;
   l.append(i);grid.append(l);fields[id]=i;
  }
  const advanced=node("details","cc-hemo-advanced");
@@ -392,12 +393,16 @@ function mount(regia){
  const transition=node("select");for(const v of [5,10,20,30,60,120]){const o=node("option","",v+" s");o.value=v;transition.append(o);}transition.value="20";transitionLabel.append(transition);advanced.append(transitionLabel);
  const output=node("div","cc-hemo-output");hemo.append(output);
  const apply=node("button","btn primary",tr("Applica FC e PA una volta","HF und BD einmal übernehmen","Appliquer FC et PA une fois","Apply HR and BP once"));apply.type="button";
+ const staticActions=node("div","cc-hemo-mode");
+ staticActions.append(linkedMode,apply);advanced.append(staticActions);
  const feedback=node("p","note");feedback.setAttribute("role","status");
- Sync.onHemoRejected=reason=>{
-  feedback.textContent=reason==="active"?
-   tr("Compensazione già attiva nella sessione.","Kompensation ist in der Sitzung bereits aktiv.","Compensation déjà active dans la session.","Compensation is already active in this session."):
-   tr("La sessione è cambiata. Verifica lo stato e riprova.","Die Sitzung hat sich geändert. Status prüfen und erneut versuchen.","La session a changé. Vérifiez son état et réessayez.","The session changed. Check its state and try again.");
+ const rejections={
+  active:tr("Compensazione già attiva nella sessione.","Kompensation ist in der Sitzung bereits aktiv.","Compensation déjà active dans la session.","Compensation is already active in this session."),
+  unavailable:tr("Fisiologia non disponibile per questo paziente.","Physiologie für diesen Patienten nicht verfügbar.","Physiologie indisponible pour ce patient.","Physiology is unavailable for this patient."),
+  unrepresentable:tr("Il modello non riesce a riprodurre FC e pressione attuali con questi parametri. Il controllo manuale resta disponibile.","Das Modell kann die aktuelle Herzfrequenz und den Blutdruck mit diesen Parametern nicht abbilden. Die manuelle Steuerung bleibt verfügbar.","Le modèle ne peut pas reproduire la fréquence cardiaque et la pression actuelles avec ces paramètres. Le contrôle manuel reste disponible.","The model cannot reproduce the current heart rate and blood pressure with these settings. Manual control remains available."),
+  stale:tr("La sessione è cambiata. Verifica lo stato e riprova.","Die Sitzung hat sich geändert. Status prüfen und erneut versuchen.","La session a changé. Vérifiez son état et réessayez.","The session changed. Check its state and try again.")
  };
+ Sync.onHemoRejected=reason=>{feedback.textContent=rejections[reason]||rejections.stale;};
  const volumeActions=node("div","cc-hemo-mode");
  for(const [delta,label] of [[-10,tr("Perdita −10 p.p.","Verlust −10 Pp.","Perte −10 pts","Loss −10 pp")],[10,tr("Volume +10 p.p.","Volumen +10 Pp.","Volume +10 pts","Volume +10 pp")]]){
    const b=node("button","btn",label);b.type="button";
@@ -412,7 +417,7 @@ function mount(regia){
     fields.volume.value=next.inputs.volume;change('volume');
    };volumeActions.append(b);
  }
- hemo.append(volumeActions,apply,feedback);
+ hemo.append(volumeActions,feedback);
  const engine=root.SimtactPhysiology;
  const reasons={
   manual:tr("Controllo manuale attivato.","Manuelle Steuerung aktiviert.","Contrôle manuel activé.","Manual control activated."),
@@ -423,9 +428,15 @@ function mount(regia){
  const unavailable=tr("La compensazione richiede la connessione al server.","Die Kompensation erfordert eine Serververbindung.","La compensation nécessite une connexion au serveur.","Compensation requires a server connection.");
  let seenHemo=null;
  const drafts=new WeakSet();
- function read(){
+ function read(field){
   if([reserve,...Object.values(fields),...Object.values(channelFields)].some(i=>!i.disabled&&(!i.checkValidity()||i.value==="")))return null;
-  return engine.cleanHemodynamicState({linked:!!regia.s?.hemo?.linked,
+  const saved=regia.s?.hemo;
+  let configured=saved?.configured;
+  if(Object.hasOwn(fields,field)){
+   const previous=configured??defs.filter(([key,,,,value])=>saved?.inputs?.[key]!=null&&saved.inputs[key]!==value).map(([key])=>key);
+   configured=[...new Set([...previous,field])];
+  }
+  return engine.cleanHemodynamicState({linked:!!saved?.linked,configured,
     inputs:Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,Number(i.value)])),
     transition:Number(transition.value),reserve:Number(reserve.value),
     reserves:Object.fromEntries(Object.entries(channelFields).map(([k,i])=>[k,i.disabled?(regia.s?.hemo?.reserves?.[k]??100):Number(i.value)]))});
@@ -437,7 +448,6 @@ function mount(regia){
   for(const input of Object.values(channelFields))input.disabled=legacy||!!resus;
   for(const input of Object.values(fields))input.disabled=!!resus;
   reserve.disabled=!!resus;
-  reserve.parentElement.hidden=!!resus;
   reserveOptions.hidden=!!resus;
   advanced.hidden=!!resus;
   note.hidden=!!resus;
@@ -447,8 +457,6 @@ function mount(regia){
   const effects=dynamic?root.SimtactPharmacology?.deriveConventionalTherapy?.(patient.therapy,active.autonomic.drivers.hr):null;
   const result=dynamic?engine.deriveHemodynamics(active.inputs,active.autonomic,effects):h&&engine.hemodynamics(h.inputs);
   const valid=h&&engine.targetPatch(h), eligible=engine.canLink(regia.s);
-  const canStart=h&&engine.targetPatch({...h,linked:true,
-   autonomic:active?.paused||engine.initializeAutonomicState(h.inputs)});
   const hr=tr("FC intrinseca → effettiva","HF intrinsisch → effektiv","FC intrinsèque → effective","Intrinsic → effective HR");
   output.textContent=handoff?
    tr("Transizione emodinamica dopo ROSC","Hämodynamischer Übergang nach ROSC","Transition hémodynamique après RACS","Hemodynamic transition after ROSC")+"\n"+
@@ -468,10 +476,10 @@ function mount(regia){
   const nextReflexLabel=resus?handoffLabel:reflexLabel;
   if(reflex.textContent!==nextReflexLabel)reflex.textContent=nextReflexLabel;
   const canHandOff=resus?.phase==="rosc"&&!resus.paused&&resus.perfusion.spontaneous>0&&!!active?.paused&&
-   Sync.hemoOwner===regia.s.hemoRun&&eligible&&canStart;
+   Sync.hemoOwner===regia.s.hemoRun&&eligible;
   reflex.setAttribute("aria-pressed",String(dynamic));
   reflex.hidden=!!resus&&(resus.phase!=="rosc"||!active?.paused);
-  reflex.disabled=!Sync.wsOk||(resus?!canHandOff:!dynamic&&(!canStart||!eligible));
+  reflex.disabled=!Sync.wsOk||(resus?!canHandOff:!dynamic&&(!h||!eligible));
   transition.disabled=dynamic||!!resus;
   const reason=regia.s?.hemoReason;
   const message=resus?tr("Baroriflesso sospeso durante la rianimazione","Baroreflex während der Reanimation ausgesetzt","Baroréflexe suspendu pendant la réanimation","Baroreflex suspended during resuscitation"):
@@ -501,7 +509,7 @@ function mount(regia){
   regia.set(Object.assign({hemo:h},(h.linked||force)?targets:{}));
   feedback.textContent="";
  }
- function change(field){const h=read();calc();if(h)send(h,false,field);}
+ function change(field){const h=read(field);calc();if(h)send(h,false,field);}
  for(const [key,input] of [...Object.entries(fields),["reserve",reserve],...Object.entries(channelFields)]){
   input.addEventListener("input",()=>{drafts.add(input);calc();});
   input.addEventListener("change",()=>{drafts.delete(input);change(key);});
@@ -513,16 +521,13 @@ function mount(regia){
   if(regia.s?.resus){resuscitation.manualTakeover();return;}
   const h=regia.s?.hemo;
   if(h?.linked||h?.paused)send({...h,linked:false,autonomic:null,paused:null},false);
-  manual.open=true;
+  focusSection(manual);
  }
  manualMode.onclick=takeover;
  reflex.onclick=()=>{
   if(regia.s?.resus)feedback.textContent=Sync.command("hemo-start",{})?"":unavailable;
   else if(regia.s?.hemo?.autonomic)takeover();
-  else{
-   const h=read();
-   if(h) feedback.textContent=Sync.command("hemo-start",h)?"":unavailable;
-  }
+  else if(read())feedback.textContent=Sync.command("hemo-start",{})?"":unavailable;
   calc();
  };
  apply.onclick=()=>{const h=read();if(h)send({...h,linked:false},true);};

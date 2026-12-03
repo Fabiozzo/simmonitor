@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {startCompensation, tickCompensation, applySessionEdit, stopCompensation} from '../src/session-physiology.js';
+import {startCompensation, requestCompensation, tickCompensation, applySessionEdit, stopCompensation} from '../src/session-physiology.js';
 
 const patient = {hr:78, sys:125, dia:78, rhythm:'sinus', pz:'ADULTO', trk:{rr:35,hr:20}};
 const activate = () => startCompensation(patient, {}, 'owner', 1000);
@@ -77,9 +77,11 @@ test('explicit reconnect resume restores the paused trajectory without elapsed t
 });
 
 test('new activation uses the nominal pressure reference for an already pathological patient', () => {
-  const {state,clock}=startCompensation(patient,{inputs:{volume:55},reserves:{chronotropic:0}},'owner',1000);
+  const hypotension = {...patient,hr:75,sys:86,dia:54};
+  const {state,clock}=startCompensation(hypotension,{inputs:{volume:55},reserves:{chronotropic:0}},'owner',1000);
   assert.equal(state.hemo.autonomic.version,2);
   assert.equal(state.hemo.autonomic.referenceMap,89);
+  assert.deepEqual([state.hr,state.sys,state.dia],[75,86,54]);
   const next=tickCompensation(state,clock,'owner',1500);
   assert.equal(next.state.hr,75);
   assert.equal(next.state.hemo.autonomic.responses.chronotropic,0);
@@ -107,11 +109,41 @@ test('a saved v1 trajectory resumes without migrating its reference or its clock
   const inputs={volume:55};
   const legacy=engine.initializeAutonomicState(inputs,1);
   assert.equal(legacy.version,1);
-  const paused={...patient,hemo:{linked:false,inputs,paused:legacy,reserve:80}};
+  const vitals=engine.targetPatch({linked:true,inputs,autonomic:legacy});
+  const paused={...patient,...vitals,hemo:{linked:false,inputs,paused:legacy,reserve:80}};
   const resumed=startCompensation(paused,{inputs},'owner',1000);
   assert.deepEqual(resumed.state.hemo.autonomic,legacy);
   assert.equal(resumed.state.hemo.reserve,80);
   assert.equal(tickCompensation(resumed.state,resumed.clock,'owner',1500).state.hemo.autonomic.version,1);
   const manual=applySessionEdit(resumed.state,{hr:80},resumed.clock).state;
   assert.equal(startCompensation(manual,{inputs},'owner',2000).state.hemo.autonomic.version,2);
+});
+
+test('fresh activation preserves measured bradycardia, tachycardia, hypo- and hypertension',()=>{
+  const examples=[[50,125,78],[140,118,76],[75,86,54],[82,166,104]];
+  for (const [hr,sys,dia] of examples) {
+    const sample={...patient,hr,sys,dia};
+    const {state} = requestCompensation(sample,{},null,'owner',1000,'initial');
+    assert.deepEqual([state.hr,state.sys,state.dia],[hr,sys,dia]);
+    assert.equal(state.hemo.autonomic.referenceMap,89);
+    assert.equal(Math.round(state.hemo.autonomic.drivers.hr),hr);
+  }
+});
+
+test('stored advanced settings survive fitting, while an impossible request leaves the patient untouched',()=>{
+  const profile={linked:false,inputs:{volume:70,obstruction:20,svr:60},
+    configured:['volume','obstruction','svr'],reserve:35,reserves:{chronotropic:45}};
+  const sample={...patient,hr:75,sys:49,dia:25,hemo:profile};
+  const activation=requestCompensation(sample,{inputs:{volume:85},reserve:100,reserves:{chronotropic:100}},
+    null,'owner',1000,'initial');
+  assert.deepEqual([activation.state.hr,activation.state.sys,activation.state.dia],[75,49,25]);
+  assert.equal(activation.state.hemo.reserve,35);
+  assert.equal(activation.state.hemo.reserves.chronotropic,45);
+  for (const key of profile.configured) assert.equal(activation.state.hemo.inputs[key],profile.inputs[key]);
+  const edit=applySessionEdit(activation.state,{hemo:{linked:true,inputs:{contractility:100}}},activation.clock,true);
+  assert.ok(edit.state.hemo.configured.includes('contractility'));
+  const impossible={...sample,hr:220};
+  assert.deepEqual(requestCompensation(impossible,{},null,'owner',1000,'other'),{reason:'unrepresentable'});
+  assert.equal(impossible.hr,220);
+  assert.equal(impossible.hemo.linked,false);
 });

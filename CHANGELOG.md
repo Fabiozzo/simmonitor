@@ -2,6 +2,11 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.22.1-dev — 2026-12-03
+
+- Fixed the compensation start from manual vitals. A representable patient keeps the current HR, SBP and DBP on the first physiological sample. The nominal baroreflex reference and tuning carry forward.
+- The first eligible administration from Therapies starts physiology and records the therapy in one operation. Active drug effects and manual priority are preserved. [Sprint and verification](docs/SPRINT-2.22.1.md)
+
 ## 2.22-dev — 2026-12-03
 
 - Added deterministic PK/PD for six medicines and crystalloids with IV/IO boluses, titratable infusions, explicit units and perfusion-dependent delivery on the existing clock.

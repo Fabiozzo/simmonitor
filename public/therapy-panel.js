@@ -79,7 +79,10 @@ function create(regia,tr,openPhysiology) {
   noInfusions:tr("Nessuna infusione in corso.","Keine laufenden Infusionen.","Aucune perfusion en cours.","No ongoing infusions."),
   noEffects:tr("Nessun effetto residuo.","Keine Restwirkung.","Aucun effet résiduel.","No residual effects."),
   waiting:tr("In attesa di distribuzione","Verteilung ausstehend","En attente de distribution","Awaiting distribution"),
-  clock:tr("Richiede il clock della fisiologia o della rianimazione.","Die Physiologie- oder Reanimationsuhr muss laufen.","L’horloge de physiologie ou de réanimation doit être active.","Requires a running physiology or resuscitation clock."),
+  autoStart:tr("La somministrazione attiva la fisiologia quando il paziente è compatibile.","Bei einem geeigneten Patienten aktiviert die Verabreichung die Physiologie.","L’administration active la physiologie si l’état du patient le permet.","Giving therapy starts physiology when the patient is eligible."),
+  resumeResus:tr("Riprendi la rianimazione per somministrare una terapia.","Reanimation fortsetzen, um eine Therapie zu verabreichen.","Reprenez la réanimation pour administrer un traitement.","Resume resuscitation to give therapy."),
+  unsupported:tr("Per avviare la fisiologia servono ritmo sinusale, polso e ventilazione disattivata.","Für den Start der Physiologie sind Sinusrhythmus, Puls und inaktive Beatmung erforderlich.","Le démarrage de la physiologie exige un rythme sinusal, un pouls et une ventilation inactive.","Starting physiology requires sinus rhythm, a pulse and inactive ventilation."),
+  unrepresentable:tr("FC e pressione attuali incompatibili con i parametri del modello. Somministrazione non registrata.","Aktuelle Herzfrequenz und Blutdruck sind mit den Modellparametern nicht vereinbar. Verabreichung nicht erfasst.","La fréquence cardiaque et la pression actuelles sont incompatibles avec les paramètres du modèle. Administration non enregistrée.","Current heart rate and blood pressure are outside what the model can reproduce. Administration not recorded."),
   unavailable:tr("Disponibile per il paziente adulto libero.","Für den freien erwachsenen Patienten verfügbar.","Disponible pour un patient adulte hors scénario.","Available for an adult patient outside a scenario."),
   offline:tr("Connessione necessaria per modificare le terapie.","Zum Ändern der Therapien ist eine Verbindung erforderlich.","Connexion requise pour modifier les thérapies.","A connection is needed to change therapies."),
   paused:tr("Tempo simulato in pausa","Simulationszeit pausiert","Temps simulé suspendu","Simulated time paused"),
@@ -101,7 +104,7 @@ function create(regia,tr,openPhysiology) {
   last:tr("Ultima somministrazione","Letzte Verabreichung","Dernière administration","Last administration"),
   journal:tr("Registro · più recenti prima","Protokoll · neueste zuerst","Registre · plus récents d’abord","Log · newest first"),
   noEntries:tr("Nessun intervento registrato.","Keine Eingriffe protokolliert.","Aucune intervention enregistrée.","No interventions recorded."),
-  toPhysiology:tr("Apri controllo del clock","Uhrsteuerung öffnen","Ouvrir les commandes de l’horloge","Open clock control")
+  toPhysiology:tr("Apri controlli di rianimazione","Reanimationssteuerung öffnen","Ouvrir les commandes de réanimation","Open resuscitation controls")
  };
  const formats={
   number:new Intl.NumberFormat(document.documentElement.lang||undefined,{maximumSignificantDigits:10}),
@@ -180,7 +183,7 @@ function create(regia,tr,openPhysiology) {
  controls.append(node("summary","",labels.controls),weightForm,weightLock,conductionField,override,node("p","note",labels.clearNote));
  panel.append(controls);
 
- let pending=null, running=false, canConfigure=false, journalKey="", effectKey="", canonicalWeight, weightDraft=false;
+ let pending=null, canAdminister=false, canConfigure=false, journalKey="", effectKey="", canonicalWeight, weightDraft=false;
  const infusionRows=new Map();
  function reviseOptions() {
   const selected=catalog[drug.value];
@@ -297,19 +300,21 @@ function create(regia,tr,openPhysiology) {
   const patient=regia.s;
   const freeAdult=patient?.pz==="ADULTO"&&!patient.caseId;
   const hasClock=!!patient?.hemo?.autonomic||!!patient?.resus&&!patient.resus.paused;
-  running=!!(Sync.wsOk&&freeAdult&&hasClock&&patient.hemoRun);
   canConfigure=!!(Sync.wsOk&&freeAdult);
+  const canStart=!patient?.resus&&root.SimtactPhysiology?.canLink(patient);
+  canAdminister=canConfigure&&(hasClock?!!patient.hemoRun:canStart);
   const state=summaryFor(patient?.therapy,{rhythm:patient?.rhythm,intrinsicRate:patient?.hr,paceElectrical:!!patient?.resusPacing?.electrical});
   if(pending&&Sync.wsOk&&pending.ws!==Sync.ws){
    acknowledge(pending,state.journal.some(entry=>entry.id===pending.id)?"saved":"uncertain");
    return;
   }
-  const reason=!Sync.wsOk?labels.offline:!freeAdult?labels.unavailable:!hasClock?labels.clock:"";
+  const reason=!Sync.wsOk?labels.offline:!freeAdult?labels.unavailable:hasClock?"":
+   patient.resus?labels.resumeResus:canStart?labels.autoStart:labels.unsupported;
   if(condition.textContent!==reason)condition.textContent=reason;
   condition.hidden=!reason;
-  toPhysiology.hidden=!canConfigure||hasClock;
-  drug.disabled=mode.disabled=!running||!!pending;
-  const available=!!(running&&!pending&&catalog[drug.value]);
+  toPhysiology.hidden=!canConfigure||!patient?.resus?.paused;
+  drug.disabled=mode.disabled=!canAdminister||!!pending;
+  const available=!!(canAdminister&&!pending&&catalog[drug.value]);
   route.disabled=amount.disabled=unit.disabled=!available;
   weightContext.hidden=!unit.value.includes("/kg");
   if(!weightContext.hidden)weightContext.textContent=labels.calculationWeight+" · "+measure(state.weight,"kg");
@@ -333,6 +338,7 @@ function create(regia,tr,openPhysiology) {
     measure(state.effectiveVolume,tr("p.p.","Pp.","pp","pp"));
   }
   const lastEntry=state.last;
+  last.hidden=!hasClock&&!state.journal.length;
   last.textContent=(hasClock?labels.time:labels.paused)+" · "+simTime(state.elapsed)+
    (lastEntry?" · "+labels.last+" "+simTime(state.elapsed-lastEntry.at):"");
   const nextJournal=state.journal.length+":"+state.journal.at(-1)?.id;
@@ -358,7 +364,7 @@ function create(regia,tr,openPhysiology) {
  amount.oninput=unit.onchange=sync;
  form.onsubmit=event=>{
   event.preventDefault();
-  if(running&&!submit.disabled&&form.reportValidity())
+  if(canAdminister&&!submit.disabled&&form.reportValidity())
    send(mode.value,{drug:drug.value,dose:amount.valueAsNumber,unit:unit.value,route:route.value});
  };
  weight.oninput=()=>{weightDraft=true;sync();};

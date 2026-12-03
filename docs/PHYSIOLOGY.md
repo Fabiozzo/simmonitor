@@ -76,6 +76,14 @@ An optional therapy state advances on the existing session lease and clock. The 
 
 Sinus rate and AV conduction are separate outputs. The selected rhythm and explicit ROSC remain under instructor control. Legacy manual actions still use their original path and relinquish the physiological clock on override. Both baseline models retain exactly the same trajectories with neutral effects. [Pharmacology and evidence](PHARMACOLOGY.md) · [Trajectory dossier](REVIEW-PHARMACODYNAMICS-2.22.md)
 
+## Patient State Continuity (2.22.1-dev)
+
+Fresh conventional physiology fits the authoritative patient HR, SBP and DBP before acquiring the clock. It keeps the nominal 89 mmHg reference and starts with neutral reflex responses. It uses the existing pressure split and equations for stroke volume, resistance, compliance and ventricular filling. The fit interprets pulse pressure as SBP minus DBP and the corresponding mean pressure as DBP plus one third of pulse pressure. The existing 5 mmHg central venous pressure assumption carries forward. A single set of vitals does not uniquely identify volume, contractility and resistance. The fit uses the existing profile and its limits to choose a state, keeping specified advanced parameters. The first projection must reproduce all three canonical vital values.
+
+For an unknown obstruction the default is zero. The inversion first finds an intrinsic rate that gives the current displayed rate after drug effects. It looks for a feasible stroke volume close to the volume and contractility in the profile. It solves arterial compliance from pulse pressure and resistance from mean pressure and cardiac output, holding configured fields fixed. When necessary it searches within the rounding intervals of the displayed vital readings and verifies the result with the normal projector. Inferred values can be fitted again after a later manual override. A configured intrinsic rate remains the subsequent target, reached through the existing driver filter.
+
+Current pharmacological offsets participate in the inversion and continue to act through the usual channels. The fit uses the session patient state. Device telemetry remains a measurement stream. An eligible therapy can acquire the same clock while applying its initial administration, with the same continuity checks. [Sprint and verification](SPRINT-2.22.1.md)
+
 ## Future validation examples
 - Normovolemic steady state, graded hemorrhage with initially maintained pressure then decompensation; volume restoration and recovery.
 - Distributive shock with low SVR and varying cardiac reserve; cardiogenic shock with impaired contractility; obstructive shock with impaired filling.

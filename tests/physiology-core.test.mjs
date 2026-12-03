@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../public/physiology-core.js';
+import '../public/pharmacology-core.js';
 const {hemodynamics:h, pressureHeadroom:p, bilevelTiming:t}=globalThis.SimtactPhysiology;
 test('baseline finite, physiological teaching range',()=>{
  const x=h(); assert.ok(x.co>4&&x.co<7); assert.ok(x.map>70&&x.map<110); assert.ok(x.sys>x.dia);
@@ -182,4 +183,82 @@ test('drug effectors modify circulation before the reflex senses pressure withou
  assert.deepEqual(treated.drivers,normal.drivers);
  assert.ok(treated.responses.vasoconstrictor<normal.responses.vasoconstrictor);
  assert.ok(engine.deriveHemodynamics(inputs,initial,{volume:12,inotropy:15}).co>observed.co);
+});
+
+test('patient activation reproduces the first sample in bradycardia, tachycardia, hypotension and hypertension',()=>{
+ for(const patient of [
+  {hr:50,sys:125,dia:78},
+  {hr:145,sys:135,dia:78},
+  {hr:90,sys:78,dia:47},
+  {hr:95,sys:178,dia:102},
+  {hr:76,sys:40,dia:0}
+ ]){
+  const fitted=engine.fitHemodynamicState(patient);
+  assert.ok(fitted,JSON.stringify(patient));
+  assert.deepEqual(engine.targetPatch(fitted),patient);
+  assert.equal(fitted.autonomic.referenceMap,89);
+  assert.deepEqual(fitted.autonomic.responses,{chronotropic:0,inotropic:0,vasoconstrictor:0});
+  assert.equal(fitted.inputs.obstruction,0);
+  assert.deepEqual(fitted.configured,[]);
+  assert.deepEqual(engine.cleanHemodynamicState(JSON.parse(JSON.stringify(fitted))),fitted);
+ }
+});
+
+test('advanced inputs remain configured and a custom intrinsic HR approaches its target after activation',()=>{
+ const patient={hr:50,sys:125,dia:78};
+ const profile={inputs:{hr:60,volume:85,compliance:1.55,obstruction:10},transition:35,reserve:0,
+  reserves:{chronotropic:18,inotropic:38,vasoconstrictor:58},configured:['hr','volume','compliance','obstruction']};
+ const fitted=engine.fitHemodynamicState(patient,profile);
+ assert.ok(fitted);
+ assert.deepEqual(engine.targetPatch(fitted),patient);
+ for(const key of ['volume','obstruction','compliance']){
+  assert.equal(fitted.inputs[key],profile.inputs[key]);
+  assert.equal(fitted.autonomic.drivers[key],profile.inputs[key]);
+ }
+ assert.equal(fitted.inputs.hr,60);
+ assert.equal(fitted.autonomic.drivers.hr,50);
+ assert.equal(fitted.transition,35);
+ assert.equal(fitted.reserve,0);
+ assert.deepEqual(fitted.reserves,profile.reserves);
+ const next=engine.stepAutonomicState(fitted.autonomic,0.5,fitted.inputs,fitted.reserve,fitted.reserves);
+ assert.ok(next.drivers.hr>50&&next.drivers.hr<60);
+});
+
+test('an incompatible locked profile or vital triplet remains manual',()=>{
+ const patient={hr:50,sys:125,dia:78};
+ const profile={inputs:{volume:54,contractility:54,svr:52,compliance:0.95}};
+ const before=structuredClone(profile);
+ assert.equal(engine.fitHemodynamicState(patient,profile),null);
+ assert.deepEqual(profile,before);
+ for(const invalid of [{...patient,hr:201},{...patient,sys:261},{...patient,dia:125},{hr:75,sys:7,dia:1}]){
+  assert.equal(engine.fitHemodynamicState(invalid),null);
+ }
+ const adjustable=engine.fitHemodynamicState(patient,{...profile,configured:[]});
+ assert.deepEqual(engine.targetPatch(adjustable),patient);
+});
+
+test('a fully constrained profile can fit pressure within the displayed one-bpm interval',()=>{
+ const inputs={hr:75,volume:116.65,contractility:106.41,svr:165.18,obstruction:6.28,compliance:1.53};
+ const patient={hr:60,sys:158,dia:108};
+ const fitted=engine.fitHemodynamicState(patient,{inputs,configured:Object.keys(inputs)});
+ assert.ok(fitted);
+ assert.deepEqual(engine.targetPatch(fitted),patient);
+ assert.deepEqual(fitted.inputs,inputs);
+ assert.ok(fitted.autonomic.drivers.hr>59.5&&fitted.autonomic.drivers.hr<60);
+});
+
+test('initial fitting accounts once for ongoing atropine and concomitant norepinephrine',()=>{
+ const pk=globalThis.SimtactPharmacology;
+ let therapy=pk.initializeTherapy();
+ therapy=pk.applyTherapy(therapy,{type:'dose',id:'a',drug:'atropine',dose:0.52,unit:'mg',route:'iv'});
+ therapy=pk.applyTherapy(therapy,{type:'start',id:'b',drug:'norepinephrine',dose:6.25,unit:'mcg/min',route:'iv'});
+ for(let i=0;i<45;i++)therapy=pk.stepTherapy(therapy,0.5,{perfusion:4});
+ const effectsAt=rate=>pk.deriveConventionalTherapy(therapy,rate);
+ const patient={hr:60,sys:122,dia:70};
+ const fitted=engine.fitHemodynamicState(patient,{}, {effectsAt});
+ assert.ok(fitted);
+ const estimatedRate=fitted.autonomic.drivers.hr;
+ assert.ok(estimatedRate<60);
+ assert.deepEqual(engine.targetPatch(fitted,effectsAt(estimatedRate)),patient);
+ assert.notEqual(engine.targetPatch(fitted).hr,patient.hr);
 });

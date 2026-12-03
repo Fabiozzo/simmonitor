@@ -11,7 +11,7 @@ Progressive Disclosure applies to every new feature. Standard scenarios must be 
 
 Physiology development continues in roadmap order. Introduce Progressive Disclosure as features are added. The future **Physiology Lab** will provide access to coefficients, equations and model validation tools as a separate planned capability.
 
-## Current development build — 2.22-dev
+## Current development build — 2.22.1-dev
 - Existing simulated monitor/defibrillator, ICU/spot monitor, ventilators, scenario library and branched phases, diagnostic-media features in multi-tenant environment.
 - Instructor Live Command Center with desktop three-column layout, mobile shortcuts, persistent mobile vitals, selectable monitor telemetry with a local target projection fallback, device counts and recent events.
 - Experimental algebraic haemodynamics, session-persisted inputs, explicit linkage to HR and BP targets, existing monitor interpolation. Restricted to free adult sinus-rhythm patient without active/applied ventilation. Existing scenarios remain manual/scripted.
@@ -19,6 +19,7 @@ Physiology development continues in roadmap order. Introduce Progressive Disclos
 - Opt-in adult resuscitation with distinct ECG, myocardial activity, spontaneous flow and compression flow. Arrest, CPR, ROSC and dynamic haemodynamics share one session clock.
 - Refined resuscitation with substrate-dependent compressions, simulated time and coronary pressure estimates, adjustable ventilation, pseudo-PEA and post-ROSC shock. The handoff to the conventional model is continuous.
 - Opt-in therapy panel with repeatable IV/IO boluses, titratable infusions and crystalloid delivery on the physiology clock. The educational PK/PD profiles are ready for clinical review.
+- Patient state continuity when starting conventional physiology, with activation on the first eligible therapy and the existing manual override. [Sprint 2.22.1](SPRINT-2.22.1.md)
 - DEV deployment isolated from production, no production D1/R2. Production feature parity cannot be inferred from DEV.
 
 ## Ordered work

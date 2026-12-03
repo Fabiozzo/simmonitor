@@ -13,20 +13,26 @@ const allowedFields = {
 const administration = new Set(['dose','start']);
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 
-export function issueTherapy(state,clock,action) {
+export function issueTherapy(state,clock,action,activate) {
   if (!action || !validId(action.id) || typeof action.type!=='string' || !Object.hasOwn(allowedFields,action.type) ||
       !Object.keys(action).every(key=>key==='type' || key==='id' || key==='run' || allowedFields[action.type].includes(key)) ||
       (action.run!==undefined && !validId(action.run))) return {reason:'invalid'};
   if (state?.pz!=='ADULTO' || state.caseId) return {reason:'unavailable'};
-  if (action.run!==clock?.run) return {reason:'stale'};
-  if (administration.has(action.type) && !clock) return {reason:'unavailable'};
+  if (action.run!==undefined && action.run!==clock?.run) return {reason:'stale'};
 
   const command = {...action};
   delete command.run;
   const current = state.therapy ?? engine.initializeTherapy();
   const therapy = engine.applyTherapy(current,command);
   if (!therapy) return {reason:'invalid'};
+  // A replay of the first command can arrive without a run after it already acquired the clock.
   if (therapy===current) return {duplicate:true};
+  if (action.run!==clock?.run) return {reason:'stale'};
+  if (administration.has(action.type) && !clock) {
+    const started = activate?.() ?? {reason:'unavailable'};
+    if (started.reason) return started;
+    return {...started,state:{...started.state,therapy},acquired:true};
+  }
   return {state:{...state,therapy},clock};
 }
 

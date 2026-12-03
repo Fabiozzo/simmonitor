@@ -119,3 +119,46 @@ test('recording a weight with no drug is neutral to conventional physiology',()=
   assert.deepEqual(withNeutralTherapy,control);
   assert.equal(therapy.elapsed,20);
 });
+
+test('a first therapy automatically starts eligible physiology atomically from the committed vitals',()=>{
+  const sample={...adult,hr:50,sys:125,dia:78};
+  const medication=dose('atropine',500,'mcg','first');
+  const ready=issueTherapy(sample,null,medication,'owner',1000,'auto');
+  assert.equal(ready.acquired,true);
+  assert.deepEqual(ready.clock,{owner:'owner',at:1000,run:'auto'});
+  assert.deepEqual([ready.state.hr,ready.state.sys,ready.state.dia],[50,125,78]);
+  assert.equal(ready.state.hemo.autonomic.referenceMap,89);
+  assert.deepEqual(ready.state.therapy.journal.map(entry=>entry.id),['first']);
+  assert.deepEqual(issueTherapy(ready.state,ready.clock,medication,'other',1001,'ignored'),{duplicate:true});
+  assert.deepEqual(issueTherapy(ready.state,ready.clock,{...medication,id:'conflicting'},'other',1001,'ignored'),{reason:'stale'});
+  assert.deepEqual(issueTherapy({...sample,hr:210},null,medication,'owner',1000,'never'),{reason:'unrepresentable'});
+  assert.deepEqual(issueTherapy({...sample,vent:{on:true}},null,medication,'owner',1000,'never'),{reason:'unavailable'});
+  assert.deepEqual(issueTherapy(sample,null,{...medication,unit:'mL'},'owner',1000,'never'),{reason:'invalid'});
+  const arrest = act(ready,'arrest',{rhythm:'sinus',hr:50});
+  const pausedArrest = pausePhysiology(arrest.state);
+  assert.deepEqual(issueTherapy(pausedArrest,null,{...medication,id:'paused-arrest'},'owner',1000,'never'),
+    {reason:'unavailable'});
+  assert.equal(sample.therapy,undefined);
+  assert.equal(sample.hemo,undefined);
+  const evolved=ticks(ready,35);
+  assert.ok(evolved.state.therapy.compartments.atropine.effect>0);
+  assert.ok(evolved.state.hr>50);
+});
+
+test('concomitant exposure survives a manual override and the next automatic admission',()=>{
+  const initial=issueTherapy({...adult,hr:50},null,dose('atropine',450,'mcg'),'owner',1000,'first');
+  const infusion=submit(initial,{id:'support',type:'start',drug:'norepinephrine',route:'iv',dose:18,unit:'mcg/min'});
+  const treated=ticks(infusion,40);
+  assert.ok(treated.state.therapy.compartments.norepinephrine.effect>0);
+  const paused=applySessionEdit(treated.state,{hr:68,sys:103,dia:62},treated.clock);
+  assert.equal(paused.clock,null);
+  assert.equal(paused.state.therapy,treated.state.therapy);
+  const next=issueTherapy(paused.state,null,dose('atropine',250,'mcg','next'),'new-owner',150000,'resume');
+  assert.deepEqual([next.state.hr,next.state.sys,next.state.dia],[68,103,62]);
+  assert.equal(next.state.therapy.elapsed,treated.state.therapy.elapsed);
+  assert.equal(next.state.therapy.compartments.atropine.effect,treated.state.therapy.compartments.atropine.effect);
+  assert.equal(next.state.therapy.infusions[0].delivered,treated.state.therapy.infusions[0].delivered);
+  assert.deepEqual(next.state.therapy.journal.map(entry=>entry.id),['atropine','support','next']);
+  assert.equal(tickPhysiology(next.state,next.clock,'owner',150500),null);
+  assert.ok(ticks(next,1).state.therapy.infusions[0].delivered>treated.state.therapy.infusions[0].delivered);
+});

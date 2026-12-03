@@ -35,6 +35,8 @@ In 2.21.1-dev three quick compression quality presets sit beside the main CPR co
 
 In 2.22-dev the Therapies shortcut opens the instructor panel on mobile. Drug, route, amount and explicit units stay grouped, with no preset dose. Keep running infusions and residual effects in view. Put the chronological register and settings in expandable groups. Show paused simulation time before settings that control existing infusions. Use the existing manual controls for legacy outcomes.
 
+In 2.22.1-dev the first compatible therapy activates physiology from the current vital state. The instructor can stay in the Therapies panel. If the current state cannot be fitted, show the reason where the action was taken and leave the manual controls accessible.
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

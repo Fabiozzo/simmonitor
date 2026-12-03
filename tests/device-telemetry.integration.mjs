@@ -154,7 +154,7 @@ test('telemetry and physiology respect authenticated tenants, sessions, roles an
     const stateBeforeTick=a.messages.filter(x=>x.t==='state').at(-1).data;
     assert.ok(stateBeforeTick.rev>seeded.data.rev);
     assert.deepEqual(stateBeforeTick,activated.data);
-    assert.equal(stateBeforeTick.hr,75);
+    for (const key of ['hr','sys','dia']) assert.equal(stateBeforeTick[key],patient[key]);
     assert.ok(stateBeforeTick.hemo.autonomic);
     a.send('hemo-tick',owner.data);
     await until(a.messages,x=>x.t==='state'&&x.data.rev>stateBeforeTick.rev&&x.data.hemo.autonomic);
@@ -175,7 +175,7 @@ test('telemetry and physiology respect authenticated tenants, sessions, roles an
     }
 
     // A separate session exercises v2 controls over the actual durable protocol.
-    secondCode.send('seed',patient);
+    secondCode.send('seed',{...patient,hr:75,sys:86,dia:54});
     await until(secondCode.messages,x=>x.t==='state');
     const peer=await open('role=regia',trainer,{host:alphaOrigin,code:'5813'});
     secondCode.send('hemo-start',{inputs:{volume:55},reserves:{chronotropic:0}});
@@ -305,7 +305,7 @@ test('telemetry and physiology respect authenticated tenants, sessions, roles an
 
     const conventional = await open('role=regia',trainer,{host:alphaOrigin,code:'5815'});
     const conventionalMonitor = await open('role=monitor',device,{code:'5815'});
-    conventional.send('seed',{...patient,rr:14,etco2:35});
+    conventional.send('seed',{...patient,hr:75,sys:49,dia:25,rr:14,etco2:35});
     await until(conventional.messages,x=>x.t==='state');
     conventional.send('hemo-start',{inputs:{volume:70,obstruction:20,svr:60}});
     const conventionalRun = await until(conventional.messages,x=>x.t==='hemo-owner');
@@ -328,20 +328,22 @@ test('telemetry and physiology respect authenticated tenants, sessions, roles an
     const therapyObserver = await open('role=regia',trainer,{code:therapyCode});
     const therapyMonitor = await open('role=monitor',device,{code:therapyCode});
     const foreignTherapy = await open('role=regia',otherTenant,{host:betaOrigin,code:therapyCode});
-    therapist.send('seed',{...patient,rr:14,etco2:35});
-    await until(therapist.messages,x=>x.t==='state');
-    therapist.send('hemo-start',{inputs:{}});
-    const therapyRun = await until(therapist.messages,x=>x.t==='hemo-owner');
+    therapist.send('seed',{...patient,hr:50,rr:14,etco2:35});
+    const beforeTherapy=await until(therapist.messages,x=>x.t==='state');
     const infusion = {id:'sample-infusion',type:'start',drug:'norepinephrine',route:'io',
-      dose:30,unit:'mcg/min',run:therapyRun.data};
+      dose:30,unit:'mcg/min'};
     therapyMonitor.send('therapy',{...infusion,id:'from-device'});
     therapist.send('therapy',{...infusion,id:'wrong-unit',unit:'mL/min'});
     assert.equal((await until(therapist.messages,x=>x.t==='therapy-rejected'&&x.data.id==='wrong-unit')).data.reason,'invalid');
     therapist.send('therapy',{...infusion,id:'bad-type',type:{toString:0,valueOf:0}});
     assert.equal((await until(therapist.messages,x=>x.t==='therapy-rejected'&&x.data.id==='bad-type')).data.reason,'invalid');
+    assert.equal(therapist.messages.some(x=>x.t==='hemo-owner'),false);
     therapist.send('therapy',infusion);
     await until(therapist.messages,x=>x.t==='therapy-ack'&&x.data.id==='sample-infusion');
+    const therapyRun = await until(therapist.messages,x=>x.t==='hemo-owner');
     const confirmed = await until(therapyObserver.messages,x=>x.t==='state'&&x.data.therapy);
+    assert.equal(confirmed.data.hemoRun,therapyRun.data);
+    for (const key of ['hr','sys','dia']) assert.equal(confirmed.data[key],beforeTherapy.data[key]);
     assert.deepEqual(confirmed.data.therapy.journal.map(entry=>entry.id),['sample-infusion']);
     const publicFrame = await until(therapyMonitor.messages,x=>x.t==='state'&&x.data.rev===confirmed.data.rev);
     assert.equal(Object.hasOwn(publicFrame.data,'therapy'),false);
@@ -366,13 +368,42 @@ test('telemetry and physiology respect authenticated tenants, sessions, roles an
     resumedTherapy.send('hemo-start',{});
     const resumedTherapyRun = await until(resumedTherapy.messages,x=>x.t==='hemo-owner');
     assert.notEqual(resumedTherapyRun.data,therapyRun.data);
-    resumedTherapy.send('therapy',infusion);
+    resumedTherapy.send('therapy',{...infusion,run:therapyRun.data});
     assert.equal((await until(resumedTherapy.messages,x=>x.t==='therapy-rejected')).data.reason,'stale');
     resumedTherapy.send('therapy',{id:'end-infusion',type:'stop',infusionId:infusion.id,run:resumedTherapyRun.data});
     await until(resumedTherapy.messages,x=>x.t==='therapy-ack');
     const stoppedInfusion = await until(resumedTherapy.messages,x=>x.t==='state'&&x.data.therapy?.journal.length===2);
     assert.deepEqual(stoppedInfusion.data.therapy.infusions,[]);
     assert.equal(stoppedInfusion.data.therapy.elapsed,progressed.data.therapy.elapsed);
+    resumedTherapy.send('edit',{hr:220});
+    const manuallySet = await until(resumedTherapy.messages,x=>x.t==='state'&&x.data.hr===220);
+    assert.equal(manuallySet.data.hemoRun,'');
+    resumedTherapy.send('hemo-start',{});
+    assert.equal((await until(resumedTherapy.messages,x=>x.t==='hemo-rejected')).data,'unrepresentable');
+    resumedTherapy.send('therapy',{...infusion,id:'outside-domain'});
+    assert.equal((await until(resumedTherapy.messages,x=>x.t==='therapy-rejected'&&x.data.id==='outside-domain')).data.reason,'unrepresentable');
+    assert.equal(resumedTherapy.messages.filter(x=>x.t==='state').at(-1).data.rev,manuallySet.data.rev);
+    assert.equal(manuallySet.data.therapy.journal.length,2);
+
+    // Both instructors submit before receiving an owner token. Only one cold admission commits.
+    const concurrentCode = '5817';
+    const firstRegia = await open('role=regia',trainer,{code:concurrentCode});
+    const secondRegia = await open('role=regia',trainer,{code:concurrentCode});
+    firstRegia.send('seed',{...patient,hr:50});
+    await until(secondRegia.messages,x=>x.t==='state');
+    const bolus = {type:'dose',drug:'atropine',route:'iv',dose:500,unit:'mcg'};
+    firstRegia.send('therapy',{...bolus,id:'first-instructor'});
+    secondRegia.send('therapy',{...bolus,id:'second-instructor'});
+    const replies=await Promise.all([firstRegia,secondRegia].map(regia=>
+      until(regia.messages,x=>x.t==='therapy-ack'||x.t==='therapy-rejected')));
+    const accepted=replies.find(x=>x.t==='therapy-ack');
+    const rejected=replies.find(x=>x.t==='therapy-rejected');
+    assert.ok(accepted);
+    assert.equal(rejected?.data.reason,'stale');
+    const canonical=await until(firstRegia.messages,x=>x.t==='state'&&x.data.therapy);
+    assert.deepEqual(canonical.data.therapy.journal.map(entry=>entry.id),[accepted.data.id]);
+    assert.equal(canonical.data.hr,50);
+    assert.equal([firstRegia,secondRegia].filter(regia=>regia.messages.some(x=>x.t==='hemo-owner')).length,1);
   } finally {
     for(const ws of sockets) if(ws.readyState===1) ws.close();
     await mf.dispose();

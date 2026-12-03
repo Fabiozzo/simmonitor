@@ -4,7 +4,7 @@
 //   cases per client in D1, case media (X-rays, ECG, ultrasound clips) in R2, lab results in D1.
 // - Without DB the site works as before (single shared library, optional EDIT_PIN).
 import { DurableObject } from "cloudflare:workers";
-import {applySessionEdit, clockTimeout, issueResuscitation, issueTherapy, pausePhysiology, startCompensation, tickPhysiology} from "./session-physiology.js";
+import {applySessionEdit, clockTimeout, issueResuscitation, issueTherapy, pausePhysiology, requestCompensation, tickPhysiology} from "./session-physiology.js";
 import "../public/device-telemetry.js";
 
 const telemetry = globalThis.SimtactDeviceTelemetry;
@@ -838,13 +838,17 @@ export class Session extends DurableObject {
       const owner = ws.deserializeAttachment();
       let next;
       if (m.t === "therapy") {
-        const therapy = owner ? issueTherapy(state,clock,m.data) : {reason:"unavailable"};
+        const therapy = owner ? issueTherapy(state,clock,m.data,owner,Date.now(),clock?undefined:crypto.randomUUID())
+          : {reason:"unavailable"};
         const id = typeof m.data.id === "string" && m.data.id.length<=64 ? m.data.id : null;
         if (therapy.reason) {
           ws.send(JSON.stringify({t:"therapy-rejected",data:{id,reason:therapy.reason}}));
           return;
         }
-        if (!therapy.duplicate) await this.saveLive(state,therapy);
+        if (!therapy.duplicate) {
+          await this.saveLive(state,therapy);
+          if (therapy.acquired) ws.send(JSON.stringify({t:"hemo-owner",data:therapy.clock.run}));
+        }
         ws.send(JSON.stringify({t:"therapy-ack",data:{id}}));
         return;
       } else if (m.t === "resus") {
@@ -853,8 +857,12 @@ export class Session extends DurableObject {
           ws.send(JSON.stringify({t:"resus-rejected",data:next.reason}));
           return;
         }
-      } else if (m.t === "hemo-start" && state && owner && (!state.resus || clock?.owner===owner)) {
-        next = startCompensation(state,m.data,owner,Date.now(),crypto.randomUUID());
+      } else if (m.t === "hemo-start") {
+        next = requestCompensation(state,m.data,clock,owner,Date.now(),crypto.randomUUID());
+        if (next.reason) {
+          ws.send(JSON.stringify({t:"hemo-rejected",data:next.reason}));
+          return;
+        }
       } else if (m.t === "hemo-tick" && state && owner && m.data === clock?.run) {
         next = tickPhysiology(state,clock,owner,Date.now());
       } else if (m.t === "hemo-edit" && state && m.data.run === clock?.run) {
@@ -871,7 +879,7 @@ export class Session extends DurableObject {
         const editId = m.t === "edit" && Number.isSafeInteger(m.editId) && m.editId > 0 ? m.editId : null;
         await this.saveLive(state,next,editId === null ? undefined : ws,editId);
         if (m.t === "hemo-start" || next.acquired) ws.send(JSON.stringify({t:"hemo-owner",data:next.clock.run}));
-      } else if (m.t === "hemo-start" || m.t === "hemo-edit") {
+      } else if (m.t === "hemo-edit") {
         ws.send(JSON.stringify({t:"hemo-rejected",data:state?.hemo?.autonomic?"active":"unavailable"}));
       } else if (m.t === "seed" && state) {
         ws.send(JSON.stringify({t:"state",data:state}));
