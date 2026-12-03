@@ -1471,6 +1471,7 @@ details.card[open] summary{margin-bottom:10px}
 </div>
 
 <script src="/physiology-core.js"></script>
+<script src="/resuscitation-core.js"></script>
 <script src="/device-telemetry.js"></script>
 <script src="/monitor-preview.js"></script>
 <script src="/command-center.js"></script>
@@ -1982,6 +1983,7 @@ function clean(o){
   s.phaseIdx = num(o.phaseIdx,0,99,0);
   cleanLung(s,o);
   s.hemo = SimtactPhysiology.cleanHemodynamicState(o.hemo);
+  s.resus = globalThis.SimtactResuscitation?.cleanResuscitation(o.resus)??null;
   s.hemoRun = typeof o.hemoRun==='string'?o.hemoRun:'';
   s.hemoReason = ['manual','unsupported','connection','range'].includes(o.hemoReason)?o.hemoReason:'';
   s.show = typeof cleanShow==='function' ? cleanShow(o.show) : null;
@@ -2018,7 +2020,18 @@ function phaseSummary(st){
   if(st.leadsOff) parts.push(T('elettrodi staccati')); if(st.probeOff) parts.push(T('sensore staccato')); if(st.spo2Bad) parts.push(T('SpO2 instabile')); if(st.nibpFail) parts.push(T('NIBP non misurabile'));
   return parts.join(' · ');
 }
-function hasPulse(s){ return s.rhythm==='vt' ? s.vtPulse : RHYTHMS[s.rhythm].pulse }
+function monitorCirculation(s){
+  if(s.circulation) return s.circulation;
+  const r=s.resus;
+  if(!r) return null;
+  const source=r.perfusion.spontaneous>0?'spontaneous':r.perfusion.compressions>0?'compressions':'none';
+  return {source,rate:source==='compressions'?r.rate:0};
+}
+function hasPulse(s){
+  const circulation=monitorCirculation(s);
+  return circulation ? circulation.source==='spontaneous' :
+    s.rhythm==='vt' ? s.vtPulse : RHYTHMS[s.rhythm].pulse;
+}
 const pad=n=>String(n).padStart(2,'0');
 const safeGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -2030,14 +2043,14 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.20.1-dev';
+const APP_VERSION = '2.21-dev';
 const APP_DATE = '03/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
   dbOk:false, roomOk:false, writing:false, pending:null, lastEmit:0, emitTimer:null, latest:null,
   async start(code, role, onState, onPeers){
     this.code=code; this.role=role; this.onState=onState; this.onPeers=onPeers;
-    try{ this.bc=new BroadcastChannel('simmonitor-'+code); this.bc.onmessage=e=>{ if(TRANSPORT==='ws' && this.wsOk) return; const d=e.data; if(d?.hemo?.autonomic) return; if(d&&d.__evt){ if(this.onEvent) this.onEvent(d.__evt); return; } this.onState(d,'bc'); }; }catch(e){}
+    try{ this.bc=new BroadcastChannel('simmonitor-'+code); this.bc.onmessage=e=>{ if(TRANSPORT==='ws' && this.wsOk) return; const d=e.data; if(d?.hemo?.autonomic||d?.resus) return; if(d&&d.__evt){ if(this.onEvent) this.onEvent(d.__evt); return; } this.onState(d,'bc'); }; }catch(e){}
     if(TRANSPORT==='ws'){ this.startWs(); return; }
     const c = window.claude;
     if(!c || typeof c.use!=='function'){ this.changed(); return; }
@@ -2124,6 +2137,7 @@ const Sync = {
         else if(m.t==='state'&&this.wsOk) this.receiveWsState(m.data,m.ack);
         else if(m.t==='hemo-owner'&&this.wsOk&&m.data&&m.data===this.wsRun) this.hemoOwner=m.data;
         else if(m.t==='hemo-rejected') this.onHemoRejected?.(m.data);
+        else if(m.t==='resus-rejected') this.onResusRejected?.(m.data);
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
       ws.onclose=()=>{
@@ -2146,7 +2160,7 @@ const Sync = {
     const newer=!this.wsState||state.rev>this.wsState.rev;
     if(newer){
       this.wsState=state;
-      this.wsRun=state.hemo?.autonomic?state.hemoRun:'';
+      this.wsRun=state.hemo?.autonomic||(state.resus&&!state.resus.paused)?state.hemoRun:'';
       if(this.hemoOwner!==this.wsRun) this.hemoOwner=null;
     }
     const pending=this.pendingEdits;
@@ -2734,7 +2748,12 @@ const Monitor = {
     const hr = s.leadsOff ? null : (s.rhythm==='vf'||s.rhythm==='asys') ? null : Math.round(D.hr);
     const spo2 = (s.probeOff || s.spo2Bad || !pulse) ? null : Math.round(D.spo2);
     let art=null;
-    if(s.artOn){ if(pulse){ const sy=Math.round(D.sys), di=Math.min(Math.round(D.dia),sy-3); art={s:sy,d:di,m:Math.round(di+(sy-di)/3)}; } else art={s:16,d:13,m:14}; }
+    if(s.artOn){
+      if(s.resus||pulse){
+        const sy=Math.round(D.sys), di=Math.min(Math.round(D.dia),s.resus?sy:sy-3);
+        art={s:sy,d:di,m:Math.round(di+(sy-di)/3)};
+      } else art={s:16,d:13,m:14};
+    }
     return {pulse, hr, spo2, rr:Math.round(D.rr), etco2: s.co2On ? Math.round(D.etco2) : null, etco2v: s.co2On ? D.etco2 : null, temp:(Math.round(D.temp10)/10).toFixed(1).replace('.',','), art};
   },
   telemetrySnapshot(d=this.derived(), now=Date.now(), spot=null){
@@ -2751,6 +2770,7 @@ const Monitor = {
     }
     return {
       values,
+      ...(s.resus?{circulation:monitorCirculation(s)}:{}),
       nibp:{phase:nb.phase,s:nb.sys,d:nb.dia,m:nb.map,at:nb.at,failed:!!nb.failed,cuff:nb.phase==='idle'?null:nb.cuff},
       art,
       alarms:spot?[]:this.alarmList.map(a=>({code:a.code,priority:a.p})),
@@ -2988,9 +3008,16 @@ const Monitor = {
     return 0.08+0.78*Math.min(1.15,v);
   },
   artVal(t){
-    const s=this.s;
+    const s=this.s, circulation=monitorCirculation(s), sy=this.disp.sys;
+    if(circulation&&circulation.source!=='spontaneous'){
+      const di=Math.min(this.disp.dia,sy);
+      if(circulation.source!=='compressions'||!circulation.rate) return di;
+      // Render compression pressure from the authoritative envelope without generating patient beats.
+      const level=(1-Math.cos(2*Math.PI*t*circulation.rate/60))/2;
+      return di+(sy-di)*level;
+    }
     if(!hasPulse(s)) return 14 + Math.sin(t*1.3)*0.6;
-    const sy=this.disp.sys, di=Math.min(this.disp.dia, sy-3);
+    const di=Math.min(this.disp.dia, circulation?sy:sy-3);
     let v=0; for(const b of this.beats) if(!b.drop) v+=this.pulseShape(t-b.t0-0.12,0.16);
     const n=Math.min(1,v);
     return di + (sy-di)*Math.max(0,(n-0.12)/0.88) ;
@@ -3351,7 +3378,12 @@ const Regia = {
   status(st){
     const el=document.getElementById('rStatus'), tx=document.getElementById('rStatusTxt'), w=document.getElementById('rWarn');
     const online=!!(st.db||st.room||st.ws);
-    if(!online && this.s.hemo?.autonomic){
+    if(!online && this.s.resus&&!this.s.resus.paused){
+      const resus=SimtactResuscitation.pauseResuscitation(this.s.resus);
+      const {sys,dia,etco2}=resus.perfusion;
+      Object.assign(this.s,{resus,sys:Math.round(sys),dia:Math.round(dia),etco2,hemoRun:''});
+      this.sentState=structuredClone(this.s); this.sync();
+    }else if(!online && this.s.hemo?.autonomic){
       this.unlinkHemodynamics('connection'); this.sentState=structuredClone(this.s); this.sync();
     }
     el.className='status';
@@ -3371,6 +3403,12 @@ const Regia = {
   },
   set(patch){
     // Existing scenario phases, rhythm changes and direct vital overrides retain priority.
+    if(this.s.resus&&['hr','sys','dia','rr','etco2','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch)){
+      if(!hasPulse(this.s)&&!('rhythm' in patch)&&['sinus','af','svt','bav1','bav2a','bav2b','bav3','paced'].includes(this.s.rhythm)){
+        patch={...patch,rhythm:'pea'};
+      }
+      this.s.resus=null;this.s.hemoRun='';
+    }
     if((this.s.hemo?.linked||this.s.hemo?.paused) && !Object.prototype.hasOwnProperty.call(patch,'hemo') &&
       ['hr','sys','dia','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch)){
       this.unlinkHemodynamics('manual');
@@ -3378,7 +3416,7 @@ const Regia = {
     const wasLinked=this.s.hemo?.linked;
     Object.assign(this.s, patch);
     if((wasLinked||patch.hemo?.linked)&&!SimtactPhysiology.canLink(this.s))this.unlinkHemodynamics('unsupported');
-    if(this.s.dia>=this.s.sys) this.s.dia=Math.max(0,this.s.sys-10);
+    if(!this.s.resus&&this.s.dia>=this.s.sys) this.s.dia=Math.max(0,this.s.sys-10);
     this.ventHook(patch);
     if(patch.hemo && ['hr','sys','dia'].every(k=>k in patch)){
       for(const k of ['hr','sys','dia']) this.s.trk[k]=patch.hemo.transition;
@@ -3493,7 +3531,7 @@ const Regia = {
     const pulse=hasPulse(s);
     $('mmHr').textContent = (s.rhythm==='vf'||s.rhythm==='asys')?'---':String(s.hr);
     $('mmSpo2').textContent = (s.probeOff||s.spo2Bad||!pulse)?'---':String(s.spo2);
-    $('mmPa').textContent = pulse? s.sys+'/'+s.dia : '---';
+    $('mmPa').textContent = (pulse||s.resus)? s.sys+'/'+s.dia : '---';
     $('mmRr').textContent = String(s.rr); $('mmCo2').textContent = s.co2On?co2Fmt(s.etco2,s.co2u):'---';
     this.syncCase(); this.syncMonitorTab(); this.syncVent();
     if(typeof SimtactCommandCenter!=='undefined') SimtactCommandCenter.sync(this);
@@ -3680,10 +3718,10 @@ const Regia = {
         else this.openSheet(INTERVENTI.find(x=>x.id==='pacing'),{mon:true, rate:e.rate, note:T('Dal monitor: ')+txt}); }
       else if(e.kind==='update'){ txt=T('Pacing modificato: ')+desc;
         if(this.s.paceAuto){ const r=this.paceCheck(e); if(r) txt+=' · '+r; }
-        else if(this.s.rhythm==='paced'){ this.set({hr:e.rate}); }
+        else if(!this.s.resus&&this.s.rhythm==='paced'){ this.set({hr:e.rate}); }
         this.toast(txt); }
       else { txt=T('Pacing sospeso'); const back=[];
-        if(this.s.rhythm==='paced'){ this.set(Object.assign({pacerSpikes:false,trend:0}, this.prePace||{rhythm:'sinus',hr:40})); back.push(T('ritmo di prima ripristinato')); }
+        if(!this.s.resus&&this.s.rhythm==='paced'){ this.set(Object.assign({pacerSpikes:false,trend:0}, this.prePace||{rhythm:'sinus',hr:40})); back.push(T('ritmo di prima ripristinato')); }
         else if(this.s.pacerSpikes) this.set({pacerSpikes:false});
         this.prePace=null; this.toast(txt+(back.length?' · '+back[0]:'')); }
     }
@@ -3693,6 +3731,7 @@ const Regia = {
   savePrePace(){ if(this.s.rhythm!=='paced') this.prePace={rhythm:this.s.rhythm,hr:this.s.hr,sys:this.s.sys,dia:this.s.dia,vtPulse:this.s.vtPulse}; },
   /* Automatic capture: the pacer captures when the mA set on the monitor reach the regia threshold. Returns what changed ('' = nothing). */
   paceCheck(e){
+    if(this.s.resus) return '';
     const s=this.s, paced=s.rhythm==='paced', thr=s.paceThr;
     const fires = e.ma>0 && !(e.mode==='dom' && !paced && !['vf','asys'].includes(s.rhythm) && s.hr>=e.rate);
     const cap = fires && e.ma>=thr && s.rhythm!=='vf';
@@ -3873,6 +3912,8 @@ Object.assign(Regia, {
   ventApply(rebase){
     const s=this.s, v=s.vent; if(!v || !s.vlink) return;
     if(v.on) s.vAppl.act=true;
+    if(s.resus) return; // Resuscitation owns the projected pressure, respiratory rate and EtCO2.
+
     if(s.hemo?.linked && s.vAppl.act)this.unlinkHemodynamics('unsupported');
     if(!s.vAppl.act) return;                       // the ventilator has never ventilated this patient: leave the monitor alone
     const P=this.ventCalc(), pulse=hasPulse(s), trk={};

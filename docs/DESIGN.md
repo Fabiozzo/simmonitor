@@ -23,6 +23,8 @@ In 2.19-dev the baroreflex toggle reports its shared active state. The adjacent 
 
 In 2.20.1-dev the global reflex reserve remains visible in Live. A collapsible group offers separate chronotropic, inotropic and vasoconstrictor reserves. The group explains how the global setting scales individual settings. Active or paused v1 trajectories keep a single editable reserve and identify the original behavior. A fresh activation uses all three controls.
 
+In 2.21-dev the mobile CPR shortcut opens the instructor's resuscitation panel. The panel groups explicit phase controls, ECG changes and ventilation while displaying relative myocardial activity and simulated perfusion by source. Compression quality and rate use a collapsible group. The panel shows a paused state when the clock owner disconnects. The instructor can resume explicitly or take manual control. The expanded monitor preview keeps measured ART and NIBP alongside the reconstructed traces, with simulated perfusion context labelled separately.
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

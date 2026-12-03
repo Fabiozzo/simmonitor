@@ -167,8 +167,16 @@ function create(regia,tr){
   noAlarms.hidden=alarms.length>0;
   alarmList.hidden=alarms.length===0;
  }
- function configText(config){
+ function configText(config,circulation){
   const parts=[labels[config.skin]];
+  if(circulation){
+   const source={
+    none:tr("Perfusione simulata assente","Keine simulierte Perfusion","Perfusion simulée absente","No simulated perfusion"),
+    compressions:tr("Perfusione simulata da compressioni","Simulierte Perfusion durch Kompressionen","Perfusion simulée par compressions","Simulated perfusion from compressions"),
+    spontaneous:tr("Perfusione spontanea simulata","Simulierte spontane Perfusion","Perfusion spontanée simulée","Simulated spontaneous perfusion")
+   }[circulation.source];
+   parts.push(source);
+  }
   if(config.skin==="defib"&&config.layout)parts.push(DEFIB_LAYOUTS[config.layout]?.nome);
   if(config.lead)parts.push(ecg+" "+config.lead);
   if(config.freeze)parts.push(tr("Tracciati congelati sul dispositivo","Kurven am Gerät eingefroren","Courbes gelées sur l’appareil","Traces frozen on device"));
@@ -206,21 +214,23 @@ function create(regia,tr){
   panel.classList.toggle("cc-monitor-numbers-only",ids.length===0);
  }
  function paintRemote(snapshot,source){
-  const {values,config,art}=snapshot;
+  const {values,config,art,circulation}=snapshot;
   text(vals.hr.lab,config.skin==="spot"?pulseLabel:hrLabel);
   setNumber("hr",fmt(values.hr));setNumber("spo2",fmt(values.spo2,"%"));
   setNumber("rr",fmt(values.rr));setNumber("co2",fmt(values.etco2," "+config.co2Unit,config.co2Unit==="kPa"));
   setNumber("temp",fmt(values.temp," °C",true));
-  paintPressures(snapshot);paintAlarms(snapshot);text(deviceInfo,configText(config));
+  paintPressures(snapshot);paintAlarms(snapshot);text(deviceInfo,configText(config,circulation));
 
   const s={rhythm:config.rhythm,vtPulse:config.vtPulse,pacerSpikes:config.pacerSpikes,
-   leadsOff:config.leadsOff,probeOff:config.probeOff,spo2Bad:config.spo2Bad};
+   leadsOff:config.leadsOff,probeOff:config.probeOff,spo2Bad:config.spo2Bad,circulation};
   const pulse=hasPulse(s);
   // No waveform rate is inferred from targets when its remote numeric input is unavailable.
   const available={
    ecg:values.hr!=null||config.leadsOff||["vf","asys"].includes(s.rhythm),
    pleth:values.hr!=null||config.probeOff||config.spo2Bad||!pulse,
-   art:art?.zeroing||!!art&&((art.s!=null&&art.d!=null&&values.hr!=null)||!pulse),
+   art:art?.zeroing||!!art&&(circulation
+    ? art.s!=null&&art.d!=null&&(values.hr!=null||!pulse)
+    : (art.s!=null&&art.d!=null&&values.hr!=null)||!pulse),
    resp:values.rr!=null,
    co2:values.etco2!=null&&values.rr!=null
   };
@@ -234,8 +244,8 @@ function create(regia,tr){
   text(vals.hr.lab,hrLabel);
   setNumber("hr",s.leadsOff||["vf","asys"].includes(s.rhythm)?"—":s.hr.toString());
   setNumber("spo2",s.probeOff||s.spo2Bad||!pulse?"—":s.spo2+"%");
-  setNumber("pa",pulse?s.sys+"/"+s.dia:"—");
-  setNumber("map",pulse?Math.round(s.dia+(s.sys-s.dia)/3).toString():"—");
+  setNumber("pa",(pulse||s.resus)?s.sys+"/"+s.dia:"—");
+  setNumber("map",(pulse||s.resus)?Math.round(s.dia+(s.sys-s.dia)/3).toString():"—");
   setNumber("rr",s.rr.toString());
   setNumber("co2",s.co2On?fmt(s.co2u==="kPa"?s.etco2/KPA:Math.round(s.etco2)," "+s.co2u,s.co2u==="kPa"):"—");
   const ids=["ecg","pleth"];

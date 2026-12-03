@@ -1,4 +1,6 @@
 import '../public/physiology-core.js';
+import {advanceResuscitation, editDuringResuscitation, mayHandOffResuscitation, pauseSessionResuscitation} from './session-resuscitation.js';
+export {issueResuscitation} from './session-resuscitation.js';
 
 const engine = globalThis.SimtactPhysiology;
 const vitalKeys = ['hr', 'sys', 'dia'];
@@ -17,13 +19,14 @@ export function stopCompensation(state, reason) {
 }
 
 export function startCompensation(state, profile, owner, now, run = owner) {
-  if (state.hemo?.autonomic || !engine.canLink(state)) return null;
+  if (state.hemo?.autonomic || !engine.canLink(state) ||
+      (state.resus && !mayHandOffResuscitation(state))) return null;
   const previous = engine.cleanHemodynamicState(state.hemo);
   const hemo = engine.cleanHemodynamicState({linked:true,
     inputs:{...previous?.inputs,...profile?.inputs}, transition:profile?.transition??previous?.transition,
     reserve:profile?.reserve??previous?.reserve, reserves:mergeReserves(previous?.reserves,profile?.reserves)});
   hemo.autonomic = previous?.paused || engine.initializeAutonomicState(hemo.inputs);
-  const next = project(state, hemo);
+  const next = project(state.resus ? {...state,resus:null} : state, hemo);
   return next && {state:{...next, hemoReason:'', hemoRun:run}, clock:{owner, at:now, run}};
 }
 
@@ -48,12 +51,27 @@ export function tickCompensation(state, clock, sender, now) {
     {state:stopCompensation(state,'range'), clock:null};
 }
 
+export function pausePhysiology(state) {
+  return state.resus ? pauseSessionResuscitation(state) : stopCompensation(state,'connection');
+}
+
+export function tickPhysiology(state,clock,sender,now) {
+  if (!state.resus) return tickCompensation(state,clock,sender,now);
+  if (!clock || clock.owner!==sender || state.resus.paused) return null;
+  const elapsed = now-clock.at;
+  if (elapsed>=clockTimeout) return {state:pausePhysiology(state),clock:null};
+  if (elapsed<450) return null;
+  return advanceResuscitation(state,clock,elapsed);
+}
+
 export function applySessionEdit(state, changes, clock, dynamicEdit = false, legacy = false) {
   const patch = {...changes};
   delete patch.rev;
   delete patch.hemoReason;
   delete patch.hemoRun;
+  delete patch.resus;
   if (dynamicEdit) {
+    if (state.resus) return null;
     if (!clock || !state.hemo?.autonomic || changes.hemo?.linked !== true) return null;
     const hemo = engine.cleanHemodynamicState({
       ...state.hemo, ...changes.hemo, inputs:{...state.hemo.inputs, ...changes.hemo.inputs},
@@ -72,6 +90,7 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
     patch.trk = {...state.trk, ...patch.trk};
     for (const key of Object.keys(patch.trk)) if (patch.trk[key] === null) delete patch.trk[key];
   }
+  if (state.resus) return editDuringResuscitation(state,patch,clock,legacy);
   const next = {...state, ...patch};
   const manual = overrideKeys.some(key => Object.hasOwn(patch, key));
   // An explicit legacy calculation carries its own static targets.

@@ -4,7 +4,7 @@
 //   cases per client in D1, case media (X-rays, ECG, ultrasound clips) in R2, lab results in D1.
 // - Without DB the site works as before (single shared library, optional EDIT_PIN).
 import { DurableObject } from "cloudflare:workers";
-import {applySessionEdit, clockTimeout, startCompensation, stopCompensation, tickCompensation} from "./session-physiology.js";
+import {applySessionEdit, clockTimeout, issueResuscitation, pausePhysiology, startCompensation, tickPhysiology} from "./session-physiology.js";
 import "../public/device-telemetry.js";
 
 const telemetry = globalThis.SimtactDeviceTelemetry;
@@ -782,8 +782,9 @@ export class Session extends DurableObject {
     const values = await this.ctx.storage.get(["state", "clock"]);
     const state = values.get("state") || null;
     const clock = values.get("clock") || null;
-    if (state?.hemo?.autonomic && (!clock || Date.now() >= clock.at + clockTimeout)) {
-      return {state:await this.saveLive(state, {state:stopCompensation(state,"connection"), clock:null}), clock:null};
+    const active = state?.resus ? !state.resus.paused : !!state?.hemo?.autonomic;
+    if (active && (!clock || Date.now() >= clock.at + clockTimeout)) {
+      return {state:await this.saveLive(state, {state:pausePhysiology(state), clock:null}), clock:null};
     }
     return {state, clock};
   }
@@ -816,17 +817,23 @@ export class Session extends DurableObject {
       for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
       return;
     }
-    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick"].includes(m.t) ||
+    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus"].includes(m.t) ||
         !this.ctx.getTags(ws).includes("regia")) return;
     if (m.t !== "hemo-tick" && (!m.data || typeof m.data !== "object" || Array.isArray(m.data))) return;
     await this.ctx.blockConcurrencyWhile(async () => {
       const {state,clock} = await this.loadLive();
       const owner = ws.deserializeAttachment();
       let next;
-      if (m.t === "hemo-start" && state && owner) {
+      if (m.t === "resus") {
+        next = issueResuscitation(state,clock,m.data,owner,Date.now(),crypto.randomUUID());
+        if (next.reason) {
+          ws.send(JSON.stringify({t:"resus-rejected",data:next.reason}));
+          return;
+        }
+      } else if (m.t === "hemo-start" && state && owner && (!state.resus || clock?.owner===owner)) {
         next = startCompensation(state,m.data,owner,Date.now(),crypto.randomUUID());
       } else if (m.t === "hemo-tick" && state && owner && m.data === clock?.run) {
-        next = tickCompensation(state,clock,owner,Date.now());
+        next = tickPhysiology(state,clock,owner,Date.now());
       } else if (m.t === "hemo-edit" && state && m.data.run === clock?.run) {
         next = applySessionEdit(state,{hemo:m.data.changes},clock,true);
       } else if (m.t === "seed" && !state) {
@@ -840,7 +847,7 @@ export class Session extends DurableObject {
       if (next) {
         const editId = m.t === "edit" && Number.isSafeInteger(m.editId) && m.editId > 0 ? m.editId : null;
         await this.saveLive(state,next,editId === null ? undefined : ws,editId);
-        if (m.t === "hemo-start") ws.send(JSON.stringify({t:"hemo-owner",data:next.clock.run}));
+        if (m.t === "hemo-start" || next.acquired) ws.send(JSON.stringify({t:"hemo-owner",data:next.clock.run}));
       } else if (m.t === "hemo-start" || m.t === "hemo-edit") {
         ws.send(JSON.stringify({t:"hemo-rejected",data:state?.hemo?.autonomic?"active":"unavailable"}));
       } else if (m.t === "seed" && state) {
@@ -864,7 +871,7 @@ export class Session extends DurableObject {
     await this.ctx.blockConcurrencyWhile(async () => {
       const {state,clock} = await this.loadLive();
       if (clock && clock.owner === ws.deserializeAttachment()) {
-        await this.saveLive(state,{state:stopCompensation(state,"connection"),clock:null});
+        await this.saveLive(state,{state:pausePhysiology(state),clock:null});
       }
       this.broadcastPeers(ws);
     });

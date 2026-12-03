@@ -54,11 +54,21 @@ The v2 stroke volume uses a continuous filling factor. Within the existing 30–
 
 Stored v1 dynamic or paused trajectories keep their original reference, single response and filling law through reconnect and resume. Stopping that trajectory and activating afresh starts v2. Static calculations and authored phases keep their previous behavior. Effective volume is still the experimental preload input. An arterial-afterload coupling and an independent redistribution of venous stressed volume are deferred to cardiopulmonary integration.
 
+The 2.20.1-dev design review accepted v2 for further educational development. Its tuning is frozen. A configurable pressure setpoint and independent response time constants remain on the backlog.
+
+## Resuscitation Engine (2.21-dev)
+
+The instructor can explicitly start resuscitation for a free adult patient. Session rhythm and electrical rate, relative myocardial activity, spontaneous flow and compression-generated flow are separate. An organized ECG can coexist with zero flow. Stopping compressions ends external flow immediately while residual arterial pressure and EtCO₂ decay. The simulated ART envelope can reach 0/0 mmHg. Pleth, SpO₂ and NIBP retain their simulated pulse/sensor constraints.
+
+The existing session clock advances one domain at a time. Resuscitation owns arterial pressure, respiratory rate and EtCO₂ while active. Conventional baroreflex is suspended. The prior disease inputs and available pre-arrest pressure and flow are retained across arrest, compression interruptions and ROSC. The instructor confirms ROSC after selecting an organized rhythm with a positive rate, with recovery toward the stored baseline. Where a previous dynamic run is available and the patient still meets the eligibility rules, the clock owner can explicitly restore it after ROSC. Manual vital overrides and authored scenario phases take priority.
+
+The model has a binary simulated ventilation control. It provides pressure and capnographic trends for teaching, with illustrative flow and pressure parameters. Cardiopulmonary gas exchange, coronary/cerebral perfusion pressure, rhythm-specific contractile dynamics and drug or shock outcomes require separate models. The [trajectory dossier](REVIEW-RESUSCITATION-2.21.md) documents the coefficients, results, clinical review questions and official ERC and AHA 2025 sources.
+
 ## Future validation examples
 - Normovolemic steady state, graded hemorrhage with initially maintained pressure then decompensation; volume restoration and recovery.
 - Distributive shock with low SVR and varying cardiac reserve; cardiogenic shock with impaired contractility; obstructive shock with impaired filling.
 - Oxygenation, ventilation and perfusion dissociate appropriately; HR and electrical rhythm do not guarantee mechanical flow.
-- CPR model separates spontaneous circulation from compression-generated perfusion. Verify capnography, ART and transitions independently.
+- Review capnography, ART and clinical plausibility of CPR transitions across the simulated compression and ventilation settings.
 - Therapeutic effects depend on mechanism, dose, route, timing, reserve and context. No automatic successful ROSC or fixed universally beneficial response.
 - Dynamic laboratory specimen reflects sample-time physiology, not result-display time.
 

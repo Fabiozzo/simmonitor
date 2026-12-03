@@ -20,6 +20,7 @@
   const oneOf = (value, choices) => choices.includes(value);
 
   const snapshotKeys = ["values","nibp","art","alarms","audio","config"];
+  const circulationKeys = ["source","rate"];
   const valueKeys = ["hr","spo2","rr","etco2","temp"];
   const nibpKeys = ["phase","s","d","m","at","failed","cuff"];
   const artKeys = ["s","d","m","zeroing","zeroAt"];
@@ -39,8 +40,12 @@
   ]);
 
   function validateSnapshot(snapshot){
-    if (!exact(snapshot,snapshotKeys)) return false;
-    const {values,nibp,art,alarms,audio,config} = snapshot;
+    const hasCirculation = Object.hasOwn(snapshot??{},"circulation");
+    if (!exact(snapshot,hasCirculation?[...snapshotKeys,"circulation"]:snapshotKeys)) return false;
+    const {values,nibp,art,alarms,audio,config,circulation} = snapshot;
+    if (hasCirculation && (!exact(circulation,circulationKeys) ||
+        !oneOf(circulation.source,["none","compressions","spontaneous"]) ||
+        !(circulation.source==="compressions" ? isInt(circulation.rate,60,140) : circulation.rate===0))) return false;
     if (!exact(config,configKeys) || !oneOf(config.skin,["defib","icu","spot"]) ||
         !nullable(config.layout,value => oneOf(value,["basso","destra"])) ||
         !nullable(config.lead,value => oneOf(value,leads)) ||
@@ -85,11 +90,11 @@
   }
   const fields = (object,keys) => keys.map(key => object[key]);
   function mark(snapshot,at){
-    const {values,nibp,art,alarms,audio,config} = snapshot;
+    const {values,nibp,art,alarms,audio,config,circulation} = snapshot;
     const signature = hash([
       [nibp.phase,nibp.s,nibp.d,nibp.m,nibp.at,nibp.failed],
       art && [art.zeroing,art.zeroAt],alarms.map(alarm => fields(alarm,alarmKeys)),
-      fields(audio,audioKeys),fields(config,configKeys)
+      fields(audio,audioKeys),fields(config,configKeys),circulation&&fields(circulation,circulationKeys)
     ]);
     const key = hash([signature,fields(values,valueKeys),nibp.cuff,art && [art.s,art.d,art.m]]);
     return {at,signature,key};

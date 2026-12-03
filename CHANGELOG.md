@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.21-dev — 2026-12-03
+
+- Added opt-in adult arrest, CPR and explicit ROSC with separate ECG, myocardial activity and spontaneous and compression-generated perfusion. Holds the conventional baroreflex and preserves the pre-arrest disease inputs using the existing session clock.
+- Added responsive instructor CPR controls in IT/DE/FR/EN and updated simulated ART and telemetry to represent low or absent pressure and compression pulsations. Existing manual and authored scenarios keep their current behavior.
+- Froze the baroreflex v2 tuning after the positive design review. Recorded the experimental resuscitation parameters and generated representative trajectories for clinical review. [Sprint 2.21](docs/SPRINT-2.21.md) · [Trajectory dossier](docs/REVIEW-RESUSCITATION-2.21.md)
+
 ## 2.20.1-dev — 2026-12-03
 - Fixed the Regia rollback during an in-flight manual override using server revisions and edit acknowledgements. [Prerequisite review](docs/REVIEW-2.21-PREREQUISITES.md)
 - Added a pathology-independent nominal MAP reference, separate dynamic reserves and continuous filling for new baroreflex runs. Retained the original trajectory when resuming persisted v1 and kept static scenarios compatible.

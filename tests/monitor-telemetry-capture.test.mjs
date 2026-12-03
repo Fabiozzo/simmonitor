@@ -13,9 +13,10 @@ const context = createContext({
     getElementById:()=>({addEventListener() {},classList:{toggle() {}}})}
 });
 runInContext(load('physiology-core.js'), context);
+runInContext(load('resuscitation-core.js'), context);
 runInContext(app, context);
 const evaluate = source => runInContext(source, context);
-const {Monitor, Sync, clean, DEF} = evaluate('({Monitor, Sync, clean, DEF})');
+const {Monitor, Sync, clean, DEF, SimtactResuscitation} = evaluate('({Monitor, Sync, clean, DEF, SimtactResuscitation})');
 const {validateSnapshot} = globalThis.SimtactDeviceTelemetry;
 const own = value => JSON.parse(JSON.stringify(value));
 function device(state, displayed={}){
@@ -119,4 +120,40 @@ test('changing the lead offers a fresh sample through the existing transport hoo
     assert.equal(sample.config.lead,'III');
     assert.equal(monitor.traces[0].lab.textContent,'III');
   } finally { Sync.offerTelemetry=prior; }
+});
+
+
+test('structured arrest keeps an electrical rate with zero arterial pressure and no pulse',()=>{
+  const resus=SimtactResuscitation.initializeResuscitation({hr:75,sys:125,dia:78,rr:14,etco2:36,co:5});
+  const monitor=device({skin:'icu',rhythm:'sinus',artOn:true,resus},{hr:75,sys:0,dia:0,rr:0,etco2:0});
+  assert.equal(monitor.derived().pulse,false);
+  assert.equal(monitor.derived().hr,75);
+  assert.equal(monitor.artVal(0),0);
+  assert.equal(monitor.artVal(0.35),0);
+  monitor.finishNibp();
+  const snapshot=monitor.telemetrySnapshot();
+  assert.ok(validateSnapshot(snapshot));
+  assert.deepEqual(own(snapshot.circulation),{source:'none',rate:0});
+  assert.deepEqual(own(snapshot.art),{s:0,d:0,m:0,zeroing:false,zeroAt:null});
+  assert.equal(snapshot.nibp.failed,true);
+  assert.equal(snapshot.values.spo2,null);
+});
+
+test('arterial compression waveform and telemetry use compressions independently of a shockable rhythm',()=>{
+  let resus=SimtactResuscitation.initializeResuscitation({hr:75,sys:125,dia:78,rr:14,etco2:36,co:5});
+  resus=SimtactResuscitation.applyResuscitation(resus,{type:'cpr',quality:100,rate:120,ventilating:true});
+  for(let i=0;i<20;i++)resus=SimtactResuscitation.stepResuscitation(resus,0.5);
+  const {sys,dia,etco2}=resus.perfusion;
+  const monitor=device({skin:'icu',rhythm:'vf',artOn:true,co2On:true,resus},{hr:0,sys,dia,rr:10,etco2});
+  const snapshot=monitor.telemetrySnapshot();
+  assert.ok(validateSnapshot(snapshot));
+  assert.equal(snapshot.config.rhythm,'vf');
+  assert.equal(snapshot.values.hr,null);
+  assert.equal(snapshot.values.spo2,null);
+  assert.ok(snapshot.values.etco2>0);
+  assert.deepEqual(own(snapshot.circulation),{source:'compressions',rate:120});
+  assert.equal(monitor.artVal(0),dia);
+  assert.equal(monitor.artVal(0.25),sys);
+  assert.equal(validateSnapshot({...snapshot,circulation:{source:'compressions',rate:400}}),false);
+  assert.equal(validateSnapshot({...snapshot,circulation:{source:'compressions',rate:120,note:'text'}}),false);
 });

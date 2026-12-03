@@ -1,6 +1,6 @@
 # Revisione clinica per Fabio · baroriflesso 2.20.1-dev
 
-**Esito clinico in attesa di Fabio.** Il modello dinamico v2 usa una PAM nominale indipendente dalle condizioni iniziali, riserve distinte per effettore e un riempimento ventricolare continuo. I guadagni della 2.19 restano invariati. [Dossier della baseline](REVIEW-BAROREFLEX-2.21.md)
+**Revisione progettuale positiva.** Fabio ha approvato l'uso del modello v2 per proseguire lo sviluppo didattico. La validazione clinica definitiva resta aperta. Il modello dinamico v2 usa una PAM nominale indipendente dalle condizioni iniziali, riserve distinte per effettore e un riempimento ventricolare continuo. I guadagni della 2.19 restano invariati. [Dossier della baseline](REVIEW-BAROREFLEX-2.21.md)
 
 ## Modello in esame
 
@@ -139,4 +139,4 @@ La v2 rappresenta il precarico con un unico proxy e una pressione venosa central
 3. La riduzione di VS alle frequenze alte, la risposta con riserva cronotropa a zero e il transitorio dopo ripristino sono adatti agli obiettivi didattici?
 4. Quali traiettorie di PAM e GC devono fungere da riferimento quando saranno introdotti postcarico e reclutamento venoso?
 
-Il dossier è consegnato per la revisione clinica prima di avviare il Resuscitation Engine 2.21.
+La revisione progettuale ha autorizzato l'avvio del [Resuscitation Engine 2.21](SPRINT-2.21.md). La taratura v2 resta congelata. Postcarico, reclutamento venoso, setpoint configurabile e costanti temporali indipendenti restano nel [backlog](ROADMAP.md).
