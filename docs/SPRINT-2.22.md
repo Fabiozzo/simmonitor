@@ -18,6 +18,12 @@ La revisione progettuale della 2.21.1-dev ha autorizzato questa integrazione. Le
 - Otto prove responsive Chromium hanno coperto IT/DE/FR/EN a 360 × 800, oltre a 390 × 844, 768 × 1024, 1440 × 900 e 667 × 375 in orizzontale. A 390 px con tocchi emulati sono stati verificati peso per unità pro kg, bolo IV, infusione IO di cristalloide, variazione e stop con clock sospeso, assenza di doppio bolo alla riconnessione e registro conservato dopo l'override. Controllati focus, overflow e assenza di errori JavaScript. Screenshot mobile e desktop acquisiti.
 - Le tabelle del dossier corrispondono al generatore. Verifiche di sintassi e `git diff --check` superate. Il dry-run usa `wrangler.dev.jsonc` e solo i binding `SESSION`, `LIBRARY` e `ASSETS`.
 
+## Pubblicazione DEV · 2026-12-03
+
+Il commit `8926a21` è stato pubblicato su `simtact/physiology-command-center` e distribuito con `npx wrangler deploy --config wrangler.dev.jsonc`. Versione Cloudflare `855583d4-c458-4732-bf1f-fed7b5998df9`. I binding sono `SESSION`, `LIBRARY` e `ASSETS`. [Worker DEV](https://simtact-dev.fabiolanzi.workers.dev)
+
+Controllo post-deploy superato. I sette asset aggiornati coincidono byte per byte con il commit. `/api/me` conferma la modalità DEV standalone e `/api/media` restituisce 404. In una nuova sessione sintetica un bolo IO è rimasto al deposito durante l'arresto a 0/0, un ID ritrasmesso ha ricevuto conferma senza una seconda dose e il sito d'effetto ha iniziato a ricevere farmaco durante RCP. Il monitor ha ricevuto la fisiologia senza registro e la regia ha ripreso il controllo manuale. `main` e le risorse di produzione sono rimasti intatti.
+
 ## Limiti
 
 Il compartimento efficace e il proxy di precarico non stimano concentrazioni, volemia clinica o risposta individuale. Dopo arresto dipendono da un modello di perfusione semplificato. Substrati elettrofisiologici, interazioni non additive, farmacologia respiratoria e metabolica restano in backlog. Rimane il precedente limite di rappresentazione della pressione convenzionale a 260/180 mmHg. Se l'uscita supera il campo del simulatore, il clock si arresta e la regia può operare in manuale. È un limite software. Safari, Firefox e dispositivi fisici restano da verificare. I profili numerici sono in attesa di revisione clinica.
