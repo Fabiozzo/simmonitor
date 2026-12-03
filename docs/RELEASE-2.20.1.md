@@ -17,3 +17,7 @@ Le traiettorie e le ipotesi sono indirizzate a Fabio per la revisione clinica ch
 - `npx wrangler deploy --config wrangler.dev.jsonc --dry-run --outdir /tmp/simtact-201-bundle` ha risolto esclusivamente `ASSETS`, `SESSION` e `LIBRARY`. I file di configurazione di deploy DEV e produzione sono rimasti invariati.
 
 Restano aperte la revisione clinica delle nuove traiettorie e le prove su Safari, Firefox e dispositivi fisici. Il gate multi-tenant per `main` resta descritto nel [piano di staging](STAGING-MULTI-TENANT.md).
+
+## Pubblicazione DEV
+
+Pubblicato il 3 dicembre 2026 il commit applicativo `97c20a4` con `npx wrangler deploy --config wrangler.dev.jsonc`. Versione Cloudflare `b0d59374-f0c0-4675-8618-4133cb498e34`. Lo smoke test remoto ha confrontato byte per byte i quattro asset aggiornati e verificato modalità sito singolo, assenza dell’API media, attivazione v2 da una condizione ipovolemica, risposta vasocostrittrice con riserva cronotropa a zero e precedenza dell’override manuale. [SIMTACT DEV](https://simtact-dev.fabiolanzi.workers.dev)
