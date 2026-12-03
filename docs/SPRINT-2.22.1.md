@@ -30,6 +30,12 @@ Claude ha osservato che l'attivazione della compensazione riporta la frequenza m
 - Otto prove responsive Chromium hanno coperto IT/DE/FR/EN a 360 × 800, oltre a 390 × 844, 768 × 1024, 1440 × 900 e 667 × 375 in orizzontale. In tutte, atropina ha avviato la simulazione a 50 bpm e 118/78 con ostruzione configurata a 8,5%. Verificati rifiuto a 240 bpm, sezioni avanzate chiuse, accessibilità del controllo manuale, focus, assenza di overflow e di errori JavaScript. Screenshot mobile e desktop acquisiti.
 - Sintassi e `git diff --check` superati. Il dry-run ha usato `wrangler.dev.jsonc` e ha riportato esclusivamente `ASSETS`, `SESSION` e `LIBRARY`.
 
+## Pubblicazione DEV · 2026-12-03
+
+Il commit dedicato a Progressive Disclosure è `6fa9f3f`. Il codice 2.22.1-dev è nel commit `37a1795`, pubblicato sul branch `simtact/physiology-command-center` e distribuito con `npx wrangler deploy --config wrangler.dev.jsonc`. Versione Cloudflare `841a6af7-0b9b-4169-9258-d062c1a56487`, con soli binding `SESSION`, `LIBRARY` e `ASSETS`. [Worker DEV](https://simtact-dev.fabiolanzi.workers.dev)
+
+La prima lettura subito dopo il deploy ha restituito la copia precedente di `physiology-core.js`. Al secondo controllo, tutti e quattro gli asset aggiornati coincidevano byte per byte con il commit. `/api/me` ha confermato il DEV standalone e `/api/media` ha restituito 404. Una sessione sintetica ha confermato l'avvio con atropina da 50 bpm e 117/75 mmHg, riferimento 89 mmHg, un solo proprietario e una sola dose dopo ritrasmissione. Verificati anche la successiva evoluzione della FC e il ritorno al controllo manuale. Il rilascio è circoscritto al Worker DEV.
+
 ## Limiti
 
 Il motore convenzionale resta limitato all'adulto libero in ritmo sinusale con polso e senza ventilazione attiva o applicata. Il fitting usa il dominio esistente, con FC 30–200 bpm, PAS fino a 260 mmHg e PAD fino a 180 mmHg. Sono limiti del simulatore. I parametri ricostruiti dipendono dalle assunzioni del modello e dalla sua rappresentazione della pressione. Un rifiuto può indicare che i vitali e i vincoli configurati non hanno una rappresentazione comune. Se una traiettoria storica v1 sospesa non può riprendere dallo stesso campione dopo una modifica alla terapia, resta sospesa e la regia conserva il controllo manuale. Un display partecipante che sta ancora interpolando una modifica precedente adotta lo stato canonico al passaggio di controllo. Safari, Firefox e dispositivi fisici restano da verificare.
