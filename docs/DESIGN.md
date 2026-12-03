@@ -3,6 +3,12 @@
 ## Product principle
 The instructor console is a control room, not another medical device and not a long settings page. It should minimize time looking at the screen while the instructor observes the team. Participant monitors/ventilators retain real-device-inspired controls, appearance, behavior and clinical waveform fidelity.
 
+## Progressive Disclosure
+
+A standard simulation must be operable by an instructor without advanced knowledge of pathophysiology, haemodynamics or pharmacokinetics. Show simple, intuitive controls for common actions first and offer physiologically coherent presets. Once the instructor enables a physiological mode, the engine manages interactions between systems automatically. Keep manual vital controls directly accessible, including on smartphones.
+
+Keep advanced variables hidden by default and make specialist settings available in expandable sections. Reserve coefficients, equations and validation tools for the future Physiology Lab. Apply these rules incrementally to new features while physiology development continues.
+
 ## Live workspace
 Desktop (approximately 1050 px and above): scenario, phase and device connectivity on the left; passive monitor preview and patient engine in the middle; rapid interventions and recent events on the right. Technical settings are collapsed by default. Manual control remains one obvious action away. Hide the duplicate header vitals on desktop Live when preview is present; retain them on other tabs. Keep session code and connection status accessible. MAP is included in preview.
 
@@ -33,6 +39,7 @@ In 2.22-dev the Therapies shortcut opens the instructor panel on mobile. Drug, r
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 
 ## Acceptance checks
+- Run a representative standard simulation with advanced sections closed. Verify that presets and common actions suffice, that coupled physiology responds without specialist configuration, and that manual vital controls remain accessible.
 - Test widths 360, 390, 768, 1024, 1440 px, plus short landscape; no horizontal overflow.
 - Check scenario active/free, disconnected/reconnected and multiple device states.
 - Test preview expand/close, focus return, canvas rendering after resize and hidden tabs.

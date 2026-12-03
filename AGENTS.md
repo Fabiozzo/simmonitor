@@ -26,6 +26,13 @@ SIMTACT Medical (formerly SimMonitor) is a browser-based clinical simulation and
 - `src/worker.js`: Cloudflare Worker, session and library Durable Objects, optional multi-tenant services.
 - `tests/physiology-core.test.mjs`: Node native tests, no new framework required.
 
+## Permanent design requirement — Progressive Disclosure
+
+- Design the standard simulation workflow for instructors without specialist knowledge of pathophysiology, haemodynamics or pharmacokinetics. Prioritise simple, intuitive controls for common actions and use physiologically coherent presets where appropriate.
+- Once the instructor enables a physiological mode, the engine handles interactions between systems automatically. Keep manual control of vital parameters available throughout the simulation and give manual overrides priority.
+- Hide advanced variables by default and put specialist settings in expandable sections. Reserve model coefficients, equations and validation tools for the future Physiology Lab.
+- Apply this requirement incrementally to new features as physiology development continues. Keep the general interface redesign and the Physiology Lab outside the scope of this rollout. See [DESIGN.md](docs/DESIGN.md#progressive-disclosure) and [ROADMAP.md](docs/ROADMAP.md#permanent-design-requirement).
+
 ## Engineering rules
 - Preserve existing manual and scripted scenarios; opt-in physiological automation; manual override wins.
 - Keep patient state, device measurement, interventions, and instructor presentation separate. Distinguish actual simulated state from targets and device-observed state. Avoid duplicate interpolation and multiple writers.

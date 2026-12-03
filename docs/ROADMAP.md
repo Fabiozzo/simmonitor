@@ -5,6 +5,12 @@
 ## Vision
 Simulate the patient, not merely its monitor numbers. Realistic medical devices, credible patient responses, excellent instructor ergonomics, scenario control and human factors/debriefing. Rescue and XR are explicitly deferred.
 
+## Permanent design requirement
+
+Progressive Disclosure applies to every new feature. Standard scenarios must be operable without specialist physiological knowledge. Prioritise simple controls and physiologically coherent presets, automate interactions between enabled physiological systems, and keep manual vital control available. Keep specialist parameters in expandable sections that are closed by default. [Design requirements](DESIGN.md#progressive-disclosure)
+
+Physiology development continues in roadmap order. Introduce Progressive Disclosure as features are added. The future **Physiology Lab** will provide access to coefficients, equations and model validation tools as a separate planned capability.
+
 ## Current development build — 2.22-dev
 - Existing simulated monitor/defibrillator, ICU/spot monitor, ventilators, scenario library and branched phases, diagnostic-media features in multi-tenant environment.
 - Instructor Live Command Center with desktop three-column layout, mobile shortcuts, persistent mobile vitals, selectable monitor telemetry with a local target projection fallback, device counts and recent events.
