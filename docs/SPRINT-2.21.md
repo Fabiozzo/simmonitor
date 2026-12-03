@@ -25,6 +25,12 @@ Device telemetry remains ephemeral and carries each monitor's displayed numeric 
 - A second Chromium run covered eight responsive configurations, including IT/DE/FR/EN at 360 × 800, plus 390 × 844, 768 × 1024, 1440 × 900 and 667 × 375 landscape. Checked the CPR shortcut, touch target size, overflow, rhythm and compression settings, manual focus and preview expand/Escape/focus return. Desktop and mobile screenshots were captured. A focused 390 × 844 run covered 15 pairs of rapid compression settings, emulated touch taps and an offline manual pressure edit.
 - The trajectory report matches `node scripts/review-resuscitation.mjs` exactly. JavaScript syntax and `git diff --check` passed. The Wrangler dry-run with `wrangler.dev.jsonc` listed only `SESSION`, `LIBRARY` and `ASSETS`.
 
+## DEV deployment · 2026-12-03
+
+Code commit `d9e60ab` was pushed to `simtact/physiology-command-center` and published with `npx wrangler deploy --config wrangler.dev.jsonc`. Cloudflare Worker version `5077140a-8db4-41bf-9676-09d5178882b0` uses only `SESSION`, `LIBRARY` and `ASSETS`. [Worker DEV](https://simtact-dev.fabiolanzi.workers.dev)
+
+The post-deployment check retrieved all six changed assets and verified a byte-for-byte match. `/api/me` confirmed DEV standalone mode and `/api/media` returned 404. A fresh synthetic DEV WebSocket session reached organized electrical arrest at 0/0, generated pressure and compression flow after an owner tick, and returned to manual control. The development branch and isolated Worker were the only publication targets.
+
 ## Remaining work
 
 The model currently uses binary ventilation, an illustrative pressure and flow envelope during compressions and a simple post-arrest recovery. Its myocardial indicator is an independent normalized output, with no separate pseudo-PEA, ventricular mechanics or oxygen transport model. A symptomatic or monitored change, shock or drug event cannot independently confirm ROSC. Automatic pacing capture is suspended while resuscitation owns the patient. The trajectory dossier lists the parameters and cases that require clinical review.
