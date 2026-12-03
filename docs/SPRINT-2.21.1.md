@@ -34,6 +34,12 @@ Il ramo live usa i valori neutri. La modulazione elettrica fornisce frequenza e 
 - Otto prove responsive Chromium hanno coperto IT/DE/FR/EN a 360 × 800, oltre a 390 × 844, 768 × 1024, 1440 × 900 e 667 × 375 in orizzontale. Verificati anteprima e focus, accesso ai parametri avanzati, limiti di overflow, controlli da almeno 44 px e assenza di errori JavaScript. Un'ulteriore prova a 390 px ha verificato tocchi emulati, 15 gruppi di modifiche rapide, pacing e manuale dopo una disconnessione. Sono stati esaminati gli screenshot mobile e desktop.
 - Il dossier confronta i risultati generati dal codice 2.21-dev pubblicato e dal codice corrente. Controlli di sintassi e `git diff --check` superati. Il dry-run di Wrangler con `wrangler.dev.jsonc` ha riportato esclusivamente `ASSETS`, `SESSION` e `LIBRARY`.
 
+## Pubblicazione DEV · 2026-12-03
+
+Il commit `6902f0a` è stato pubblicato su `simtact/physiology-command-center` e distribuito con `npx wrangler deploy --config wrangler.dev.jsonc`. Versione Cloudflare `9ab5a510-777c-4b22-9221-d8240ecf2d55`. I binding sono `ASSETS`, `SESSION` e `LIBRARY`. [Worker DEV](https://simtact-dev.fabiolanzi.workers.dev)
+
+Controllo post-deploy superato. I sei asset modificati sono identici ai file del commit. `/api/me` conferma la modalità DEV standalone e `/api/media` restituisce 404. Una sessione sintetica nuova ha verificato arresto a 0/0, RCP con ventilazione regolata, CPP e contatori positivi dopo un tick del proprietario, esito elettrico della scarica e ritorno al controllo manuale. Branch e Worker di produzione sono rimasti intatti.
+
 ## Limiti
 
 Il modello usa un solo involucro pressorio, una stima del flusso polmonare e un indice di flusso coronarico. Compartimenti venosi, postcarico ventricolare, ventilazione meccanica con scambio gassoso, ritenzione tissutale di CO₂, PaCO₂ ed EGA restano nel backlog. Durante ROSC, se la disattivazione del pacing ripristinerebbe un ritmo incompatibile, serve una scelta esplicita di ritmo o un nuovo arresto. La taratura v2 del baroriflesso resta congelata. Il dossier è sottoposto a revisione progettuale e clinica. I coefficienti rimangono sperimentali. Safari, Firefox e dispositivi fisici restano da verificare.
