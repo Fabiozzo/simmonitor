@@ -1,0 +1,57 @@
+import '../public/pharmacology-core.js';
+
+const engine = globalThis.SimtactPharmacology;
+const allowedFields = {
+  dose:['drug','dose','unit','route'],
+  start:['drug','dose','unit','route'],
+  rate:['infusionId','dose','unit'],
+  stop:['infusionId'],
+  weight:['weight'],
+  controls:['automaticConduction'],
+  clear:[],
+};
+const administration = new Set(['dose','start']);
+const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
+
+export function issueTherapy(state,clock,action) {
+  if (!action || !validId(action.id) || typeof action.type!=='string' || !Object.hasOwn(allowedFields,action.type) ||
+      !Object.keys(action).every(key=>key==='type' || key==='id' || key==='run' || allowedFields[action.type].includes(key)) ||
+      (action.run!==undefined && !validId(action.run))) return {reason:'invalid'};
+  if (state?.pz!=='ADULTO' || state.caseId) return {reason:'unavailable'};
+  if (action.run!==clock?.run) return {reason:'stale'};
+  if (administration.has(action.type) && !clock) return {reason:'unavailable'};
+
+  const command = {...action};
+  delete command.run;
+  const current = state.therapy ?? engine.initializeTherapy();
+  const therapy = engine.applyTherapy(current,command);
+  if (!therapy) return {reason:'invalid'};
+  if (therapy===current) return {duplicate:true};
+  return {state:{...state,therapy},clock};
+}
+
+export function advanceTherapy(state,seconds,perfusion) {
+  if (!state.therapy || seconds<=0) return state;
+  const therapy = engine.stepTherapy(state.therapy,seconds,{perfusion});
+  return therapy ? {...state,therapy} : state;
+}
+
+export function therapyEffects(state,intrinsicRate=state.therapyElectrical?.hr ?? state.hr) {
+  if (!state.therapy) return undefined;
+  return engine.deriveTherapy(state.therapy,{rhythm:state.rhythm,intrinsicRate,
+    paceElectrical:state.rhythm==='paced' || !!state.resusPacing?.electrical});
+}
+
+export function conventionalTherapyEffects(state,hemo) {
+  const rate = hemo.autonomic?.drivers.hr ?? hemo.inputs.hr;
+  return engine.deriveConventionalTherapy(state.therapy,rate);
+}
+
+export function resuscitationElectricalProjection(state,effects) {
+  if (!effects || ['vf','asys','paced'].includes(state.rhythm)) return state;
+  const intrinsicRate = state.therapyElectrical?.hr ?? state.hr;
+  const conduction = ['bav2a','bav2b'].includes(state.rhythm) ? effects.conduction : Math.min(0,effects.conduction);
+  const hr = Math.round(Math.max(0,Math.min(300,intrinsicRate+effects.chronotropy+intrinsicRate*conduction)));
+  if (hr===intrinsicRate && !state.therapyElectrical) return state;
+  return {...state,hr,therapyElectrical:{hr:intrinsicRate}};
+}

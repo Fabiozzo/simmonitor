@@ -61,14 +61,15 @@
 #regia .cc-preview{order:0}
 #regia .cc-resus{order:1}
 #regia .cc-actions{order:1}
-#regia .cc-case{order:2}
-#regia .cc-hemo{order:3}
-#regia .cc-manual{order:4}
-#regia .cc-timeline{order:5}
-#regia .cc-devices{order:6}
-#regia .cc-technical{order:7}
+#regia .cc-therapy{order:2}
+#regia .cc-case{order:3}
+#regia .cc-hemo{order:4}
+#regia .cc-manual{order:5}
+#regia .cc-timeline{order:6}
+#regia .cc-devices{order:7}
+#regia .cc-technical{order:8}
 #regia .cc-workspace>*{min-width:0}
-#regia .cc-workspace :is(.cc-preview,.cc-resus,.cc-actions,.cc-case,.cc-hemo,.cc-manual){scroll-margin-top:var(--cc-sticky-clearance,310px)}
+#regia .cc-workspace :is(.cc-preview,.cc-resus,.cc-actions,.cc-therapy,.cc-case,.cc-hemo,.cc-manual){scroll-margin-top:var(--cc-sticky-clearance,310px)}
 .cc-preview{background:#172635;color:#eef4f8;border:1px solid #324757;border-radius:12px;padding:12px;min-width:0}
 .cc-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .cc-panel-head h3{margin:0!important}
@@ -96,6 +97,7 @@
 }
 @media(max-width:1049px){
  #regia .cc-shortcuts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.75fr) minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:4px;margin-top:5px}
+ #regia .cc-shortcuts-therapy{grid-template-columns:repeat(7,minmax(0,1fr))}
  #regia .cc-shortcuts button{min-width:0;min-height:44px;padding:4px;border:1px solid var(--line);border-radius:8px;color:#cbe9e4;background:#1e3442;font-size:11px;font-weight:600;overflow-wrap:anywhere}
  #regia .tabs button{min-width:0;min-height:44px;overflow-wrap:anywhere}
  #regia .cc-workspace .sec{margin:0}
@@ -128,7 +130,7 @@
 }
 @media(max-height:580px) and (max-width:1049px){
  #regia .cc-top{position:relative}
- #regia .cc-workspace :is(.cc-preview,.cc-resus,.cc-actions,.cc-case,.cc-hemo,.cc-manual){scroll-margin-top:10px}
+ #regia .cc-workspace :is(.cc-preview,.cc-resus,.cc-actions,.cc-therapy,.cc-case,.cc-hemo,.cc-manual){scroll-margin-top:10px}
 }
 
 /* 2.18: remove redundant vital strip on desktop Live only. */
@@ -181,6 +183,33 @@
 #regia .cc-resus-vent input{width:19px;height:19px;margin:0;flex:none;accent-color:var(--ui-accent)}
 #regia .cc-resus .note{margin:8px 0}
 #regia .cc-resus-feedback:empty{display:none}
+
+#regia .cc-therapy>summary,#regia .cc-therapy-details>summary{min-height:44px;cursor:pointer;padding:11px 0;font-weight:700}
+#regia .cc-therapy :is(.cc-therapy-form,.cc-therapy-grid){display:grid;gap:8px}
+#regia .cc-therapy-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+#regia .cc-therapy label{display:grid;min-width:0;gap:3px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+#regia .cc-therapy :is(select,input[type="number"]){min-width:0;min-height:44px;width:100%;padding:6px;border:1px solid #536a7c;border-radius:7px;color:var(--text);background:var(--ui-card2);font:16px var(--f-ui,system-ui)}
+#regia .cc-therapy .btn{min-height:44px;padding:8px;white-space:normal;overflow-wrap:anywhere}
+#regia .cc-therapy :is(input,select,.btn):disabled{opacity:.55}
+#regia .cc-therapy [data-therapy-action="clock"]{margin-bottom:8px}
+#regia .cc-therapy .note{margin:8px 0;overflow-wrap:anywhere}
+#regia .cc-therapy-feedback:empty,#regia .cc-therapy-list:empty,#regia .cc-therapy-effect small:empty{display:none}
+#regia .cc-therapy-results{margin-top:12px}
+#regia .cc-therapy-results h4{margin:10px 0 6px;font-size:12px;color:var(--muted)}
+#regia .cc-therapy-list{padding:0;margin:6px 0;list-style:none}
+#regia .cc-therapy-list>li{min-width:0;background:var(--ui-bg);border-radius:7px;padding:8px;margin-bottom:4px;overflow-wrap:anywhere}
+#regia .cc-therapy-infusion{display:grid;gap:6px}
+#regia .cc-therapy-infusion strong,#regia .cc-therapy-effect strong{font-size:13px}
+#regia .cc-therapy-measure,#regia .cc-therapy-journal time{font:600 13px var(--f-mon,monospace);font-variant-numeric:tabular-nums}
+#regia .cc-therapy-measure{color:#b1f1e7}
+#regia .cc-therapy-effect{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap}
+#regia .cc-therapy-effect small{color:var(--muted)}
+#regia .cc-therapy-journal{max-height:17rem;overflow:auto}
+#regia .cc-therapy-journal li{display:grid;grid-template-columns:minmax(3rem,auto) minmax(0,1fr);gap:8px;font-size:12px}
+#regia .cc-therapy-journal time{color:var(--muted)}
+#regia .cc-therapy-details{border-top:1px solid var(--line);margin-top:8px}
+#regia .cc-therapy .cc-therapy-check{display:flex;align-items:center;font-size:13px;color:var(--text);gap:8px;min-height:44px}
+#regia .cc-therapy-check input{width:19px;height:19px;flex:none;margin:0;accent-color:var(--ui-accent)}
 
 /* Device telemetry lives inside the instructor preview, including its dialog. */
 .cc-monitor-source{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}

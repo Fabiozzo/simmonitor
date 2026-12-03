@@ -178,6 +178,22 @@ test('legacy server and disconnected local sessions retain existing control beha
   assert.equal(Sync.bc.sent.at(-1).hr,106);
 });
 
+test('therapy acknowledgements are independent of vital edits and the local channel omits the journal',()=>{
+  const {Sync,ws}=harness({...patient,rev:1000});
+  const results=[];
+  Sync.onTherapyAck=data=>results.push(data.id);
+  Sync.onTherapyRejected=data=>results.push(data.reason);
+  ws.frame({t:'therapy-ack',data:{id:'bolo-1'}});
+  ws.frame({t:'therapy-rejected',data:{id:'bolo-2',reason:'invalid'}});
+  assert.deepEqual(results,['bolo-1','invalid']);
+  const therapy={journal:[{id:'bolo-1'}]};
+  Sync.send({...patient,therapy},{spo2:99,therapy});
+  assert.deepEqual(ws.sent.at(-1).data,{spo2:99});
+  ws.close();
+  Sync.send({...patient,therapy},{});
+  assert.equal(Object.hasOwn(Sync.bc.sent.at(-1),'therapy'),false);
+});
+
 test('the Worker acknowledges committed edits only to their source socket',async()=>{
   const workerURL=new URL('../src/worker.js',import.meta.url);
   const source=readFileSync(workerURL,'utf8')

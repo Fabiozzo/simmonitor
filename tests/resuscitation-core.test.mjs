@@ -274,7 +274,7 @@ test('version 1 snapshots migrate without changing stored pressure or inferring 
 
 test('future effect channels are bounded and act separately with a neutral default',()=>{
  const effects=cleanEffects({chronotropy:500,inotropy:NaN,conduction:-8});
- assert.deepEqual(effects,{chronotropy:120,inotropy:0,arterialTone:0,coronaryPerfusion:0,conduction:-1});
+ assert.deepEqual(effects,{chronotropy:120,inotropy:0,arterialTone:0,coronaryPerfusion:0,conduction:-1,volume:0});
  assert.deepEqual(modulateElectrical({rate:75},{chronotropy:20,conduction:-0.3}),{rate:95,conduction:0.7});
  const cpr=advance(applyResuscitation(initializeResuscitation(healthy),{type:'cpr',quality:100}),20);
  const normal=stepResuscitation(cpr,0.5);
@@ -287,4 +287,17 @@ test('future effect channels are bounded and act separately with a neutral defau
  assert.ok(toneEffect.perfusion.compressions<normal.perfusion.compressions);
  const rosc=applyResuscitation(cpr,{type:'rosc'});
  assert.ok(stepResuscitation(rosc,0.5,{inotropy:20}).myocardial>stepResuscitation(rosc,0.5).myocardial);
+});
+
+test('effective fluid preload affects CPR and ROSC without mutating stored substrate',()=>{
+ const state=initializeResuscitation(pathological,{volume:50});
+ const cpr=advance(applyResuscitation(state,{type:'cpr'}),8);
+ const rosc=applyResuscitation(cpr,{type:'rosc'});
+ for(const [sample,metric] of [[cpr,'compressions'],[rosc,'spontaneous']]){
+  assert.deepEqual(stepResuscitation(sample,0.5,{volume:0}),stepResuscitation(sample,0.5));
+  const withFluid=stepResuscitation(sample,0.5,{volume:20});
+  assert.ok(withFluid.perfusion[metric]>stepResuscitation(sample,0.5).perfusion[metric]);
+  assert.deepEqual(withFluid.substrate,sample.substrate);
+  assert.deepEqual(withFluid.baseline,sample.baseline);
+ }
 });

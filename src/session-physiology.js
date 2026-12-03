@@ -1,6 +1,8 @@
 import '../public/physiology-core.js';
 import {advanceResuscitation, editDuringResuscitation, mayHandOffResuscitation, pauseSessionResuscitation} from './session-resuscitation.js';
+import {advanceTherapy, conventionalTherapyEffects} from './session-therapy.js';
 export {issueResuscitation} from './session-resuscitation.js';
+export {issueTherapy} from './session-therapy.js';
 
 const engine = globalThis.SimtactPhysiology;
 const vitalKeys = ['hr', 'sys', 'dia'];
@@ -35,13 +37,15 @@ export function startCompensation(state, profile, owner, now, run = owner) {
     const {hr,sys,dia} = state;
     const co = state.resus.perfusion.spontaneous;
     starting = {...state,resus:null,resusPacing:null,hemoHandoff:{from:{hr,sys,dia,co},co,elapsed:0}};
+    if (state.therapyElectrical) starting.therapyElectrical = null;
   }
   const next = project(starting, hemo);
   return next && {state:{...next, hemoReason:'', hemoRun:run}, clock:{owner, at:now, run}};
 }
 
 function project(state, hemo, seconds=0) {
-  const targets = engine.targetPatch(hemo);
+  const effects = conventionalTherapyEffects(state,hemo);
+  const targets = engine.targetPatch(hemo,effects);
   if (!targets) return null;
   const trk = {...state.trk};
   for (const key of vitalKeys) trk[key] = 0;
@@ -54,7 +58,7 @@ function project(state, hemo, seconds=0) {
   const mix = elapsed/handoffDuration;
   const interpolate = (from,to)=>from+(to-from)*mix;
   for (const key of vitalKeys) projected[key] = Math.round(interpolate(handoff.from[key],targets[key]));
-  const {co} = engine.deriveHemodynamics(hemo.inputs,hemo.autonomic);
+  const {co} = engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects);
   projected.hemoHandoff = {...handoff,elapsed,co:interpolate(handoff.from.co,co)};
   return projected;
 }
@@ -66,8 +70,13 @@ export function tickCompensation(state, clock, sender, now) {
   if (elapsed < 450) return null;
   if (!engine.canLink(state)) return {state:stopCompensation(state,'unsupported'), clock:null};
   const hemo = engine.cleanHemodynamicState(state.hemo);
-  hemo.autonomic = engine.stepAutonomicState(hemo.autonomic, elapsed / 1000, hemo.inputs, hemo.reserve, hemo.reserves);
-  const next = hemo.autonomic && project(state, hemo, Math.min(elapsed/1000,0.5));
+  const seconds = Math.min(elapsed/1000,0.5);
+  const perfusion = state.therapy ? state.hemoHandoff?.co ??
+    engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,conventionalTherapyEffects(state,hemo)).co : undefined;
+  const current = advanceTherapy(state,seconds,perfusion);
+  const effects = conventionalTherapyEffects(current,hemo);
+  hemo.autonomic = engine.stepAutonomicState(hemo.autonomic,elapsed/1000,hemo.inputs,hemo.reserve,hemo.reserves,effects);
+  const next = hemo.autonomic && project(current,hemo,seconds);
   return next ? {state:next, clock:{...clock, at:now}} :
     {state:stopCompensation(state,'range'), clock:null};
 }
@@ -93,6 +102,8 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   delete patch.resus;
   delete patch.resusPacing;
   delete patch.hemoHandoff;
+  delete patch.therapy;
+  delete patch.therapyElectrical;
   if (dynamicEdit) {
     if (state.resus) return null;
     if (!clock || !state.hemo?.autonomic || changes.hemo?.linked !== true) return null;

@@ -27,6 +27,8 @@ In 2.21-dev the mobile CPR shortcut opens the instructor's resuscitation panel. 
 
 In 2.21.1-dev three quick compression quality presets sit beside the main CPR controls. Independent compression mechanics, alveolar ventilation, pseudo-PEA and post-ROSC contractility are in the expandable settings. Pressure estimates, simulated flow and timing have a separate expandable group. The ventilation toggle supplies a quick 0% or 100% setting, and the simulated capnography state distinguishes apnea, lack of signal and a measured value.
 
+In 2.22-dev the Therapies shortcut opens the instructor panel on mobile. Drug, route, amount and explicit units stay grouped, with no preset dose. Keep running infusions and residual effects in view. Put the chronological register and settings in expandable groups. Show paused simulation time before settings that control existing infusions. Use the existing manual controls for legacy outcomes.
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

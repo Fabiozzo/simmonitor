@@ -1,0 +1,52 @@
+# SIMTACT Medical 2.22-dev · Modello farmacologico
+
+Il motore serve alla simulazione didattica per il paziente adulto libero. I profili sono sperimentali e in attesa di revisione clinica. L'interfaccia richiede che il formatore inserisca quantità, unità e via. Il registro conserva l'inserimento originale e il valore convertito. Nessuna raccomandazione di somministrazione è calcolata dall'applicazione.
+
+## Somministrazione e unità
+
+- I boli usano `mcg`, `mg`, `mcg/kg` o `mg/kg`. Il cristalloide usa `mL` o `mL/kg`. Le infusioni aggiungono `/min` o `/h`. Il modello risolve 1 mg in 1.000 mcg, moltiplica le unità pro kg per il peso e divide per 60 le velocità orarie. Le unità canoniche sono mcg o mL e mcg/min o mL/min.
+- Il peso simulato iniziale è 70 kg, modificabile quando i compartimenti e le infusioni sono inattivi. Le quantità o velocità già registrate mantengono la conversione acquisita. L'errore di dimensione è rifiutato. Un ingresso valido con valore eccessivo rimane quello scelto e produce una risposta saturabile. Nel pannello, validità dell'unità indica soltanto compatibilità con il modello.
+- Bolo, infusioni continue, cambio di velocità, stop e override hanno un ID univoco. Le infusioni iniziano in base al tempo simulato e conservano la quota già erogata quando la velocità cambia. Lo stop arresta l'ingresso e lascia evolvere la quota già somministrata. L'override esplicito interrompe le infusioni e annulla i compartimenti, conservando il registro e i mL storicamente somministrati.
+- Il modello ammette IV e IO per le prove sulla perfusione. La differenza fra vie è una latenza illustrativa. I datasheet documentano la farmacologia reale e le vie approvate per i singoli prodotti. L'ammissibilità di una combinazione nella simulazione riguarda lo scenario didattico. [ERC 2025, accesso vascolare in arresto](https://www.erc.edu/media/vedoa2ga/gl2025-05-als-e.pdf#page=8)
+
+## Modello PK/PD
+
+Per ogni farmaco, depositi di somministrazione IV e IO, compartimento centrale efficace e compartimento d'effetto costituiscono lo stato numerico. La velocità di infusione entra nel deposito della rispettiva via. Il bolo entra nello stesso deposito come quantità. L'arrivo è di primo ordine con coefficiente `f / τIV`, o `f / (2,6 × τIV)` per IO, dove `f = clamp(portata/5,25 L/min, 0, 1,3)`. A portata zero il deposito non trasferisce nuova quantità al compartimento centrale. L'adenosina ha anche un decadimento locale con emivita di 14 s, introdotto per limitare il farmaco residuo in un deposito non perfuso. Il tempo dei depositi avanza solo con il clock fisiologico.
+
+L'eliminazione dal compartimento centrale è `ln(2) / t½ × (0,2 + 0,8 × f)`. Questa semplificazione conserva un decadimento basale per il materiale già distribuito anche a flusso nullo. Si usa il trasferimento medio del passo per il termine di ingresso centrale. Il sito d'effetto insegue il punto medio del compartimento centrale con la sua costante di tempo. Ogni passo è al massimo 0,5 s.
+
+Per i farmaci, `esposizione = quantità del sito d'effetto / (scala × peso/70 kg)`. L'intensità relativa usa Hill con esponente 1, `esposizione / (1 + esposizione)`. La scala è una quantità di riferimento interna. L'esposizione e la quota in attesa sono rapporti adimensionali. L'esposizione non rappresenta una concentrazione plasmatica. Le intensità dei singoli farmaci moltiplicano i rispettivi massimi e gli offset si sommano per canale. I limiti dei canali sono ±120 bpm per cronotropismo, ±100 punti percentuali per inotropismo, tono e conduttanza coronarica relativa, e ±1 per la conduzione.
+
+### Coefficienti sperimentali
+
+Le costanti sotto producono effetti ordinabili e visibili a fini didattici. Le scale dei farmaci sono espresse in mcg al riferimento di 70 kg. I tre tempi sono in secondi. I massimi sono bpm, punti percentuali o unità dell'indice AV, come indicato.
+
+| Farmaco | Scala al sito | Arrivo IV / sito / emivita centrale | Massimi sperimentali |
+| --- | ---: | ---: | --- |
+| Adrenalina | 350 | 5 / 9 / 65 | +38 bpm, +34 inotropismo, +70 tono, +20 conduttanza coronarica, +0,12 AV |
+| Noradrenalina | 30 | 5 / 10 / 40 | +5 bpm, +13 inotropismo, +95 tono |
+| Dobutamina | 180 | 6 / 12 / 75 | +17 bpm, +70 inotropismo, −22 tono, +0,10 AV |
+| Atropina | 450 | 5 / 12 / 220 | Fino a +45 bpm sinusali e +0,32 AV in funzione del substrato elettrico |
+| Amiodarone | 100.000 | 7 / 16 / 600 | −9 inotropismo, −11 tono, −0,36 AV |
+| Adenosina | 2.200 | 1 / 1,2 / 4 | −14 tono, +16 conduttanza coronarica, −0,82 AV |
+| Cristalloide | `7 × peso` mL | 12 / 18 / 900 | Fino a +45 punti percentuali di volume efficace |
+
+### Fondamenti farmacologici e limiti dei singoli profili
+
+- **Adrenalina.** Le azioni adrenergiche α e β motivano il sostegno di tono, cronotropismo e inotropismo. Il profilo usa un contributo pressorio monotono illustrativo e non riproduce il cambio fra effetti vascolari alle diverse esposizioni, il metabolismo o l'intero profilo aritmogeno. [Scheda FDA](https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/205029Orig1s017lbl.pdf)
+- **Noradrenalina.** Prevale la vasocostrizione periferica, con una componente inotropa. Il feedback pressorio convenzionale può ridurre la risposta cronotropa netta. L'ipovolemia continua a limitare la portata a pressioni comparabili. [Scheda DailyMed](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2c7dd2b0-cc10-4db6-bf56-6eb154ebeb10)
+- **Dobutamina.** Il profilo risponde soprattutto attraverso l'inotropismo, con minori contributi di frequenza e tono. Il modello non distingue recettori, isomeri o induzione di aritmie. [Scheda FDA](https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/020201s045lbl.pdf)
+- **Atropina.** L'antagonismo muscarinico motiva un effetto nodale dipendente dal ritmo. Il proxy di riserva è `clamp((100 − frequenza intrinseca)/55, 0, 1)` nei ritmi sinusali o con coinvolgimento nodale ammessi. Un blocco completo o un ritmo ventricolare non ricevono questa risposta. Il modello non identifica la causa del blocco. [Scheda DailyMed](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=80a31286-a741-4440-b200-290c08925d06)
+- **Amiodarone.** Il rallentamento nodale e le componenti depressive del profilo sono semplificati. Nella TV/FV il ritmo impostato resta quello della regia. Il modello non dispone di QT, refrattarietà ventricolare, conversione di causa specifica o probabilità di successo dello shock. L'emivita di 600 s appartiene al simulatore e non descrive la lunga eliminazione clinica. [Scheda DailyMed](https://www.dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=364ab45e-b525-f310-e063-6394a90a4421&type=display)
+- **Adenosina.** L'azione transitoria sulla conduzione AV guida il profilo rapido. Il formatore può escludere l'applicazione degli effetti AV. Ritmo e decisione di terminare l'aritmia restano alla regia. Il profilo non distingue circuiti di rientro, vie accessorie, interazioni enzimatiche o reazioni respiratorie. [Scheda DailyMed](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d28ff4f3-baf4-4640-ae00-f0eb065417be)
+- **Cristalloide.** Il modello usa un fluido generico, senza distinguere composizione o redistribuzione reale. Il 30% della quantità al sito d'effetto costituisce un volume trattenuto illustrativo. Il contributo al precarico efficace è `45 × trattenuto /(7 mL/kg × peso + trattenuto)` in punti percentuali. L'erogato rimane in mL, indipendente dal contributo al precarico. La portata e la pressione risultano dal modello cardiovascolare con quella volemia, insieme a contrattilità, ostruzione e tono. [Scheda DailyMed, soluzione isotonica](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=af5cdf1a-19f4-11e2-892e-0800200c9a66)
+
+## Integrazione e vincoli
+
+Nel motore convenzionale gli offset entrano una volta negli effettori. Il baroriflesso misura la pressione risultante e mantiene il proprio riferimento, guadagno, riserve e costanti. Un effetto AV negativo riduce la frequenza ventricolare efficace. L'effetto sinusale resta un contributo distinto e un miglioramento AV non accelera un ritmo sinusale già condotto. L'ECG mantiene l'identità di ritmo stabilita dalla regia. Per il modello di arresto, tono, inotropismo e conduttanza coronarica passano per le interfacce già disponibili. Il volume agisce sul riempimento, conservando il substrato pre-arresto. In no-flow il farmaco registrato può restare nel deposito. Le compressioni o il ROSC consentono un arrivo progressivo, quando c'è portata. Nessun farmaco seleziona il ROSC o modifica l'esito della defibrillazione.
+
+Il pannello richiede un motore fisiologico attivo per somministrare. Il clock è lo stesso dell'emodinamica e della rianimazione. La registrazione usa il tempo dell'ultimo tick accettato. Per i cambi di fase entro un tick si usa la media della perfusione polmonare ponderata sulla durata simulata dei segmenti. Durante la sospensione, gli stati, i tempi e gli ingressi di infusione si fermano insieme. Il passaggio di motore mantiene il registro, l'esposizione e la terapia in corso. L'override manuale tradizionale mantiene la precedenza e sospende l'avanzamento quando cede il clock. Le vecchie azioni modificano i parametri manuali e non generano una nuova somministrazione nel PK/PD.
+
+Limiti software documentati: peso tra 2 e 350 kg, quantità o velocità canonica fino a 10⁹, accumuli fino a 10¹², dodici infusioni simultanee, 192 annotazioni e 24 ore simulate di farmacologia. Le quote sotto 10⁻⁸ nelle riserve numeriche sono azzerate. Il registro riserva spazio per stop e override. Gli stessi ID ricevono conferma senza una seconda dose. Questi limiti proteggono calcolo e persistenza e non valutano la sicurezza di una terapia.
+
+I canali disponibili sono pronti a ricevere altri profili sperimentali. Sedazione, analgesia, curarizzazione, metabolismo e interazioni farmacologiche non additive richiederanno nuovi stati e un modello dedicato. [Implementazione pura](../public/pharmacology-core.js) · [Dossier per la revisione](REVIEW-PHARMACODYNAMICS-2.22.md)

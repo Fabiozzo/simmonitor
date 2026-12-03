@@ -57,7 +57,8 @@
       inotropy:bounded(raw?.inotropy,-100,100,0),
       arterialTone:bounded(raw?.arterialTone,-100,100,0),
       coronaryPerfusion:bounded(raw?.coronaryPerfusion,-100,100,0),
-      conduction:bounded(raw?.conduction,-1,1,0)
+      conduction:bounded(raw?.conduction,-1,1,0),
+      volume:bounded(raw?.volume,-100,100,0)
     };
   }
   function modulateElectrical({rate,conduction=1}={},rawEffects){
@@ -203,9 +204,13 @@
     const dia=baseline.dia*fraction*toneFactor;
     return {sys:dia+(baseline.sys-baseline.dia)*fraction,dia};
   }
+  function volumeFilling(volume){
+    return volume<=100?volume/100:1+(volume-100)*0.004;
+  }
   function compressionTargets(state,effects){
     const {volume,obstruction,svr}=state.substrate;
-    const filling=volume<=100?volume/100:1+(volume-100)*0.004;
+    const effectiveVolume=bounded(volume+effects.volume,30,130,volume);
+    const filling=volumeFilling(effectiveVolume);
     const passage=1-obstruction/100;
     const tone=bounded(svr+effects.arterialTone,25,220,100)/100;
     const afterload=1+0.35*(tone-1);
@@ -219,7 +224,7 @@
     const venousPressure=(3.5*filling+0.10*obstruction+13*(1-recoil)*compressionEffort+
       0.025*Math.max(0,state.ventilation-100))*Math.min(1,compressionEffort*2);
 
-    return {compressionFlowFactor,residualCapacity,venousPressure,tone,isCompressing,
+    return {compressionFlowFactor,residualCapacity,venousPressure,tone,isCompressing,effectiveVolume,filling,
       pulsePressure:referenceCompression.pulsePressure*compressionEffort*(0.5+0.5*recoil)*Math.sqrt(filling*passage)};
   }
   function capnographyFactor(ventilation){
@@ -245,19 +250,20 @@
     const myocardialGoal=myocardialTarget(state,effects);
     const myocardial=approach(state.myocardial,myocardialGoal,step,recovering?roscTime:cprTime);
     const ratio=myocardial/(substrate.contractility/100);
+    const recoveryRatio=effects.volume ? ratio*(cpr.filling/volumeFilling(substrate.volume)) : ratio;
     const residualFlow=cpr.residualCapacity*myocardial/0.20;
-    const spontaneousTarget=recovering?baseline.co*ratio:residualFlow;
+    const spontaneousTarget=recovering?baseline.co*recoveryRatio:residualFlow;
     const spontaneous=approach(perfusion.spontaneous,spontaneousTarget,step,recovering?cprTime:arrestPressureTime);
     const compressions=approach(perfusion.compressions,referenceCompression.flow*cpr.compressionFlowFactor,step,cprTime);
     const toneFactor=cpr.tone/(substrate.svr/100);
-    const recovery=recoveryPressure(baseline,ratio,toneFactor);
+    const recovery=recoveryPressure(baseline,recoveryRatio,toneFactor);
     const diaTarget=recovering?recovery.dia:
       (referenceCompression.dia*cpr.compressionFlowFactor+10*residualFlow/0.85)*(0.35+0.65*cpr.tone);
     const sysTarget=recovering?recovery.sys:diaTarget+cpr.pulsePressure+12*residualFlow/0.85;
     const pressureTime=recovering||cpr.isCompressing||myocardialGoal>0?cprTime:arrestPressureTime;
     const sys=approach(perfusion.sys,Math.min(limits.sys[1],sysTarget),step,pressureTime);
     const dia=approach(perfusion.dia,Math.min(limits.dia[1],diaTarget),step,pressureTime);
-    const atrialTarget=recovering?5*substrate.volume/100+0.10*substrate.obstruction:cpr.venousPressure;
+    const atrialTarget=recovering?5*cpr.effectiveVolume/100+0.10*substrate.obstruction:cpr.venousPressure;
     const rightAtrial=approach(perfusion.rightAtrial,atrialTarget,step,pressureTime);
     const cpp=Math.max(0,dia-rightAtrial);
     const pulmonary=spontaneous+compressions;

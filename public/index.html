@@ -1472,8 +1472,10 @@ details.card[open] summary{margin-bottom:10px}
 
 <script src="/physiology-core.js"></script>
 <script src="/resuscitation-core.js"></script>
+<script src="/pharmacology-core.js"></script>
 <script src="/device-telemetry.js"></script>
 <script src="/monitor-preview.js"></script>
+<script src="/therapy-panel.js"></script>
 <script src="/command-center.js"></script>
 <script>
 "use strict";
@@ -1992,6 +1994,9 @@ function clean(o){
   cleanLung(s,o);
   s.hemo = SimtactPhysiology.cleanHemodynamicState(o.hemo);
   s.resus = globalThis.SimtactResuscitation?.cleanResuscitation(o.resus)??null;
+  s.therapy = globalThis.SimtactPharmacology?.cleanTherapy(o.therapy)??null;
+  s.therapyElectrical=s.resus&&Number.isFinite(o.therapyElectrical?.hr)
+    ? {hr:num(o.therapyElectrical.hr,0,300,0)} : null;
   s.resusPacing=s.resus&&o.resusPacing?.electrical===true
     ? {electrical:true,mechanical:o.resusPacing.mechanical===true} : null;
   const handoff=o.hemoHandoff;
@@ -2061,7 +2066,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.21.1-dev';
+const APP_VERSION = '2.22-dev';
 const APP_DATE = '03/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -2156,6 +2161,8 @@ const Sync = {
         else if(m.t==='hemo-owner'&&this.wsOk&&m.data&&m.data===this.wsRun) this.hemoOwner=m.data;
         else if(m.t==='hemo-rejected') this.onHemoRejected?.(m.data);
         else if(m.t==='resus-rejected') this.onResusRejected?.(m.data);
+        else if(m.t==='therapy-rejected'&&this.role==='regia'&&this.wsOk) this.onTherapyRejected?.(m.data);
+        else if(m.t==='therapy-ack'&&this.role==='regia'&&this.wsOk) this.onTherapyAck?.(m.data);
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
       ws.onclose=()=>{
@@ -2249,15 +2256,17 @@ const Sync = {
     return {db:this.dbOk, room:this.roomOk && !!this.nroom && this.nroom.connected(), monitors, vents};
   },
   send(state,changes,seed){
-    this.latest = state;
+    const {therapy,therapyElectrical,...shareable}=state;
+    this.latest = shareable;
     if(TRANSPORT==='ws' && this.wsOk){
       // Manual commands keep priority even when a heartbeat was coalesced.
       if(this.ws?.readyState!==1) return;
-      const packet={t:seed?'seed':'edit',data:seed?state:changes};
+      const {therapy:ignoredTherapy,therapyElectrical:ignoredElectrical,...edits}=changes||{};
+      const packet={t:seed?'seed':'edit',data:seed?shareable:edits};
       if(!seed&&this.pendingEdits){
         const id=++this.editId;
         packet.editId=id;
-        for(const [key,value] of Object.entries(changes)){
+        for(const [key,value] of Object.entries(edits)){
           if(key==='trk'){
             for(const [metric,trend] of Object.entries(value)) this.pendingEdits.trends.set(metric,{id,value:trend});
           } else if(key!=='rev') this.pendingEdits.fields.set(key,{id,value});
@@ -2265,14 +2274,14 @@ const Sync = {
       }
       this.ws.send(JSON.stringify(packet)); return;
     }
-    try{ this.bc && this.bc.postMessage(state); }catch(e){}
+    try{ this.bc && this.bc.postMessage(shareable); }catch(e){}
     if(TRANSPORT==='ws') return;
     // room: throttle to ~5/s, always deliver the newest
     const now=Date.now(), wait=Math.max(0,200-(now-this.lastEmit));
     clearTimeout(this.emitTimer);
     this.emitTimer=setTimeout(()=>this.emitNow(this.latest), wait);
     // db: one write in flight, newest wins
-    this.pending=state; this.flush();
+    this.pending=shareable; this.flush();
   },
   /* one-shot events from the monitor (shock, pacing, analysis) or the ventilator (settings) to the regia; not stored */
   event(e){

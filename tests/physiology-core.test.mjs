@@ -153,3 +153,33 @@ test('severe combined shock remains hypotensive and bounded channel state round-
   assert.ok(Object.values(engine.deriveHemodynamics(extreme,stepped)).every(Number.isFinite));
  }
 });
+
+test('zero pharmacological offsets leave conventional output and reflex history exactly unchanged',()=>{
+ const zero={chronotropy:0,inotropy:0,arterialTone:0,volume:0,conduction:0,coronaryPerfusion:0};
+ const initial={volume:55,hr:98,svr:60};
+ const drivers={...initial,volume:82};
+ for(const version of [1,2]){
+  let baseline=engine.initializeAutonomicState(initial,version);
+  let withEffects=engine.initializeAutonomicState(initial,version);
+  for(let i=0;i<80;i++){
+   baseline=engine.stepAutonomicState(baseline,0.5,drivers);
+   withEffects=engine.stepAutonomicState(withEffects,0.5,drivers,100,undefined,zero);
+   assert.deepEqual(withEffects,baseline);
+   assert.deepEqual(engine.deriveHemodynamics(drivers,withEffects,zero),engine.deriveHemodynamics(drivers,baseline));
+  }
+ }
+});
+
+test('drug effectors modify circulation before the reflex senses pressure without changing its intrinsic drivers',()=>{
+ const inputs={hr:75,volume:78,svr:87,contractility:83};
+ const initial=engine.initializeAutonomicState(inputs);
+ const observed=engine.deriveHemodynamics(inputs,initial);
+ const raisedTone=engine.deriveHemodynamics(inputs,initial,{arterialTone:25});
+ assert.equal(raisedTone.co,observed.co);
+ assert.ok(raisedTone.map>observed.map);
+ const normal=engine.stepAutonomicState(initial,0.5,inputs);
+ const treated=engine.stepAutonomicState(initial,0.5,inputs,100,undefined,{arterialTone:25});
+ assert.deepEqual(treated.drivers,normal.drivers);
+ assert.ok(treated.responses.vasoconstrictor<normal.responses.vasoconstrictor);
+ assert.ok(engine.deriveHemodynamics(inputs,initial,{volume:12,inotropy:15}).co>observed.co);
+});

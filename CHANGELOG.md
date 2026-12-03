@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.22-dev — 2026-12-03
+
+- Added deterministic PK/PD for six medicines and crystalloids with IV/IO boluses, titratable infusions, explicit units and perfusion-dependent delivery on the existing clock.
+- Added responsive instructor therapy controls, a chronological ledger and explicit suppression. The session preserves active therapy across arrest, CPR, ROSC and conventional haemodynamics. Legacy actions retain manual precedence.
+- Added reproducible comparative trajectories and exact neutral-treatment regression against 2.21.1-dev. [Sprint and verification](docs/SPRINT-2.22.md) · [Model and sources](docs/PHARMACOLOGY.md) · [Trajectory dossier](docs/REVIEW-PHARMACODYNAMICS-2.22.md)
+
 ## 2.21.1-dev — 2026-12-03
 
 - Added pre-arrest substrate and independent rate, depth and recoil to simulated CPR. The shared clock records no-flow, low-flow and compression fraction, alongside right atrial pressure and an estimated coronary perfusion gradient.

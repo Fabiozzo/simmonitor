@@ -4,7 +4,7 @@
 //   cases per client in D1, case media (X-rays, ECG, ultrasound clips) in R2, lab results in D1.
 // - Without DB the site works as before (single shared library, optional EDIT_PIN).
 import { DurableObject } from "cloudflare:workers";
-import {applySessionEdit, clockTimeout, issueResuscitation, pausePhysiology, startCompensation, tickPhysiology} from "./session-physiology.js";
+import {applySessionEdit, clockTimeout, issueResuscitation, issueTherapy, pausePhysiology, startCompensation, tickPhysiology} from "./session-physiology.js";
 import "../public/device-telemetry.js";
 
 const telemetry = globalThis.SimtactDeviceTelemetry;
@@ -724,7 +724,14 @@ async function superApi(request, env, url, rest) {
 
 /* ---------------- live session ---------------- */
 const MAX_STATE = 8 * 1024;
+const MAX_THERAPY_COMMAND = 1024;
 const WS_ROLES = ["monitor", "vent", "screen"];
+
+function participantState(state) {
+  if (!state || (!Object.hasOwn(state,"therapy") && !Object.hasOwn(state,"therapyElectrical"))) return state;
+  const {therapy,therapyElectrical,...physiology} = state;
+  return physiology;
+}
 
 export class Session extends DurableObject {
   async fetch(request) {
@@ -738,7 +745,7 @@ export class Session extends DurableObject {
       const attachment = role === "monitor" ? this.monitorAttachment(params.get("device")) : crypto.randomUUID();
       this.ctx.acceptWebSocket(server, [role]);
       server.serializeAttachment(attachment);
-      server.send(JSON.stringify({t:"init", data:current.state,
+      server.send(JSON.stringify({t:"init", data:role === "regia" ? current.state : participantState(current.state),
         ...(role === "monitor" ? {deviceId:attachment.id} : {}),
         ...(role === "regia" ? {serverNow:Date.now(), editAcks:true} : {})}));
       this.broadcastPeers();
@@ -796,8 +803,13 @@ export class Session extends DurableObject {
     await this.ctx.storage.setAlarm(next.clock ? next.clock.at + clockTimeout : now + 7 * 24 * 3600 * 1000);
     const packet = {t:"state",data:state};
     const out = JSON.stringify(packet);
+    const publicState = participantState(state);
+    const publicOut = publicState === state ? out : JSON.stringify({t:"state",data:publicState});
     for (const peer of this.ctx.getWebSockets()) {
-      try { peer.send(peer === editor ? JSON.stringify({...packet,ack:editId}) : out); } catch {}
+      try {
+        if (peer === editor) peer.send(JSON.stringify({...packet,ack:editId}));
+        else peer.send(out === publicOut || this.ctx.getTags(peer).includes("regia") ? out : publicOut);
+      } catch {}
     }
     return state;
   }
@@ -817,14 +829,25 @@ export class Session extends DurableObject {
       for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
       return;
     }
-    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus"].includes(m.t) ||
+    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus","therapy"].includes(m.t) ||
         !this.ctx.getTags(ws).includes("regia")) return;
     if (m.t !== "hemo-tick" && (!m.data || typeof m.data !== "object" || Array.isArray(m.data))) return;
+    if (m.t === "therapy" && message.length > MAX_THERAPY_COMMAND) return;
     await this.ctx.blockConcurrencyWhile(async () => {
       const {state,clock} = await this.loadLive();
       const owner = ws.deserializeAttachment();
       let next;
-      if (m.t === "resus") {
+      if (m.t === "therapy") {
+        const therapy = owner ? issueTherapy(state,clock,m.data) : {reason:"unavailable"};
+        const id = typeof m.data.id === "string" && m.data.id.length<=64 ? m.data.id : null;
+        if (therapy.reason) {
+          ws.send(JSON.stringify({t:"therapy-rejected",data:{id,reason:therapy.reason}}));
+          return;
+        }
+        if (!therapy.duplicate) await this.saveLive(state,therapy);
+        ws.send(JSON.stringify({t:"therapy-ack",data:{id}}));
+        return;
+      } else if (m.t === "resus") {
         next = issueResuscitation(state,clock,m.data,owner,Date.now(),crypto.randomUUID());
         if (next.reason) {
           ws.send(JSON.stringify({t:"resus-rejected",data:next.reason}));

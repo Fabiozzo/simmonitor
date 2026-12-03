@@ -1,5 +1,6 @@
 import '../public/physiology-core.js';
 import '../public/resuscitation-core.js';
+import {advanceTherapy, conventionalTherapyEffects, resuscitationElectricalProjection, therapyEffects} from './session-therapy.js';
 
 const hemodynamics = globalThis.SimtactPhysiology;
 const engine = globalThis.SimtactResuscitation;
@@ -48,14 +49,20 @@ export function eligibleForResuscitation(state) {
 }
 
 function prearrestState(state, hemo) {
-  const sys = bounded(state.sys,0,300,0);
-  const dia = bounded(state.dia,0,sys,0);
+  const offsets = hemo?.autonomic && conventionalTherapyEffects(state,hemo);
+  // The drugs remain active in resuscitation. Capture a reference without drug
+  // modifiers so their pressure and flow effects are not applied twice after ROSC.
+  const unmedicated = offsets && [offsets.inotropy,offsets.arterialTone,offsets.volume,offsets.chronotropy]
+    .some(value=>value!==0) ? hemodynamics.targetPatch(hemo) : null;
+  const sys = bounded(unmedicated?.sys ?? state.sys,0,300,0);
+  const dia = bounded(unmedicated?.dia ?? state.dia,0,sys,0);
   const map = dia + (sys-dia)/3;
   const autonomic = hemo?.autonomic || hemo?.paused;
   const dynamic = autonomic ? hemodynamics.deriveHemodynamics(hemo.inputs,autonomic) : null;
   const staticModel = hemo?.linked ? hemodynamics.hemodynamics(hemo.inputs) : null;
   // Manual sessions have pressures but no modeled output. Use the existing pressure-flow estimate.
-  const co = map > 0 ? (state.hemoHandoff?.co ?? dynamic?.co ?? staticModel?.co ?? map/16) : 0;
+  const bridgeCo = unmedicated ? undefined : state.hemoHandoff?.co;
+  const co = map > 0 ? (bridgeCo ?? dynamic?.co ?? staticModel?.co ?? map/16) : 0;
   const prearrestInputs = autonomic?.drivers ?? hemo?.inputs;
   const substrate = {volume:prearrestInputs?.volume,obstruction:prearrestInputs?.obstruction,
     svr:dynamic ? dynamic.svr/16*100 : prearrestInputs?.svr,contractility:prearrestInputs?.contractility};
@@ -75,14 +82,15 @@ function project(state, resus, run) {
   const rr = resus.ventilation>0 ? (resus.baseline.rr || 10) : 0;
   const trk = {...state.trk};
   for (const key of outputs) trk[key] = 0;
-  return {...state,resus,hemoRun:run,trk,sys:Math.round(sys),dia:Math.round(dia),etco2,rr};
+  const projected = {...state,resus,hemoRun:run,trk,sys:Math.round(sys),dia:Math.round(dia),etco2,rr};
+  return resuscitationElectricalProjection(projected,therapyEffects(projected));
 }
 
 function electricalState(state, action, defaults={}) {
   const rhythm = Object.hasOwn(action,'rhythm') ? action.rhythm : (defaults.rhythm ?? state.rhythm);
   if (!rhythms.has(rhythm)) return null;
   if (action.hr!=null && (!Number.isInteger(action.hr) || action.hr<0 || action.hr>300)) return null;
-  const fallbackRate = bounded(state.hr,0,300,0);
+  const fallbackRate = bounded(state.therapyElectrical?.hr ?? state.hr,0,300,0);
   const hr = rhythm === 'vf' || rhythm === 'asys' ? 0 : (action.hr ?? defaults.hr ?? fallbackRate);
   return {rhythm,hr,vtPulse:false};
 }
@@ -99,24 +107,36 @@ function supportsResidualContraction(electrical) {
 
 function pacingChange(state,action) {
   const previous = state.resusPacing?.previous;
-  if (!action.electrical) return {...state,...previous,resusPacing:null};
-  const {rhythm,hr,vtPulse,pacerSpikes} = state;
+  const restored = previous && state.therapyElectrical ? {therapyElectrical:null} : {};
+  if (!action.electrical) return {...state,...previous,...restored,resusPacing:null};
+  const {rhythm,vtPulse,pacerSpikes} = state;
+  const hr = state.therapyElectrical?.hr ?? state.hr;
   const resusPacing = {electrical:true,mechanical:action.mechanical===true,
     previous:previous ?? {rhythm,hr,vtPulse,pacerSpikes}};
-  return {...state,rhythm:'paced',hr:action.rate,vtPulse:false,pacerSpikes:false,resusPacing};
+  return {...state,...(state.therapyElectrical ? {therapyElectrical:null} : {}),
+    rhythm:'paced',hr:action.rate,vtPulse:false,pacerSpikes:false,resusPacing};
 }
 
-function nextInterval(clock,before,after,now,restart) {
-  const from = engine.measureResuscitationInterval(before,0.5);
-  const to = engine.measureResuscitationInterval(after,0.5);
+function nextInterval(clock,before,after,now,restart,beforeEffects,afterEffects) {
+  const from = engine.measureResuscitationInterval(before,0.5,beforeEffects);
+  const to = engine.measureResuscitationInterval(after,0.5,afterEffects);
   if (!restart && intervalKeys.every(key=>from[key]===to[key])) return clock;
 
   // Commit elapsed accounting at the next owner tick. Commands leave the lease watchdog alone.
   const seconds = Math.max(0,Math.min(now,clock.at+maxStepMillis) - (clock.phaseAt ?? clock.at))/1000;
-  const increment = engine.measureResuscitationInterval(before,seconds);
+  const increment = engine.measureResuscitationInterval(before,seconds,beforeEffects);
   const pendingTime = Object.fromEntries(intervalKeys.map(key=>
     [key,(clock.pendingTime?.[key]??0)+increment[key]]));
-  return {...clock,phaseAt:now,pendingTime};
+  const updated = {...clock,phaseAt:now,pendingTime};
+  if (beforeEffects && seconds>0) {
+    // Sample the previous pulmonary flow for the accepted part of this tick.
+    // Keeping weighted flow on the lease avoids an independent therapy timer.
+    updated.pendingTherapy = {
+      seconds:(clock.pendingTherapy?.seconds??0)+seconds,
+      flowSeconds:(clock.pendingTherapy?.flowSeconds??0)+before.perfusion.pulmonary*seconds,
+    };
+  }
+  return updated;
 }
 
 export function issueResuscitation(state,clock,action,owner,now,newRun) {
@@ -135,6 +155,7 @@ export function issueResuscitation(state,clock,action,owner,now,newRun) {
     const lease = {owner,at:now,run:clock?.run || newRun};
     const updated = {...state,...electrical,resusPacing:null,hemoHandoff:null,
       hemo:holdHemodynamics(hemo),hemoReason:''};
+    if (state.therapyElectrical) updated.therapyElectrical = null;
     return {state:project(updated,resus,lease.run),clock:lease,acquired:!clock};
   }
   if ((!current.paused && (!clock || action.run!==clock.run)) || (current.paused && action.run)) return reject('stale');
@@ -165,7 +186,10 @@ export function issueResuscitation(state,clock,action,owner,now,newRun) {
         (action.type==='rosc' && !switchesRhythm && state.resusPacing && !state.resusPacing.mechanical) ||
         (action.type!=='arrest' && current.pseudoPea>0 && !supportsResidualContraction(electrical))) return reject('rhythm');
     updated = {...state,...electrical};
-    if (switchesRhythm) updated.resusPacing = null;
+    if (switchesRhythm) {
+      updated.resusPacing = null;
+      if (state.therapyElectrical) updated.therapyElectrical = null;
+    }
     if (action.type==='shock' && action.artifact!==false) {
       updated = {...updated,fxK:'shock',fxN:(Number.isSafeInteger(state.fxN)?state.fxN:0)+1};
     }
@@ -182,7 +206,8 @@ export function issueResuscitation(state,clock,action,owner,now,newRun) {
   const resus = modelAction ? engine.applyResuscitation(current,modelAction) : current;
   if (!resus) return reject('unavailable');
   const startsPhase = resus.phase!==current.phase || action.type==='arrest';
-  return {state:project(updated,resus,clock.run),clock:nextInterval(clock,current,resus,now,startsPhase)};
+  return {state:project(updated,resus,clock.run),
+    clock:nextInterval(clock,current,resus,now,startsPhase,therapyEffects(state),therapyEffects(updated))};
 }
 
 export function advanceResuscitation(state,clock,elapsed) {
@@ -193,9 +218,13 @@ export function advanceResuscitation(state,clock,elapsed) {
   if (!current) return null;
   const time = clock.pendingTime ? Object.fromEntries(intervalKeys.map(key=>
     [key,current.time[key] + clock.pendingTime[key]])) : current.time;
-  const resus = engine.stepResuscitation({...current,time},seconds);
+  const therapySeconds = (clock.pendingTherapy?.seconds??0)+seconds;
+  const perfusion = therapySeconds>0
+    ? ((clock.pendingTherapy?.flowSeconds??0)+current.perfusion.pulmonary*seconds)/therapySeconds : 0;
+  const medicated = advanceTherapy(state,therapySeconds,perfusion);
+  const resus = engine.stepResuscitation({...current,time},seconds,therapyEffects(medicated));
   if (!resus || resus.paused) return null;
-  return {state:project(state,resus,clock.run),clock:{owner:clock.owner,run:clock.run,at:now}};
+  return {state:project(medicated,resus,clock.run),clock:{owner:clock.owner,run:clock.run,at:now}};
 }
 
 export function pauseSessionResuscitation(state) {
@@ -212,6 +241,7 @@ export function mayHandOffResuscitation(state) {
 
 function leaveResuscitation(state, changes={}) {
   const next = {...state,...changes,resus:null,resusPacing:null,hemoRun:''};
+  if (state.therapyElectrical) next.therapyElectrical = null;
   // Legacy monitors infer mechanical activity from rhythm.
   if (!Object.hasOwn(changes,'rhythm') && state.resus?.phase!=='rosc' &&
       organizedRhythms.has(next.rhythm)) next.rhythm = 'pea';

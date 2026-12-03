@@ -80,22 +80,35 @@
     if(!channels.every(channel=>Number.isFinite(raw.responses?.[channel])))return null;
     return {version:2,referenceMap:nominalReferenceMap,responses:cleanChannels(raw.responses,-1,1,0),drivers};
   }
-  function deriveHemodynamics(inputs={},state){
+  function applyEffectorOffsets(inputs,effects){
+    if(!effects)return inputs;
+    const adjusted={...inputs};
+    for(const [parameter,channel] of [['hr','chronotropy'],['contractility','inotropy'],['svr','arterialTone'],['volume','volume']]){
+      const offset=effects[channel];
+      if(Number.isFinite(offset)&&offset!==0){
+        const base=Number(inputs[parameter]);
+        adjusted[parameter]=(Number.isFinite(base)?base:bounds[parameter][2])+offset;
+      }
+    }
+    return adjusted;
+  }
+  function deriveHemodynamics(inputs={},state,effects){
     const reflex=cleanAutonomicState(state);
-    if(!reflex)return hemodynamics(inputs);
+    if(!reflex)return hemodynamics(applyEffectorOffsets(inputs,effects));
     const intrinsic=reflex.drivers;
     const responseFor=channel=>reflex.responses?.[channel]??reflex.response;
-    const result=calculateHemodynamics({...intrinsic,
+    const effective={...intrinsic,
       hr:intrinsic.hr+reflexGains.chronotropic*responseFor('chronotropic'),
       svr:intrinsic.svr+reflexGains.vasoconstrictor*responseFor('vasoconstrictor'),
-      contractility:intrinsic.contractility+reflexGains.inotropic*responseFor('inotropic')},
+      contractility:intrinsic.contractility+reflexGains.inotropic*responseFor('inotropic')};
+    const result=calculateHemodynamics(applyEffectorOffsets(effective,effects),
       reflex.version===1?legacyFilling:ventricularFilling);
     // Limit pulse pressure when the legacy pressure split would clip DBP.
     const pp=Math.min(result.pp,3*result.map);
     const dia=result.map-pp/3;
     return {...result,pp,dia,sys:dia+pp};
   }
-  function stepAutonomicState(state,dt,inputs,reserve=100,reserves){
+  function stepAutonomicState(state,dt,inputs,reserve=100,reserves,effects){
     const reflex=cleanAutonomicState(state);
     if(!reflex||!Number.isFinite(dt)||dt<=0)return reflex;
     const step=Math.min(dt,0.5);
@@ -103,7 +116,7 @@
     const targets=cleanInputs(inputs);
     const driverAlpha=-Math.expm1(-step/2);
     for(const key of Object.keys(drivers))drivers[key]+=(targets[key]-drivers[key])*driverAlpha;
-    const {map}=deriveHemodynamics(inputs,{...reflex,drivers});
+    const {map}=deriveHemodynamics(inputs,{...reflex,drivers},effects);
     const error=(reflex.referenceMap-map)/reflex.referenceMap;
     const capacity=bounded(reserve,0,100,100)/100;
     const stimulus=bounded(2*error,-1,1,0);
@@ -134,9 +147,9 @@
     return model;
   }
   function canLink(s){return !!s&&s.rhythm==='sinus'&&s.hr>0&&s.pz==='ADULTO'&&!s.caseId&&!s.vent?.on&&!s.vAppl?.act;}
-  function targetPatch(h){
+  function targetPatch(h,effects){
     const model=cleanHemodynamicState(h);if(!model)return null;
-    const x=deriveHemodynamics(model.inputs,model.autonomic);
+    const x=deriveHemodynamics(model.inputs,model.autonomic,effects);
     if(x.sys>260||x.dia>180||(!model.autonomic&&x.pp<3))return null;
     const dia=Math.round(x.dia);
     return {hr:Math.round(x.hr),sys:Math.max(dia+1,Math.round(x.sys)),dia};

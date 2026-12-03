@@ -444,7 +444,8 @@ function mount(regia){
   volumeActions.hidden=!!resus;
   reserveHelp.hidden=legacy;legacyReserveHelp.hidden=!legacy;
   const h=resus?engine.cleanHemodynamicState(active||{}):read();
-  const result=dynamic?engine.deriveHemodynamics(active.inputs,active.autonomic):h&&engine.hemodynamics(h.inputs);
+  const effects=dynamic?root.SimtactPharmacology?.deriveConventionalTherapy?.(patient.therapy,active.autonomic.drivers.hr):null;
+  const result=dynamic?engine.deriveHemodynamics(active.inputs,active.autonomic,effects):h&&engine.hemodynamics(h.inputs);
   const valid=h&&engine.targetPatch(h), eligible=engine.canLink(regia.s);
   const canStart=h&&engine.targetPatch({...h,linked:true,
    autonomic:active?.paused||engine.initializeAutonomicState(h.inputs)});
@@ -538,18 +539,33 @@ function mount(regia){
   }
   seenHemo=h;calc();
  }
+ function focusSection(target){
+  if(tab.hidden)regia.showTab("comandi");
+  if(target.tagName==="DETAILS"){
+   target.open=true;
+   target.querySelector("summary").focus({preventScroll:true});
+  }
+  target.scrollIntoView({block:"start",behavior:"auto"});
+ }
+ const therapy=root.SimtactPharmacology&&root.SimtactTherapyPanel?.create(regia,tr,()=>
+  focusSection(regia.s?.resus?resuscitation.el:hemo));
+ if(therapy)center.append(therapy.el);
  center.append(hemo,manual);work.append(left,center,right);tab.append(work);
  // Navigation on narrow screens avoids hunting through a long control page.
- for(const [target,label] of [[preview.el,tr("Monitor","Monitor","Moniteur","Monitor")],[resuscitation.el,tr("RCP","CPR","RCP","CPR")],[actions,tr("Interventi","Interventionen","Interventions","Actions")],[scenario,tr("Scenario","Szenario","Scénario","Scenario")],[hemo,tr("Fisiologia","Physiologie","Physiologie","Physiology")],[manual,tr("Manuale","Manuell","Manuel","Manual")]]){
-  const b=node("button","",label);b.type="button";
-  b.onclick=()=>{
-   if(tab.hidden)regia.showTab("comandi");
-   if(target===manual||target===resuscitation.el){target.open=true;target.querySelector("summary").focus({preventScroll:true});}
-   target.scrollIntoView({block:"start",behavior:"auto"});
-  };shortcuts.append(b);
+ const destinations=[[preview.el,tr("Monitor","Monitor","Moniteur","Monitor")],
+  [resuscitation.el,tr("RCP","CPR","RCP","CPR")],[actions,tr("Interventi","Interventionen","Interventions","Actions"),tr("Azioni","Aktionen","Actes","Actions")]];
+ if(therapy)destinations.push([therapy.el,therapy.label]);
+ destinations.push([scenario,tr("Scenario","Szenario","Scénario","Scenario"),tr("Casi","Fälle","Cas","Cases")],
+  [hemo,tr("Fisiologia","Physiologie","Physiologie","Physiology"),tr("Fisio","Physio","Physio","Physio")],
+  [manual,tr("Manuale","Manuell","Manuel","Manual")]);
+ shortcuts.classList.toggle("cc-shortcuts-therapy",!!therapy);
+ for(const [target,label,compact] of destinations){
+  const b=node("button","",compact||label);b.type="button";
+  if(compact)b.setAttribute("aria-label",label);
+  b.onclick=()=>focusSection(target);shortcuts.append(b);
  }
  regia.ccRefresh=()=>{
-  syncHemodynamics();resuscitation.sync();preview.sync();free.hidden=!by("rCase").hidden;
+  syncHemodynamics();resuscitation.sync();therapy?.sync();preview.sync();free.hidden=!by("rCase").hidden;
   const s=regia.s,pressure=s.resus?.perfusion||s;
   mapTile.lastElementChild.textContent=s.resus||hasPulse(s)?Math.round(pressure.dia+(pressure.sys-pressure.dia)/3):"—";
   refreshDevices();

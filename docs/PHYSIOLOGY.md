@@ -70,6 +70,12 @@ The version 2 model adds a pre-arrest substrate for CPR, which includes effectiv
 
 Pseudo-PEA permits residual myocardial contraction and low flow. Explicit ROSC starts recovery toward an independently selected post-arrest myocardial function. Shock can persist after ROSC. Electrical defibrillation and pacing outcomes keep their own controls. An explicit conventional handoff retains the current projected sample and blends with the paused haemodynamic trajectory over six simulated seconds. [Paired trajectory dossier and assumptions](REVIEW-RESUSCITATION-2.21.1.md)
 
+## Pharmacodynamics (2.22-dev)
+
+An optional therapy state advances on the existing session lease and clock. The pharmacology module resolves quantities and rates, models perfusion-dependent arrival and elimination, and supplies separately bounded effector offsets. Conventional haemodynamics applies the offsets before calculation and the unchanged baroreflex senses the resulting pressure. During arrest, zero pulmonary flow prevents further arrival at the effective compartment. During CPR and ROSC the retained therapy acts through the resuscitation model's effect channels. Crystalloid volume in mL is tracked separately from its saturating contribution to effective preload.
+
+Sinus rate and AV conduction are separate outputs. The selected rhythm and explicit ROSC remain under instructor control. Legacy manual actions still use their original path and relinquish the physiological clock on override. Both baseline models retain exactly the same trajectories with neutral effects. [Pharmacology and evidence](PHARMACOLOGY.md) · [Trajectory dossier](REVIEW-PHARMACODYNAMICS-2.22.md)
+
 ## Future validation examples
 - Normovolemic steady state, graded hemorrhage with initially maintained pressure then decompensation; volume restoration and recovery.
 - Distributive shock with low SVR and varying cardiac reserve; cardiogenic shock with impaired contractility; obstructive shock with impaired filling.
