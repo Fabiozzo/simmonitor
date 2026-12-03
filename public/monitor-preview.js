@@ -167,15 +167,20 @@ function create(regia,tr){
   noAlarms.hidden=alarms.length>0;
   alarmList.hidden=alarms.length===0;
  }
- function configText(config,circulation){
+ function configText(config,circulation,values){
   const parts=[labels[config.skin]];
   if(circulation){
    const source={
     none:tr("Perfusione simulata assente","Keine simulierte Perfusion","Perfusion simulée absente","No simulated perfusion"),
     compressions:tr("Perfusione simulata da compressioni","Simulierte Perfusion durch Kompressionen","Perfusion simulée par compressions","Simulated perfusion from compressions"),
+    residual:tr("Perfusione residua simulata","Simulierte Restperfusion","Perfusion résiduelle simulée","Simulated residual perfusion"),
     spontaneous:tr("Perfusione spontanea simulata","Simulierte spontane Perfusion","Perfusion spontanée simulée","Simulated spontaneous perfusion")
    }[circulation.source];
    parts.push(source);
+   if(config.skin!=="spot"){
+    if(!config.traces.includes("co2"))parts.push(tr("Capnografia assente","Keine Kapnographie","Capnographie absente","No capnography signal"));
+    else if(values.rr===0)parts.push(tr("Assenza di atti respiratori","Keine Atemzüge","Absence de cycles respiratoires","No breaths"));
+   }
   }
   if(config.skin==="defib"&&config.layout)parts.push(DEFIB_LAYOUTS[config.layout]?.nome);
   if(config.lead)parts.push(ecg+" "+config.lead);
@@ -219,7 +224,7 @@ function create(regia,tr){
   setNumber("hr",fmt(values.hr));setNumber("spo2",fmt(values.spo2,"%"));
   setNumber("rr",fmt(values.rr));setNumber("co2",fmt(values.etco2," "+config.co2Unit,config.co2Unit==="kPa"));
   setNumber("temp",fmt(values.temp," °C",true));
-  paintPressures(snapshot);paintAlarms(snapshot);text(deviceInfo,configText(config,circulation));
+  paintPressures(snapshot);paintAlarms(snapshot);text(deviceInfo,configText(config,circulation,values));
 
   const s={rhythm:config.rhythm,vtPulse:config.vtPulse,pacerSpikes:config.pacerSpikes,
    leadsOff:config.leadsOff,probeOff:config.probeOff,spo2Bad:config.spo2Bad,circulation};
@@ -229,10 +234,10 @@ function create(regia,tr){
    ecg:values.hr!=null||config.leadsOff||["vf","asys"].includes(s.rhythm),
    pleth:values.hr!=null||config.probeOff||config.spo2Bad||!pulse,
    art:art?.zeroing||!!art&&(circulation
-    ? art.s!=null&&art.d!=null&&(values.hr!=null||!pulse)
+    ? art.s!=null&&art.d!=null&&(values.hr!=null||circulation.source==="none"||circulation.source==="compressions")
     : (art.s!=null&&art.d!=null&&values.hr!=null)||!pulse),
    resp:values.rr!=null,
-   co2:values.etco2!=null&&values.rr!=null
+   co2:values.rr!=null&&(values.etco2!=null||!!circulation&&values.rr===0)
   };
   const ids=config.traces.filter(id=>available[id]);
   setWaves(source,s,{hr:values.hr??0,rr:values.rr??0,sys:art?.s??0,dia:art?.d??0,
@@ -247,7 +252,7 @@ function create(regia,tr){
   setNumber("pa",(pulse||s.resus)?s.sys+"/"+s.dia:"—");
   setNumber("map",(pulse||s.resus)?Math.round(s.dia+(s.sys-s.dia)/3).toString():"—");
   setNumber("rr",s.rr.toString());
-  setNumber("co2",s.co2On?fmt(s.co2u==="kPa"?s.etco2/KPA:Math.round(s.etco2)," "+s.co2u,s.co2u==="kPa"):"—");
+  setNumber("co2",capnographyStatus(s)==="measured"?fmt(s.co2u==="kPa"?s.etco2/KPA:Math.round(s.etco2)," "+s.co2u,s.co2u==="kPa"):"—");
   const ids=["ecg","pleth"];
   if(s.artOn)ids.push("art");
   ids.push(s.co2On?"co2":"resp");

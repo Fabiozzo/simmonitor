@@ -44,7 +44,7 @@
     if (!exact(snapshot,hasCirculation?[...snapshotKeys,"circulation"]:snapshotKeys)) return false;
     const {values,nibp,art,alarms,audio,config,circulation} = snapshot;
     if (hasCirculation && (!exact(circulation,circulationKeys) ||
-        !oneOf(circulation.source,["none","compressions","spontaneous"]) ||
+        !oneOf(circulation.source,["none","compressions","residual","spontaneous"]) ||
         !(circulation.source==="compressions" ? isInt(circulation.rate,60,140) : circulation.rate===0))) return false;
     if (!exact(config,configKeys) || !oneOf(config.skin,["defib","icu","spot"]) ||
         !nullable(config.layout,value => oneOf(value,["basso","destra"])) ||

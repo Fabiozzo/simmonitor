@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.21.1-dev — 2026-12-03
+
+- Added pre-arrest substrate and independent rate, depth and recoil to simulated CPR. The shared clock records no-flow, low-flow and compression fraction, alongside right atrial pressure and an estimated coronary perfusion gradient.
+- Added adjustable alveolar ventilation, pseudo-PEA, independent post-ROSC myocardial function and shock, separately selected electrical and mechanical outcomes, and a continuous handoff to retained conventional haemodynamics.
+- Added instructor CPR presets and advanced controls in IT/DE/FR/EN, retained measured telemetry, and prepared neutral physiological interfaces for future drug effects. [Sprint 2.21.1](docs/SPRINT-2.21.1.md) · [Paired trajectories](docs/REVIEW-RESUSCITATION-2.21.1.md)
+
 ## 2.21-dev — 2026-12-03
 
 - Added opt-in adult arrest, CPR and explicit ROSC with separate ECG, myocardial activity and spontaneous and compression-generated perfusion. Holds the conventional baroreflex and preserves the pre-arrest disease inputs using the existing session clock.

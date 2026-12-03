@@ -25,6 +25,8 @@ In 2.20.1-dev the global reflex reserve remains visible in Live. A collapsible g
 
 In 2.21-dev the mobile CPR shortcut opens the instructor's resuscitation panel. The panel groups explicit phase controls, ECG changes and ventilation while displaying relative myocardial activity and simulated perfusion by source. Compression quality and rate use a collapsible group. The panel shows a paused state when the clock owner disconnects. The instructor can resume explicitly or take manual control. The expanded monitor preview keeps measured ART and NIBP alongside the reconstructed traces, with simulated perfusion context labelled separately.
 
+In 2.21.1-dev three quick compression quality presets sit beside the main CPR controls. Independent compression mechanics, alveolar ventilation, pseudo-PEA and post-ROSC contractility are in the expandable settings. Pressure estimates, simulated flow and timing have a separate expandable group. The ventilation toggle supplies a quick 0% or 100% setting, and the simulated capnography state distinguishes apnea, lack of signal and a measured value.
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

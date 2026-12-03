@@ -6,6 +6,7 @@ const engine = globalThis.SimtactPhysiology;
 const vitalKeys = ['hr', 'sys', 'dia'];
 export const overrideKeys = [...vitalKeys, 'rhythm', 'caseId', 'phaseIdx', 'pz'];
 export const clockTimeout = 4000;
+const handoffDuration = 6;
 
 function mergeReserves(previous, incoming) {
   if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return previous;
@@ -15,27 +16,47 @@ function mergeReserves(previous, incoming) {
 export function stopCompensation(state, reason) {
   const hemo = engine.cleanHemodynamicState({...state.hemo, linked:false,
     autonomic:null, paused:reason === 'connection' ? state.hemo?.autonomic : null});
-  return {...state, hemo, hemoReason:reason, hemoRun:''};
+  return {...state, hemo, hemoReason:reason, hemoRun:'',
+    ...(reason!=='connection' && state.hemoHandoff ? {hemoHandoff:null} : {})};
 }
 
 export function startCompensation(state, profile, owner, now, run = owner) {
   if (state.hemo?.autonomic || !engine.canLink(state) ||
       (state.resus && !mayHandOffResuscitation(state))) return null;
   const previous = engine.cleanHemodynamicState(state.hemo);
+  // Restore the retained substrate during the handoff. Further edits use the usual controls.
+  if (state.resus || state.hemoHandoff) profile = {};
   const hemo = engine.cleanHemodynamicState({linked:true,
     inputs:{...previous?.inputs,...profile?.inputs}, transition:profile?.transition??previous?.transition,
     reserve:profile?.reserve??previous?.reserve, reserves:mergeReserves(previous?.reserves,profile?.reserves)});
   hemo.autonomic = previous?.paused || engine.initializeAutonomicState(hemo.inputs);
-  const next = project(state.resus ? {...state,resus:null} : state, hemo);
+  let starting = state;
+  if (state.resus) {
+    const {hr,sys,dia} = state;
+    const co = state.resus.perfusion.spontaneous;
+    starting = {...state,resus:null,resusPacing:null,hemoHandoff:{from:{hr,sys,dia,co},co,elapsed:0}};
+  }
+  const next = project(starting, hemo);
   return next && {state:{...next, hemoReason:'', hemoRun:run}, clock:{owner, at:now, run}};
 }
 
-function project(state, hemo) {
+function project(state, hemo, seconds=0) {
   const targets = engine.targetPatch(hemo);
   if (!targets) return null;
   const trk = {...state.trk};
   for (const key of vitalKeys) trk[key] = 0;
-  return {...state, ...targets, trk, hemo};
+  const projected = {...state,...targets,trk,hemo};
+  const handoff = state.hemoHandoff;
+  if (!handoff) return projected;
+
+  const elapsed = handoff.elapsed+seconds;
+  if (elapsed>=handoffDuration) return {...projected,hemoHandoff:null};
+  const mix = elapsed/handoffDuration;
+  const interpolate = (from,to)=>from+(to-from)*mix;
+  for (const key of vitalKeys) projected[key] = Math.round(interpolate(handoff.from[key],targets[key]));
+  const {co} = engine.deriveHemodynamics(hemo.inputs,hemo.autonomic);
+  projected.hemoHandoff = {...handoff,elapsed,co:interpolate(handoff.from.co,co)};
+  return projected;
 }
 
 export function tickCompensation(state, clock, sender, now) {
@@ -46,7 +67,7 @@ export function tickCompensation(state, clock, sender, now) {
   if (!engine.canLink(state)) return {state:stopCompensation(state,'unsupported'), clock:null};
   const hemo = engine.cleanHemodynamicState(state.hemo);
   hemo.autonomic = engine.stepAutonomicState(hemo.autonomic, elapsed / 1000, hemo.inputs, hemo.reserve, hemo.reserves);
-  const next = hemo.autonomic && project(state, hemo);
+  const next = hemo.autonomic && project(state, hemo, Math.min(elapsed/1000,0.5));
   return next ? {state:next, clock:{...clock, at:now}} :
     {state:stopCompensation(state,'range'), clock:null};
 }
@@ -70,6 +91,8 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   delete patch.hemoReason;
   delete patch.hemoRun;
   delete patch.resus;
+  delete patch.resusPacing;
+  delete patch.hemoHandoff;
   if (dynamicEdit) {
     if (state.resus) return null;
     if (!clock || !state.hemo?.autonomic || changes.hemo?.linked !== true) return null;

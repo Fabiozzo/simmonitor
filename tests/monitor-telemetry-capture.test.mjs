@@ -157,3 +157,54 @@ test('arterial compression waveform and telemetry use compressions independently
   assert.equal(validateSnapshot({...snapshot,circulation:{source:'compressions',rate:400}}),false);
   assert.equal(validateSnapshot({...snapshot,circulation:{source:'compressions',rate:120,note:'text'}}),false);
 });
+
+test('capnography distinguishes apnea, missing sensor signal and low measurement',()=>{
+  const resus=SimtactResuscitation.initializeResuscitation({hr:75,sys:125,dia:78,rr:14,etco2:36,co:5});
+  const monitor=device({skin:'icu',resus,co2On:true},{rr:0,etco2:8});
+  const apnea=monitor.telemetrySnapshot();
+  assert.equal(apnea.values.rr,0);
+  assert.equal(apnea.values.etco2,null);
+  assert.ok(apnea.config.traces.includes('co2'));
+  monitor.disp.rr=14;
+  monitor.s.co2On=false;
+  const disconnected=monitor.telemetrySnapshot();
+  assert.equal(disconnected.values.rr,14);
+  assert.equal(disconnected.values.etco2,null);
+  assert.equal(disconnected.config.traces.includes('co2'),false);
+  monitor.s.co2On=true;
+  monitor.disp.etco2=3.1;
+  const measurable=monitor.telemetrySnapshot();
+  assert.equal(measurable.values.etco2,3);
+  assert.ok(validateSnapshot(apnea)&&validateSnapshot(disconnected)&&validateSnapshot(measurable));
+});
+
+test('pseudo-PEA and mechanical pacing give a residual arterial waveform without a detected pulse',()=>{
+  const baseline={hr:75,sys:125,dia:78,rr:14,etco2:36,co:5};
+  for(const settings of [{pseudoPea:12},{pacingMechanical:true}]){
+    let resus=SimtactResuscitation.initializeResuscitation(baseline);
+    resus=SimtactResuscitation.applyResuscitation(resus,{type:'settings',...settings});
+    for(let i=0;i<20;i++)resus=SimtactResuscitation.stepResuscitation(resus,0.5);
+    const rhythm=settings.pacingMechanical?'paced':'pea';
+    const {sys,dia}=resus.perfusion;
+    const monitor=device({skin:'icu',rhythm,resus,artOn:true},{hr:75,sys,dia});
+    monitor.beats=[{t0:0,drop:false}];
+    assert.ok(monitor.artVal(0.23)>monitor.artVal(0));
+    const sample=monitor.telemetrySnapshot();
+    assert.ok(validateSnapshot(sample));
+    assert.deepEqual(own(sample.circulation),{source:'residual',rate:0});
+    assert.equal(sample.values.spo2,null);
+    monitor.finishNibp();
+    assert.equal(monitor.nibp.failed,true);
+  }
+});
+
+test('very low arterial values and apnea stay continuous during a haemodynamic handoff',()=>{
+  const state={skin:'icu',rhythm:'sinus',artOn:true,co2On:true,
+    hemo:{linked:true,inputs:{},transition:20},hemoHandoff:{co:0.1,elapsed:0}};
+  const monitor=device(state,{hr:70,sys:2,dia:1,rr:0,etco2:3});
+  const snapshot=monitor.telemetrySnapshot();
+  assert.ok(validateSnapshot(snapshot));
+  assert.deepEqual(own(snapshot.art),{s:2,d:1,m:1,zeroing:false,zeroAt:null});
+  assert.deepEqual(own(snapshot.circulation),{source:'spontaneous',rate:0});
+  assert.equal(snapshot.values.etco2,null);
+});

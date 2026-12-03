@@ -5,12 +5,13 @@
 ## Vision
 Simulate the patient, not merely its monitor numbers. Realistic medical devices, credible patient responses, excellent instructor ergonomics, scenario control and human factors/debriefing. Rescue and XR are explicitly deferred.
 
-## Current development build — 2.21-dev
+## Current development build — 2.21.1-dev
 - Existing simulated monitor/defibrillator, ICU/spot monitor, ventilators, scenario library and branched phases, diagnostic-media features in multi-tenant environment.
 - Instructor Live Command Center with desktop three-column layout, mobile shortcuts, persistent mobile vitals, selectable monitor telemetry with a local target projection fallback, device counts and recent events.
 - Experimental algebraic haemodynamics, session-persisted inputs, explicit linkage to HR and BP targets, existing monitor interpolation. Restricted to free adult sinus-rhythm patient without active/applied ventilation. Existing scenarios remain manual/scripted.
 - Optional dynamic baroreflex with fixed nominal reference, global and individual reserves, continuous ventricular filling and a session-owned clock. The positive v2 design review supports continued educational development. Tuning is frozen pending future model work.
 - Opt-in adult resuscitation with distinct ECG, myocardial activity, spontaneous flow and compression flow. Arrest, CPR, ROSC and dynamic haemodynamics share one session clock.
+- Refined resuscitation with substrate-dependent compressions, simulated time and coronary pressure estimates, adjustable ventilation, pseudo-PEA and post-ROSC shock. The handoff to the conventional model is continuous.
 - DEV deployment isolated from production, no production D1/R2. Production feature parity cannot be inferred from DEV.
 
 ## Ordered work
@@ -21,8 +22,8 @@ Simulate the patient, not merely its monitor numbers. Realistic medical devices,
 | 3 | Linked haemodynamics | Initial implementation, no continuous integrator yet |
 | 4 | Dynamic baroreflex and compensatory haemodynamics | [2.20.1 design review](REVIEW-BAROREFLEX-2.20.1.md) accepted for educational development. Configurable pressure setpoint and independent response time constants remain on the backlog. |
 | 5 | Actual remote device telemetry, selectable monitors, alarms/NIBP state | [2.20 sprint](SPRINT-2.20.md) |
-| 6 | Resuscitation model with separate electrical activity, myocardial contraction, perfusion, capnography and ROSC | [Sprint 2.21](SPRINT-2.21.md) and [trajectory dossier](REVIEW-RESUSCITATION-2.21.md) for clinical review |
-| 7 | Therapeutic model: fluids, blood, vasopressors/inotropes, sedatives; effects over time | Planned |
+| 6 | Resuscitation model with separate electrical activity, myocardial contraction, perfusion, capnography and ROSC | [Sprint 2.21.1](SPRINT-2.21.1.md) and [paired trajectory dossier](REVIEW-RESUSCITATION-2.21.1.md) for clinical review |
+| 7 | Therapeutic model with time-dependent effects for fluids, blood, vasopressors/inotropes and sedatives | Planned. Pure physiological interfaces are available for five independent effect channels. |
 | 8 | Integrated cardiopulmonary interactions and spontaneous respiration | Planned, includes assessment of arterial afterload and venous recruitment |
 | 9 | Oxygen transport, metabolism, acid-base, dynamic EGA/lab samples | Planned |
 | 10 | Physiologic disease presets and scenario integration; adult first, pediatric separately | Planned |

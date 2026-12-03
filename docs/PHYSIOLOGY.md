@@ -64,6 +64,12 @@ The existing session clock advances one domain at a time. Resuscitation owns art
 
 The model has a binary simulated ventilation control. It provides pressure and capnographic trends for teaching, with illustrative flow and pressure parameters. Cardiopulmonary gas exchange, coronary/cerebral perfusion pressure, rhythm-specific contractile dynamics and drug or shock outcomes require separate models. The [trajectory dossier](REVIEW-RESUSCITATION-2.21.md) documents the coefficients, results, clinical review questions and official ERC and AHA 2025 sources.
 
+## Resuscitation refinement (2.21.1-dev)
+
+The version 2 model adds a pre-arrest substrate for CPR, which includes effective volume, obstruction and vascular tone. Response depends on independent compression rate, depth and recoil. Diastolic arterial pressure and estimated right atrial pressure give an illustrative coronary perfusion gradient. No-flow, low-flow and compression fraction use the same session clock. The ventilation input now controls a continuous alveolar proxy, with device measurement kept separate from pulmonary flow and respiratory activity.
+
+Pseudo-PEA permits residual myocardial contraction and low flow. Explicit ROSC starts recovery toward an independently selected post-arrest myocardial function. Shock can persist after ROSC. Electrical defibrillation and pacing outcomes keep their own controls. An explicit conventional handoff retains the current projected sample and blends with the paused haemodynamic trajectory over six simulated seconds. [Paired trajectory dossier and assumptions](REVIEW-RESUSCITATION-2.21.1.md)
+
 ## Future validation examples
 - Normovolemic steady state, graded hemorrhage with initially maintained pressure then decompensation; volume restoration and recovery.
 - Distributive shock with low SVR and varying cardiac reserve; cardiogenic shock with impaired contractility; obstructive shock with impaired filling.

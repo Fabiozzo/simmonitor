@@ -17,7 +17,10 @@ function makeResuscitation(regia,manual){
   active:tr("La Regia che controlla il clock può passare all’arresto.","Die Regie mit Kontrolle über die Uhr kann den Kreislaufstillstand auslösen.","La régie qui contrôle la simulation peut déclencher l’arrêt circulatoire.","The instructor controlling the clock can start cardiac arrest."),
   stale:tr("Lo stato della sessione è cambiato. Controlla e riprova.","Der Sitzungszustand hat sich geändert. Prüfen und erneut versuchen.","L’état de la session a changé. Vérifiez-le puis réessayez.","The session changed. Check its state and try again."),
   rhythm:tr("Per il ROSC seleziona e applica un ritmo organizzato con frequenza maggiore di zero.","Für ROSC einen organisierten Rhythmus mit einer Frequenz über null auswählen und übernehmen.","Pour la RACS, sélectionner et appliquer un rythme organisé à une fréquence supérieure à zéro.","To enable ROSC, select and apply an organized rhythm with a rate above zero."),
-  noBaseline:tr("Il recupero richiede una perfusione prearresto registrata.","Die Erholung erfordert einen gespeicherten Perfusionswert vor dem Stillstand.","La reprise nécessite une perfusion pré-arrêt enregistrée.","Recovery requires a recorded pre-arrest perfusion.")
+  pacing:tr("Per confermare il ROSC con il pacing, seleziona la cattura meccanica.","Für ROSC unter Stimulation die mechanische Erregung auswählen.","Pour confirmer la RACS sous stimulation, sélectionnez la capture mécanique.","Select mechanical capture to confirm ROSC during pacing."),
+  noBaseline:tr("Il recupero richiede una perfusione prearresto registrata.","Die Erholung erfordert einen gespeicherten Perfusionswert vor dem Stillstand.","La reprise nécessite une perfusion pré-arrêt enregistrée.","Recovery requires a recorded pre-arrest perfusion."),
+  pseudoRhythm:tr("La pseudo-PEA richiede un ritmo organizzato.","Pseudo-PEA erfordert einen organisierten Rhythmus.","La pseudo-AESP requiert un rythme organisé.","Pseudo-PEA requires an organized rhythm."),
+  pseudoClear:tr("Azzera la contrazione residua prima di applicare un ritmo non organizzato.","Die Restkontraktion vor dem Wechsel zu einem unorganisierten Rhythmus auf null setzen.","Ramenez la contraction résiduelle à zéro avant d’appliquer un rythme non organisé.","Set residual contraction to zero before applying a disorganized rhythm.")
  };
  const formatting=new Intl.NumberFormat(typeof LANG==="undefined"?"it":LANG,{minimumFractionDigits:1,maximumFractionDigits:1});
  const statusNames={
@@ -28,6 +31,8 @@ function makeResuscitation(regia,manual){
  const organized=new Set(["sinus","af","svt","bav1","bav2a","bav2b","bav3","paced"]);
  const noRate=new Set(["vf","asys"]);
  const readyForROSC=(rhythm,hr)=>organized.has(rhythm)&&hr>0;
+ const readyForPseudo=(rhythm,hr)=>rhythm==="pea"&&hr>0||readyForROSC(rhythm,hr);
+ const pseudoLabel=tr("Pseudo-PEA","Pseudo-PEA","Pseudo-AESP","Pseudo-PEA");
  function action(id,label,cls="btn"){
   const button=node("button",cls,label);button.type="button";button.dataset.resusAction=id;
   return button;
@@ -47,17 +52,46 @@ function makeResuscitation(regia,manual){
  const takeover=action("manual",tr("Controllo manuale","Manuelle Steuerung","Contrôle manuel","Manual control"));
  controls.append(compress,rosc,resume,rearrest,takeover);
  const roscHint=node("p","note",messages.rhythm);
+ const presets=node("fieldset","cc-resus-presets");
+ presets.append(node("legend","",tr("Qualità RCP","CPR-Qualität","Qualité de la RCP","CPR quality")));
+ const presetButtons=node("div","cc-resus-preset-buttons");
+ const quickPresets=[
+  [35,tr("Bassa","Gering","Faible","Low")],
+  [65,tr("Media","Mittel","Moyenne","Medium")],
+  [100,tr("Alta","Hoch","Élevée","High")]
+ ].map(([quality,label])=>{
+  const button=action("quality-preset",label);button.dataset.resusQuality=quality;
+  button.onclick=()=>send("settings",{quality});
+  presetButtons.append(button);
+  return button;
+ });
+ presets.append(presetButtons);
  const readings=node("dl","cc-resus-readings");
+ const perfusion=node("details","cc-resus-settings");
+ perfusion.append(node("summary","",tr("Perfusione e tempi simulati","Perfusion und Simulationszeiten","Perfusion et durées simulées","Perfusion and simulated times")));
+ const perfusionReadings=node("dl","cc-resus-readings");
+ perfusion.append(perfusionReadings);
  const values={};
- for(const [key,label] of [
+ function addReadings(container,labels){
+  for(const [key,label] of labels){
+   const cell=node("div"),value=node("dd");value.dataset.resusReading=key;
+   cell.append(node("dt","",label),value);container.append(cell);values[key]=value;
+  }
+ }
+ addReadings(readings,[
   ["heart",tr("Contrazione miocardica","Herzkontraktion","Contraction myocardique","Myocardial contraction")],
   ["arterial",tr("Pressione arteriosa","Arterieller Druck","Pression artérielle","Arterial pressure")],
   ["spontaneous",tr("Flusso spontaneo","Spontaner Blutfluss","Débit spontané","Spontaneous flow")],
   ["compressions",tr("Flusso da compressioni","Kompressionsblutfluss","Débit des compressions","Compression flow")]
- ]){
-  const cell=node("div"),value=node("dd");value.dataset.resusReading=key;
-  cell.append(node("dt","",label),value);readings.append(cell);values[key]=value;
- }
+ ]);
+ addReadings(perfusionReadings,[
+  ["rightAtrial",tr("Pressione atriale destra in decompressione","Rechter Vorhofdruck bei Entlastung","Pression auriculaire droite en décompression","Right atrial pressure at decompression")],
+  ["cpp",tr("Perfusione coronarica stimata (CPP)","Geschätzter koronarer Perfusionsdruck (CPP)","Pression de perfusion coronarienne estimée (PPC)","Estimated coronary perfusion pressure (CPP)")],
+  ["pulmonary",tr("Flusso polmonare simulato","Simulierter Lungenblutfluss","Débit pulmonaire simulé","Simulated pulmonary flow")],
+  ["noFlow",tr("Tempo senza flusso","Zeit ohne Blutfluss","Durée sans débit","No-flow time")],
+  ["lowFlow",tr("Tempo a flusso ridotto","Zeit mit vermindertem Blutfluss","Durée à faible débit","Low-flow time")],
+  ["compressionFraction",tr("Frazione di compressione","Kompressionsanteil","Fraction de compression","Compression fraction")]
+ ]);
  const capno=node("p","note cc-resus-co2");
  const electrical=node("fieldset","cc-resus-electrical");
  electrical.append(node("legend","",tr("Attività elettrica","Elektrische Aktivität","Activité électrique","Electrical activity")));
@@ -67,9 +101,9 @@ function makeResuscitation(regia,manual){
   const option=node("option","",RHYTHMS[key].label);option.value=key;rhythm.append(option);
  }
  rhythm.value="pea";rhythmLabel.append(rhythm);
- function numberField(label,id,min,max,setting){
+ function numberField(label,id,min,max,setting,step=1){
   const wrapper=node("label","",label),input=node("input");
-  input.id=id;input.type="number";input.min=min;input.max=max;input.step=1;input.inputMode="numeric";
+  input.id=id;input.type="number";input.min=min;input.max=max;input.step=step;input.inputMode=step===1?"numeric":"decimal";
   if(setting)input.dataset.resusSetting=setting;
   wrapper.append(input);
   return {wrapper,input};
@@ -77,18 +111,42 @@ function makeResuscitation(regia,manual){
  const {wrapper:hrLabel,input:hr}=numberField(tr("Frequenza ECG (bpm)","EKG-Frequenz (bpm)","Fréquence ECG (bpm)","ECG rate (bpm)"),"ccResusHr",0,300);
  hr.value=60;
  const rhythmApply=action("rhythm",tr("Applica ECG","EKG übernehmen","Appliquer l’ECG","Apply ECG"));
- electrical.append(rhythmLabel,hrLabel,rhythmApply);
+ const pacing=node("p","note cc-resus-pacing");
+ const rhythmHint=node("p","note",messages.pseudoClear);
+ electrical.append(rhythmLabel,hrLabel,rhythmApply,rhythmHint,pacing);
  const settings=node("details","cc-resus-settings");
- settings.append(node("summary","",tr("Impostazioni delle compressioni","Kompressionseinstellungen","Réglages des compressions","Compression settings")));
- const compressionFields=node("div","cc-resus-fields");
- const quality=numberField(tr("Qualità simulata (%)","Simulierte Qualität (%)","Qualité simulée (%)","Simulated quality (%)"),"ccResusQuality",0,100,"quality");
- const rate=numberField(tr("Frequenza compressioni (min⁻¹)","Kompressionsfrequenz (min⁻¹)","Fréquence des compressions (min⁻¹)","Compression rate (min⁻¹)"),"ccResusRate",60,140,"rate");
- compressionFields.append(quality.wrapper,rate.wrapper);settings.append(compressionFields);
- const ventilationLabel=node("label","cc-resus-vent",tr("Ventilazione efficace simulata","Simulierte wirksame Beatmung","Ventilation efficace simulée","Simulated effective ventilation"));
+ settings.append(node("summary","",tr("Parametri avanzati","Erweiterte Einstellungen","Réglages avancés","Advanced settings")));
+ function advancedGroup(label){
+  const group=node("fieldset","cc-resus-group");
+  group.append(node("legend","",label));
+  const fields=node("div","cc-resus-fields");
+  group.append(fields);settings.append(group);
+  return fields;
+ }
+ const compressionFields=advancedGroup(tr("Compressioni","Kompressionen","Compressions","Compressions"));
+ const ventilationFields=advancedGroup(tr("Ventilazione","Beatmung","Ventilation","Ventilation"));
+ const circulationFields=advancedGroup(tr("Funzione miocardica","Myokardfunktion","Fonction myocardique","Myocardial function"));
+ const numericSettings=[
+  [compressionFields,tr("Frequenza (min⁻¹)","Frequenz (min⁻¹)","Fréquence (min⁻¹)","Rate (min⁻¹)"),"ccResusRate",60,140,"rate",1],
+  [compressionFields,tr("Profondità (cm)","Tiefe (cm)","Profondeur (cm)","Depth (cm)"),"ccResusDepth",0,8,"depth",0.1],
+  [compressionFields,tr("Riespansione (%)","Entlastung (%)","Relâchement (%)","Recoil (%)"),"ccResusRecoil",0,100,"recoil",1],
+  [ventilationFields,tr("Ventilazione alveolare (% del riferimento)","Alveoläre Ventilation (% des Referenzwerts)","Ventilation alvéolaire (% de la référence)","Alveolar ventilation (% of reference)"),"ccResusVentilation",0,200,"ventilation",1],
+  [circulationFields,tr("Pseudo-PEA · contrazione residua (%)","Pseudo-PEA · Restkontraktion (%)","Pseudo-AESP · contraction résiduelle (%)","Pseudo-PEA · residual contraction (%)"),"ccResusPseudoPea",0,20,"pseudoPea",1],
+  [circulationFields,tr("Contrattilità dopo ROSC (% del nominale)","Kontraktilität nach ROSC (% des Nennwerts)","Contractilité après RACS (% de la valeur nominale)","Post-ROSC contractility (% of nominal)"),"ccResusRoscFunction",5,150,"roscFunction",1]
+ ].map(([group,label,id,min,max,key,step])=>{
+  const {wrapper,input}=numberField(label,id,min,max,key,step);
+  group.append(wrapper);
+  return input;
+ });
+ const pseudoHint=node("p","note cc-resus-pseudo-hint",messages.pseudoRhythm);
+ pseudoHint.id="ccResusPseudoHint";
+ circulationFields.after(pseudoHint);
+ numericSettings.find(input=>input.dataset.resusSetting==="pseudoPea").setAttribute("aria-describedby",pseudoHint.id);
+ const ventilationLabel=node("label","cc-resus-vent",tr("Atti respiratori simulati","Simulierte Atemzüge","Cycles respiratoires simulés","Simulated breaths"));
  const ventilation=node("input");ventilation.type="checkbox";ventilation.dataset.resusSetting="ventilating";
  ventilationLabel.prepend(ventilation);
  const feedback=node("p","note cc-resus-feedback");feedback.setAttribute("role","status");
- panel.append(summary,reason,controls,roscHint,ventilationLabel,readings,capno,electrical,start,settings,feedback);
+ panel.append(summary,reason,controls,roscHint,presets,ventilationLabel,readings,capno,electrical,start,settings,perfusion,feedback);
 
  let last=null,electricalDraft=false,committedECG="";
  const settingDrafts=new WeakSet();
@@ -98,7 +156,9 @@ function makeResuscitation(regia,manual){
   const canEdit=!electrical.disabled;
   hr.disabled=!canEdit||noRate.has(rhythm.value);
   start.disabled=!canEdit||!validECG();
-  rhythmApply.disabled=!canEdit||!validECG()||(last?.phase==="rosc"&&!readyForROSC(rhythm.value,numericRate()));
+  const pseudoBlocks=last?.phase!=="rosc"&&last?.pseudoPea>0&&!readyForPseudo(rhythm.value,numericRate());
+  rhythmApply.disabled=!canEdit||!validECG()||pseudoBlocks||(last?.phase==="rosc"&&!readyForROSC(rhythm.value,numericRate()));
+  rhythmHint.hidden=!pseudoBlocks;
  }
  rhythm.onchange=()=>{
   hr.value=noRate.has(rhythm.value)?0:(regia.RBTNS.find(item=>item.id===rhythm.value)?.set.hr??60);
@@ -120,8 +180,8 @@ function makeResuscitation(regia,manual){
   manual.scrollIntoView({block:"start",behavior:"auto"});
  }
  takeover.onclick=manualTakeover;
- ventilation.onchange=()=>send("settings",{ventilating:ventilation.checked});
- for(const {input} of [quality,rate]){
+ ventilation.onchange=()=>send("settings",{ventilation:ventilation.checked?100:0});
+ for(const input of numericSettings){
   input.oninput=()=>settingDrafts.add(input);
   input.onchange=()=>{
    settingDrafts.delete(input);
@@ -145,7 +205,8 @@ function makeResuscitation(regia,manual){
    feedback.textContent="";
    if(r)panel.open=true;
   }
-  const stateLabel=r?(r.paused?tr("Sospesa","Pausiert","Suspendue","Paused"):statusNames[r.phase]):"";
+  const activePhase=r?.pseudoPea>0&&r.phase==="arrest"?pseudoLabel:statusNames[r?.phase];
+  const stateLabel=r?(r.paused?tr("Sospesa","Pausiert","Suspendue","Paused"):activePhase):"";
   if(badge.textContent!==stateLabel)badge.textContent=stateLabel;
   badge.dataset.phase=r?.paused?"paused":r?.phase||"";
   panel.dataset.active=String(!!r);
@@ -161,16 +222,32 @@ function makeResuscitation(regia,manual){
   compress.dataset.resusAction=compressing?"stop-cpr":"cpr";
   compress.disabled=!editable;
   const organizedECG=readyForROSC(s?.rhythm,s?.hr),recoveryTarget=r?.baseline.sys>0&&r.baseline.co>0;
-  rosc.hidden=compress.hidden;rosc.disabled=!editable||!organizedECG||!recoveryTarget;
-  roscHint.hidden=rosc.hidden||!editable||(organizedECG&&recoveryTarget);
-  const roscMessage=recoveryTarget?messages.rhythm:messages.noBaseline;
+  const electricalCaptureOnly=!!s?.resusPacing?.electrical&&!s.resusPacing.mechanical;
+  const canConfirm=organizedECG&&recoveryTarget&&!electricalCaptureOnly;
+  rosc.hidden=compress.hidden;rosc.disabled=!editable||!canConfirm;
+  roscHint.hidden=rosc.hidden||!editable||canConfirm;
+  const roscMessage=!recoveryTarget?messages.noBaseline:electricalCaptureOnly?messages.pacing:messages.rhythm;
   if(roscHint.textContent!==roscMessage)roscHint.textContent=roscMessage;
   resume.hidden=!r?.paused;resume.disabled=!online||!eligible;
   rearrest.hidden=!r||r.paused||r.phase!=="rosc";rearrest.disabled=!editable;
   electrical.disabled=!editable;
   start.hidden=!!r;rhythmApply.hidden=!r;
-  settings.hidden=!r;ventilationLabel.hidden=!r;
-  quality.input.disabled=rate.input.disabled=ventilation.disabled=!editable;
+  presets.hidden=!r||r.phase==="rosc";
+  presets.disabled=!editable;
+  settings.hidden=!r;perfusion.hidden=!r;ventilationLabel.hidden=!r;
+  const validPseudoECG=readyForPseudo(s?.rhythm,s?.hr);
+  const selectedPreset=r?root.SimtactResuscitation.compressionPreset(r):null;
+  for(const button of quickPresets){
+   button.setAttribute("aria-pressed",String(selectedPreset===Number(button.dataset.resusQuality)));
+  }
+  for(const input of numericSettings){
+   const key=input.dataset.resusSetting;
+   input.disabled=!editable||((key==="rate"||key==="depth"||key==="recoil")&&r?.phase==="rosc")||
+    (key==="pseudoPea"&&(!validPseudoECG||r?.phase==="rosc"));
+   if(r&&!settingDrafts.has(input)&&input.value!==String(r[key]))input.value=r[key];
+  }
+  pseudoHint.hidden=!r||validPseudoECG||r.phase==="rosc";
+  ventilation.disabled=!editable;
   for(const option of rhythm.options)option.disabled=r?.phase==="rosc"&&!organized.has(option.value);
   const ecg=r?s.rhythm+":"+s.hr:"ready";
   if(ecg!==committedECG&&!electricalDraft){
@@ -186,15 +263,29 @@ function makeResuscitation(regia,manual){
   const p=r.perfusion;
   const contraction=r.myocardial??(r.phase==="rosc"?1:0);
   values.heart.textContent=contraction>0?Math.round(contraction*100)+"% "+
-   tr("del prearresto","vor Stillstand","du niveau pré-arrêt","of pre-arrest level"):
+   tr("del nominale","des Nennwerts","de la valeur nominale","of nominal"):
    tr("Assente","Fehlt","Absente","Absent");
   values.arterial.textContent=Math.round(p.sys)+"/"+Math.round(p.dia)+" mmHg";
   values.spontaneous.textContent=formatting.format(p.spontaneous)+" L/min";
   values.compressions.textContent=formatting.format(p.compressions)+" L/min";
-  capno.textContent="EtCO₂ "+formatting.format(p.etco2)+" mmHg";
-  if(!settingDrafts.has(quality.input)&&quality.input.value!==String(r.quality))quality.input.value=r.quality;
-  if(!settingDrafts.has(rate.input)&&rate.input.value!==String(r.rate))rate.input.value=r.rate;
-  ventilation.checked=r.ventilating;
+  values.rightAtrial.textContent=formatting.format(p.rightAtrial)+" mmHg";
+  values.cpp.textContent=formatting.format(p.cpp)+" mmHg";
+  values.pulmonary.textContent=formatting.format(p.pulmonary)+" L/min";
+  values.noFlow.textContent=formatting.format(r.time.noFlow)+" s";
+  values.lowFlow.textContent=formatting.format(r.time.lowFlow)+" s";
+  values.compressionFraction.textContent=Math.round(100*root.SimtactResuscitation.compressionFraction(r))+"%";
+  const capnography=capnographyStatus(s);
+  capno.textContent="EtCO₂ "+(capnography==="no-signal"?
+   tr("· segnale assente","· kein Signal","· signal absent","· no signal"):
+   capnography==="apnea"?tr("· apnea","· Apnoe","· apnée","· apnea"):formatting.format(p.etco2)+" mmHg");
+  ventilation.checked=r.ventilation>0;
+  const capture=s.resusPacing;
+  pacing.hidden=!capture;
+  if(capture)pacing.textContent=capture.mechanical?
+   tr("Pacing · cattura elettrica e meccanica","Stimulation · elektrische und mechanische Erregung","Stimulation · capture électrique et mécanique","Pacing · electrical and mechanical capture"):
+   capture.electrical?
+    tr("Pacing · cattura elettrica","Stimulation · elektrische Erregung","Stimulation · capture électrique","Pacing · electrical capture"):
+    tr("Pacing · cattura assente","Stimulation · keine Erregung","Stimulation · aucune capture","Pacing · no capture");
  }
  return {el:panel,sync,manualTakeover};
 }
@@ -340,7 +431,8 @@ function mount(regia){
     reserves:Object.fromEntries(Object.entries(channelFields).map(([k,i])=>[k,i.disabled?(regia.s?.hemo?.reserves?.[k]??100):Number(i.value)]))});
  }
  function calc(){
-  const active=regia.s?.hemo, dynamic=!!active?.autonomic,resus=regia.s?.resus;
+  const patient=regia.s,active=patient?.hemo,dynamic=!!active?.autonomic,resus=patient?.resus;
+  const handoff=patient?.hemoHandoff;
   const legacy=(active?.autonomic||active?.paused)?.version===1;
   for(const input of Object.values(channelFields))input.disabled=legacy||!!resus;
   for(const input of Object.values(fields))input.disabled=!!resus;
@@ -357,7 +449,11 @@ function mount(regia){
   const canStart=h&&engine.targetPatch({...h,linked:true,
    autonomic:active?.paused||engine.initializeAutonomicState(h.inputs)});
   const hr=tr("FC intrinseca → effettiva","HF intrinsisch → effektiv","FC intrinsèque → effective","Intrinsic → effective HR");
-  output.textContent=result?(dynamic?tr("Stato paziente","Patientenzustand","État du patient","Patient state"):
+  output.textContent=handoff?
+   tr("Transizione emodinamica dopo ROSC","Hämodynamischer Übergang nach ROSC","Transition hémodynamique après RACS","Hemodynamic transition after ROSC")+"\n"+
+   tr("FC","HF","FC","HR")+" "+patient.hr+" bpm · CO "+handoff.co.toFixed(1)+" L/min · MAP "+Math.round(patient.dia+(patient.sys-patient.dia)/3)+" mmHg\n"+
+   tr("PA","BD","PA","BP")+" "+patient.sys+"/"+patient.dia+" mmHg":
+   result?(dynamic?tr("Stato paziente","Patientenzustand","État du patient","Patient state"):
    tr("Previsione del modello","Modellprognose","Prévision du modèle","Model prediction"))+"\n"+
    hr+" "+(dynamic?Math.round(active.autonomic.drivers.hr):h.inputs.hr)+" → "+Math.round(result.hr)+" bpm · SVR "+result.svr.toFixed(1)+" mmHg·min/L\n"+
    "CO "+result.co.toFixed(1)+" L/min · MAP "+Math.round(result.map)+" mmHg"+

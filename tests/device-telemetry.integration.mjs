@@ -239,6 +239,20 @@ test('telemetry and physiology respect authenticated tenants, sessions, roles an
     assert.equal((await until(follower.messages,x=>x.t==='resus-rejected')).data,'stale');
     const command = (socket,type,options={}) =>
       socket.send('resus',{type,run:resusRun.data,...options});
+    command(follower,'settings',{ventilation:201});
+    await until(follower.messages,x=>x.t==='resus-rejected'&&x.data==='invalid');
+    command(follower,'shock',{rhythm:'vf',artifact:false});
+    const shocked = await until(resusMonitor.messages,x=>x.t==='state'&&x.data.resus&&x.data.rhythm==='vf');
+    assert.deepEqual(shocked.data.resus,arrest.data.resus);
+    command(follower,'pace',{electrical:true,rate:70});
+    const paced = await until(resusMonitor.messages,x=>x.t==='state'&&x.data.resusPacing?.electrical);
+    assert.equal(paced.data.rhythm,'paced');
+    assert.equal(paced.data.resusPacing.mechanical,false);
+    assert.equal(paced.data.resus.perfusion.spontaneous,0);
+    command(follower,'pace',{electrical:false});
+    await until(resusMonitor.messages,x=>x.t==='state'&&x.data.rev>paced.data.rev&&x.data.rhythm==='vf');
+    command(follower,'rhythm',{rhythm:'sinus',hr:78});
+    await until(resusMonitor.messages,x=>x.t==='state'&&x.data.rev>paced.data.rev&&x.data.rhythm==='sinus');
     command(follower,'cpr',{ventilating:true});
     const cpr = await until(follower.messages,x=>x.t==='state'&&x.data.resus?.phase==='cpr');
     assert.equal(cpr.data.rr,14);
@@ -251,6 +265,8 @@ test('telemetry and physiology respect authenticated tenants, sessions, roles an
     const compressed = await until(resusMonitor.messages,x=>x.t==='state'&&x.data.resus?.perfusion.compressions>0);
     assert.equal(compressed.data.resus.perfusion.spontaneous,0);
     assert.equal(compressed.data.resus.myocardial,0);
+    assert.ok(compressed.data.resus.time.compressions>0);
+    assert.ok(compressed.data.resus.time.noFlow+compressed.data.resus.time.lowFlow<=0.50001);
 
     instructor.ws.close();
     const resusPaused = await until(follower.messages,x=>x.t==='state'&&x.data.resus?.paused);
@@ -258,6 +274,7 @@ test('telemetry and physiology respect authenticated tenants, sessions, roles an
     assert.equal(resusPaused.data.sys,0);
     assert.equal(resusPaused.data.hemoRun,'');
     assert.equal(resusPaused.data.resus.perfusion.compressions,0);
+    assert.deepEqual(resusPaused.data.resus.time,compressed.data.resus.time);
     const newRegia = await open('role=regia',trainer,{code:resusCode});
     assert.deepEqual(newRegia.init.data,resusPaused.data);
     newRegia.send('resus',{type:'resume'});
@@ -285,6 +302,26 @@ test('telemetry and physiology respect authenticated tenants, sessions, roles an
     for (const bystander of [foreign,aliasRegia,secondCode,demo]) {
       assert.equal(bystander.messages.some(x=>x.t==='state'&&x.data.resus),false);
     }
+
+    const conventional = await open('role=regia',trainer,{host:alphaOrigin,code:'5815'});
+    const conventionalMonitor = await open('role=monitor',device,{code:'5815'});
+    conventional.send('seed',{...patient,rr:14,etco2:35});
+    await until(conventional.messages,x=>x.t==='state');
+    conventional.send('hemo-start',{inputs:{volume:70,obstruction:20,svr:60}});
+    const conventionalRun = await until(conventional.messages,x=>x.t==='hemo-owner');
+    conventional.send('resus',{type:'arrest',run:conventionalRun.data,rhythm:'sinus',hr:87});
+    const captured = await until(conventionalMonitor.messages,x=>x.t==='state'&&x.data.resus?.phase==='arrest');
+    assert.deepEqual(captured.data.resus.substrate,{volume:70,obstruction:20,svr:60,contractility:100});
+    conventional.send('resus',{type:'rosc',run:conventionalRun.data,ventilation:65,roscFunction:45});
+    const postArrest = await until(conventionalMonitor.messages,x=>x.t==='state'&&x.data.resus?.phase==='rosc');
+    assert.equal(postArrest.data.resus.roscFunction,45);
+    conventional.send('hemo-start',{});
+    const bridged = await until(conventionalMonitor.messages,x=>x.t==='state'&&x.data.hemoHandoff);
+    assert.equal(bridged.data.hemoHandoff.co,postArrest.data.resus.perfusion.spontaneous);
+    for (const key of ['hr','sys','dia','etco2','rr']) assert.equal(bridged.data[key],postArrest.data[key]);
+    assert.equal(bridged.data.resus,null);
+    assert.equal(bridged.data.hemo.inputs.volume,70);
+    assert.notEqual(bridged.data.hemoRun,conventionalRun.data);
   } finally {
     for(const ws of sockets) if(ws.readyState===1) ws.close();
     await mf.dispose();
