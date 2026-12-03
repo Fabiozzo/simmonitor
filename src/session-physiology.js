@@ -5,16 +5,24 @@ const vitalKeys = ['hr', 'sys', 'dia'];
 export const overrideKeys = [...vitalKeys, 'rhythm', 'caseId', 'phaseIdx', 'pz'];
 export const clockTimeout = 4000;
 
+function mergeReserves(previous, incoming) {
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return previous;
+  return {...previous, ...incoming};
+}
+
 export function stopCompensation(state, reason) {
   const hemo = engine.cleanHemodynamicState({...state.hemo, linked:false,
     autonomic:null, paused:reason === 'connection' ? state.hemo?.autonomic : null});
   return {...state, hemo, hemoReason:reason, hemoRun:''};
 }
 
-export function startCompensation(state, inputs, owner, now, run = owner) {
+export function startCompensation(state, profile, owner, now, run = owner) {
   if (state.hemo?.autonomic || !engine.canLink(state)) return null;
-  const hemo = engine.cleanHemodynamicState({...inputs, linked:true, autonomic:null});
-  hemo.autonomic = engine.cleanHemodynamicState(state.hemo)?.paused || engine.initializeAutonomicState(hemo.inputs);
+  const previous = engine.cleanHemodynamicState(state.hemo);
+  const hemo = engine.cleanHemodynamicState({linked:true,
+    inputs:{...previous?.inputs,...profile?.inputs}, transition:profile?.transition??previous?.transition,
+    reserve:profile?.reserve??previous?.reserve, reserves:mergeReserves(previous?.reserves,profile?.reserves)});
+  hemo.autonomic = previous?.paused || engine.initializeAutonomicState(hemo.inputs);
   const next = project(state, hemo);
   return next && {state:{...next, hemoReason:'', hemoRun:run}, clock:{owner, at:now, run}};
 }
@@ -34,7 +42,7 @@ export function tickCompensation(state, clock, sender, now) {
   if (elapsed < 450) return null;
   if (!engine.canLink(state)) return {state:stopCompensation(state,'unsupported'), clock:null};
   const hemo = engine.cleanHemodynamicState(state.hemo);
-  hemo.autonomic = engine.stepAutonomicState(hemo.autonomic, elapsed / 1000, hemo.inputs, hemo.reserve);
+  hemo.autonomic = engine.stepAutonomicState(hemo.autonomic, elapsed / 1000, hemo.inputs, hemo.reserve, hemo.reserves);
   const next = hemo.autonomic && project(state, hemo);
   return next ? {state:next, clock:{...clock, at:now}} :
     {state:stopCompensation(state,'range'), clock:null};
@@ -45,17 +53,20 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   delete patch.rev;
   delete patch.hemoReason;
   delete patch.hemoRun;
-  if ('hemo' in patch) patch.hemo = engine.cleanHemodynamicState({...patch.hemo, autonomic:null, paused:null});
-  if (changes.hemo === null) patch.hemo = null;
   if (dynamicEdit) {
-    if (!clock || !state.hemo?.autonomic || !patch.hemo?.linked) return null;
+    if (!clock || !state.hemo?.autonomic || changes.hemo?.linked !== true) return null;
     const hemo = engine.cleanHemodynamicState({
       ...state.hemo, ...changes.hemo, inputs:{...state.hemo.inputs, ...changes.hemo.inputs},
+      reserves:mergeReserves(state.hemo.reserves,changes.hemo.reserves),
       linked:true, autonomic:state.hemo.autonomic
     });
     const volumeDelta = changes.hemo.volumeDelta;
     const updated = Number.isFinite(volumeDelta) ? engine.volumeChange(hemo,volumeDelta) : hemo;
     return {state:{...state, hemo:updated}, clock};
+  }
+  if ('hemo' in patch && patch.hemo !== null) {
+    patch.hemo = engine.cleanHemodynamicState({...patch.hemo, autonomic:null, paused:null,
+      reserves:mergeReserves(state.hemo?.reserves,changes.hemo?.reserves)});
   }
   if (!legacy && patch.trk) {
     patch.trk = {...state.trk, ...patch.trk};

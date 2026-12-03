@@ -65,9 +65,23 @@ function mount(regia){
  const status=node("p","cc-hemo-state");status.setAttribute("role","status");hemo.append(status);
  const reflex=node("button","btn cc-reflex",tr("Compensazione baroriflessa","Baroreflex-Kompensation","Compensation baroréflexe","Baroreflex compensation"));
  reflex.type="button";hemo.append(reflex);
- const reserveLabel=node("label","cc-transition",tr("Riserva riflessa (%)","Reflexreserve (%)","Réserve réflexe (%)","Reflex reserve (%)"));
- const reserve=node("input");reserve.type="number";reserve.min=0;reserve.max=100;reserve.value=100;reserve.inputMode="numeric";
- reserveLabel.append(reserve);hemo.append(reserveLabel);
+ function reserveControl(container,key,label){
+  const wrapper=node("label","cc-transition",label),input=node("input");
+  input.type="number";input.min=0;input.max=100;input.step="any";input.value=100;input.inputMode="decimal";
+  input.dataset.reserve=key;wrapper.append(input);container.append(wrapper);return input;
+ }
+ const reserve=reserveControl(hemo,"global",tr("Riserva riflessa globale (%)","Globale Reflexreserve (%)","Réserve réflexe globale (%)","Global reflex reserve (%)"));
+ const reserveOptions=node("details","cc-hemo-advanced cc-hemo-reserves");
+ reserveOptions.append(node("summary","",tr("Riserve per risposta","Reflexreserven nach Wirkung","Réserves par réponse","Reserves by response")));
+ const reserveHelp=node("p","note cc-reserve-help",tr("La riserva globale moltiplica ciascuna riserva specifica.","Die globale Reserve skaliert jede einzelne Reserve.","La réserve globale multiplie chaque réserve spécifique.","Global reserve scales each individual reserve."));
+ const legacyReserveHelp=node("p","note cc-reserve-help",tr("Questa traiettoria usa il modello precedente. Le riserve specifiche sono disponibili alla prossima nuova attivazione.","Dieser Verlauf nutzt das frühere Modell. Die Einzelreserven sind beim nächsten Neustart verfügbar.","Cette trajectoire utilise le modèle précédent. Les réserves spécifiques seront disponibles à la prochaine nouvelle activation.","This trajectory uses the previous model. Individual reserves are available on the next fresh activation."));
+ reserveOptions.append(reserveHelp,legacyReserveHelp);
+ const channelFields={
+  chronotropic:reserveControl(reserveOptions,"chronotropic",tr("Cronotropa (%)","Chronotrop (%)","Chronotrope (%)","Chronotropic (%)")),
+  inotropic:reserveControl(reserveOptions,"inotropic",tr("Inotropa (%)","Inotrop (%)","Inotrope (%)","Inotropic (%)")),
+  vasoconstrictor:reserveControl(reserveOptions,"vasoconstrictor",tr("Vasocostrittrice (%)","Vasokonstriktorisch (%)","Vasoconstrictrice (%)","Vasoconstrictor (%)"))
+ };
+ hemo.append(reserveOptions);
  const grid=node("div","cc-hemo-grid");
  const defs=[
  ["volume",tr("Volemia efficace (%)","Effektives Volumen (%)","Volémie efficace (%)","Effective volume (%)"),30,130,100],
@@ -118,15 +132,21 @@ function mount(regia){
   range:tr("Pressione fuori dal campo del modello.","Druck außerhalb des Modellbereichs.","Pression hors du domaine du modèle.","Pressure outside model range.")
  };
  const unavailable=tr("La compensazione richiede la connessione al server.","Die Kompensation erfordert eine Serververbindung.","La compensation nécessite une connexion au serveur.","Compensation requires a server connection.");
- let seenHemo="";
+ let seenHemo=null;
+ const drafts=new WeakSet();
  function read(){
-  if([reserve,...Object.values(fields)].some(i=>!i.checkValidity()||i.value===""))return null;
+  if([reserve,...Object.values(fields),...Object.values(channelFields)].some(i=>!i.disabled&&(!i.checkValidity()||i.value==="")))return null;
   return engine.cleanHemodynamicState({linked:!!regia.s?.hemo?.linked,
     inputs:Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,Number(i.value)])),
-    transition:Number(transition.value),reserve:Number(reserve.value)});
+    transition:Number(transition.value),reserve:Number(reserve.value),
+    reserves:Object.fromEntries(Object.entries(channelFields).map(([k,i])=>[k,i.disabled?(regia.s?.hemo?.reserves?.[k]??100):Number(i.value)]))});
  }
  function calc(){
-  const h=read(), active=regia.s?.hemo, dynamic=!!active?.autonomic;
+  const active=regia.s?.hemo, dynamic=!!active?.autonomic;
+  const legacy=(active?.autonomic||active?.paused)?.version===1;
+  for(const input of Object.values(channelFields))input.disabled=legacy;
+  reserveHelp.hidden=legacy;legacyReserveHelp.hidden=!legacy;
+  const h=read();
   const result=dynamic?engine.deriveHemodynamics(active.inputs,active.autonomic):h&&engine.hemodynamics(h.inputs);
   const valid=h&&engine.targetPatch(h), eligible=engine.canLink(regia.s);
   const canStart=h&&engine.targetPatch({...h,linked:true,
@@ -160,7 +180,8 @@ function mount(regia){
  function send(h,force,field){
   if(!h)return;
   if(regia.s?.hemo?.autonomic && h.linked){
-   const changes=field==="reserve"?{reserve:h.reserve}:{inputs:{[field]:h.inputs[field]}};
+   const changes=field==="reserve"?{reserve:h.reserve}:
+    Object.hasOwn(channelFields,field)?{reserves:{[field]:h.reserves[field]}}:{inputs:{[field]:h.inputs[field]}};
    sendDynamic(changes);
    return;
   }
@@ -171,8 +192,10 @@ function mount(regia){
   feedback.textContent="";
  }
  function change(field){const h=read();calc();if(h)send(h,false,field);}
- for(const [key,input] of [...Object.entries(fields),["reserve",reserve]]){
-  input.addEventListener("input",calc);input.addEventListener("change",()=>change(key));
+ for(const [key,input] of [...Object.entries(fields),["reserve",reserve],...Object.entries(channelFields)]){
+  input.addEventListener("input",()=>{drafts.add(input);calc();});
+  input.addEventListener("change",()=>{drafts.delete(input);change(key);});
+  input.addEventListener("blur",()=>drafts.delete(input));
  }
  transition.onchange=()=>change("transition");
  linkedMode.onclick=()=>{const h=read();if(h){h.linked=true;send(h,false);}};
@@ -191,15 +214,18 @@ function mount(regia){
   calc();
  };
  apply.onclick=()=>{const h=read();if(h)send({...h,linked:false},true);};
+ function updateField(input,value,previous){
+  if(value!==previous&&!drafts.has(input))input.value=value;
+ }
  function syncHemodynamics(){
   const h=regia.s?.hemo;
-  const key=h?JSON.stringify([h.inputs,h.transition,h.reserve]):"";
-  if(h&&key!==seenHemo){
-   for(const [k,i] of Object.entries(fields))if(document.activeElement!==i)i.value=h.inputs[k];
-   if(document.activeElement!==reserve)reserve.value=h.reserve??100;
-   transition.value=String(h.transition);
+  if(h){
+   for(const [k,i] of Object.entries(fields))updateField(i,h.inputs[k],seenHemo?.inputs[k]);
+   updateField(reserve,h.reserve??100,seenHemo?(seenHemo.reserve??100):undefined);
+   for(const [k,i] of Object.entries(channelFields))updateField(i,h.reserves?.[k]??100,seenHemo?(seenHemo.reserves?.[k]??100):undefined);
+   updateField(transition,h.transition,seenHemo?.transition);
   }
-  seenHemo=key;calc();
+  seenHemo=h;calc();
  }
  center.append(hemo,manual);work.append(left,center,right);tab.append(work);
  // Navigation on narrow screens avoids hunting through a long control page.

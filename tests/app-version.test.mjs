@@ -66,3 +66,10 @@ test('malformed or unsupported versions leave the home status alone', async () =
     assert.equal(elements.appVerState.textContent, '');
   }
 });
+
+test('2.20.1-dev is offered to 2.20-dev as a patch update', async () => {
+  const {app,elements}=loadAppShell('2.20.1-dev','2.20-dev');
+  await app.check();
+  assert.equal(elements.updBox.hidden,false);
+  assert.match(elements.updTxt.textContent,/2\.20\.1-dev$/);
+});

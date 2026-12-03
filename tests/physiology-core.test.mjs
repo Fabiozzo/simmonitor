@@ -41,16 +41,39 @@ test('link restricted to free nonventilated adult sinus patient',()=>{
 });
 
 const engine=globalThis.SimtactPhysiology;
-function advance(state, inputs, seconds, dt=0.25, reserve=100){
- for(let i=0;i<Math.round(seconds/dt);i++) state=engine.stepAutonomicState(state,dt,inputs,reserve);
+const channels=['chronotropic','inotropic','vasoconstrictor'];
+function advance(state, inputs, seconds, dt=0.25, reserve=100, reserves){
+ for(let i=0;i<Math.round(seconds/dt);i++) state=engine.stepAutonomicState(state,dt,inputs,reserve,reserves);
  return state;
 }
-test('autonomic initialization is neutral at the chosen baseline',()=>{
- const inputs={hr:68,svr:90};
+test('new autonomic setpoint is nominal even when activated with pathological drivers',()=>{
+ const inputs={hr:68,volume:55,svr:90};
  const state=engine.initializeAutonomicState(inputs);
- assert.equal(state.referenceMap,h(inputs).map);
- assert.deepEqual(advance(state,inputs,30),state);
+ assert.equal(state.version,2);
+ assert.equal(state.referenceMap,h().map);
+ assert.notEqual(state.referenceMap,h(inputs).map);
+ assert.ok(advance(state,inputs,5).responses.chronotropic>0);
+ const restored=engine.cleanHemodynamicState({linked:true,autonomic:{...state,referenceMap:60}});
+ assert.equal(restored.autonomic.referenceMap,state.referenceMap);
+ const nominal=engine.initializeAutonomicState();
+ assert.deepEqual(advance(nominal,{},30),nominal);
  assert.equal(engine.cleanHemodynamicState({linked:true}).autonomic,undefined);
+});
+test('existing version 1 trajectories keep their acquired reference and exact step behavior',()=>{
+ const intrinsic={hr:68,svr:90};
+ const legacy=engine.initializeAutonomicState(intrinsic,1);
+ assert.equal(legacy.referenceMap,h(intrinsic).map);
+ assert.deepEqual(advance(legacy,intrinsic,30),legacy);
+ const inputs={volume:55};
+ const state=advance(engine.initializeAutonomicState({},1),inputs,45,0.5,
+  100,{chronotropic:0,inotropic:0,vasoconstrictor:0});
+ assert.equal(state.response,0.3414841914452175);
+ assert.equal(engine.deriveHemodynamics({},state).map,73.80395318072645);
+ const active=engine.cleanHemodynamicState({linked:true,autonomic:state});
+ const paused=engine.cleanHemodynamicState({linked:false,paused:state});
+ assert.deepEqual(active.autonomic,state);
+ assert.deepEqual(paused.paused,state);
+ assert.equal(Object.hasOwn(active,'reserves'),false);
 });
 test('volume loss recruits bounded compensation and restoration relaxes it',()=>{
  const initial=engine.initializeAutonomicState();
@@ -58,26 +81,75 @@ test('volume loss recruits bounded compensation and restoration relaxes it',()=>
  const early=advance(initial,inputs,1);
  const late=advance(initial,inputs,45);
  const weak=advance(initial,inputs,45,0.25,20);
+ const coarse=advance(initial,inputs,45,0.5);
+ const recovered=advance(late,{},45);
  const effective=engine.deriveHemodynamics(inputs,late);
- assert.ok(early.response>0&&early.response<late.response);
- assert.ok(effective.hr>75&&effective.svr>16&&effective.map>h(inputs).map);
- assert.ok(late.response>weak.response);
- assert.ok(Math.abs(late.response-advance(initial,inputs,45,0.5).response)<0.02);
- assert.ok(Math.abs(advance(late,{},45).response)<0.01);
+ for(const channel of channels){
+  assert.ok(early.responses[channel]>0&&early.responses[channel]<late.responses[channel]);
+  assert.ok(late.responses[channel]>weak.responses[channel]);
+  assert.ok(Math.abs(late.responses[channel]-coarse.responses[channel])<0.02);
+  assert.ok(Math.abs(recovered.responses[channel])<0.01);
+ }
+ assert.ok(effective.hr>75&&effective.svr>16);
+ assert.ok(effective.map-h(inputs).map>20);
+ assert.ok(effective.co<h().co-1.5);
 });
-test('severe combined shock remains hypotensive and state round-trips',()=>{
+test('individual reserve channels can act without a tachycardic response',()=>{
+ const inputs={volume:55};
+ const baseline=engine.initializeAutonomicState(inputs);
+ const without=engine.deriveHemodynamics(inputs,baseline);
+ const capacity={chronotropic:0,inotropic:0,vasoconstrictor:0};
+ for(const channel of channels){
+  const next=advance(baseline,inputs,45,0.5,100,{...capacity,[channel]:100});
+  const result=engine.deriveHemodynamics(inputs,next);
+  for(const other of channels){
+   if(channel===other)assert.ok(next.responses[other]>0);
+   else assert.equal(next.responses[other],0);
+  }
+  if(channel==='chronotropic')assert.ok(result.hr>without.hr);
+  else assert.equal(result.hr,without.hr);
+  if(channel==='inotropic')assert.ok(result.sv>without.sv);
+  if(channel==='vasoconstrictor'){
+   assert.equal(result.co,without.co);
+   assert.ok(result.map>without.map);
+  }
+ }
+ const off=advance(baseline,inputs,45,0.5,0);
+ assert.deepEqual(off,baseline);
+ const limited=advance(baseline,inputs,45,0.5,20,{vasoconstrictor:50});
+ assert.ok(Math.abs(limited.responses.vasoconstrictor)<=0.1);
+ const normotensiveLoss={volume:75,svr:100/0.75};
+ const stable=advance(engine.initializeAutonomicState(normotensiveLoss),normotensiveLoss,30);
+ assert.ok(Math.abs(stable.responses.chronotropic)<1e-12);
+});
+test('dynamic ventricular filling stays continuous and cardiac output no longer plateaus above 110 bpm',()=>{
+ const result=hr=>engine.deriveHemodynamics({},engine.initializeAutonomicState({hr}));
+ const nominal=result(75);
+ assert.equal(nominal.sv,h().sv);
+ assert.equal(nominal.map,h().map);
+ assert.ok(Math.abs(result(109.99).sv-result(110.01).sv)<0.02);
+ assert.ok(result(125).co>result(170).co);
+ assert.ok(result(170).co>result(200).co);
+ assert.ok(result(170).sv<result(110).sv);
+ // Static one-shot and linked modes retain their previous circulation.
+ assert.ok(Math.abs(h({hr:120}).co-h({hr:180}).co)<1e-12);
+});
+test('severe combined shock remains hypotensive and bounded channel state round-trips',()=>{
  const inputs={volume:30,contractility:20,svr:25};
  const state=advance(engine.initializeAutonomicState(),inputs,120);
- const model=engine.cleanHemodynamicState({linked:true,inputs,autonomic:state});
- assert.ok(engine.deriveHemodynamics(inputs,state).map<45);
+ const model=engine.cleanHemodynamicState({linked:true,inputs,autonomic:state,
+  reserves:{chronotropic:-20,inotropic:200,vasoconstrictor:40}});
+ assert.deepEqual(model.reserves,{chronotropic:0,inotropic:100,vasoconstrictor:40});
+ assert.ok(engine.deriveHemodynamics(inputs,state).map<25);
  assert.ok(engine.targetPatch(model).sys<45);
+ assert.ok(channels.every(channel=>state.responses[channel]>0.99&&state.responses[channel]<=1));
  assert.deepEqual(engine.cleanHemodynamicState(JSON.parse(JSON.stringify(model))),model);
  for(const dt of [-1,0,Infinity,NaN,'0.5']) assert.deepEqual(engine.stepAutonomicState(state,dt,inputs),state);
  assert.equal(engine.cleanHemodynamicState({linked:true,autonomic:{version:2}}).linked,false);
  for(const hr of [-Infinity,0,1e9,NaN]){
   const extreme={hr,volume:1e9,contractility:NaN,svr:-1e9};
   const stepped=advance(state,extreme,20);
-  assert.ok(Math.abs(stepped.response)<=1);
+  assert.ok(channels.every(channel=>Math.abs(stepped.responses[channel])<=1));
   assert.ok(Object.values(engine.deriveHemodynamics(extreme,stepped)).every(Number.isFinite));
  }
 });

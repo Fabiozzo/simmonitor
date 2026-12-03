@@ -173,6 +173,44 @@ test('telemetry stays within authenticated tenant, session and role on supported
     for(const bystander of [other,secondCode,demo,legacy,vent,screen,collision]){
       assert.equal(bystander.messages.some(x=>x.t.startsWith('telemetry')),false);
     }
+
+    // A separate session exercises v2 controls over the actual durable protocol.
+    secondCode.send('seed',patient);
+    await until(secondCode.messages,x=>x.t==='state');
+    const peer=await open('role=regia',trainer,{host:alphaOrigin,code:'5813'});
+    secondCode.send('hemo-start',{inputs:{volume:55},reserves:{chronotropic:0}});
+    const run=await until(secondCode.messages,x=>x.t==='hemo-owner');
+    const started=await until(secondCode.messages,x=>x.t==='state'&&x.data.hemo?.autonomic);
+    assert.equal(started.data.hemo.autonomic.version,2);
+    assert.equal(started.data.hemo.autonomic.referenceMap,89);
+    assert.equal(started.data.hr,75);
+
+    const change=(socket,reserves)=>socket.send('hemo-edit',{run:run.data,changes:{linked:true,reserves}});
+    change(secondCode,{inotropic:20});
+    change(peer,{vasoconstrictor:60});
+    const merged=await until(secondCode.messages,x=>x.t==='state'&&x.data.hemo?.reserves?.inotropic===20&&
+      x.data.hemo.reserves.vasoconstrictor===60);
+    assert.equal(merged.data.hemo.reserves.chronotropic,0);
+    await delay(500);
+    peer.send('hemo-tick',run.data);
+    // A following edit on the same socket establishes that its attempted tick was processed.
+    change(peer,{vasoconstrictor:60});
+    const followerUpdate=await until(secondCode.messages,x=>x.t==='state'&&x.data.rev>merged.data.rev);
+    assert.deepEqual(followerUpdate.data.hemo.autonomic.responses,started.data.hemo.autonomic.responses);
+    secondCode.send('hemo-tick',run.data);
+    const stepped=await until(secondCode.messages,x=>x.t==='state'&&x.data.hemo?.autonomic?.responses?.vasoconstrictor>0);
+    assert.equal(stepped.data.hr,75);
+    assert.equal(stepped.data.hemo.autonomic.responses.chronotropic,0);
+
+    secondCode.ws.close();
+    const paused=await until(peer.messages,x=>x.t==='state'&&x.data.hemo?.paused);
+    assert.deepEqual(paused.data.hemo.paused,stepped.data.hemo.autonomic);
+    const reconnected=await open('role=regia',trainer,{host:alphaOrigin,code:'5813'});
+    assert.deepEqual(reconnected.init.data.hemo,paused.data.hemo);
+    reconnected.send('hemo-start',paused.data.hemo);
+    const continued=await until(reconnected.messages,x=>x.t==='state'&&x.data.hemo?.autonomic);
+    assert.deepEqual(continued.data.hemo.autonomic,stepped.data.hemo.autonomic);
+    assert.equal(continued.data.sys,stepped.data.sys);
   } finally {
     for(const ws of sockets) if(ws.readyState===1) ws.close();
     await mf.dispose();

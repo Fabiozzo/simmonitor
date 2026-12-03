@@ -15,16 +15,31 @@
     // Keep a low phase when a legacy setting requests the entire cycle or more.
     return th<period?{ti:th,te:period-th}:{ti:period-0.1,te:0.1};
   }
+  const nominalHeartRate=75;
+  const nominalReferenceMap=89; // mmHg at nominal HR, stroke volume, vascular resistance and CVP.
+  const legacyFilling=hr=>Math.min(1,110/hr);
+  // Illustrative fixed systolic occupancy and exponential filling, in seconds.
+  // At the supported maximum of 200 bpm the cycle still leaves 0.06 s for filling.
+  const systolicOccupancy=0.24;
+  const fillingTimeConstant=0.15;
+  const diastolicFilling=hr=>-Math.expm1(-(60/hr-systolicOccupancy)/fillingTimeConstant);
+  const nominalFilling=diastolicFilling(nominalHeartRate);
+  function ventricularFilling(hr){
+    return diastolicFilling(bounded(hr,30,200,nominalHeartRate))/nominalFilling;
+  }
   function hemodynamics(input={}){
+    return calculateHemodynamics(input,legacyFilling);
+  }
+  function calculateHemodynamics(input,fillingAt){
     const volume=bounded(input.volume,30,130,100)/100;
     const contractility=bounded(input.contractility,20,150,100)/100;
     const svr=16*bounded(input.svr,25,180,100)/100;
-    const hr=bounded(input.hr,30,200,75);
+    const hr=bounded(input.hr,30,200,nominalHeartRate);
     const obstruction=bounded(input.obstruction,0,85,0)/100;
     const compliance=bounded(input.compliance,0.7,3,1.65); // ml/mmHg
-    // Saturating preload proxy and simplified tachycardia filling penalty.
+    // Saturating preload proxy, followed by the filling curve for this model version.
     const preload=Math.min(1.12,volume<=1?volume:1+(volume-1)*0.4);
-    const filling=Math.min(1,110/hr);
+    const filling=fillingAt(hr);
     const sv=70*preload*contractility*(1-obstruction)*filling;
     const co=sv*hr/1000;
     const map=5+co*svr; // CVP fixed at 5 mmHg for this first demonstrator
@@ -33,7 +48,11 @@
     const sys=dia+pp;
     return {hr,sv,co,map,sys,dia,pp,svr};
   }
-  const bounds={volume:[30,130,100],contractility:[20,150,100],svr:[25,180,100],hr:[30,200,75],obstruction:[0,85,0],compliance:[0.7,3,1.65]};
+  const bounds={volume:[30,130,100],contractility:[20,150,100],svr:[25,180,100],
+    hr:[30,200,nominalHeartRate],obstruction:[0,85,0],compliance:[0.7,3,1.65]};
+  // Existing illustrative gains: bpm, contractility percentage points, and tone percentage points.
+  const reflexGains={chronotropic:35,inotropic:15,vasoconstrictor:65};
+  const channels=Object.keys(reflexGains);
   function cleanInputs(raw){
     const inputs={};
     for(const [key,[lo,hi,fallback]] of Object.entries(bounds)){
@@ -41,29 +60,42 @@
     }
     return inputs;
   }
-  function initializeAutonomicState(inputs){
+  function cleanChannels(raw,lo,hi,fallback){
+    return Object.fromEntries(channels.map(channel=>[channel,bounded(raw?.[channel]??fallback,lo,hi,fallback)]));
+  }
+  function initializeAutonomicState(inputs,version=2){
     const drivers=cleanInputs(inputs);
-    return {version:1,referenceMap:hemodynamics(drivers).map,response:0,drivers};
+    if(version===1)return {version:1,referenceMap:hemodynamics(drivers).map,response:0,drivers};
+    return {version:2,referenceMap:nominalReferenceMap,responses:cleanChannels(null,-1,1,0),drivers};
   }
   function cleanAutonomicState(raw){
-    if(raw?.version!==1||!Number.isFinite(raw.referenceMap)||raw.referenceMap<5||
-      raw.referenceMap>500||!Number.isFinite(raw.response))return null;
+    if(!raw||(raw.version!==1&&raw.version!==2)||!Number.isFinite(raw.referenceMap)||
+      raw.referenceMap<5||raw.referenceMap>500)return null;
     if(!Object.keys(bounds).every(key=>Number.isFinite(raw.drivers?.[key])))return null;
-    return {version:1,referenceMap:raw.referenceMap,response:bounded(raw.response,-1,1,0),drivers:cleanInputs(raw.drivers)};
+    const drivers=cleanInputs(raw.drivers);
+    if(raw.version===1){
+      if(!Number.isFinite(raw.response))return null;
+      return {version:1,referenceMap:raw.referenceMap,response:bounded(raw.response,-1,1,0),drivers};
+    }
+    if(!channels.every(channel=>Number.isFinite(raw.responses?.[channel])))return null;
+    return {version:2,referenceMap:nominalReferenceMap,responses:cleanChannels(raw.responses,-1,1,0),drivers};
   }
   function deriveHemodynamics(inputs={},state){
     const reflex=cleanAutonomicState(state);
     if(!reflex)return hemodynamics(inputs);
-    const x=reflex.response;
     const intrinsic=reflex.drivers;
-    const result=hemodynamics({...intrinsic,hr:intrinsic.hr+35*x,
-      svr:intrinsic.svr+65*x,contractility:intrinsic.contractility+15*x});
+    const responseFor=channel=>reflex.responses?.[channel]??reflex.response;
+    const result=calculateHemodynamics({...intrinsic,
+      hr:intrinsic.hr+reflexGains.chronotropic*responseFor('chronotropic'),
+      svr:intrinsic.svr+reflexGains.vasoconstrictor*responseFor('vasoconstrictor'),
+      contractility:intrinsic.contractility+reflexGains.inotropic*responseFor('inotropic')},
+      reflex.version===1?legacyFilling:ventricularFilling);
     // Limit pulse pressure when the legacy pressure split would clip DBP.
     const pp=Math.min(result.pp,3*result.map);
     const dia=result.map-pp/3;
     return {...result,pp,dia,sys:dia+pp};
   }
-  function stepAutonomicState(state,dt,inputs,reserve=100){
+  function stepAutonomicState(state,dt,inputs,reserve=100,reserves){
     const reflex=cleanAutonomicState(state);
     if(!reflex||!Number.isFinite(dt)||dt<=0)return reflex;
     const step=Math.min(dt,0.5);
@@ -74,14 +106,24 @@
     const {map}=deriveHemodynamics(inputs,{...reflex,drivers});
     const error=(reflex.referenceMap-map)/reflex.referenceMap;
     const capacity=bounded(reserve,0,100,100)/100;
-    const target=capacity*bounded(2*error,-1,1,0);
+    const stimulus=bounded(2*error,-1,1,0);
     const alpha=-Math.expm1(-step/6);
-    return {...reflex,drivers,response:bounded(reflex.response+(target-reflex.response)*alpha,-1,1,0)};
+    const approach=(current,target)=>bounded(current+(target-current)*alpha,-1,1,0);
+    if(reflex.version===1)return {...reflex,drivers,response:approach(reflex.response,capacity*stimulus)};
+    const capacities=cleanChannels(reserves,0,100,100);
+    const responses=Object.fromEntries(channels.map(channel=>{
+      const target=capacity*(capacities[channel]/100)*stimulus;
+      return [channel,approach(reflex.responses[channel],target)];
+    }));
+    return {...reflex,drivers,responses};
   }
   function cleanHemodynamicState(raw){
     if(!raw||typeof raw!=='object')return null;
     const model={linked:raw.linked===true,inputs:cleanInputs(raw.inputs),transition:bounded(raw.transition??20,5,120,20)};
     if(raw.reserve!=null)model.reserve=bounded(raw.reserve,0,100,100);
+    if(raw.reserves&&typeof raw.reserves==='object'&&!Array.isArray(raw.reserves)){
+      model.reserves=cleanChannels(raw.reserves,0,100,100);
+    }
     if(raw.autonomic!=null){
       const reflex=cleanAutonomicState(raw.autonomic);
       if(reflex&&model.linked)model.autonomic=reflex;
@@ -105,5 +147,6 @@
     model.inputs.volume=bounded(model.inputs.volume+bounded(delta,-30,30,0),30,130,100);
     return model;
   }
-  root.SimtactPhysiology=Object.freeze({pressureHeadroom,bilevelTiming,hemodynamics,cleanHemodynamicState,canLink,targetPatch,volumeChange,initializeAutonomicState,stepAutonomicState,deriveHemodynamics});
+  root.SimtactPhysiology=Object.freeze({pressureHeadroom,bilevelTiming,hemodynamics,cleanHemodynamicState,canLink,targetPatch,volumeChange,
+    initializeAutonomicState,stepAutonomicState,deriveHemodynamics,ventricularFilling});
 })(globalThis);

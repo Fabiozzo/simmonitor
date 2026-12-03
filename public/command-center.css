@@ -144,6 +144,9 @@
 #regia .cc-reflex{min-height:44px;margin-bottom:8px;white-space:normal}
 #regia .cc-reflex[aria-pressed="true"]{border-color:var(--ui-accent);background:#19413b}
 #regia .cc-transition input{width:78px;min-height:44px;padding:6px;color:var(--text);background:var(--ui-card2);border:1px solid var(--line);border-radius:8px;font-size:16px}
+#regia .cc-hemo-reserves .cc-transition+.cc-transition{margin-top:4px}
+#regia .cc-hemo-reserves input{flex:0 0 78px}
+#regia .cc-reserve-help{margin:0 0 8px}
 
 /* Device telemetry lives inside the instructor preview, including its dialog. */
 .cc-monitor-source{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}

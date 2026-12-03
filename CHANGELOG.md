@@ -2,9 +2,11 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
-## Unreleased — 2.21 prerequisites
-- Reproduced the optimistic Regia rollback and recorded synchronization regressions.
-- Prepared paired autonomic trajectories for clinical review and verified multi-tenant routing with synthetic data. Documented the separate staging gate. [Prerequisite review](docs/REVIEW-2.21-PREREQUISITES.md)
+## 2.20.1-dev — 2026-12-03
+- Fixed the Regia rollback during an in-flight manual override using server revisions and edit acknowledgements. [Prerequisite review](docs/REVIEW-2.21-PREREQUISITES.md)
+- Added a pathology-independent nominal MAP reference, separate dynamic reserves and continuous filling for new baroreflex runs. Retained the original trajectory when resuming persisted v1 and kept static scenarios compatible.
+- Regenerated the nine paired scenarios against the prior model. Documented afterload and venous recruitment for cardiopulmonary integration. [Clinical review](docs/REVIEW-BAROREFLEX-2.20.1.md)
+- Verified synthetic multi-tenant routing and retained the separate staging gate. [Release verification](docs/RELEASE-2.20.1.md)
 
 ## 2.20-dev — 2026-12-02
 - Added ephemeral numeric telemetry for individual connected monitors, including NIBP, ART, alarms, audio, sensors and layout.

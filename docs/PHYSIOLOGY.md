@@ -46,6 +46,14 @@ Relative volume actions change effective-volume setpoints in percentage points. 
 
 The [2.21 prerequisite review for Fabio](REVIEW-BAROREFLEX-2.21.md) compares nine paired trajectories and identifies the timing, reserve and filling behavior that needs clinical review.
 
+## Incremental autonomic model (2.20.1-dev)
+
+New dynamic runs use state version 2. The reference MAP is the nominal 89 mmHg (75 bpm × 70 mL × 16 mmHg·min/L, with unit conversion and 5 mmHg CVP). It is independent of the selected intrinsic inputs at activation. Each effector has its own signed response in −1 to +1. With the existing shared pressure error and 6 s time constant, the effector's target is the bounded pressure stimulus multiplied by the global reserve and its own reserve, each expressed as a fraction of 100%. The default global and individual reserves are all 100%. A zero chronotropic reserve allows pressure compensation through vascular tone and contractility with no reflex HR increment. A pressure error drives the reflex, so effective volume alone does not determine the HR response.
+
+The v2 stroke volume uses a continuous filling factor. Within the existing 30–200 bpm range, available filling time is `60 / HR − 0.24 s`. The accrued fraction is `1 − exp(−time / 0.15 s)`, normalized at 75 bpm. The 0.24 s systolic occupancy and 0.15 s filling time constant are illustrative choices that preserve the nominal patient and remove the constant output above 110 bpm. They have no clinical calibration. The existing gains, intrinsic filter, response filter, pressure conversion and projection limits carry forward. The v2 comparison and both deferred coupling evaluations are in the [clinical review for Fabio](REVIEW-BAROREFLEX-2.20.1.md).
+
+Stored v1 dynamic or paused trajectories keep their original reference, single response and filling law through reconnect and resume. Stopping that trajectory and activating afresh starts v2. Static calculations and authored phases keep their previous behavior. Effective volume is still the experimental preload input. An arterial-afterload coupling and an independent redistribution of venous stressed volume are deferred to cardiopulmonary integration.
+
 ## Future validation examples
 - Normovolemic steady state, graded hemorrhage with initially maintained pressure then decompensation; volume restoration and recovery.
 - Distributive shock with low SVR and varying cardiac reserve; cardiogenic shock with impaired contractility; obstructive shock with impaired filling.

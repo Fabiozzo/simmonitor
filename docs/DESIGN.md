@@ -21,6 +21,8 @@ Manual and linked physiology are explicit modes; never silently activate automat
 
 In 2.19-dev the baroreflex toggle reports its shared active state. The adjacent manual button releases physiological control and opens the vital controls. Reserve and relative volume actions stay visible. Additional parameters and static transition time sit under a collapsible control. The engine shows intrinsic → effective HR and effective SVR beside patient CO, MAP and the reference MAP. The preview retains an explicit target label.
 
+In 2.20.1-dev the global reflex reserve remains visible in Live. A collapsible group offers separate chronotropic, inotropic and vasoconstrictor reserves. The group explains how the global setting scales individual settings. Active or paused v1 trajectories keep a single editable reserve and identify the original behavior. A fresh activation uses all three controls.
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 
