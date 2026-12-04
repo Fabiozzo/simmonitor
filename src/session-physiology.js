@@ -1,7 +1,14 @@
 import '../public/physiology-core.js';
+import {
+  advanceCirculation, applyGasExchange, canLinkCardiopulmonary, cardiopulmonaryVitalKeys,
+  editCardiopulmonaryDrive, hasCardiopulmonaryState, prepareRespiration, resetCirculation,
+  startCardiopulmonary, stopCardiopulmonary
+} from './session-cardiopulmonary.js';
 import {advanceResuscitation, editDuringResuscitation, mayHandOffResuscitation, pauseSessionResuscitation} from './session-resuscitation.js';
 import {advanceTherapy, conventionalTherapyEffects, issueTherapy as applyTherapyCommand} from './session-therapy.js';
 export {issueResuscitation} from './session-resuscitation.js';
+export {hasCardiopulmonaryState, resuscitationVentilator, setIntegratedVentilator,
+  startCardiopulmonary, validatedVentilator} from './session-cardiopulmonary.js';
 
 const engine = globalThis.SimtactPhysiology;
 const vitalKeys = ['hr', 'sys', 'dia'];
@@ -34,49 +41,59 @@ function prepareProfile(previous,profile) {
 export function stopCompensation(state, reason) {
   const hemo = engine.cleanHemodynamicState({...state.hemo, linked:false,
     autonomic:null, paused:reason === 'connection' ? state.hemo?.autonomic : null});
-  return {...state, hemo, hemoReason:reason, hemoRun:'',
+  const patient = reason==='connection' ? state : stopCardiopulmonary(state);
+  return {...patient, hemo, hemoReason:reason, hemoRun:'',
     ...(reason!=='connection' && state.hemoHandoff ? {hemoHandoff:null} : {})};
 }
 
-function canStartCompensation(state) {
-  return engine.canLink(state) && (!state.resus || mayHandOffResuscitation(state));
+function linkedAllowed(state, integrated=hasCardiopulmonaryState(state)) {
+  return integrated ? canLinkCardiopulmonary(state) : engine.canLink(state);
+}
+
+function canStartCompensation(state,profile) {
+  return linkedAllowed(state,hasCardiopulmonaryState(state)||profile?.cardiopulmonary===true) &&
+    (!state.resus || mayHandOffResuscitation(state));
 }
 
 export function startCompensation(state, profile, owner, now, run = owner) {
-  if (state?.hemo?.autonomic || !canStartCompensation(state)) return null;
+  if (state?.hemo?.autonomic || !canStartCompensation(state,profile)) return null;
   const previous = engine.cleanHemodynamicState(state.hemo);
   const settings = prepareProfile(previous,previous?.paused ? {} : profile);
   const clock = {owner,at:now,run};
-  let starting = state;
+  let starting = profile?.cardiopulmonary===true ? startCardiopulmonary(state) : state;
   const sameVitals = sample=>sample && vitalKeys.every(key=>sample[key]===state[key]);
   const finish = sample=>sample && {state:{...sample,hemoReason:'',hemoRun:run},clock};
   if (previous?.paused) {
     const hemo = {...settings,autonomic:previous.paused};
     if (state.resus) {
-      starting = {...beginHandoff(state,state.resus.perfusion.spontaneous),resus:null,resusPacing:null};
+      starting = {...beginHandoff(resetCirculation(starting),state.resus.perfusion.spontaneous),
+        resus:null,resusPacing:null};
       if (state.therapyElectrical) starting.therapyElectrical = null;
     }
     const next = project(starting,hemo);
     if (sameVitals(next) || state.resus) return finish(next);
-    if (state.hemoHandoff) return finish(project(beginHandoff(state,state.hemoHandoff.co),hemo));
+    if (state.hemoHandoff) return finish(project(beginHandoff(starting,state.hemoHandoff.co),hemo));
     // A therapy override can change the projection while the clock is paused.
     // Reconstruct from the last committed sample for v2. Retain the saved v1 model on resume.
     if (previous.paused.version===1) return null;
   }
   const effectsAt = state.therapy ? hr=>conventionalTherapyEffects(state,{inputs:{hr}}) : undefined;
   const hemo = engine.fitHemodynamicState(state,settings,{effectsAt});
-  const next = hemo && project(state,hemo);
+  const next = hemo && project(resetCirculation(starting),hemo);
   return sameVitals(next) ? finish(next) : null;
 }
 
 function beginHandoff(state,co) {
   const {hr,sys,dia} = state;
-  return {...state,hemoHandoff:{from:{hr,sys,dia,co},co,elapsed:0}};
+  const cardioPulmonary = hasCardiopulmonaryState(state)
+    ? {...state.cardioPulmonary,perfusion:co} : state.cardioPulmonary;
+  return {...state,...(cardioPulmonary ? {cardioPulmonary} : {}),
+    hemoHandoff:{from:{hr,sys,dia,co},co,elapsed:0}};
 }
 
 export function requestCompensation(state,profile,clock,owner,now,run = owner) {
   if (state?.hemo?.autonomic) return {reason:'active'};
-  if (!owner || !canStartCompensation(state) || (state.resus ? clock?.owner!==owner : !!clock)) {
+  if (!owner || !canStartCompensation(state,profile) || (state.resus ? clock?.owner!==owner : !!clock)) {
     return {reason:'unavailable'};
   }
   return startCompensation(state,profile,owner,now,run) ?? {reason:'unrepresentable'};
@@ -85,12 +102,13 @@ export function requestCompensation(state,profile,clock,owner,now,run = owner) {
 export function issueTherapy(state,clock,action,owner,now,run = owner) {
   return applyTherapyCommand(state,clock,action,()=>state.resus
     ? {reason:'unavailable'}
-    : requestCompensation(state,{},clock,owner,now,run));
+    : requestCompensation(state,{cardiopulmonary:action?.cardiopulmonary===true},clock,owner,now,run));
 }
 
 function project(state, hemo, seconds=0) {
   const effects = conventionalTherapyEffects(state,hemo);
-  const targets = engine.targetPatch(hemo,effects);
+  const circulation = state.cardioPulmonary?.circulation;
+  const targets = engine.targetPatch(hemo,effects,circulation);
   if (!targets) return null;
   const trk = {...state.trk};
   for (const key of vitalKeys) trk[key] = 0;
@@ -103,7 +121,7 @@ function project(state, hemo, seconds=0) {
   const mix = elapsed/handoffDuration;
   const interpolate = (from,to)=>from+(to-from)*mix;
   for (const key of vitalKeys) projected[key] = Math.round(interpolate(handoff.from[key],targets[key]));
-  const {co} = engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects);
+  const {co} = engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects,circulation);
   projected.hemoHandoff = {...handoff,elapsed,co:interpolate(handoff.from.co,co)};
   return projected;
 }
@@ -113,15 +131,26 @@ export function tickCompensation(state, clock, sender, now) {
   const elapsed = now - clock.at;
   if (elapsed >= clockTimeout) return {state:stopCompensation(state,'connection'), clock:null};
   if (elapsed < 450) return null;
-  if (!engine.canLink(state)) return {state:stopCompensation(state,'unsupported'), clock:null};
+  if (!linkedAllowed(state)) return {state:stopCompensation(state,'unsupported'), clock:null};
   const hemo = engine.cleanHemodynamicState(state.hemo);
   const seconds = Math.min(elapsed/1000,0.5);
-  const perfusion = state.therapy ? state.hemoHandoff?.co ??
-    engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,conventionalTherapyEffects(state,hemo)).co : undefined;
+  const perfusion = state.therapy ? state.hemoHandoff?.co ?? state.cardioPulmonary?.perfusion ??
+    engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,conventionalTherapyEffects(state,hemo),
+      state.cardioPulmonary?.circulation).co : undefined;
   const current = advanceTherapy(state,seconds,perfusion);
   const effects = conventionalTherapyEffects(current,hemo);
-  hemo.autonomic = engine.stepAutonomicState(hemo.autonomic,elapsed/1000,hemo.inputs,hemo.reserve,hemo.reserves,effects);
-  const next = hemo.autonomic && project(current,hemo,seconds);
+  const integrated = hasCardiopulmonaryState(current);
+  const cardiorespiration = integrated ? advanceCirculation(prepareRespiration(current,seconds),seconds,{
+    hemo,effects,baseline:engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects)
+  }) : undefined;
+  const circulation = cardiorespiration?.circulation;
+  hemo.autonomic = engine.stepAutonomicState(hemo.autonomic,elapsed/1000,hemo.inputs,
+    hemo.reserve,hemo.reserves,effects,circulation);
+  let next = hemo.autonomic && project(integrated ? {...current,cardioPulmonary:cardiorespiration} : current,hemo,seconds);
+  if (next && integrated) {
+    const flow = next.hemoHandoff?.co ?? engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects,circulation).co;
+    next = applyGasExchange(next,cardiorespiration,flow,seconds);
+  }
   return next ? {state:next, clock:{...clock, at:now}} :
     {state:stopCompensation(state,'range'), clock:null};
 }
@@ -149,6 +178,9 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   delete patch.hemoHandoff;
   delete patch.therapy;
   delete patch.therapyElectrical;
+  delete patch.cardioPulmonary;
+  const integrated = hasCardiopulmonaryState(state);
+  if (integrated) delete patch.vent;
   if (dynamicEdit) {
     if (state.resus) return null;
     if (!clock || !state.hemo?.autonomic || changes.hemo?.linked !== true) return null;
@@ -173,12 +205,13 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
     for (const key of Object.keys(patch.trk)) if (patch.trk[key] === null) delete patch.trk[key];
   }
   if (state.resus) return editDuringResuscitation(state,patch,clock,legacy);
-  const next = {...state, ...patch};
-  const manual = overrideKeys.some(key => Object.hasOwn(patch, key));
+  const next = editCardiopulmonaryDrive({...state,...patch},patch.drive);
+  const manual = overrideKeys.some(key=>Object.hasOwn(patch,key)) ||
+    (integrated && cardiopulmonaryVitalKeys.some(key=>Object.hasOwn(patch,key)));
   // An explicit legacy calculation carries its own static targets.
   const staticCalculation = patch.hemo?.linked && vitalKeys.every(key => Object.hasOwn(patch,key));
   if (state.hemo?.autonomic || clock) {
-    if (!engine.canLink(next)) return {state:stopCompensation(next,'unsupported'), clock:null};
+    if (!linkedAllowed(next)) return {state:stopCompensation(next,'unsupported'), clock:null};
     if (manual || legacy || (patch.hemo && !patch.hemo.linked) || patch.hemo === null) {
       return {state:stopCompensation(next,'manual'), clock:null};
     }
@@ -188,8 +221,8 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   if (next.hemo?.linked && (!engine.canLink(next) || (manual && !staticCalculation && !legacy))) {
     return {state:stopCompensation(next,engine.canLink(next)?'manual':'unsupported'), clock:null};
   }
-  if (next.hemo?.paused && (manual || !engine.canLink(next))) {
-    return {state:stopCompensation(next,engine.canLink(next)?'manual':'unsupported'), clock:null};
+  if (next.hemo?.paused && (manual || !linkedAllowed(next))) {
+    return {state:stopCompensation(next,linkedAllowed(next)?'manual':'unsupported'), clock:null};
   }
   if (patch.hemo) next.hemoReason = patch.hemo.linked ? '' : ((state.hemo?.linked||state.hemo?.paused) ? 'manual' : state.hemoReason);
   return {state:next, clock:null};

@@ -10,6 +10,7 @@ const context = createContext({
   document:{documentElement:{},getElementById:()=>({addEventListener() {},classList:{toggle() {}}})}
 });
 runInContext(load('physiology-core.js'), context);
+runInContext(load('respiratory-core.js'), context);
 runInContext(app, context);
 const evaluate = source => runInContext(source, context);
 const {Vent, VentEM, Regia, clean, cleanVent, physio, DEF, VDEF, CASES, EM_MODES} =

@@ -404,6 +404,82 @@ test('telemetry and physiology respect authenticated tenants, sessions, roles an
     assert.deepEqual(canonical.data.therapy.journal.map(entry=>entry.id),[accepted.data.id]);
     assert.equal(canonical.data.hr,50);
     assert.equal([firstRegia,secondRegia].filter(regia=>regia.messages.some(x=>x.t==='hemo-owner')).length,1);
+
+    {
+      const integratedCode = '5818';
+      const integratedInstructor = await open('role=regia',trainer,{code:integratedCode});
+      const integratedObserver = await open('role=regia',trainer,{code:integratedCode});
+      const mixedDevice = await open('role=monitor',device,{code:integratedCode});
+      const primaryVent = await open('role=vent',device,{code:integratedCode});
+      const secondaryVent = await open('role=vent',device,{code:integratedCode});
+      const isolatedRegia = await open('role=regia',otherTenant,{host:betaOrigin,code:integratedCode});
+      const settings = {on:true,mode:'(S)CMV+',f:18,fio2:45,peep:5,vt:500};
+      const sendSettings = (socket,id,v=settings,msg='') => socket.send('evt',{k:'vent',id,v,msg});
+      const seededVitals = {hr:50,sys:125,dia:78,rr:14,spo2:97,etco2:36};
+      integratedInstructor.send('seed',{...patient,...seededVitals,vlink:true,drive:0});
+      const integratedInitial = await until(integratedObserver.messages,x=>x.t==='state');
+      sendSettings(primaryVent,'before-opt-in');
+      const legacyEvent = await until(integratedObserver.messages,x=>x.t==='evt'&&x.data.id==='before-opt-in');
+      assert.equal(legacyEvent.data.authoritative,false);
+      assert.deepEqual(integratedObserver.messages.filter(x=>x.t==='state'),[integratedInitial]);
+
+      integratedInstructor.send('therapy',{...bolus,id:'integrated-dose',cardiopulmonary:true});
+      const integratedRun = (await until(integratedInstructor.messages,x=>x.t==='hemo-owner')).data;
+      const coupled = await until(integratedObserver.messages,x=>x.t==='state'&&x.data.cardioPulmonary);
+      for (const [k,v] of Object.entries(seededVitals)) assert.equal(coupled.data[k],v);
+      assert.equal(coupled.data.vent.f,18);
+      assert.equal(coupled.data.therapy.elapsed,0);
+      const publicCoupled = await until(mixedDevice.messages,x=>x.t==='state'&&x.data.rev===coupled.data.rev);
+      assert.equal(Object.hasOwn(publicCoupled.data,'therapy'),false);
+      assert.equal(publicCoupled.data.cardioPulmonary.version,1);
+      sendSettings(integratedObserver,'forged-settings',{...settings,f:50},'invalid role');
+      sendSettings(primaryVent,'invalid-settings',{...settings,mode:'invalid'},'invalid mode');
+      sendSettings(primaryVent,'malformed-settings',{...settings,f:{valueOf:0,toString:0}},'invalid type');
+      sendSettings(secondaryVent,'unowned-settings',{...settings,f:30},'another device');
+      sendSettings(primaryVent,'change-rate',{...settings,f:20},'rate');
+      const authoritativeEvent = await until(integratedObserver.messages,x=>x.t==='evt'&&x.data.id==='change-rate');
+      assert.equal(authoritativeEvent.data.authoritative,true);
+      const changedSettings = await until(integratedObserver.messages,x=>x.t==='state'&&x.data.vent?.f===20);
+      assert.deepEqual(changedSettings.data.cardioPulmonary.gas,coupled.data.cardioPulmonary.gas);
+      assert.equal(changedSettings.data.hemoRun,integratedRun);
+      assert.equal(changedSettings.data.therapy.elapsed,0);
+      assert.equal(integratedObserver.messages.some(x=>x.t==='evt'&&
+        ['forged-settings','invalid-settings','malformed-settings','unowned-settings'].includes(x.data.id)),false);
+      await delay(500);
+      integratedObserver.send('hemo-tick',integratedRun);
+      integratedInstructor.send('hemo-tick',integratedRun);
+      const breathed = await until(integratedObserver.messages,x=>x.t==='state'&&x.data.rr===20);
+      assert.deepEqual([breathed.data.cardioPulmonary.mechanics.source,breathed.data.therapy.elapsed],['mechanical',0.5]);
+      primaryVent.ws.close();
+      const uncoupledDevice = await until(integratedObserver.messages,x=>x.t==='state'&&x.data.vent?.on===false);
+      assert.equal(uncoupledDevice.data.hemoRun,integratedRun);
+      assert.deepEqual(uncoupledDevice.data.therapy,breathed.data.therapy);
+      sendSettings(secondaryVent,'takeover',{...settings,f:24},'new running device');
+      const takeover = await until(integratedObserver.messages,x=>x.t==='state'&&x.data.vent?.f===24);
+      assert.equal(takeover.data.cardioPulmonary.gas.rr,20);
+      integratedObserver.send('edit',{spo2:83});
+      const integratedOverride = await until(integratedObserver.messages,x=>x.t==='state'&&x.data.spo2===83);
+      assert.equal(integratedOverride.data.cardioPulmonary,null);
+      assert.equal(integratedOverride.data.hemoRun,'');
+      sendSettings(secondaryVent,'same-after-override',{...settings,f:24});
+      sendSettings(secondaryVent,'periodic-amended',{...settings,f:25});
+      await delay(100);
+      assert.equal(integratedObserver.messages.some(x=>x.t==='evt'&&['same-after-override','periodic-amended'].includes(x.data.id)),false);
+      assert.equal(integratedObserver.messages.filter(x=>x.t==='state').at(-1).data.rev,integratedOverride.data.rev);
+      integratedObserver.send('edit',{vlink:false});
+      await until(integratedObserver.messages,x=>x.t==='state'&&x.data.vlink===false);
+      integratedObserver.send('resus',{type:'arrest',rhythm:'sinus',hr:70});
+      const arrestWithoutVent = await until(integratedObserver.messages,x=>x.t==='state'&&x.data.resus?.phase==='arrest');
+      assert.equal(arrestWithoutVent.data.cardioPulmonary,null);
+      integratedObserver.send('edit',{vlink:true});
+      const linkedDuringArrest = await until(integratedObserver.messages,x=>x.t==='state'&&
+        x.data.resus?.phase==='arrest'&&x.data.cardioPulmonary);
+      assert.equal(linkedDuringArrest.data.vent.f,25);
+      assert.equal(linkedDuringArrest.data.hemoRun,arrestWithoutVent.data.hemoRun);
+      assert.deepEqual([linkedDuringArrest.data.sys,linkedDuringArrest.data.dia,linkedDuringArrest.data.rr,linkedDuringArrest.data.etco2],
+        [0,0,0,0]);
+      assert.equal(isolatedRegia.messages.some(x=>x.t==='state'||x.t==='evt'),false);
+    }
   } finally {
     for(const ws of sockets) if(ws.readyState===1) ws.close();
     await mf.dispose();

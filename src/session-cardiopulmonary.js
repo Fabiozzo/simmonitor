@@ -1,0 +1,101 @@
+import '../public/physiology-core.js';
+import '../public/respiratory-core.js';
+import '../public/cardiopulmonary-core.js';
+
+const respiratory = globalThis.SimtactRespiratory;
+const coupling = globalThis.SimtactCardiopulmonary;
+const oxygenBoostDuration = 120;
+const gasVitals = ['rr','spo2','etco2'];
+const boundedDrive = value => Math.max(0,Math.min(60,value));
+
+export function validatedVentilator(raw) {
+  if (typeof raw?.on!=='boolean' || typeof raw.mode!=='string') return null;
+  if (Object.values(raw).some(value=>value!==null &&
+    typeof value!=='string' && typeof value!=='boolean' && !Number.isFinite(value))) return null;
+  const vent = respiratory.cleanVentilator(raw);
+  return vent?.mode===raw.mode ? {...vent,o2:Number.isSafeInteger(vent.o2)&&vent.o2>0 ? vent.o2 : 0} : null;
+}
+
+export function activeVentilator(state) {
+  return state?.vlink!==false && state?.vent?.on ? state.vent : null;
+}
+
+export function resuscitationVentilator(state) {
+  const vent = activeVentilator(state);
+  return vent?.mode==='HiFlowO2' ? null : vent;
+}
+
+export function hasCardiopulmonaryState(state) {
+  return state?.cardioPulmonary?.version===1;
+}
+
+export function canLinkCardiopulmonary(state) {
+  return state?.pz==='ADULTO' && !state.caseId && state.rhythm==='sinus' && state.hr>0;
+}
+
+export function startCardiopulmonary(state) {
+  if (hasCardiopulmonaryState(state)) return state;
+  const {drive,rr,vAppl} = state;
+  const simulatedDrive = Number.isFinite(drive) && (drive>0 || vAppl?.act || activeVentilator(state))
+    ? drive : Number.isFinite(rr) ? rr : 14;
+  return {...state,cardioPulmonary:{
+    version:1,drive:boundedDrive(simulatedDrive),gas:respiratory.initializeGasExchange(state),
+    mechanics:null,circulation:coupling.initializeCirculation(),perfusion:null,oxygenBoostRemaining:0
+  }};
+}
+
+export function stopCardiopulmonary(state) {
+  return hasCardiopulmonaryState(state) ? {...state,cardioPulmonary:null} : state;
+}
+
+export function editCardiopulmonaryDrive(state,drive) {
+  if (!hasCardiopulmonaryState(state) || !Number.isFinite(drive)) return state;
+  const value = boundedDrive(drive);
+  return {...state,drive:value,cardioPulmonary:{...state.cardioPulmonary,drive:value}};
+}
+
+export function setIntegratedVentilator(state,vent) {
+  const next = {...state,vent};
+  if (!hasCardiopulmonaryState(state)) return next;
+  const oxygenBoostRemaining = !vent?.on || !vent.o2 ? 0
+    : vent.o2!==state.vent?.o2 ? oxygenBoostDuration
+    : state.cardioPulmonary.oxygenBoostRemaining;
+  return {...next,cardioPulmonary:{...state.cardioPulmonary,oxygenBoostRemaining}};
+}
+
+export function prepareRespiration(state,seconds,{arrest=false}={}) {
+  const cardiorespiration = state.cardioPulmonary;
+  const oxygenBoost = cardiorespiration.oxygenBoostRemaining>0;
+  const mechanics = respiratory.mechanics(state,activeVentilator(state),{
+    drive:arrest?0:cardiorespiration.drive,oxygenBoost
+  });
+  return {...cardiorespiration,mechanics,
+    oxygenBoostRemaining:Math.max(0,cardiorespiration.oxygenBoostRemaining-seconds)};
+}
+
+export function advanceCirculation(cardiorespiration,seconds,{hemo,effects,baseline}) {
+  const drivers = hemo.autonomic.drivers;
+  const circulation = coupling.stepCirculation(cardiorespiration.circulation,seconds,{
+    mechanics:cardiorespiration.mechanics,baseline,volume:drivers.volume,fluid:effects?.volume,
+    contractility:drivers.contractility,obstruction:drivers.obstruction,
+    venousTone:100*(hemo.autonomic.responses?.vasoconstrictor??hemo.autonomic.response??0)
+  });
+  return {...cardiorespiration,circulation};
+}
+
+export function applyGasExchange(state,cardiorespiration,perfusion,seconds) {
+  const {mechanics} = cardiorespiration;
+  const gas = respiratory.stepGasExchange(cardiorespiration.gas,mechanics,perfusion,seconds);
+  const trk = {...state.trk};
+  for (const key of gasVitals) trk[key] = 0;
+  return {...state,cardioPulmonary:{...cardiorespiration,gas,perfusion},trk,
+    drive:cardiorespiration.drive,rr:Math.round(gas.rr),spo2:Math.round(gas.sao2),etco2:gas.etco2};
+}
+
+export function resetCirculation(state) {
+  if (!hasCardiopulmonaryState(state)) return state;
+  return {...state,cardioPulmonary:{...state.cardioPulmonary,
+    circulation:coupling.initializeCirculation(),perfusion:null}};
+}
+
+export const cardiopulmonaryVitalKeys = gasVitals;

@@ -11,15 +11,16 @@ Progressive Disclosure applies to every new feature. Standard scenarios must be 
 
 Physiology development continues in roadmap order. Introduce Progressive Disclosure as features are added. The future **Physiology Lab** will provide access to coefficients, equations and model validation tools as a separate planned capability.
 
-## Current development build — 2.22.1-dev
+## Current development build — 2.23-dev
 - Existing simulated monitor/defibrillator, ICU/spot monitor, ventilators, scenario library and branched phases, diagnostic-media features in multi-tenant environment.
 - Instructor Live Command Center with desktop three-column layout, mobile shortcuts, persistent mobile vitals, selectable monitor telemetry with a local target projection fallback, device counts and recent events.
-- Experimental algebraic haemodynamics, session-persisted inputs, explicit linkage to HR and BP targets, existing monitor interpolation. Restricted to free adult sinus-rhythm patient without active/applied ventilation. Existing scenarios remain manual/scripted.
+- Experimental algebraic haemodynamics, session-persisted inputs, explicit linkage to HR and BP targets and existing monitor interpolation. The legacy static workflow serves the free adult sinus-rhythm patient without active/applied ventilation. Existing scenarios remain manual/scripted.
 - Optional dynamic baroreflex with fixed nominal reference, global and individual reserves, continuous ventricular filling and a session-owned clock. The positive v2 design review supports continued educational development. Tuning is frozen pending future model work.
 - Opt-in adult resuscitation with distinct ECG, myocardial activity, spontaneous flow and compression flow. Arrest, CPR, ROSC and dynamic haemodynamics share one session clock.
 - Refined resuscitation with substrate-dependent compressions, simulated time and coronary pressure estimates, adjustable ventilation, pseudo-PEA and post-ROSC shock. The handoff to the conventional model is continuous.
 - Opt-in therapy panel with repeatable IV/IO boluses, titratable infusions and crystalloid delivery on the physiology clock. The educational PK/PD profiles are ready for clinical review.
 - Patient state continuity when starting conventional physiology, with activation on the first eligible therapy and the existing manual override. [Sprint 2.22.1](SPRINT-2.22.1.md)
+- Integrated physiology for a free adult patient with or without a ventilator. One session clock owns heart–lung coupling, gas dynamics, resuscitation and therapy. [Sprint 2.23](SPRINT-2.23.md) · [Model and review](CARDIOPULMONARY.md)
 - DEV deployment isolated from production, no production D1/R2. Production feature parity cannot be inferred from DEV.
 
 ## Ordered work
@@ -32,8 +33,8 @@ Physiology development continues in roadmap order. Introduce Progressive Disclos
 | 5 | Actual remote device telemetry, selectable monitors, alarms/NIBP state | [2.20 sprint](SPRINT-2.20.md) |
 | 6 | Resuscitation model with separate electrical activity, myocardial contraction, perfusion, capnography and ROSC | [Sprint 2.21.1](SPRINT-2.21.1.md) and [paired trajectory dossier](REVIEW-RESUSCITATION-2.21.1.md) for clinical review |
 | 7 | Therapeutic model with time-dependent effects for fluids, blood, vasopressors/inotropes and sedatives | [Sprint 2.22](SPRINT-2.22.md) adds seven profiles. Sedatives, analgesics, curarisation, metabolic drugs and blood products remain planned. |
-| 8 | Integrated cardiopulmonary interactions and spontaneous respiration | Planned, includes assessment of arterial afterload and venous recruitment |
-| 9 | Oxygen transport, metabolism, acid-base, dynamic EGA/lab samples | Planned |
+| 8 | Integrated cardiopulmonary interactions and spontaneous respiration | [2.23-dev](SPRINT-2.23.md) adds an experimental venous compartment and ventricular load coupling. Separate ventricular volumes, ventilation feedback on compression flow and calibrated disease profiles remain planned. |
+| 9 | Oxygen transport, metabolism, acid-base, dynamic EGA/lab samples | Planned for 2.24, including tissue oxygen delivery, CO₂ stores and lactate |
 | 10 | Physiologic disease presets and scenario integration; adult first, pediatric separately | Planned |
 | 11 | Complete session event history, trends, CRM observation/debrief/export | Planned |
 | ongoing | Device fidelity: ECG, pleth, ART, capnography, ventilator curves and artefacts | Planned / incremental |

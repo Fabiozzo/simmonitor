@@ -145,8 +145,12 @@ function makeResuscitation(regia,manual){
  const ventilationLabel=node("label","cc-resus-vent",tr("Atti respiratori simulati","Simulierte Atemzüge","Cycles respiratoires simulés","Simulated breaths"));
  const ventilation=node("input");ventilation.type="checkbox";ventilation.dataset.resusSetting="ventilating";
  ventilationLabel.prepend(ventilation);
+ const usingVentilator=node("p","note");
+ const ventilatorControl=tr("Ventilazione controllata dal dispositivo","Beatmung vom Gerät gesteuert","Ventilation commandée par le dispositif","Ventilation controlled by the device");
+ const ventilatorApnea=tr("Ventilatore in uso · atti assenti","Gerät in Betrieb · keine Atemzüge","Ventilateur en service · aucun cycle","Ventilator in use · no breaths");
+ ventilationLabel.after(usingVentilator);
  const feedback=node("p","note cc-resus-feedback");feedback.setAttribute("role","status");
- panel.append(summary,reason,controls,roscHint,presets,ventilationLabel,readings,capno,electrical,start,settings,perfusion,feedback);
+ panel.append(summary,reason,controls,roscHint,presets,ventilationLabel,usingVentilator,readings,capno,electrical,start,settings,perfusion,feedback);
 
  let last=null,electricalDraft=false,committedECG="";
  const settingDrafts=new WeakSet();
@@ -234,7 +238,10 @@ function makeResuscitation(regia,manual){
   start.hidden=!!r;rhythmApply.hidden=!r;
   presets.hidden=!r||r.phase==="rosc";
   presets.disabled=!editable;
-  settings.hidden=!r;perfusion.hidden=!r;ventilationLabel.hidden=!r;
+  const mechanical=!!(s?.cardioPulmonary&&s.vent?.on&&s.vlink!==false&&s.vent.mode!=="HiFlowO2");
+  settings.hidden=!r;perfusion.hidden=!r;ventilationLabel.hidden=!r||mechanical;
+  usingVentilator.hidden=!r||!mechanical;
+  if(mechanical)usingVentilator.textContent=s.cardioPulmonary.mechanics?.source==="apnea"?ventilatorApnea:ventilatorControl;
   const validPseudoECG=readyForPseudo(s?.rhythm,s?.hr);
   const selectedPreset=r?root.SimtactResuscitation.compressionPreset(r):null;
   for(const button of quickPresets){
@@ -243,11 +250,11 @@ function makeResuscitation(regia,manual){
   for(const input of numericSettings){
    const key=input.dataset.resusSetting;
    input.disabled=!editable||((key==="rate"||key==="depth"||key==="recoil")&&r?.phase==="rosc")||
-    (key==="pseudoPea"&&(!validPseudoECG||r?.phase==="rosc"));
+    (key==="pseudoPea"&&(!validPseudoECG||r?.phase==="rosc"))||(key==="ventilation"&&mechanical);
    if(r&&!settingDrafts.has(input)&&input.value!==String(r[key]))input.value=r[key];
   }
   pseudoHint.hidden=!r||validPseudoECG||r.phase==="rosc";
-  ventilation.disabled=!editable;
+  ventilation.disabled=!editable||mechanical;
   for(const option of rhythm.options)option.disabled=r?.phase==="rosc"&&!organized.has(option.value);
   const ecg=r?s.rhythm+":"+s.hr:"ready";
   if(ecg!==committedECG&&!electricalDraft){
@@ -342,16 +349,17 @@ function mount(regia){
  details.append(node("summary","",tr("Dispositivi e impostazioni","Geräte und Einstellungen","Appareils et réglages","Devices and settings")),pacing,sensors,alarms,connection);
  tech.append(details);left.append(tech);
  const hemo=node("details","cc-hemo");hemo.open=true;hemo.id="ccPhysiology";
- hemo.append(node("summary","",tr("Emodinamica · modello sperimentale","Hämodynamik · experimentelles Modell","Hémodynamique · modèle expérimental","Hemodynamics · experimental model")));
- const note=node("p","note",tr("Modello didattico non validato. Collegamento automatico solo per adulto, ritmo sinusale, paziente libero, senza ventilazione collegata.","Nicht validiertes Lehrmodell. Automatik nur bei freiem erwachsenem Patienten im Sinusrhythmus ohne gekoppelte Beatmung.","Modèle didactique non validé. Liaison automatique réservée à l’adulte libre en rythme sinusal sans ventilation couplée.","Unvalidated teaching model. Auto-link only for free adult patient, sinus rhythm, without linked ventilation."));
+ hemo.append(node("summary","",tr("Fisiologia cardiopolmonare","Herz-Lungen-Physiologie","Physiologie cardiopulmonaire","Cardiopulmonary physiology")));
+ const note=node("p","note",tr("Modello didattico per il paziente adulto libero in ritmo sinusale.","Lehrmodell für freie Erwachsene im Sinusrhythmus.","Modèle pédagogique pour un adulte libre en rythme sinusal.","Teaching model for an adult patient in sinus rhythm outside a case."));
  hemo.append(note);
  const mode=node("div","cc-hemo-mode");
  const manualMode=node("button","btn",tr("Manuale","Manuell","Manuel","Manual"));manualMode.type="button";
  const linkedMode=node("button","btn",tr("Collega FC e PA ai target","HF und BD mit Zielwerten koppeln","Lier la FC et la PA aux cibles","Link HR and BP to targets"));linkedMode.type="button";
  mode.append(manualMode);hemo.append(mode);
  const status=node("p","cc-hemo-state");status.setAttribute("role","status");hemo.append(status);
- const reflexLabel=tr("Compensazione baroriflessa","Baroreflex-Kompensation","Compensation baroréflexe","Baroreflex compensation");
- const handoffLabel=tr("Passa al baroriflesso","Zum Baroreflex wechseln","Passer au baroréflexe","Switch to baroreflex");
+ const ventilationStatus=node("p","note");hemo.append(ventilationStatus);
+ const reflexLabel=tr("Fisiologia integrata","Integrierte Physiologie","Physiologie intégrée","Integrated physiology");
+ const handoffLabel=tr("Passa alla fisiologia integrata","Zur integrierten Physiologie wechseln","Passer à la physiologie intégrée","Switch to integrated physiology");
  const reflex=node("button","btn cc-reflex",reflexLabel);
  reflex.type="button";mode.append(reflex);
  function reserveControl(container,key,label){
@@ -422,7 +430,7 @@ function mount(regia){
  const reasons={
   manual:tr("Controllo manuale attivato.","Manuelle Steuerung aktiviert.","Contrôle manuel activé.","Manual control activated."),
   connection:tr("Compensazione sospesa per perdita della connessione di controllo. Riattivala esplicitamente.","Kompensation wegen Verbindungsverlust pausiert. Bitte erneut aktivieren.","Compensation suspendue après perte de la connexion de contrôle. Réactivez-la.","Compensation paused after losing the controller connection. Enable it again to resume."),
-  unsupported:tr("Serve un adulto libero in ritmo sinusale con polso e senza ventilazione attiva o applicata.","Erfordert einen freien Erwachsenen im Sinusrhythmus mit Puls und ohne aktive oder angewandte Beatmung.","Adulte libre en rythme sinusal avec pouls et sans ventilation active ou appliquée requis.","Requires a free adult in sinus rhythm with a pulse and no active or applied ventilation."),
+  unsupported:tr("Serve un adulto libero in ritmo sinusale con polso.","Erfordert einen freien Erwachsenen im Sinusrhythmus mit Puls.","Adulte libre en rythme sinusal avec pouls requis.","Requires an adult patient in sinus rhythm with a pulse outside a case."),
   range:tr("Pressione fuori dal campo del modello.","Druck außerhalb des Modellbereichs.","Pression hors du domaine du modèle.","Pressure outside model range.")
  };
  const unavailable=tr("La compensazione richiede la connessione al server.","Die Kompensation erfordert eine Serververbindung.","La compensation nécessite une connexion au serveur.","Compensation requires a server connection.");
@@ -455,8 +463,15 @@ function mount(regia){
   reserveHelp.hidden=legacy;legacyReserveHelp.hidden=!legacy;
   const h=resus?engine.cleanHemodynamicState(active||{}):read();
   const effects=dynamic?root.SimtactPharmacology?.deriveConventionalTherapy?.(patient.therapy,active.autonomic.drivers.hr):null;
-  const result=dynamic?engine.deriveHemodynamics(active.inputs,active.autonomic,effects):h&&engine.hemodynamics(h.inputs);
-  const valid=h&&engine.targetPatch(h), eligible=engine.canLink(regia.s);
+  const coupled=patient?.cardioPulmonary;
+  const result=dynamic?engine.deriveHemodynamics(active.inputs,active.autonomic,effects,coupled?.circulation):h&&engine.hemodynamics(h.inputs);
+  const valid=h&&engine.targetPatch(h), eligible=canIntegratePhysiology(patient);
+  const source=coupled?.mechanics?.source;
+  ventilationStatus.hidden=!source;
+  if(source)ventilationStatus.textContent=source==="mechanical"?
+   tr("Ventilazione dal dispositivo","Beatmung durch das Gerät","Ventilation par le dispositif","Ventilator support"):
+   source==="spontaneous"?tr("Respiro spontaneo","Spontanatmung","Respiration spontanée","Spontaneous breathing"):
+   tr("Ventilazione assente","Keine Beatmung","Ventilation absente","No ventilation");
   const hr=tr("FC intrinseca → effettiva","HF intrinsisch → effektiv","FC intrinsèque → effective","Intrinsic → effective HR");
   output.textContent=handoff?
    tr("Transizione emodinamica dopo ROSC","Hämodynamischer Übergang nach ROSC","Transition hémodynamique après RACS","Hemodynamic transition after ROSC")+"\n"+
@@ -470,7 +485,7 @@ function mount(regia){
    "\n"+tr("PA","BD","PA","BP")+" "+Math.round(result.sys)+"/"+Math.round(result.dia)+" mmHg · SV "+Math.round(result.sv)+" mL":"—";
   output.hidden=!!resus;
   apply.disabled=!!resus||!valid||!regia.s||!hasPulse(regia.s)||regia.s.rhythm!=="sinus"||!!active?.linked;
-  linkedMode.disabled=!!resus||!valid||!eligible||!!active?.linked;
+  linkedMode.disabled=!!resus||!valid||!engine.canLink(patient)||!!active?.linked;
   linkedMode.hidden=!!resus;
   apply.hidden=!!resus||!!active?.linked;
   const nextReflexLabel=resus?handoffLabel:reflexLabel;
@@ -525,9 +540,9 @@ function mount(regia){
  }
  manualMode.onclick=takeover;
  reflex.onclick=()=>{
-  if(regia.s?.resus)feedback.textContent=Sync.command("hemo-start",{})?"":unavailable;
+  if(regia.s?.resus)feedback.textContent=Sync.command("hemo-start",{cardiopulmonary:true})?"":unavailable;
   else if(regia.s?.hemo?.autonomic)takeover();
-  else if(read())feedback.textContent=Sync.command("hemo-start",{})?"":unavailable;
+  else if(read())feedback.textContent=Sync.command("hemo-start",{cardiopulmonary:true})?"":unavailable;
   calc();
  };
  apply.onclick=()=>{const h=read();if(h)send({...h,linked:false},true);};

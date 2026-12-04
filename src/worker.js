@@ -4,7 +4,11 @@
 //   cases per client in D1, case media (X-rays, ECG, ultrasound clips) in R2, lab results in D1.
 // - Without DB the site works as before (single shared library, optional EDIT_PIN).
 import { DurableObject } from "cloudflare:workers";
-import {applySessionEdit, clockTimeout, issueResuscitation, issueTherapy, pausePhysiology, requestCompensation, tickPhysiology} from "./session-physiology.js";
+import {
+  applySessionEdit, clockTimeout, hasCardiopulmonaryState, issueResuscitation, issueTherapy, pausePhysiology,
+  requestCompensation, resuscitationVentilator, setIntegratedVentilator, startCardiopulmonary,
+  tickPhysiology, validatedVentilator
+} from "./session-physiology.js";
 import "../public/device-telemetry.js";
 
 const telemetry = globalThis.SimtactDeviceTelemetry;
@@ -733,6 +737,13 @@ function participantState(state) {
   return physiology;
 }
 
+function withObservedVentilator({state,ventInput}) {
+  if (!state || hasCardiopulmonaryState(state)) return state;
+  if (ventInput) return {...state,vent:ventInput.vent};
+  if (state.vent?.on) return {...state,vent:{...state.vent,on:false,o2:0}};
+  return state;
+}
+
 export class Session extends DurableObject {
   async fetch(request) {
     const params = new URL(request.url).searchParams;
@@ -786,20 +797,26 @@ export class Session extends DurableObject {
   }
 
   async loadLive() {
-    const values = await this.ctx.storage.get(["state", "clock"]);
+    const values = await this.ctx.storage.get(["state", "clock", "ventInput", "ventHold"]);
     const state = values.get("state") || null;
     const clock = values.get("clock") || null;
+    const ventInput = values.get("ventInput") || null;
+    const ventHold = values.get("ventHold") === true;
     const active = state?.resus ? !state.resus.paused : !!state?.hemo?.autonomic;
     if (active && (!clock || Date.now() >= clock.at + clockTimeout)) {
-      return {state:await this.saveLive(state, {state:pausePhysiology(state), clock:null}), clock:null};
+      return {state:await this.saveLive(state, {state:pausePhysiology(state), clock:null}),clock:null,ventInput,ventHold};
     }
-    return {state, clock};
+    return {state,clock,ventInput,ventHold};
   }
 
   async saveLive(previous, next, editor, editId) {
     const now = Date.now();
     const state = {...next.state, rev:Math.max(now, (Number(previous?.rev) || 0) + 1)};
-    await this.ctx.storage.put({state, clock:next.clock});
+    const storage = {state,clock:next.clock};
+    if (Object.hasOwn(next,"ventInput")) storage.ventInput = next.ventInput;
+    if (state.caseId) storage.ventHold = false;
+    else if (hasCardiopulmonaryState(previous) && !hasCardiopulmonaryState(state)) storage.ventHold = true;
+    await this.ctx.storage.put(storage);
     await this.ctx.storage.setAlarm(next.clock ? next.clock.at + clockTimeout : now + 7 * 24 * 3600 * 1000);
     const packet = {t:"state",data:state};
     const out = JSON.stringify(packet);
@@ -814,6 +831,42 @@ export class Session extends DurableObject {
     return state;
   }
 
+  async receiveVentilator(ws,vent,explicit) {
+    const source = ws.deserializeAttachment();
+    if (typeof source!=="string") return null;
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const {state,clock,ventInput,ventHold} = await this.loadLive();
+      const integrated = hasCardiopulmonaryState(state) ||
+        (state?.resus && !!resuscitationVentilator({...state,vent}));
+      // A second device can take over once the first goes into standby or disconnects.
+      // Its periodic re-announcements must not replace the current running device.
+      if (ventInput?.vent.on && ventInput.source!==source) return integrated || ventHold ? null : "legacy";
+      const observed = {source,vent};
+      const unchanged = ventInput?.source===source && JSON.stringify(ventInput.vent)===JSON.stringify(vent);
+      const sameSettings = JSON.stringify(ventInput?.vent ?? state?.vent)===JSON.stringify(vent);
+      if (ventHold && !integrated) {
+        // A periodic announcement or reconnect cannot overwrite a manual vital edit.
+        // Retain the device settings for explicit reactivation of integrated physiology.
+        if (!explicit || sameSettings) {
+          if (!unchanged) await this.ctx.storage.put({ventInput:observed});
+          return null;
+        }
+        await this.ctx.storage.put({ventInput:observed,ventHold:false});
+        return "legacy";
+      }
+      if (!unchanged || (integrated && !hasCardiopulmonaryState(state))) {
+        if (integrated) {
+          const patient = setIntegratedVentilator(startCardiopulmonary(state),vent);
+          await this.saveLive(state,{state:patient,clock,ventInput:observed});
+        } else {
+          await this.ctx.storage.put({ventInput:observed});
+          if (!state) await this.ctx.storage.setAlarm(Date.now()+7*24*3600*1000);
+        }
+      }
+      return integrated ? "authoritative" : "legacy";
+    });
+  }
+
   async webSocketMessage(ws, message) {
     if (typeof message !== "string" || message.length > MAX_STATE) return;
     let m;
@@ -825,6 +878,17 @@ export class Session extends DurableObject {
     }
     if (m.t === "evt") {
       if (!m.data || typeof m.data !== "object") return;
+      if (m.data.k === "vent") {
+        if (!this.ctx.getTags(ws).includes("vent")) return;
+        const vent = validatedVentilator(m.data.v);
+        if (!vent) return;
+        const {id,at,msg} = m.data;
+        const description = typeof msg==="string" ? msg.slice(0,300) : "";
+        const routing = await this.receiveVentilator(ws,vent,description.trim().length>0);
+        if (!routing) return;
+        m.data = {k:"vent",id:typeof id==="string" ? id.slice(0,100) : undefined,
+          at:Number.isSafeInteger(at) ? at : undefined,msg:description,v:vent,authoritative:routing==="authoritative"};
+      }
       const out = JSON.stringify({ t: "evt", data: m.data });
       for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
       return;
@@ -834,11 +898,13 @@ export class Session extends DurableObject {
     if (m.t !== "hemo-tick" && (!m.data || typeof m.data !== "object" || Array.isArray(m.data))) return;
     if (m.t === "therapy" && message.length > MAX_THERAPY_COMMAND) return;
     await this.ctx.blockConcurrencyWhile(async () => {
-      const {state,clock} = await this.loadLive();
+      const live = await this.loadLive();
+      const {state,clock} = live;
       const owner = ws.deserializeAttachment();
       let next;
       if (m.t === "therapy") {
-        const therapy = owner ? issueTherapy(state,clock,m.data,owner,Date.now(),clock?undefined:crypto.randomUUID())
+        const patient = !clock && m.data.cardiopulmonary===true ? withObservedVentilator(live) : state;
+        const therapy = owner ? issueTherapy(patient,clock,m.data,owner,Date.now(),clock?undefined:crypto.randomUUID())
           : {reason:"unavailable"};
         const id = typeof m.data.id === "string" && m.data.id.length<=64 ? m.data.id : null;
         if (therapy.reason) {
@@ -852,13 +918,15 @@ export class Session extends DurableObject {
         ws.send(JSON.stringify({t:"therapy-ack",data:{id}}));
         return;
       } else if (m.t === "resus") {
-        next = issueResuscitation(state,clock,m.data,owner,Date.now(),crypto.randomUUID());
+        const patient = m.data.type==="arrest" && !state?.resus ? withObservedVentilator(live) : state;
+        next = issueResuscitation(patient,clock,m.data,owner,Date.now(),crypto.randomUUID());
         if (next.reason) {
           ws.send(JSON.stringify({t:"resus-rejected",data:next.reason}));
           return;
         }
       } else if (m.t === "hemo-start") {
-        next = requestCompensation(state,m.data,clock,owner,Date.now(),crypto.randomUUID());
+        const patient = m.data.cardiopulmonary===true ? withObservedVentilator(live) : state;
+        next = requestCompensation(patient,m.data,clock,owner,Date.now(),crypto.randomUUID());
         if (next.reason) {
           ws.send(JSON.stringify({t:"hemo-rejected",data:next.reason}));
           return;
@@ -873,6 +941,10 @@ export class Session extends DurableObject {
         const legacy = m.t === "state";
         if (!legacy || !state || Number(m.data.rev) > Number(state.rev)) {
           next = applySessionEdit(state || {},m.data,clock,false,legacy);
+          if (!legacy && m.data.vlink===true && next?.state.resus && !hasCardiopulmonaryState(next.state)) {
+            const patient = withObservedVentilator({state:next.state,ventInput:live.ventInput});
+            if (resuscitationVentilator(patient)) next.state = startCardiopulmonary(patient);
+          }
         }
       }
       if (next) {
@@ -900,8 +972,15 @@ export class Session extends DurableObject {
       return;
     }
     await this.ctx.blockConcurrencyWhile(async () => {
-      const {state,clock} = await this.loadLive();
-      if (clock && clock.owner === ws.deserializeAttachment()) {
+      const {state,clock,ventInput} = await this.loadLive();
+      const source = ws.deserializeAttachment();
+      if (this.ctx.getTags(ws).includes("vent") && ventInput?.source===source) {
+        if (hasCardiopulmonaryState(state)) {
+          const patient = setIntegratedVentilator(state,{...ventInput.vent,on:false,o2:0});
+          await this.saveLive(state,{state:patient,clock,ventInput:null});
+        } else await this.ctx.storage.put({ventInput:null});
+      }
+      if (clock && clock.owner === source) {
         await this.saveLive(state,{state:pausePhysiology(state),clock:null});
       }
       this.broadcastPeers(ws);

@@ -37,6 +37,8 @@ In 2.22-dev the Therapies shortcut opens the instructor panel on mobile. Drug, r
 
 In 2.22.1-dev the first compatible therapy activates physiology from the current vital state. The instructor can stay in the Therapies panel. If the current state cannot be fitted, show the reason where the action was taken and leave the manual controls accessible.
 
+In 2.23-dev a single Integrated physiology action starts the model for a compatible adult patient. The first compatible therapy can start the same mode. Ventilator settings stay on the participant device. The instructor sees the current respiratory source and can select spontaneous breathing or apnea from Ventilation. Gas, alveolar ventilation and pleural estimates sit in a closed group. The simplified CPR breaths control is available when the ventilator is out of use. Manual controls remain available during the simulation. [Sprint 2.23](SPRINT-2.23.md)
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

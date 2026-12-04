@@ -736,6 +736,8 @@ details.card[open] summary{margin-bottom:10px}
 .vsum b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .vsum .wide{grid-column:1/-1}
 .vsum .wide b{font-size:14px;font-weight:600;white-space:normal}
+#rvGas small,#rvGas b,#rvSum.integrated small,#rvSum.integrated b{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:430px){#rvGas{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .valist{display:flex;flex-wrap:wrap;gap:6px}
 .valist span{font-size:12px;font-weight:600;padding:4px 8px;border-radius:6px}
 .valist .hi{background:#5a1214;color:#ffb3b5}.valist .med{background:#4d3f00;color:#ffe48a}.valist .low{background:#11384a;color:#9fe0ff}
@@ -1440,11 +1442,16 @@ details.card[open] summary{margin-bottom:10px}
     <div class="sec"><h3>Ventilatore</h3>
       <div class="vstat" id="rvStat"></div>
       <div class="vsum" id="rvSum"></div>
+      <details class="card" id="rvGasDetails" hidden><summary>Scambio gassoso simulato</summary><div class="vsum" id="rvGas"></div></details>
       <div id="rvAl" class="valist"></div>
-      <label class="tog"><span>Il ventilatore guida il monitor<small>FR, EtCO2, SpO2 e PA seguono le impostazioni del ventilatore e il polmone scelto qui</small></span><input type="checkbox" class="sw" id="rvLink"></label>
+      <label class="tog"><span id="rvLinkLegacy">Il ventilatore guida il monitor<small>FR, EtCO2, SpO2 e PA seguono le impostazioni del ventilatore e il polmone scelto qui</small></span><span id="rvLinkIntegrated" hidden>Usa il ventilatore per il paziente</span><input type="checkbox" class="sw" id="rvLink"></label>
     </div>
     <div class="sec"><h3>Polmone del paziente</h3>
       <div class="rgrid" id="rvLungs"></div>
+      <div class="row" id="rvBreathing" hidden>
+        <button class="btn" type="button" id="rvBreathingNormal">Respiro spontaneo</button>
+        <button class="btn" type="button" id="rvBreathingOff">Nessun respiro spontaneo</button>
+      </div>
       <div id="rvParams" style="display:flex;flex-direction:column;gap:8px"></div>
       <label class="tog"><span>Ipovolemia<small>La PEEP e la pressione media abbassano di più la PA</small></span><input type="checkbox" class="sw" id="rvHypo"></label>
     </div>
@@ -1471,6 +1478,8 @@ details.card[open] summary{margin-bottom:10px}
 </div>
 
 <script src="/physiology-core.js"></script>
+<script src="/respiratory-core.js"></script>
+<script src="/cardiopulmonary-core.js"></script>
 <script src="/resuscitation-core.js"></script>
 <script src="/pharmacology-core.js"></script>
 <script src="/device-telemetry.js"></script>
@@ -1503,7 +1512,13 @@ Object.assign(TRD,{
   "Cattura elettrica e contrazione residua":["Elektrische Erregung und Restkontraktion","Capture électrique et contraction résiduelle","Electrical capture and residual contraction"],
   "Cattura elettrica con perfusione in corso":["Elektrische Erregung bei laufender Perfusion","Capture électrique avec perfusion en cours","Electrical capture with ongoing perfusion"],
   "Cattura meccanica residua":["Mechanische Resterregung","Capture mécanique résiduelle","Residual mechanical capture"],
-  "Comando di rianimazione non disponibile":["Reanimationsbefehl nicht verfügbar","Commande de réanimation indisponible","Resuscitation control unavailable"]
+  "Comando di rianimazione non disponibile":["Reanimationsbefehl nicht verfügbar","Commande de réanimation indisponible","Resuscitation control unavailable"],
+  "Ventilazione alveolare stimata":["Geschätzte alveoläre Ventilation","Ventilation alvéolaire estimée","Estimated alveolar ventilation"],
+  "Pressione pleurica stimata":["Geschätzter Pleuradruck","Pression pleurale estimée","Estimated pleural pressure"],
+  "Scambio gassoso simulato":["Simulierter Gasaustausch","Échange gazeux simulé","Simulated gas exchange"],
+  "Usa il ventilatore per il paziente":["Beatmungsgerät für den Patienten verwenden","Utiliser le ventilateur pour le patient","Use the ventilator for the patient"],
+  "Respiro spontaneo":["Spontanatmung","Respiration spontanée","Spontaneous breathing"],
+  "Nessun respiro spontaneo":["Keine Spontanatmung","Absence de respiration spontanée","No spontaneous breathing"]
 });
 function T(s){ if(LIDX==null||typeof s!=='string') return s; const e=TRD[s]; return e&&e[LIDX]!=null ? e[LIDX] : s; }
 function i18nDom(root){
@@ -1826,132 +1841,15 @@ function cleanVent(o){
 function ventControlLabel(mode,key){
   return T(mode==='APRV'&&key==='peep'?'P bassa':VPAR[key].l);
 }
-function oSat(p){ p=Math.max(0.1,p); return 1/(23400/(p*p*p+150*p)+1); }
 function physio(s, vIn){
-  const v = vIn || s.vent; if(!v || !v.on) return null;
-  const M=VMODES[v.mode], kg=Math.max(3,pbw(v.sex,v.h)), ev=s.vevt||'';
-  let C=s.lC, R=s.lR, shunt=s.lShunt/100, recl=s.lRecl/100, vdA=s.lVd/100, vq=s.lVq;
-  if(ev==='broncospasmo') R*=3;
-  if(ev==='ostruzione') R*=6;
-  if(ev==='pnx'){ C*=0.5; shunt+=0.2; vdA+=0.15; }
-  if(ev==='selettiva'){ C*=0.6; shunt+=0.15; }
-  const disc = ev==='disconnessione';
-  const leak = ev==='perdita' ? 0.45 : M.niv ? 0.12 : 0;
-  const tau = R*C/1000;                                  // s
-  const drive = Math.max(0, s.drive|0);                  // patient's own breathing rate (0 = sedated / apnoeic)
-  // the patient's own tidal volume (shallower when tachypnoeic, stiff or obstructed lungs)
-  const own = drive>0 ? kg*(drive>28?5:drive>20?6:7)*Math.max(0.45,Math.min(1,Math.sqrt(C/50)))*(R>25?0.8:1) : 0;
-  const pmus = drive>0 ? own/C*1.15 : 0;                 // inspiratory muscle pressure for the waveform, cmH2O
-  let fio2 = (Date.now()<v.o2 ? 100 : v.fio2)/100, peep=v.peep;
-  const A=[]; const al=(p,m)=>A.push({p,m});
-  const bilevel=SimtactPhysiology.bilevelTiming(v);
-  let fM=0, dP=0, ti=1, fS=0, dPs=v.dps, target=0, adaptive=false, apnea=false, assist=false, hfPeep=0;
-  const mvTarget = v.pmv/100*kg*(kg>=30?0.1:0.1+(30-kg)/27*0.2);
-  switch(v.mode){
-    case '(S)CMV+': fM=Math.max(v.f,drive); assist=true; adaptive=true; target=v.vt; break;
-    case '(S)CMV': fM=Math.max(v.f,drive); break;
-    case 'SIMV+': fM=v.f; fS=Math.max(0,drive-v.f); adaptive=true; target=v.vt; break;
-    case 'PCV+': fM=Math.max(v.f,drive); assist=true; dP=v.dpc; break;
-    case 'PSIMV+': fM=v.f; fS=Math.max(0,drive-v.f); dP=v.dpc; break;
-    case 'DuoPAP': fM=v.f; fS=drive; dP=Math.max(0,v.ph-peep); break;
-    case 'APRV': fM=60/(bilevel.ti+bilevel.te); fS=drive; dP=Math.max(0,v.ph-peep); dPs=0; break;
-    case 'CPR': fM=v.f; dP=v.dpc; break;
-    case 'NIV-ST': if(drive>=v.f) fS=drive; else { fS=drive; fM=v.f-drive; dP=v.dps; } break;
-    case 'SPONT': case 'NIV': fS=drive; break;
-    case 'HiFlowO2': fS=drive; dPs=0; hfPeep=v.hf/15; fio2 = v.hf>=40 ? fio2 : 0.21+(fio2-0.21)*v.hf/40; peep=hfPeep; break;
-    case 'ASV': {
-      const VD=2.2*kg/1000, RCe=tau/60; let f=15;
-      for(let i=0;i<25;i++){ const x=(mvTarget-f*VD)/VD; f = x>0 ? (Math.sqrt(1+4*Math.PI*Math.PI*RCe*x)-1)/(2*Math.PI*Math.PI*RCe) : 5; }
-      const fmax=Math.min(mvTarget/(4.4*kg/1000), 20/Math.max(0.05,tau), 60);
-      f=Math.max(kg>=30?5:15-(kg-3)/27*7.5, Math.min(fmax,f));
-      fM=Math.max(0,f-drive); fS=Math.min(drive,f+30); target=Math.max(4.4*kg, mvTarget*1000/Math.max(1,fM+fS)); adaptive=true;
-      if(fS>0) dPs=null; // spontaneous breaths get the same adaptive support
-      v._asv={f:Math.round(f), vt:Math.round(target), mv:mvTarget};
-      break; }
-  }
-  if(M.apnea && drive===0 && v.mode!=='HiFlowO2'){ apnea=true; if(v.apnea){ fM=kg>=30?12:20; dP=Math.max(v.dps,10); fS=0; } }
-  const fTot = fM+fS;
-  const Ttot = fTot>0 ? 60/fTot : 60;
-  if(bilevel) ti=bilevel.ti;
-  else if(fM>0) ti=(fS===0?Ttot:60/Math.max(fM,1))/(1+v.ie);
-  const tiS = Math.min(1.0, Ttot*0.4);
-  const fill=t=>1-Math.exp(-t/Math.max(0.02,tau));
-  const dPmax = SimtactPhysiology.pressureHeadroom(v.plim,peep);
-  const pressureCeiling = M.hf || v.mode==='CPR' ? Infinity : Math.max(peep, M.vc ? v.pHi : v.plim);
-  // mandatory breath pressure (adaptive modes find the pressure that gives the target volume)
-  let autoP=0, vtM=0, vtS=0, dPm=dP, limited=false;
-  const addM = assist ? 0.5*own : 0;
-  let dS = dPs;
-  // Plimit caps the total inspiratory pressure in every mode (manual: "the ventilator only delivers pressure equal to Plimit")
-  if(!adaptive && v.mode!=='CPR' && dP>dPmax){ dP=dPmax; dPm=dP; limited=true; }
-  if(dPs!=null && dPs>dPmax){ dPs=dPmax; limited=true; }
-  for(let it=0; it<4; it++){
-    if(adaptive){ const need = (target-addM)/(C*fill(ti)) + autoP; dPm=Math.min(dPmax, Math.max(5, need)); limited = limited || need>dPmax+0.5; }
-    vtM = fM>0 ? Math.max(0, C*(dPm-autoP)*fill(ti) + addM) : 0;
-    dS = dPs==null ? Math.min(dPmax, Math.max(5, (target-own)/(C*fill(tiS)) + autoP*0.5)) : dPs;
-    vtS = fS>0 ? Math.max(0, own*Math.max(0.3,1-dS/20) + C*Math.max(0,dS-autoP*0.5)*fill(tiS)) : 0;   // more support, less own effort
-    if(v.mode==='HiFlowO2') vtS = fS>0 ? Math.max(4*kg, own) : 0;
-    const vtAvg = fTot>0 ? (fM*vtM+fS*vtS)/fTot : 0;
-    const teAvg = bilevel ? bilevel.te : Math.max(0.15, Ttot-(fM>=fS?ti:tiS));
-    const x = Math.exp(-teAvg/Math.max(0.02,tau));
-    autoP = fTot>0 ? Math.min(25, vtAvg*x/(1-x)/C) : 0;
-  }
-  let vcFlow=0;
-  if(M.vc){
-    for(let it=0; it<4; it++){
-      vcFlow = vtM/Math.max(0.2,ti);                                       // ml/s, square flow
-      const x=Math.exp(-Math.max(0.15,Ttot-ti)/Math.max(0.02,tau)); autoP = Math.min(25, vtM*x/(1-x)/C);
-      vtM = v.vt;
-      const pk = peep+autoP+vtM/C+vcFlow*R/1000;
-      if(pk>=v.pHi){ vtM = Math.max(0,(v.pHi-peep-autoP)/(1/C+R/1000/Math.max(0.2,ti))); limited=true; }   // inspiration stops at Pressure high
-    }
-    vcFlow = vtM/Math.max(0.2,ti); dPm = vtM/C + vcFlow*R/1000 + autoP;
-  }
-  if(disc){ vtM=0; vtS=0; autoP=0; }
-  const dSup = dS;
-  const vti = fTot>0 ? (fM*vtM+fS*vtS)/fTot : 0;
-  const vte = vti*(1-leak);
-  const mvE = (fM*vtM+fS*vtS)*(1-leak)/1000;
-  const ppeak = disc ? 1 : Math.min(pressureCeiling,
-    (fM>0 ? peep+dPm : peep+(dSup||0)) + (fM>0||fS>0 ? 1 : 0));
-  const peepTot = peep+autoP;
-  const pplat = disc ? 0 : peepTot + (fM>0 ? vtM-addM : Math.min(vtS, C*(dS||0)))/C;
-  const pmean = disc ? 0 : peepTot + (fM*ti*(ppeak-peep) + fS*tiS*(dSup||0)*0.7)/60*0.9;
-  // gas exchange
-  const VDan = (2.2*kg + (v.offvent ? 0 : M.niv ? 30 : v.mode==='HiFlowO2' ? -0.7*kg : 0.6*kg))/1000;   // anatomic + circuit/mask, HFNC washes out part of it
-  let VA = (fM*Math.max(0,vtM/1000-VDan) + fS*Math.max(0,vtS/1000-VDan))*(1-vdA);
-  if(disc) VA=0;
-  const temp=(s.temp10||370)/10, vco2 = 3.0*kg*(1+0.1*(temp-37));
-  const paco2 = Math.min(130, VA>0.05 ? 0.863*vco2/VA : 130);
-  const pulse = hasPulse(s);
-  let etco2 = disc ? 0 : Math.max(0, paco2-(3+40*vdA));
-  if(!pulse) etco2 = Math.min(etco2, s.etco2);
-  else if(s.sys<90) etco2*=Math.max(0.45,s.sys/100);   // low cardiac output: less CO2 reaches the lungs
-  const pao2A = Math.max(0, fio2*713 - paco2/0.8);
-  const pc = Math.max(1, pao2A - vq*(0.21/fio2));
-  const rec = Math.max(0,Math.min(1,(peepTot-5)/10));
-  let qs = Math.min(0.8, shunt*(1-recl*rec) + (peepTot<5 ? 0.03*(5-peepTot)/5 : 0) + (disc?0.08:0));
-  const Hb=13, avd = s.sys<80 ? 6.5 : 5;
-  const cc = 1.34*Hb*oSat(pc)+0.003*pc;
-  const ca = Math.max(2, cc - avd*qs/(1-qs));
-  let lo=1, hi=700; for(let i=0;i<40;i++){ const m=(lo+hi)/2; if(1.34*Hb*oSat(m)+0.003*m < ca) lo=m; else hi=m; }
-  const pao2=(lo+hi)/2, spo2=Math.max(40,Math.min(100,Math.round(oSat(pao2)*100)));
-  const dSys = Math.max(-60, -(s.hypo?2.4:0.7)*Math.max(0,pmean-8) - (ev==='pnx'?35:0));
-  const dHr = Math.round(-0.5*dSys);
-  // alarms (priority: hi = red, med = yellow, low = cyan)
-  if(disc) al('hi',T('Disconnessione lato paziente'));
-  if(apnea) { al('hi',T('Apnea')); if(v.apnea) al('med',T('Ventilazione backup apnea')); }
-  if(!disc && (ppeak>=v.pHi || (M.vc && limited))) al('hi',T('Pressione alta'));
-  if(!disc && limited) al('med',T('Limite di pressione'));
-  if(!adaptive && (v.mode==='PCV+'||v.mode==='PSIMV+'||v.mode==='SPONT'||v.mode==='NIV'||v.mode==='NIV-ST'||v.mode==='DuoPAP'||v.mode==='APRV') && ((v.mode==='DuoPAP'||v.mode==='APRV') ? v.ph : peep+(v.mode==='PCV+'||v.mode==='PSIMV+'?v.dpc:v.dps))>v.plim) al('med',T('Controllare LimiteP'));
-  if(!disc && v.mode!=='HiFlowO2' && mvE<v.mvLo) al('hi',T('Vol. min. basso'));
-  if(v.mode!=='HiFlowO2' && mvE>v.mvHi) al('med',T('Vol. min. alto'));
-  if(fTot>v.fHi) al('med',T('fTotale alta'));
-  if(!disc && leak>0.3) al('med',T('Perdita'));
-  if(!disc && autoP>=4) al('low',T('AutoPEEP'));
-  if(ev==='ostruzione' && !disc) al('hi',T('Ostruzione'));
-  return {kg, mvTarget, fTot, fM, fS, ti, tiS, te:bilevel?bilevel.te:Math.max(0.1,Ttot-ti), bilevel, pressureCeiling, vtM, vtS, vti, vte, mv:mvE, ppeak, pplat, pmean, peep, peepTot, autoP,
-    dPm, dSup, C, R, tau, paco2, etco2, pao2, spo2, fio2, dSys, dHr, apnea, limited, disc, leak, A, pmus, assist};
+  const v=vIn||s.vent;
+  if(!v?.on) return null;
+  const coupled=s.cardioPulmonary;
+  const now=coupled?(coupled.oxygenBoostRemaining>0?0:v.o2):Date.now();
+  const patient=coupled ? {...s,drive:s.resus&&s.resus.phase!=='rosc'?0:coupled.mechanics?.effectiveDrive??s.drive} : s;
+  const {asv,...metrics}=SimtactRespiratory.legacyPhysio(patient,v,{now,pulse:hasPulse(s),translate:T});
+  if(asv) v._asv=asv;
+  return metrics;
 }
 /* lung + patient keys the regia controls (saved in case phases when present) */
 const VKEYS = ['lung','lC','lR','lShunt','lRecl','lVd','lVq','drive','hypo','vevt'];
@@ -1994,6 +1892,7 @@ function clean(o){
   cleanLung(s,o);
   s.hemo = SimtactPhysiology.cleanHemodynamicState(o.hemo);
   s.resus = globalThis.SimtactResuscitation?.cleanResuscitation(o.resus)??null;
+  s.cardioPulmonary=o.cardioPulmonary?.version===1 ? o.cardioPulmonary : null;
   s.therapy = globalThis.SimtactPharmacology?.cleanTherapy(o.therapy)??null;
   s.therapyElectrical=s.resus&&Number.isFinite(o.therapyElectrical?.hr)
     ? {hr:num(o.therapyElectrical.hr,0,300,0)} : null;
@@ -2048,7 +1947,10 @@ function monitorCirculation(s){
 }
 function capnographyStatus(state,rr=state.rr){
   if(!state.co2On) return 'no-signal';
-  return (state.resus||state.hemoHandoff)&&rr<=0?'apnea':'measured';
+  return (state.resus||state.hemoHandoff||state.cardioPulmonary)&&rr<=0?'apnea':'measured';
+}
+function canIntegratePhysiology(s){
+  return !!s&&s.rhythm==='sinus'&&s.hr>0&&s.pz==='ADULTO'&&!s.caseId;
 }
 function hasPulse(s){
   const circulation=monitorCirculation(s);
@@ -2066,8 +1968,8 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.22.1-dev';
-const APP_DATE = '03/12/2026';
+const APP_VERSION = '2.23-dev';
+const APP_DATE = '04/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
   dbOk:false, roomOk:false, writing:false, pending:null, lastEmit:0, emitTimer:null, latest:null,
@@ -2256,12 +2158,12 @@ const Sync = {
     return {db:this.dbOk, room:this.roomOk && !!this.nroom && this.nroom.connected(), monitors, vents};
   },
   send(state,changes,seed){
-    const {therapy,therapyElectrical,...shareable}=state;
+    const {therapy,therapyElectrical,cardioPulmonary,...shareable}=state;
     this.latest = shareable;
     if(TRANSPORT==='ws' && this.wsOk){
       // Manual commands keep priority even when a heartbeat was coalesced.
       if(this.ws?.readyState!==1) return;
-      const {therapy:ignoredTherapy,therapyElectrical:ignoredElectrical,...edits}=changes||{};
+      const {therapy:ignoredTherapy,therapyElectrical:ignoredElectrical,cardioPulmonary:ignoredCoupling,...edits}=changes||{};
       const packet={t:seed?'seed':'edit',data:seed?shareable:edits};
       if(!seed&&this.pendingEdits){
         const id=++this.editId;
@@ -2286,6 +2188,7 @@ const Sync = {
   /* one-shot events from the monitor (shock, pacing, analysis) or the ventilator (settings) to the regia; not stored */
   event(e){
     e=Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), at:Date.now()}, e);
+    if(TRANSPORT==='ws' && e.k==='vent' && this.command('evt',e)) return;
     try{ this.bc && this.bc.postMessage({__evt:e}); }catch(_){}
     if(TRANSPORT==='ws'){ this.command('evt',e); return; }
     if(this.nroom && this.nroom.connected()) this.nroom.emit('evento', e).catch(()=>{});
@@ -3433,21 +3336,26 @@ const Regia = {
   },
   set(patch){
     // Existing scenario phases, rhythm changes and direct vital overrides retain priority.
-    if(this.s.resus&&['hr','sys','dia','rr','etco2','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch)){
+    const coupled=!!this.s.cardioPulmonary;
+    const manualGas=coupled&&['rr','spo2','etco2'].some(k=>k in patch);
+    const manual=coupled&&(manualGas||['hr','sys','dia','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch)||patch.hemo?.linked===false);
+    if(manual) this.s.cardioPulmonary=null;
+    if(this.s.resus&&(manualGas||['hr','sys','dia','rr','etco2','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch))){
       if(!hasPulse(this.s)&&!('rhythm' in patch)&&['sinus','af','svt','bav1','bav2a','bav2b','bav3','paced'].includes(this.s.rhythm)){
         patch={...patch,rhythm:'pea'};
       }
       this.s.resus=null;this.s.hemoRun='';
     }
     if((this.s.hemo?.linked||this.s.hemo?.paused) && !Object.prototype.hasOwnProperty.call(patch,'hemo') &&
-      ['hr','sys','dia','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch)){
+      (manualGas||['hr','sys','dia','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch))){
       this.unlinkHemodynamics('manual');
     }
     const wasLinked=this.s.hemo?.linked;
     Object.assign(this.s, patch);
-    if((wasLinked||patch.hemo?.linked)&&!SimtactPhysiology.canLink(this.s))this.unlinkHemodynamics('unsupported');
+    const eligible=this.s.cardioPulmonary?canIntegratePhysiology(this.s):SimtactPhysiology.canLink(this.s);
+    if((wasLinked||patch.hemo?.linked)&&!eligible)this.unlinkHemodynamics('unsupported');
     if(!this.s.resus&&this.s.dia>=this.s.sys) this.s.dia=Math.max(0,this.s.sys-10);
-    this.ventHook(patch);
+    this.ventHook(patch,manual);
     if(patch.hemo && ['hr','sys','dia'].every(k=>k in patch)){
       for(const k of ['hr','sys','dia']) this.s.trk[k]=patch.hemo.transition;
     }
@@ -3960,17 +3868,19 @@ Object.assign(Regia, {
       b.onclick=()=>this.set({vevt: this.s.vevt===id ? '' : id}); $('rvEvts').append(b); }
     $('rvLink').onchange=e=>this.set({vlink:e.target.checked});
     $('rvHypo').onchange=e=>this.set({hypo:e.target.checked});
-    setInterval(()=>{ const v=this.s.vent; if(v && v.o2 && v.o2<Date.now() && !this.o2Done){ this.o2Done=true; this.ventApply(false); this.push(); } if(v && v.o2>Date.now()) this.o2Done=false; }, 2000);
+    $('rvBreathingNormal').onclick=()=>this.set({drive:14});
+    $('rvBreathingOff').onclick=()=>this.set({drive:0});
+    setInterval(()=>{ if(this.s.cardioPulmonary)return; const v=this.s.vent; if(v && v.o2 && v.o2<Date.now() && !this.o2Done){ this.o2Done=true; this.ventApply(false); this.push(); } if(v && v.o2>Date.now()) this.o2Done=false; }, 2000);
   },
   /* called by set(): manual values get the chosen trend again; lung, link or phase changes recompute the ventilator effect */
-  ventHook(patch){
+  ventHook(patch,manual=false){
     const s=this.s; if(!s.trk) s.trk={};
     for(const k in patch) if(k in s.trk) delete s.trk[k];
     const phase = 'caseId' in patch && 'phaseIdx' in patch;
     /* the RR set in the regia (slider, preset, phase) is the patient's own breathing: the ventilator triggers on it.
        Spontaneous/assisted modes then show it as fTotal, controlled modes show max(set rate, patient rate). */
     if('rr' in patch && !('drive' in patch)){ s.drive=clampN(Math.round(patch.rr)||0,0,60); patch=Object.assign({drive:s.drive},patch); }
-    if(phase || VKEYS.some(k=>k in patch) || 'vlink' in patch) this.ventApply(phase);
+    if(phase || (!manual&&(VKEYS.some(k=>k in patch) || 'vlink' in patch))) this.ventApply(phase);
   },
   ventCalc(){
     const s=this.s, v=s.vent; if(!v) return null;
@@ -3979,7 +3889,7 @@ Object.assign(Regia, {
     return null;
   },
   ventApply(rebase){
-    const s=this.s, v=s.vent; if(!v || !s.vlink) return;
+    const s=this.s, v=s.vent; if(!v || !s.vlink || s.cardioPulmonary) return;
     if(v.on) s.vAppl.act=true;
     if(s.resus) return; // Resuscitation owns the projected pressure, respiratory rate and EtCO2.
 
@@ -4010,7 +3920,11 @@ Object.assign(Regia, {
   },
   onVentEvent(e){
     const v=cleanVent(e.v); if(!v) return;
-    this.s.vent=v; if(v.on&&this.s.hemo?.linked)this.unlinkHemodynamics('unsupported'); this.ventApply(false); this.push();
+    if(!this.s.cardioPulmonary&&!e.authoritative){
+      this.s.vent=v;
+      if(v.on&&this.s.hemo?.linked)this.unlinkHemodynamics('unsupported');
+      this.ventApply(false); this.push();
+    }
     if(e.msg){ const t=new Date(e.at||Date.now()), hm=pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
       this.vLog=this.vLog||[]; this.vLog.unshift(hm+'  '+e.msg); this.vLog.length=Math.min(this.vLog.length,30);
       this.logAction(hm+'  '+T('Ventilatore: ')+e.msg); }
@@ -4025,18 +3939,43 @@ Object.assign(Regia, {
     st.className='vstat '+(n>0?'ok':v?'warn':''); st.textContent=''; st.append(document.createElement('i'));
     st.append(n>0 ? (v? (v.on? T('Ventilatore collegato · in ventilazione ')+v.mode : T('Ventilatore collegato · standby')) : T('Ventilatore collegato')) : v ? T('Ventilatore non raggiungibile (ultime impostazioni note)') : T('Nessun ventilatore collegato'));
     const sum=$('rvSum'); sum.textContent='';
-    const tile=(l,val,cls)=>{ const d=document.createElement('div'); if(cls) d.className=cls; const a=document.createElement('small'); a.textContent=l; const b=document.createElement('b'); b.textContent=val; d.append(a,b); sum.append(d); };
-    const P=this.ventCalc(), kpa=x=>(x/7.5).toFixed(1).replace('.',',');
+    const gasSum=$('rvGas'); gasSum.textContent='';
+    const tile=(l,val,cls,parent=sum)=>{ const d=document.createElement('div'); if(cls) d.className=cls; const a=document.createElement('small'); a.textContent=l; const b=document.createElement('b'); b.textContent=val; d.append(a,b); parent.append(d); };
+    const P=this.ventCalc(), coupled=s.cardioPulmonary, mechanics=coupled?.mechanics, kpa=x=>(x/7.5).toFixed(1).replace('.',',');
+    sum.classList.toggle('integrated',!!coupled);
     if(v){
       const M=VMODES[v.mode], set=M.p.filter(k=>k!=='trig').map(k=>ventControlLabel(v.mode,k)+' '+(VPAR[k].fmt?VPAR[k].fmt(v[k]):v[k])+(VPAR[k].u&&VPAR[k].u!=='%'?'':VPAR[k].u)).join(' · ');
-      tile(v.mode+(v.on?'':' · '+T('standby')), set+(v.o2>Date.now()?' · O2 100%':''), 'wide');
+      const boost=coupled?coupled.oxygenBoostRemaining>0:v.o2>Date.now();
+      tile(v.mode+(v.on?'':' · '+T('standby')), set+(boost?' · O2 100%':''), 'wide');
     }
-    if(P){
+    if(mechanics){
+      const {rr,tidalVolume,pbw,minuteVentilation,peakAirwayPressure,plateauAirwayPressure,peep,autoPeep,source}=mechanics;
+      tile(T('FR totale'), Math.round(rr)+' /min');
+      tile(T('Vt espirato'), Math.round(tidalVolume)+' ml ('+(tidalVolume/pbw).toLocaleString(LANG,{maximumFractionDigits:1})+'/kg)');
+      tile(T('Vol. minuto'), minuteVentilation.toLocaleString(LANG,{maximumFractionDigits:1})+' L/min');
+      if(source==='mechanical'){
+        tile(T('P picco / plateau'), Math.round(peakAirwayPressure)+' / '+Math.round(plateauAirwayPressure));
+        tile(T('Driving pressure'), Math.round(plateauAirwayPressure-peep-autoPeep)+(autoPeep>=1?' · aPEEP '+Math.round(autoPeep):''));
+      }
+    }else if(!coupled&&P){
       tile(T('FR totale'), Math.round(P.fTot)+' /min'); tile(T('Vt espirato'), Math.round(P.vte)+' ml ('+(P.vte/P.kg).toFixed(1).replace('.',',')+'/kg)'); tile(T('Vol. minuto'), P.mv.toFixed(1).replace('.',',')+' l');
       tile(T('P picco / plateau'), Math.round(P.ppeak)+' / '+Math.round(P.pplat)); tile(T('Driving pressure'), Math.round(P.pplat-P.peepTot)+(P.autoP>=1?' · aPEEP '+Math.round(P.autoP):''));
       tile('PaCO2', Math.round(P.paco2)+' mmHg · '+kpa(P.paco2)+' kPa'); tile('PaO2', Math.round(P.pao2)+' mmHg · '+kpa(P.pao2)+' kPa');
       tile('P/F', String(Math.round(P.pao2/P.fio2))); tile(T('Effetto su PA'), (P.dSys>0?'+':'')+Math.round(P.dSys)+' mmHg');
-    } else if(v && s.vAppl.act) tile(T('Paziente non ventilato'), T('apnea: EtCO2 0, la SpO2 scende'), 'wide');
+    } else if(!coupled && v && s.vAppl.act) tile(T('Paziente non ventilato'), T('apnea: EtCO2 0, la SpO2 scende'), 'wide');
+    $('rvBreathing').hidden=!coupled;
+    $('rvHypo').closest('label').hidden=!!coupled;
+    $('rvLinkLegacy').hidden=!!coupled;
+    $('rvLinkIntegrated').hidden=!coupled;
+    $('rvGasDetails').hidden=!(coupled?.gas&&mechanics);
+    if(coupled?.gas&&mechanics){
+      const {gas}=coupled;
+      tile('PaCO₂',Math.round(gas.paco2)+' mmHg','',gasSum);
+      tile('PaO₂',Math.round(gas.pao2)+' mmHg','',gasSum);
+      tile('SaO₂',Math.round(gas.sao2)+' %','',gasSum);
+      tile(T('Ventilazione alveolare stimata'),mechanics.alveolarVentilation.toLocaleString(LANG,{maximumFractionDigits:1})+' L/min','',gasSum);
+      tile(T('Pressione pleurica stimata'),mechanics.pleuralPressure.toLocaleString(LANG,{maximumFractionDigits:1})+' cmH₂O','',gasSum);
+    }
     const al=$('rvAl'); al.textContent=''; if(P) for(const a of P.A){ const sp=document.createElement('span'); sp.className=a.p; sp.textContent=a.m; al.append(sp); }
     const lg=$('rvLog'); if(this.vLog&&this.vLog.length){ lg.textContent=''; for(const l of this.vLog){ const d=document.createElement('div'); d.textContent=l; lg.append(d); } }
   },
@@ -4050,7 +3989,7 @@ Object.assign(Regia, {
 
 /* ================= Ventilator device =================
    Joins the session as role 'vent'. Reads the shared state (lung model, events set by the regia) and sends its own
-   settings to the regia with Sync.event({k:'vent'}); the regia computes the effect on the monitor.
+   settings with Sync.event({k:'vent'}). The session owns integrated physiology.
    Waveforms come from a single-compartment lung driven by the ventilator pressure and the patient's own effort. */
 const Vent = {
   s:null, v:null, P:null, code:null, adopted:false, lastSend:0, win:null, wtab:'base', sel:null, draft:null, events:[],
@@ -4103,11 +4042,14 @@ const Vent = {
   },
   receive(d,src){
     const n=clean(d), reconnectFromLocal=src==='init'&&this.lastStateSource==='bc';
+    const resumed=src==='init'&&this.adopted;
+    if(resumed&&n.cardioPulmonary&&this.v?.on)this.send('');
     if(this.s&&this.adopted&&((n.rev===this.s.rev&&!reconnectFromLocal) || (n.rev<this.s.rev&&src!=='init'))) return;
+    const liveUpdate=!!(this.s?.cardioPulmonary&&n.cardioPulmonary&&this.adopted);
     this.lastStateSource=src;
     this.s=n;
     if(!this.adopted){ this.adopted=true; if(n.vent){ this.v=cleanVent(n.vent); this.renderAll(); } }
-    this.recalc();
+    this.recalc(!liveUpdate);
   },
   send(msg){ this.lastSend=Date.now(); Sync.event({k:'vent', v:cleanVent(this.v), msg:msg||''}); },
   commit(n,msg){
@@ -4128,9 +4070,9 @@ const Vent = {
   patient(p){ const n=Object.assign({},this.v,p), kg=pbw(n.sex,n.h);
     n.vt=Math.round(8*kg/10)*10; n.f = kg>=30?12:kg>=15?20:28; n.mvLo=Math.max(0.2,Math.round(kg*0.1*0.5*10)/10); n.mvHi=Math.round(kg*0.1*2*2)/2;
     this.commit(n,null); },
-  recalc(){
+  recalc(full=true){
     this.P = this.v.on ? physio(this.s, this.v) : null;
-    this.renderAll();
+    if(full)this.renderAll();
   },
   log(txt,cls){ const t=new Date(); this.events.unshift({t:pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds()), txt, cls:cls||''}); this.events.length=Math.min(this.events.length,80); if(this.win==='evt') this.renderWin(); },
   info(msg){ this.infoMsg={m:msg, until:Date.now()+3500}; this.renderAlarm(); },

@@ -21,7 +21,7 @@ Session state: hemo = {linked, inputs, transition}. Null/absent state preserves 
 Link allowed only for free adult patient, sinus rhythm, HR >0, no active/applied ventilation. Direct edits of HR/pressure, rhythm, case/phase or patient class take precedence and unlink. Ventilation activation unlinks to avoid conflicting writers. Manual one-shot calculation remains available under existing safeguards. Test these invariants before expanding scope.
 
 ## Respiratory baseline
-Existing physio() and ventilation code in index.html use a single-compartment model, compliance/resistance, ventilation alveolar approximation, shunt/recruitment and gas-exchange approximations. Helpers for pressure headroom and APRV/DuoPAP time were extracted. Unit tests do not establish full mode fidelity; review ventilator behavior against device manuals and clinician-reviewed examples. Known limitations to revisit: fixed Hb, simplified EtCO2/perfusion relation, equilibrium CO2 approximation, drive set manually, binary hypovolemia, no unified spontaneous breathing model.
+The legacy `physio()` adapter now delegates to the pure single-compartment device calculation in `respiratory-core.js`. It keeps the established waveforms, timing, pressures, alarms, compliance/resistance, and legacy gas/effect predictions. Legacy authored scenarios use these predictions. Review device behavior against the manuals and clinician-reviewed examples. The integrated path is described below.
 
 ## Controlled autonomic response (2.19-dev)
 
@@ -83,6 +83,10 @@ Fresh conventional physiology fits the authoritative patient HR, SBP and DBP bef
 For an unknown obstruction the default is zero. The inversion first finds an intrinsic rate that gives the current displayed rate after drug effects. It looks for a feasible stroke volume close to the volume and contractility in the profile. It solves arterial compliance from pulse pressure and resistance from mean pressure and cardiac output, holding configured fields fixed. When necessary it searches within the rounding intervals of the displayed vital readings and verifies the result with the normal projector. Inferred values can be fitted again after a later manual override. A configured intrinsic rate remains the subsequent target, reached through the existing driver filter.
 
 Current pharmacological offsets participate in the inversion and continue to act through the usual channels. The fit uses the session patient state. Device telemetry remains a measurement stream. An eligible therapy can acquire the same clock while applying its initial administration, with the same continuity checks. [Sprint and verification](SPRINT-2.22.1.md)
+
+## Cardiopulmonary integration (2.23-dev)
+
+Integrated conventional physiology accepts a running ventilator. It also models spontaneous breathing and apnea without one. The Durable Object combines bounded venous return and ventricular load, airway and estimated pleural pressures, effective breaths and gas exchange on the same simulated clock as drug effects. There is one vital projection for each active mode. With the ventilator in use during CPR, the resuscitation model still owns perfusion and the respiratory core supplies breaths and gas exchange. An explicit ROSC and conventional handoff retain active therapy and the patient substrate. Authored phases use the legacy path and manual vitals retain priority. [Authority matrix, formulae and limitations](CARDIOPULMONARY.md) · [Representative trajectories](REVIEW-CARDIOPULMONARY-2.23.md)
 
 ## Future validation examples
 - Normovolemic steady state, graded hemorrhage with initially maintained pressure then decompensation; volume restoration and recovery.

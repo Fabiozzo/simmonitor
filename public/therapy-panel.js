@@ -81,7 +81,7 @@ function create(regia,tr,openPhysiology) {
   waiting:tr("In attesa di distribuzione","Verteilung ausstehend","En attente de distribution","Awaiting distribution"),
   autoStart:tr("La somministrazione attiva la fisiologia quando il paziente è compatibile.","Bei einem geeigneten Patienten aktiviert die Verabreichung die Physiologie.","L’administration active la physiologie si l’état du patient le permet.","Giving therapy starts physiology when the patient is eligible."),
   resumeResus:tr("Riprendi la rianimazione per somministrare una terapia.","Reanimation fortsetzen, um eine Therapie zu verabreichen.","Reprenez la réanimation pour administrer un traitement.","Resume resuscitation to give therapy."),
-  unsupported:tr("Per avviare la fisiologia servono ritmo sinusale, polso e ventilazione disattivata.","Für den Start der Physiologie sind Sinusrhythmus, Puls und inaktive Beatmung erforderlich.","Le démarrage de la physiologie exige un rythme sinusal, un pouls et une ventilation inactive.","Starting physiology requires sinus rhythm, a pulse and inactive ventilation."),
+  unsupported:tr("Per avviare la fisiologia servono ritmo sinusale e polso.","Für den Start der Physiologie sind Sinusrhythmus und Puls erforderlich.","Le démarrage de la physiologie nécessite un rythme sinusal et un pouls.","Starting physiology requires sinus rhythm and a pulse."),
   unrepresentable:tr("FC e pressione attuali incompatibili con i parametri del modello. Somministrazione non registrata.","Aktuelle Herzfrequenz und Blutdruck sind mit den Modellparametern nicht vereinbar. Verabreichung nicht erfasst.","La fréquence cardiaque et la pression actuelles sont incompatibles avec les paramètres du modèle. Administration non enregistrée.","Current heart rate and blood pressure are outside what the model can reproduce. Administration not recorded."),
   unavailable:tr("Disponibile per il paziente adulto libero.","Für den freien erwachsenen Patienten verfügbar.","Disponible pour un patient adulte hors scénario.","Available for an adult patient outside a scenario."),
   offline:tr("Connessione necessaria per modificare le terapie.","Zum Ändern der Therapien ist eine Verbindung erforderlich.","Connexion requise pour modifier les thérapies.","A connection is needed to change therapies."),
@@ -204,7 +204,8 @@ function create(regia,tr,openPhysiology) {
  function send(type, fields={}) {
   if(pending)return;
   const id=root.crypto?.randomUUID?.();
-  if(!id||!Sync.command("therapy",{type,id,run:regia.s?.hemoRun||undefined,...fields})){
+  const activate=(type==="dose"||type==="start")&&!regia.s?.hemoRun;
+  if(!id||!Sync.command("therapy",{type,id,run:regia.s?.hemoRun||undefined,...(activate?{cardiopulmonary:true}:{}),...fields})){
    report(labels.offline);
    return;
   }
@@ -301,7 +302,7 @@ function create(regia,tr,openPhysiology) {
   const freeAdult=patient?.pz==="ADULTO"&&!patient.caseId;
   const hasClock=!!patient?.hemo?.autonomic||!!patient?.resus&&!patient.resus.paused;
   canConfigure=!!(Sync.wsOk&&freeAdult);
-  const canStart=!patient?.resus&&root.SimtactPhysiology?.canLink(patient);
+  const canStart=!patient?.resus&&canIntegratePhysiology(patient);
   canAdminister=canConfigure&&(hasClock?!!patient.hemoRun:canStart);
   const state=summaryFor(patient?.therapy,{rhythm:patient?.rhythm,intrinsicRate:patient?.hr,paceElectrical:!!patient?.resusPacing?.electrical});
   if(pending&&Sync.wsOk&&pending.ws!==Sync.ws){

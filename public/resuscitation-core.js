@@ -207,7 +207,7 @@
   function volumeFilling(volume){
     return volume<=100?volume/100:1+(volume-100)*0.004;
   }
-  function compressionTargets(state,effects){
+  function compressionTargets(state,effects,ventilatoryAtrialPressure){
     const {volume,obstruction,svr}=state.substrate;
     const effectiveVolume=bounded(volume+effects.volume,30,130,volume);
     const filling=volumeFilling(effectiveVolume);
@@ -221,8 +221,9 @@
     const compressionEffort=depth*cadence;
     const compressionFlowFactor=compressionEffort*(0.22+0.78*recoil)*filling*passage/afterload;
     const residualCapacity=0.85*filling*passage/afterload;
+    const respiratoryLoad=ventilatoryAtrialPressure??0.025*Math.max(0,state.ventilation-100);
     const venousPressure=(3.5*filling+0.10*obstruction+13*(1-recoil)*compressionEffort+
-      0.025*Math.max(0,state.ventilation-100))*Math.min(1,compressionEffort*2);
+      respiratoryLoad)*Math.min(1,compressionEffort*2);
 
     return {compressionFlowFactor,residualCapacity,venousPressure,tone,isCompressing,effectiveVolume,filling,
       pulsePressure:referenceCompression.pulsePressure*compressionEffort*(0.5+0.5*recoil)*Math.sqrt(filling*passage)};
@@ -238,14 +239,18 @@
     const residual=Math.max(state.pseudoPea,state.pacingMechanical?10:0);
     return residual>0?bounded(residual+effects.inotropy,0,20,0)/100:0;
   }
-  function stepResuscitation(raw,dt,rawEffects){
+  function stepResuscitation(raw,dt,rawEffects,mechanics){
     const state=cleanResuscitation(raw);
     if(!state||state.paused||!Number.isFinite(dt)||dt<=0)return state;
     const step=Math.min(dt,maxStep);
     const {phase,baseline,perfusion,substrate}=state;
     const elapsed=Math.min(maxElapsed,state.elapsed+step);
     const effects=cleanEffects(rawEffects);
-    const cpr=compressionTargets(state,effects);
+    // When the session has an actual ventilator, its filtered gas model owns
+    // capnography and the normalized hand-ventilation proxy no longer loads RAP.
+    const pleuralPressure=mechanics&&Number.isFinite(mechanics.pleuralPressure)
+      ? bounded(mechanics.pleuralPressure*0.73556,0,30,0) : undefined;
+    const cpr=compressionTargets(state,effects,pleuralPressure);
     const recovering=phase==='rosc';
     const myocardialGoal=myocardialTarget(state,effects);
     const myocardial=approach(state.myocardial,myocardialGoal,step,recovering?roscTime:cprTime);
@@ -263,13 +268,16 @@
     const pressureTime=recovering||cpr.isCompressing||myocardialGoal>0?cprTime:arrestPressureTime;
     const sys=approach(perfusion.sys,Math.min(limits.sys[1],sysTarget),step,pressureTime);
     const dia=approach(perfusion.dia,Math.min(limits.dia[1],diaTarget),step,pressureTime);
-    const atrialTarget=recovering?5*cpr.effectiveVolume/100+0.10*substrate.obstruction:cpr.venousPressure;
+    const atrialTarget=recovering
+      ? 5*cpr.effectiveVolume/100+0.10*substrate.obstruction+(pleuralPressure??0)
+      : cpr.venousPressure;
     const rightAtrial=approach(perfusion.rightAtrial,atrialTarget,step,pressureTime);
     const cpp=Math.max(0,dia-rightAtrial);
     const pulmonary=spontaneous+compressions;
     const delivery=recovering?(baseline.co>0?baseline.etco2*pulmonary/baseline.co:0)
       : referenceCompression.etco2*pulmonary/referenceCompression.flow;
-    const etco2=approach(perfusion.etco2,delivery*capnographyFactor(state.ventilation),step,capnographyTime);
+    const etco2=mechanics ? perfusion.etco2
+      : approach(perfusion.etco2,delivery*capnographyFactor(state.ventilation),step,capnographyTime);
     const isPerfusing=cpr.compressionFlowFactor>0||myocardialGoal>0;
     const coronaryFlow=pulmonary>0?Math.min(20,cpp/30*(1+effects.coronaryPerfusion/100)):0;
     const duration=recovering?interval(false,false,0):interval(isPerfusing,cpr.isCompressing,step);

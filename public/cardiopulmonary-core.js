@@ -1,0 +1,90 @@
+/* Experimental heart–lung coupling. All pressures are cycle means.
+ * The session supplies the respiratory and unmodified cardiovascular samples.
+ */
+(function(root){
+  "use strict";
+
+  const mmHgPerCmH2O=0.735559;
+  const simulationStep=0.5;
+  const nominalPulmonaryResistance=2; // mmHg·min/L
+  const restingPleuralPressure=-4.3; // cmH2O, the nominal spontaneous-breathing estimate
+  const nominalVolume=100; // percentage points of the existing volume proxy
+  const nominalStressed=30;
+  const fields={
+    strokeFactor:[0,1.55,1],venousPressure:[0,32,5],
+    pleuralPressure:[-12,32,restingPleuralPressure],pmsf:[3,42,14.1],gradient:[0,42,9.1],
+    venousReturn:[0,30,5.25],stressed:[0,130,nominalStressed],unstressed:[0,130,70],
+    pulmonaryResistance:[1,6,nominalPulmonaryResistance],
+    rvAfterload:[0.5,3,1],lvAfterload:[0.25,2.4,1]
+  };
+
+  function bounded(value,min,max,fallback){
+    return Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
+  }
+  function initializeCirculation(){
+    return {version:1,...Object.fromEntries(Object.entries(fields).map(([key,[,,rest]])=>[key,rest]))};
+  }
+  function cleanCirculation(raw){
+    if(raw?.version!==1||!Object.keys(fields).every(key=>Number.isFinite(raw[key])))return null;
+    return {version:1,...Object.fromEntries(Object.entries(fields).map(([key,range])=>[key,bounded(raw[key],...range)]))};
+  }
+  function approach(current,target,dt,tau){
+    return current+(target-current)*-Math.expm1(-dt/tau);
+  }
+
+  function pulmonaryResistance(mechanics){
+    const collapse=bounded(((mechanics?.shunt??0.05)-0.05)/0.55,0,1,0);
+    const recruited=bounded(mechanics?.recruitment,0,1,0);
+    const distended=bounded(mechanics?.overdistension,0,1,0);
+    const trapped=bounded(mechanics?.autoPeep,0,35,0);
+    return bounded(nominalPulmonaryResistance*(1+0.45*collapse-0.49*recruited+
+      0.90*distended+0.025*trapped),...fields.pulmonaryResistance);
+  }
+
+  function stepCirculation(raw,dt,context={}){
+    const previous=cleanCirculation(raw)??initializeCirculation();
+    if(!Number.isFinite(dt)||dt<=0)return previous;
+    const step=Math.min(simulationStep,dt);
+    const {mechanics,baseline,volume,fluid,contractility,obstruction,venousTone,rvFunction,lvFunction}=context;
+    // Both drives share the old percentage-point preload proxy. The fluid
+    // quantity in the therapy log is separate and is not converted here.
+    const total=bounded(bounded(volume,30,130,nominalVolume)+bounded(fluid,0,45,0),30,130,nominalVolume);
+    const rightFunction=bounded(rvFunction,20,150,100-0.65*bounded(obstruction,0,85,0));
+    const leftFunction=bounded(lvFunction,20,150,bounded(contractility,20,150,100));
+    const redistribution=0.12*bounded(venousTone,-100,100,0);
+    const restingStressed=bounded(nominalStressed+0.52*(total-nominalVolume),3,total,nominalStressed);
+    const stressedTarget=bounded(restingStressed+redistribution,3,total,restingStressed);
+    const stressed=bounded(approach(previous.stressed,stressedTarget,step,2.4),3,total,stressedTarget);
+    const unstressed=total-stressed;
+    const pmsf=3+0.37*stressed; // illustrative venous capacitance slope
+    const pleuralPressure=approach(previous.pleuralPressure,
+      bounded(mechanics?.pleuralPressure,...fields.pleuralPressure),step,3);
+    const pleural=(pleuralPressure-restingPleuralPressure)*mmHgPerCmH2O;
+    const restingAtrial=5+0.047*(total-nominalVolume)+0.04*(100-rightFunction);
+    const referenceGradient=Math.max(0.25,3+0.37*restingStressed-restingAtrial);
+    const resistance=approach(previous.pulmonaryResistance,pulmonaryResistance(mechanics),step,4.5);
+    const rvAfterload=resistance/nominalPulmonaryResistance;
+    const lvAfterload=bounded(bounded(baseline?.svr,4,28.8,16)/16-pleural/84,...fields.lvAfterload);
+    const rvFactor=bounded(1/Math.max(0.1,1+0.60*(100/rightFunction)*(rvAfterload-1)),0.4,1.35,1);
+    const lvFactor=bounded(1/(1+0.18*(100/leftFunction)*(lvAfterload-1)),0.45,1.45,1.45);
+    // Intersect a linear venous-return curve with a linear filling response.
+    // At nominal loads and pleural pressure, both curves meet the original flow.
+    // Relative loads change the slope of that response once. The existing model
+    // remains responsible for the original influence of volume and inotropy.
+    const fillingRange=7; // mmHg from the response intercept to its reference point
+    const zeroFlowAtrial=restingAtrial+pleural-fillingRange;
+    const drive=Math.max(0,pmsf-zeroFlowAtrial);
+    const target=bounded(drive/(referenceGradient+fillingRange/(rvFactor*lvFactor)),
+      ...fields.strokeFactor);
+    const capacity=pmsf/referenceGradient; // atmospheric outflow floor avoids negative atrial suction
+    const strokeFactor=Math.min(capacity,approach(previous.strokeFactor,Math.min(capacity,target),step,2.5));
+    const gradient=strokeFactor*referenceGradient;
+    const venousPressure=Math.max(0,pmsf-gradient);
+    const uncoupledFlow=bounded(baseline?.co,0,30,5.25);
+    const venousReturn=bounded(uncoupledFlow*strokeFactor,...fields.venousReturn);
+    return cleanCirculation({version:1,strokeFactor,venousPressure,pleuralPressure,pmsf,gradient,
+      venousReturn,stressed,unstressed,pulmonaryResistance:resistance,rvAfterload,lvAfterload});
+  }
+
+  root.SimtactCardiopulmonary=Object.freeze({initializeCirculation,cleanCirculation,stepCirculation});
+})(globalThis);

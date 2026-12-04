@@ -2,6 +2,13 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.23-dev — 2026-12-04
+
+- Added opt-in integrated physiology for the free adult patient. The connected ventilator, spontaneous drive, haemodynamics, gas exchange, CPR and therapy share the existing session state and clock.
+- Added bounded venous return and ventricular load coupling, with separate airway and estimated pleural pressures, intrinsic PEEP, recruitment and overdistension. Arterial gas estimates evolve on simulated time.
+- The connected ventilator supplies ventilation during CPR when in use. The existing simplified control remains available without it. Ventilator changes retain patient state, therapy and manual override. Existing scenario phases and device calculations retain their legacy behavior.
+- Added simple breathing controls and expandable gas estimates in IT/DE/FR/EN. [Sprint and verification](docs/SPRINT-2.23.md) · [Model and assumptions](docs/CARDIOPULMONARY.md) · [Trajectory dossier](docs/REVIEW-CARDIOPULMONARY-2.23.md)
+
 ## 2.22.1-dev — 2026-12-03
 
 - Fixed the compensation start from manual vitals. A representable patient keeps the current HR, SBP and DBP on the first physiological sample. The nominal baroreflex reference and tuning carry forward.

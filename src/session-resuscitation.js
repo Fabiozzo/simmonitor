@@ -1,5 +1,9 @@
 import '../public/physiology-core.js';
 import '../public/resuscitation-core.js';
+import {
+  applyGasExchange, cardiopulmonaryVitalKeys, editCardiopulmonaryDrive, hasCardiopulmonaryState,
+  prepareRespiration, resetCirculation, resuscitationVentilator, startCardiopulmonary, stopCardiopulmonary
+} from './session-cardiopulmonary.js';
 import {advanceTherapy, conventionalTherapyEffects, resuscitationElectricalProjection, therapyEffects} from './session-therapy.js';
 
 const hemodynamics = globalThis.SimtactPhysiology;
@@ -80,9 +84,16 @@ function holdHemodynamics(raw) {
 function project(state, resus, run) {
   const {sys,dia,etco2} = resus.perfusion;
   const rr = resus.ventilation>0 ? (resus.baseline.rr || 10) : 0;
+  const gas = resuscitationVentilator(state) && state.cardioPulmonary?.gas;
+  const sampling = gas && resus.perfusion.pulmonary>0;
   const trk = {...state.trk};
   for (const key of outputs) trk[key] = 0;
-  const projected = {...state,resus,hemoRun:run,trk,sys:Math.round(sys),dia:Math.round(dia),etco2,rr};
+  const projected = {...state,resus,hemoRun:run,trk,sys:Math.round(sys),dia:Math.round(dia),
+    etco2:gas ? sampling ? gas.etco2 : 0 : etco2,rr:gas ? Math.round(gas.rr) : rr};
+  if (gas && !sampling && gas.etco2>0) {
+    projected.cardioPulmonary = {...state.cardioPulmonary,
+      gas:{...gas,etco2:0},perfusion:resus.perfusion.pulmonary};
+  }
   return resuscitationElectricalProjection(projected,therapyEffects(projected));
 }
 
@@ -156,7 +167,8 @@ export function issueResuscitation(state,clock,action,owner,now,newRun) {
     const updated = {...state,...electrical,resusPacing:null,hemoHandoff:null,
       hemo:holdHemodynamics(hemo),hemoReason:''};
     if (state.therapyElectrical) updated.therapyElectrical = null;
-    return {state:project(updated,resus,lease.run),clock:lease,acquired:!clock};
+    const patient = resuscitationVentilator(updated) ? startCardiopulmonary(updated) : updated;
+    return {state:project(resetCirculation(patient),resus,lease.run),clock:lease,acquired:!clock};
   }
   if ((!current.paused && (!clock || action.run!==clock.run)) || (current.paused && action.run)) return reject('stale');
   if (action.type === 'manual') {
@@ -222,9 +234,23 @@ export function advanceResuscitation(state,clock,elapsed) {
   const perfusion = therapySeconds>0
     ? ((clock.pendingTherapy?.flowSeconds??0)+current.perfusion.pulmonary*seconds)/therapySeconds : 0;
   const medicated = advanceTherapy(state,therapySeconds,perfusion);
-  const resus = engine.stepResuscitation({...current,time},seconds,therapyEffects(medicated));
+  const integrated = hasCardiopulmonaryState(medicated);
+  const ventilated = integrated && resuscitationVentilator(medicated);
+  const respiration = integrated ? prepareRespiration(medicated,seconds,{arrest:current.phase!=='rosc'}) : null;
+  const resus = engine.stepResuscitation({...current,time},seconds,therapyEffects(medicated),
+    ventilated ? respiration.mechanics : undefined);
   if (!resus || resus.paused) return null;
-  return {state:project(medicated,resus,clock.run),clock:{owner:clock.owner,run:clock.run,at:now}};
+  let next = project(medicated,resus,clock.run);
+  if (ventilated && seconds>0) {
+    next = applyGasExchange(next,respiration,resus.perfusion.pulmonary,seconds);
+    next.resus = {...resus,perfusion:{...resus.perfusion,etco2:next.etco2}};
+  } else if (integrated && !ventilated) {
+    // Keep lung gas stores for the next mechanical breath. Until then the
+    // instructor's existing ventilation control supplies the live CPR values.
+    next.cardioPulmonary = {...respiration,mechanics:null,perfusion:resus.perfusion.pulmonary,
+      gas:{...respiration.gas,rr:next.rr,etco2:next.etco2}};
+  }
+  return {state:next,clock:{owner:clock.owner,run:clock.run,at:now}};
 }
 
 export function pauseSessionResuscitation(state) {
@@ -240,7 +266,7 @@ export function mayHandOffResuscitation(state) {
 }
 
 function leaveResuscitation(state, changes={}) {
-  const next = {...state,...changes,resus:null,resusPacing:null,hemoRun:''};
+  const next = {...stopCardiopulmonary(state),...changes,resus:null,resusPacing:null,hemoRun:''};
   if (state.therapyElectrical) next.therapyElectrical = null;
   // Legacy monitors infer mechanical activity from rhythm.
   if (!Object.hasOwn(changes,'rhythm') && state.resus?.phase!=='rosc' &&
@@ -253,8 +279,10 @@ function leaveResuscitation(state, changes={}) {
 
 export function editDuringResuscitation(state,patch,clock,legacy) {
   const resus = engine.cleanResuscitation(state.resus);
-  if (!resus || legacy || controlFields.some(key=>Object.hasOwn(patch,key)) || Object.hasOwn(patch,'hemo')) {
+  const integrated = hasCardiopulmonaryState(state);
+  if (!resus || legacy || controlFields.some(key=>Object.hasOwn(patch,key)) || Object.hasOwn(patch,'hemo') ||
+      (integrated && cardiopulmonaryVitalKeys.some(key=>Object.hasOwn(patch,key)))) {
     return {state:leaveResuscitation(state,patch),clock:null};
   }
-  return {state:project({...state,...patch},resus,clock?.run || ''),clock};
+  return {state:project(editCardiopulmonaryDrive({...state,...patch},patch.drive),resus,clock?.run || ''),clock};
 }
