@@ -24,3 +24,9 @@ Il formatore trova un solo comando per il prelievo in una sessione integrata. Em
 ## Limiti residui
 
 Compartimenti efficaci e coefficienti sperimentali richiedono revisione clinica. I tracciati ventilatori conservano la generazione 2.23. Gli analiti di metabolismo non implementato sono omessi o inseribili manualmente con provenienza distinta. Campioni venosi, emoderivati, funzione renale, elettroliti dinamici e personalizzazione completa e stampa dei template restano pianificati. Le prove touch usano viewport emulati.
+
+## Rilascio DEV · 2026-12-04
+
+Il commit `5495d94` è sul branch `simtact/physiology-command-center`. Il deployment è stato eseguito con `npx wrangler deploy --config wrangler.dev.jsonc`. Cloudflare ha pubblicato `simtact-dev` con versione `096b74ad-0724-462e-99e4-0e3a561cec41` e soli binding `SESSION`, `LIBRARY` e `ASSETS`. [Worker DEV](https://simtact-dev.fabiolanzi.workers.dev)
+
+Dopo la pubblicazione, l'HTML e i tre asset metabolici e diagnostici verificati corrispondevano byte per byte al commit. In una nuova sessione sintetica sul Worker pubblicato, due regie hanno condiviso il clock e osservato un EGA passare da pendente a disponibile. Il tentativo di pubblicazione anticipata è stato respinto. Il referto POCT in unità SI è arrivato allo schermo partecipanti selezionato. Il monitor collegato ha continuato a ricevere soltanto lo stato previsto per il proprio ruolo.
