@@ -962,6 +962,7 @@ details.card[open] summary{margin-bottom:10px}
 .sp-kp.err .kd{background:#ffd1d1}
 </style>
 <link rel="stylesheet" href="/command-center.css">
+<link rel="stylesheet" href="/diagnostic-reports.css">
 
 <!-- ================= HOME ================= -->
 <!-- ================= LOGIN (multi-client) ================= -->
@@ -1009,7 +1010,7 @@ details.card[open] summary{margin-bottom:10px}
       <div class="row"><button class="btn" id="vdT1" type="button">Da trasporto</button><button class="btn" id="vdEm" type="button">D'emergenza</button></div>
       <div class="row"><input class="codeinput" id="codeVent" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Codice sessione del ventilatore"><button class="btn primary" id="btnVent" type="button">Apri ventilatore</button></div>
     </div>
-    <div class="choice" id="scrChoice" hidden>
+    <div class="choice" id="scrChoice">
       <h2>Schermo partecipanti</h2>
       <p>Su un proiettore o una TV: mostra radiografie, ECG, ecografie ed esami di laboratorio quando li scegli in regia.</p>
       <div class="row"><input class="codeinput" id="codeScr" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Codice sessione per lo schermo"><button class="btn primary" id="btnScr" type="button">Apri schermo</button></div>
@@ -1411,6 +1412,7 @@ details.card[open] summary{margin-bottom:10px}
     </div>
   </div>
   <div class="tab" data-tab="media" hidden>
+    <section class="sec" id="rmDynamic"></section>
     <div class="sec"><h3>Ora mostrato</h3>
       <div class="share" id="rmNow"></div>
       <button class="btn" id="rmHide" type="button" hidden>Togli dallo schermo</button>
@@ -1420,14 +1422,14 @@ details.card[open] summary{margin-bottom:10px}
     <div class="sec" id="rmCaseSec" hidden><h3>Esami del caso</h3>
       <div class="lib" id="rmCase"></div>
     </div>
-    <div class="sec"><h3>Archivio della struttura</h3>
+    <div class="sec" id="rmArchive" hidden><h3>Archivio della struttura</h3>
       <div class="seg" id="rmFilter"></div>
       <div class="ed"><input id="rmQuery" type="search" placeholder="Cerca per nome" aria-label="Cerca per nome"></div>
       <div id="rmEdit" hidden></div>
       <div class="lib" id="rmLib"></div>
       <p class="note" style="margin:0" id="rmUsage"></p>
     </div>
-    <div class="sec"><h3>Aggiungi</h3>
+    <div class="sec" id="rmAdd" hidden><h3>Aggiungi</h3>
       <div class="ed" id="rmUp" hidden>
         <label>Tipo<select id="rmKind"></select></label>
         <label>File (immagini JPG/PNG, filmati MP4, PDF, fino a 95 MB)<input id="rmFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf" multiple></label>
@@ -1482,9 +1484,11 @@ details.card[open] summary{margin-bottom:10px}
 <script src="/cardiopulmonary-core.js"></script>
 <script src="/resuscitation-core.js"></script>
 <script src="/pharmacology-core.js"></script>
+<script src="/metabolism-core.js"></script>
 <script src="/device-telemetry.js"></script>
 <script src="/monitor-preview.js"></script>
 <script src="/therapy-panel.js"></script>
+<script src="/diagnostic-reports.js"></script>
 <script src="/command-center.js"></script>
 <script>
 "use strict";
@@ -1893,6 +1897,10 @@ function clean(o){
   s.hemo = SimtactPhysiology.cleanHemodynamicState(o.hemo);
   s.resus = globalThis.SimtactResuscitation?.cleanResuscitation(o.resus)??null;
   s.cardioPulmonary=o.cardioPulmonary?.version===1 ? o.cardioPulmonary : null;
+  s.metabolism=o.metabolism?.version===1 ? o.metabolism : null;
+  s.metabolismSettings=o.metabolismSettings??null;
+  s.egaSamples=Array.isArray(o.egaSamples)?o.egaSamples:[];
+  s.pulseOxUsable=typeof o.pulseOxUsable==='boolean'?o.pulseOxUsable:null;
   s.therapy = globalThis.SimtactPharmacology?.cleanTherapy(o.therapy)??null;
   s.therapyElectrical=s.resus&&Number.isFinite(o.therapyElectrical?.hr)
     ? {hr:num(o.therapyElectrical.hr,0,300,0)} : null;
@@ -1957,6 +1965,9 @@ function hasPulse(s){
   return circulation ? circulation.source==='spontaneous' :
     s.rhythm==='vt' ? s.vtPulse : RHYTHMS[s.rhythm].pulse;
 }
+function pulseOximetryAvailable(s){
+  return s.pulseOxUsable!==false && hasPulse(s);
+}
 const pad=n=>String(n).padStart(2,'0');
 const safeGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -1968,7 +1979,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.23-dev';
+const APP_VERSION = '2.24-dev';
 const APP_DATE = '04/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -2065,6 +2076,8 @@ const Sync = {
         else if(m.t==='resus-rejected') this.onResusRejected?.(m.data);
         else if(m.t==='therapy-rejected'&&this.role==='regia'&&this.wsOk) this.onTherapyRejected?.(m.data);
         else if(m.t==='therapy-ack'&&this.role==='regia'&&this.wsOk) this.onTherapyAck?.(m.data);
+        else if(this.role==='regia'&&this.wsOk&&(m.t==='ega-ack'||m.t==='ega-rejected')) this.onEgaResult?.(m.data,m.t);
+        else if(this.role==='regia'&&this.wsOk&&(m.t==='metabolism-ack'||m.t==='metabolism-rejected')) this.onMetabolismResult?.(m.data,m.t);
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
       ws.onclose=()=>{
@@ -2157,13 +2170,18 @@ const Sync = {
     if(this.nroom){ try{ for(const p of this.nroom.peers()){ if(!p.isMe && p.presence && p.presence.ruolo==='monitor') monitors++; if(!p.isMe && p.presence && p.presence.ruolo==='vent') vents++; } }catch(e){} }
     return {db:this.dbOk, room:this.roomOk && !!this.nroom && this.nroom.connected(), monitors, vents};
   },
+  editableState(state){
+    const {therapy,therapyElectrical,cardioPulmonary,metabolism,metabolismSettings,egaSamples,pulseOxUsable,show,...editable}=state;
+    if(Object.hasOwn(state,'show')&&!show?.report)editable.show=show;
+    return editable;
+  },
   send(state,changes,seed){
-    const {therapy,therapyElectrical,cardioPulmonary,...shareable}=state;
+    const shareable=this.editableState(state);
     this.latest = shareable;
     if(TRANSPORT==='ws' && this.wsOk){
       // Manual commands keep priority even when a heartbeat was coalesced.
       if(this.ws?.readyState!==1) return;
-      const {therapy:ignoredTherapy,therapyElectrical:ignoredElectrical,cardioPulmonary:ignoredCoupling,...edits}=changes||{};
+      const edits=this.editableState(changes||{});
       const packet={t:seed?'seed':'edit',data:seed?shareable:edits};
       if(!seed&&this.pendingEdits){
         const id=++this.editId;
@@ -2590,7 +2608,7 @@ const Monitor = {
     $('mTimerBar').style.width=Math.round((e%60)/60*100)+'%';
     if(d.hr==null) $('vHr').textContent= s.leadsOff?Q:'---';
     if(d.spo2==null) $('vSpo2').textContent= s.probeOff?Q:'---';
-    const pulse = (s.probeOff||!d.pulse||s.spo2Bad) ? null : Math.round(this.disp.hr);
+    const pulse = d.spo2==null ? null : Math.round(this.disp.hr);
     $('vPulse').textContent = pulse==null ? (s.probeOff?Q:'---') : String(pulse);
     const ecgOk = !s.leadsOff && !['vf','asys'].includes(s.rhythm);
     $('vPvc').textContent = ecgOk ? (s.rhythm==='vt'?'99':'0') : Q;
@@ -2674,9 +2692,9 @@ const Monitor = {
 
   /* ---------- numbers / alarms ---------- */
   derived(){
-    const s=this.s, circulation=monitorCirculation(s), pulse=hasPulse(s), D=this.disp;
+    const s=this.s, circulation=monitorCirculation(s), pulse=hasPulse(s), pulseOx=pulseOximetryAvailable(s), D=this.disp;
     const hr = s.leadsOff ? null : (s.rhythm==='vf'||s.rhythm==='asys') ? null : Math.round(D.hr);
-    const spo2 = (s.probeOff || s.spo2Bad || !pulse) ? null : Math.round(D.spo2);
+    const spo2 = (s.probeOff || s.spo2Bad || !pulseOx) ? null : Math.round(D.spo2);
     let art=null;
     if(s.artOn){
       if(circulation||pulse){
@@ -2685,7 +2703,7 @@ const Monitor = {
       } else art={s:16,d:13,m:14};
     }
     const rr=Math.round(D.rr), hasCapnogram=capnographyStatus(s,rr)==='measured';
-    return {pulse, hr, spo2, rr, etco2:hasCapnogram?Math.round(D.etco2):null, etco2v:hasCapnogram?D.etco2:null,
+    return {pulse, pulseOx, hr, spo2, rr, etco2:hasCapnogram?Math.round(D.etco2):null, etco2v:hasCapnogram?D.etco2:null,
       temp:(Math.round(D.temp10)/10).toFixed(1).replace('.',','), art};
   },
   telemetrySnapshot(d=this.derived(), now=Date.now(), spot=null){
@@ -2728,7 +2746,7 @@ const Monitor = {
     }
     if(d.hr!=null && s.rhythm!=='vt' && s.rhythm!=='tdp'){ if(d.hr>L.hrHi) A.push(monitorAlarm('med','FC alta','bHr')); else if(d.hr<L.hrLo) A.push(monitorAlarm('med','FC bassa','bHr')); }
     if(d.spo2!=null && d.spo2<L.spo2Lo) A.push(monitorAlarm('med','SpO2 bassa','bSpo2'));
-    if(!s.probeOff && !d.pulse) A.push(monitorAlarm('med','SpO2 polso non rilevato','bSpo2'));
+    if(!s.probeOff && !d.pulseOx) A.push(monitorAlarm('med','SpO2 polso non rilevato','bSpo2'));
     else if(!s.probeOff && s.spo2Bad) A.push(monitorAlarm('low','SpO2 segnale debole','bSpo2'));
     const nb=this.nibp;
     if(nb.sys!=null){ if(nb.sys>L.sysHi) A.push(monitorAlarm('med','NIBP sist. alta','bNibp')); else if(nb.sys<L.sysLo) A.push(monitorAlarm('med','NIBP sist. bassa','bNibp')); }
@@ -2791,7 +2809,7 @@ const Monitor = {
     // trace messages
     const tm=(id,t)=>{ const tr=this.traces.find(x=>x.cfg.id===id); if(tr) tr.msg.textContent=t; };
     tm('ecg', s.leadsOff ? T('DERIVAZIONE STACCATA') : '');
-    tm('pleth', s.probeOff ? T('CONTROLLARE SENSORE') : (!d.pulse ? T('RICERCA POLSO') : (s.spo2Bad ? T('SEGNALE DEBOLE') : '')));
+    tm('pleth', s.probeOff ? T('CONTROLLARE SENSORE') : (!d.pulseOx ? T('RICERCA POLSO') : (s.spo2Bad ? T('SEGNALE DEBOLE') : '')));
     // alarms
     const A=this.alarmList||[];
     const msg=$('mAlarmMsg'); msg.className='amsg';
@@ -2934,7 +2952,7 @@ const Monitor = {
   },
   plethVal(t){
     const s=this.s;
-    if(s.probeOff || !hasPulse(s)) return 0.45 + (Math.random()-0.5)*0.01;
+    if(s.probeOff || !pulseOximetryAvailable(s)) return 0.45 + (Math.random()-0.5)*0.01;
     if(this.fxAt(t) && this.fx.k==='shock') return 0.45 + (Math.random()-0.5)*0.3;
     if(s.spo2Bad) return 0.45 + 0.1*Math.sin(2*Math.PI*1.3*t)*Math.sin(2*Math.PI*0.37*t) + 0.06*Math.sin(2*Math.PI*4.1*t+1) + (Math.random()-0.5)*0.05;
     let v=0; for(const b of this.beats) if(!b.drop) v+=this.pulseShape(t-b.t0-0.24,0.2);
@@ -3008,7 +3026,7 @@ const Monitor = {
     // keep the breathing phase continuous across frames and rate changes
     const p=this.respAt(now); this.respPhase0 = p==null ? (this.respPhase0||0) : p; this.respT0=now;
     // perfusion bar in the SpO2 box
-    const pb=document.getElementById('mPerf'); if(pb) pb.style.height = (this.s.probeOff||this.s.spo2Bad||!hasPulse(this.s)) ? '0%' : Math.round(Math.max(0,Math.min(1,(this.plethVal(now)-0.08)/0.8))*100)+'%';
+    const pb=document.getElementById('mPerf'); if(pb) pb.style.height = (this.s.probeOff||this.s.spo2Bad||!pulseOximetryAvailable(this.s)) ? '0%' : Math.round(Math.max(0,Math.min(1,(this.plethVal(now)-0.08)/0.8))*100)+'%';
     // QRS beep + heart icon
     const s=this.s;
     for(const b of this.beats){
@@ -3339,7 +3357,7 @@ const Regia = {
     const coupled=!!this.s.cardioPulmonary;
     const manualGas=coupled&&['rr','spo2','etco2'].some(k=>k in patch);
     const manual=coupled&&(manualGas||['hr','sys','dia','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch)||patch.hemo?.linked===false);
-    if(manual) this.s.cardioPulmonary=null;
+    if(manual){ this.s.cardioPulmonary=null; this.s.pulseOxUsable=null; }
     if(this.s.resus&&(manualGas||['hr','sys','dia','rr','etco2','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch))){
       if(!hasPulse(this.s)&&!('rhythm' in patch)&&['sinus','af','svt','bav1','bav2a','bav2b','bav3','paced'].includes(this.s.rhythm)){
         patch={...patch,rhythm:'pea'};
@@ -3468,7 +3486,7 @@ const Regia = {
     for(const k in this.lEls) if(document.activeElement!==this.lEls[k]) this.lEls[k].value=s.lim[k];
     const pulse=hasPulse(s);
     $('mmHr').textContent = (s.rhythm==='vf'||s.rhythm==='asys')?'---':String(s.hr);
-    $('mmSpo2').textContent = (s.probeOff||s.spo2Bad||!pulse)?'---':String(s.spo2);
+    $('mmSpo2').textContent = (s.probeOff||s.spo2Bad||!pulseOximetryAvailable(s))?'---':String(s.spo2);
     $('mmPa').textContent = (pulse||s.resus)? s.sys+'/'+s.dia : '---';
     $('mmRr').textContent = String(s.rr); $('mmCo2').textContent = capnographyStatus(s)==='measured'?co2Fmt(s.etco2,s.co2u):'---';
     this.syncCase(); this.syncMonitorTab(); this.syncVent();
@@ -5094,6 +5112,7 @@ const AppShell = {
 const MEDIA_KINDS = {rx:T('Radiografia / TC'), ecg:T('ECG 12 derivazioni'), eco:T('Ecografia'), lab:T('Esami di laboratorio'), foto:T('Foto'), doc:T('Documento')};
 const MEDIA_ID = /^m[0-9a-f]{24}$/;
 function cleanShow(o){
+  if(o?.report) return globalThis.SimtactDiagnosticReports?.cleanPublication(o)??null;
   if(!o || typeof o!=='object' || !MEDIA_ID.test(o.id)) return null;
   return {id:o.id, to:['monitor','schermo','tutti'].includes(o.to)?o.to:'tutti', n:num(o.n,0,1e15,0)};
 }
@@ -5138,7 +5157,6 @@ const Account = {
     $('accAdmin').textContent=this.user.role==='admin'?T('Amministrazione'):T('Il mio account');
     $('accAdmin').onclick=()=>{ location.href='/admin.html'; };
     $('accOut').onclick=async()=>{ try{ await this.api('/api/logout',{method:'POST'}); }catch(e){} location.reload(); };
-    $('scrChoice').hidden=false;
     if(!this.trainer()){ $('regChoice').hidden=true; }
     $('homeNote').textContent=T('Ogni dispositivo accede con un account della struttura. Regia e monitor devono essere connessi a internet.');
   },
@@ -5243,10 +5261,16 @@ const MediaView = {
     o.querySelector('#mvClose').hidden = role!=='monitor';
     if(role==='screen') document.getElementById('scrIdle').hidden=!!k;
     if(!k){ o.hidden=true; chip.hidden=true; o.querySelector('#mvBody').textContent=''; return; }
-    o.hidden=false; chip.hidden=true; this.render(show.id, k);
+    o.hidden=false; chip.hidden=true; this.render(show.id,k,show.report);
   },
-  async render(id, k){
+  async render(id,k,report){
     const body=document.getElementById('mvBody'); body.textContent='';
+    if(report){
+      document.getElementById('mvKind').textContent=MEDIA_KINDS.lab;
+      document.getElementById('mvName').textContent=T('Emogasanalisi arteriosa');
+      body.append(SimtactDiagnosticReports.render(report,{language:LANG,facility:Account.tenant?.name,session:Sync.code}));
+      return;
+    }
     document.getElementById('mvKind').textContent=''; document.getElementById('mvName').textContent=T('Caricamento…');
     let m=null;
     try{ const r=await Account.api('/api/media/'+id); if(r.ok) m=await r.json(); }catch(e){}
@@ -5300,16 +5324,23 @@ Object.assign(Regia, {
   mTarget:'tutti', mFilter:'', mQuery:'',
   initMedia(){
     const $=id=>document.getElementById(id);
-    if(!Account.multi) return;
-    $('rPinSec').hidden=true;
-    if(!Account.trainer() || Account.demo) return;
+    if(Account.multi)$('rPinSec').hidden=true;
+    if(!Account.trainer()) return;
     $('rTabMedia').hidden=false;
     const seg=$('rmTarget');
     for(const [v,l] of [['monitor',T('Monitor')],['schermo',T('Schermo')],['tutti',T('Entrambi')]]){ const b=document.createElement('button'); b.type='button'; b.dataset.v=v; b.textContent=l; b.onclick=()=>{ this.mTarget=v; this.renderMedia(); }; seg.append(b); }
+    $('rmHide').onclick=()=>this.set({show:null});
+    this.diagnostics=globalThis.SimtactDiagnosticReports?.mount({host:$('rmDynamic'),getState:()=>this.s,
+      send:(type,data)=>Sync.command(type,data),canSend:()=>Sync.wsOk,getTarget:()=>this.mTarget,
+      facility:()=>Account.tenant?.name,session:()=>this.code,language:LANG});
+    Sync.onEgaResult=(message,status)=>this.diagnostics?.status(message,status==='ega-ack');
+    Sync.onMetabolismResult=(message,status)=>this.diagnostics?.status(message,status==='metabolism-ack');
+    this.renderMedia();
+    if(!Account.multi||Account.demo)return;
+    $('rmArchive').hidden=$('rmAdd').hidden=false;
     const fs=$('rmFilter');
     for(const [v,l] of [['',T('Tutti')],['rx','Rx/TC'],['ecg','ECG'],['eco',T('Eco')],['lab',T('Lab')],['foto',T('Altro')]]){ const b=document.createElement('button'); b.type='button'; b.dataset.v=v; b.textContent=l; b.onclick=()=>{ this.mFilter=v; this.renderMedia(); }; fs.append(b); }
     $('rmQuery').oninput=e=>{ this.mQuery=e.target.value.trim().toLowerCase(); this.renderMedia(); };
-    $('rmHide').onclick=()=>this.set({show:null});
     const ks=$('rmKind'); for(const k in MEDIA_KINDS) if(k!=='lab'){ const o=document.createElement('option'); o.value=k; o.textContent=MEDIA_KINDS[k]; ks.append(o); }
     $('rmFile').onchange=e=>this.uploadFiles([...e.target.files]);
     $('rmNewLab').onclick=()=>this.openLab(null);
@@ -5411,13 +5442,15 @@ Object.assign(Regia, {
     draw(); box.append(w); box.scrollIntoView({block:'start'});
   },
   renderMedia(){
-    if(!Account.multi || !Account.trainer() || Account.demo) return;
+    if(!Account.trainer()||!this.diagnostics)return;
     const $=id=>document.getElementById(id), sh=this.s.show;
+    this.diagnostics.refresh();
     for(const b of $('rmTarget').children) b.classList.toggle('on', b.dataset.v===this.mTarget);
-    for(const b of $('rmFilter').children) b.classList.toggle('on', b.dataset.v===this.mFilter);
     const cur=sh&&MediaLib.get(sh.id);
-    $('rmNow').textContent = sh ? (cur?cur.name:T('Esame')) + ' · ' + {monitor:T('sul monitor'),schermo:T('sullo schermo'),tutti:T('su monitor e schermo')}[sh.to] : T('Niente: il monitor mostra solo i parametri.');
+    $('rmNow').textContent = sh ? (sh.report?T('Emogasanalisi arteriosa'):cur?.name||T('Esame')) + ' · ' + {monitor:T('sul monitor'),schermo:T('sullo schermo'),tutti:T('su monitor e schermo')}[sh.to] : T('Niente: il monitor mostra solo i parametri.');
     $('rmHide').hidden=!sh;
+    if(!Account.multi||Account.demo)return;
+    for(const b of $('rmFilter').children) b.classList.toggle('on', b.dataset.v===this.mFilter);
     // case media
     const c=this.findCase(this.s.caseId), cm=$('rmCase'); cm.textContent='';
     const ids=(c&&c.media)||[]; $('rmCaseSec').hidden=!ids.length;
@@ -5439,7 +5472,7 @@ Object.assign(Regia, {
     for(const id of ids){ const m=MediaLib.get(id); if(!m) continue; const b=document.createElement('button'); b.type='button'; b.className='btn'+(this.s.show&&this.s.show.id===id?' primary':''); b.textContent=m.name; b.onclick=()=>{ if(this.s.show&&this.s.show.id===id) this.set({show:null}); else this.showMedia(id); }; el.append(b); }
   }
 });
-{ const o=Regia.status; Regia.status=function(st){ o.call(this,st); if(st.screens>0){ const tx=document.getElementById('rStatusTxt'); tx.textContent+=' · '+T('schermo'); } }; }
+{ const o=Regia.status; Regia.status=function(st){ o.call(this,st); this.diagnostics?.refresh(); if(st.screens>0){ const tx=document.getElementById('rStatusTxt'); tx.textContent+=' · '+T('schermo'); } }; }
 { const o=Regia.sync; Regia.sync=function(){ o.call(this); this.renderMedia(); }; }
 { const o=Regia.start; Regia.start=function(code){ o.call(this,code); this.initMedia(); }; }
 { const o=Regia.applyPhase; Regia.applyPhase=function(c,i,extra){

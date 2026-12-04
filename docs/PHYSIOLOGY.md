@@ -88,6 +88,10 @@ Current pharmacological offsets participate in the inversion and continue to act
 
 Integrated conventional physiology accepts a running ventilator. It also models spontaneous breathing and apnea without one. The Durable Object combines bounded venous return and ventricular load, airway and estimated pleural pressures, effective breaths and gas exchange on the same simulated clock as drug effects. There is one vital projection for each active mode. With the ventilator in use during CPR, the resuscitation model still owns perfusion and the respiratory core supplies breaths and gas exchange. An explicit ROSC and conventional handoff retain active therapy and the patient substrate. Authored phases use the legacy path and manual vitals retain priority. [Authority matrix, formulae and limitations](CARDIOPULMONARY.md) · [Representative trajectories](REVIEW-CARDIOPULMONARY-2.23.md)
 
+## Metabolism and dynamic blood gas (2.24-dev)
+
+The current integrated workflow takes alveolar ventilation and the authoritative flow on each existing session tick. Effective oxygen and CO₂ stores, oxygen transport, bounded extraction, lactate and acid–base determine one arterial gas projection. Apnea preserves a depleting alveolar oxygen reserve and accumulates CO₂ according to input and exchange. During no-flow, tissue stores can change independently of arterial gas, and arterial oxygen remaining in the blood contributes zero systemic delivery. Device SpO₂ is conditional on pulsatile signal and instrumentation. Arterial samples retain their sample-time values; readiness follows simulated time. Prior manual, authored and older-client paths retain their existing gas behavior. [Model and coefficients](METABOLISM.md) · [Trajectory dossier](REVIEW-METABOLISM-2.24.md)
+
 ## Future validation examples
 - Normovolemic steady state, graded hemorrhage with initially maintained pressure then decompensation; volume restoration and recovery.
 - Distributive shock with low SVR and varying cardiac reserve; cardiogenic shock with impaired contractility; obstructive shock with impaired filling.

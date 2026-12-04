@@ -43,6 +43,19 @@ test('capture follows interpolated display with unit conversion and masks discon
   assert.deepEqual(own(snapshot.config.traces),['ecg','pleth','art','resp','co2']);
 });
 
+test('metabolic low pulse-ox signal masks SpO2 without masking ECG or arterial pressure',()=>{
+  const monitor=device({skin:'icu',artOn:true,pulseOxUsable:false},{sys:58,dia:50,spo2:99});
+  const state=monitor.derived();
+  assert.equal(state.pulse,true);
+  assert.equal(state.pulseOx,false);
+  assert.equal(monitor.telemetrySnapshot().values.spo2,null);
+  assert.equal(monitor.telemetrySnapshot().values.hr,DEF.hr);
+  assert.equal(state.art.s,58);
+  assert.ok(monitor.computeAlarms().some(alarm=>alarm.code==='SpO2 polso non rilevato'));
+  monitor.s.pulseOxUsable=true;
+  assert.equal(monitor.telemetrySnapshot().values.spo2,99);
+});
+
 test('NIBP captures a measurement and its timestamp, tracks cuff and failure independently',()=>{
   const monitor=device({sys:123,dia:73});
   assert.deepEqual(own(monitor.telemetrySnapshot().nibp),{phase:'idle',s:null,d:null,m:null,at:null,failed:false,cuff:null});

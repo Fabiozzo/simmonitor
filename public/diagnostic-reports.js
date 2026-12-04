@@ -1,0 +1,467 @@
+/* Session diagnostic results are canonical data. The registry only changes their presentation. */
+(function(root){
+ "use strict";
+ const words={
+  title:["Emogasanalisi arteriosa","Arterielle Blutgasanalyse","Gazométrie artérielle","Arterial blood gas"],
+  arterial:["Sangue arterioso","Arterielles Blut","Sang artériel","Arterial blood"],
+  facility:["Struttura","Einrichtung","Établissement","Facility"],
+  simulator:["Referto di simulazione didattica","Befund für die Trainingssimulation","Compte rendu de simulation pédagogique","Training simulation report"],
+  patient:["Paziente simulato","Simulierter Patient","Patient simulé","Simulated patient"],
+  requestId:["Richiesta","Auftrag","Demande","Request"],
+  collection:["Prelievo","Entnahme","Prélèvement","Collected"],
+  release:["Emissione","Ausgabe","Émission","Issued"],
+  sampleType:["Campione","Probe","Échantillon","Sample"],
+  simulatedTime:["Tempo simulato","Simulationszeit","Temps simulé","Simulated time"],
+  test:["Analisi","Analyse","Analyse","Analyte"],
+  result:["Risultato","Ergebnis","Résultat","Result"],
+  unit:["Unità","Einheit","Unité","Unit"],
+  reference:["Riferimento","Referenzbereich","Intervalle de référence","Reference range"],
+  high:["Sopra il riferimento","Über dem Referenzbereich","Au-dessus de la référence","Above reference range"],
+  low:["Sotto il riferimento","Unter dem Referenzbereich","Au-dessous de la référence","Below reference range"],
+  manual:["Inserito dal formatore","Vom Ausbilder eingegeben","Saisi par le formateur","Entered by the instructor"],
+  reportMode:["Modello di referto","Befundvorlage","Modèle de compte rendu","Report template"],
+  simtact:["SIMTACT","SIMTACT","SIMTACT","SIMTACT"],
+  poct:["Laboratorio POCT","POCT-Labor","Laboratoire POCT","POCT laboratory"],
+  units:["Unità del referto","Befundeinheiten","Unités du compte rendu","Report units"],
+  conventional:["mmHg · g/dL","mmHg · g/dL","mmHg · g/dL","mmHg · g/dL"],
+  si:["kPa · g/L","kPa · g/L","kPa · g/L","kPa · g/L"],
+  sample:["Preleva EGA","BGA abnehmen","Prélever une gazométrie","Draw blood gas"],
+  waiting:["In attesa del risultato","Ergebnis ausstehend","Résultat en attente","Awaiting result"],
+  ready:["Risultato disponibile","Ergebnis verfügbar","Résultat disponible","Result ready"],
+  history:["Prelievi EGA","Blutgasproben","Prélèvements de gazométrie","Blood gas samples"],
+  compare:["Confronta gli ultimi due risultati","Letzte zwei Ergebnisse vergleichen","Comparer les deux derniers résultats","Compare the last two results"],
+  publish:["Mostra ai partecipanti","Teilnehmenden anzeigen","Afficher aux participants","Show participants"],
+  published:["Mostrato ai partecipanti","Teilnehmenden angezeigt","Affiché aux participants","Shown to participants"],
+  extras:["Completa altri analiti","Weitere Analyte ergänzen","Compléter les autres analytes","Add other analytes"],
+  save:["Salva integrazioni","Ergänzungen speichern","Enregistrer les ajouts","Save additions"],
+  saved:["Integrazioni salvate","Ergänzungen gespeichert","Ajouts enregistrés","Additions saved"],
+  offline:["Connessione necessaria per il prelievo","Für die Entnahme ist eine Verbindung nötig","Connexion requise pour le prélèvement","Connection required to draw a sample"],
+  inactive:["Avvia la fisiologia integrata per prelevare un’EGA.","Für eine BGA die integrierte Physiologie starten.","Activez la physiologie intégrée pour prélever une gazométrie.","Start integrated physiology to draw a blood gas."],
+  paused:["Riprendi la fisiologia per prelevare o far avanzare il risultato.","Physiologie fortsetzen, um Proben abzunehmen oder Ergebnisse zu erhalten.","Reprenez la physiologie pour prélever ou avancer le résultat.","Resume physiology to draw a sample or advance the result."],
+  failed:["Comando EGA non accettato. Controlla lo stato della sessione.","BGA-Befehl abgelehnt. Sitzungsstatus prüfen.","Commande de gazométrie refusée. Vérifiez la session.","Blood gas command declined. Check the session status."],
+  lactate:["Lattato","Laktat","Lactate","Lactate"],
+  hb:["Emoglobina","Hämoglobin","Hémoglobine","Haemoglobin"],
+  glucose:["Glucosio","Glukose","Glucose","Glucose"],
+  settings:["Impostazioni metaboliche","Stoffwechseleinstellungen","Paramètres métaboliques","Metabolic settings"],
+  saveSettings:["Applica impostazioni","Einstellungen anwenden","Appliquer les paramètres","Apply settings"],
+  settingsSaved:["Impostazioni applicate","Einstellungen angewendet","Paramètres appliqués","Settings applied"],
+  settingsFailed:["Impostazioni respinte. Controlla i valori e lo stato della sessione.","Einstellungen abgelehnt. Werte und Sitzungsstatus prüfen.","Paramètres refusés. Vérifiez les valeurs et la session.","Settings declined. Check the values and session status."],
+  demand:["Fabbisogno metabolico (% del basale)","Stoffwechselbedarf (% des Grundwerts)","Besoins métaboliques (% de la valeur basale)","Metabolic demand (% of baseline)"],
+  extraction:["Estrazione massima di ossigeno (%)","Maximale Sauerstoffextraktion (%)","Extraction maximale d'oxygène (%)","Maximum oxygen extraction (%)"],
+  frc:["Capacità funzionale residua (L)","Funktionelle Residualkapazität (L)","Capacité résiduelle fonctionnelle (L)","Functional residual capacity (L)"],
+  clearance:["Capacità di clearance del lattato (%)","Laktat-Clearance-Kapazität (%)","Capacité d’élimination du lactate (%)","Lactate clearance capacity (%)"],
+  apneicFio2:["Ossigeno durante apnea (%)","Sauerstoff bei Apnoe (%)","Oxygène pendant l’apnée (%)","Oxygen during apnoea (%)"],
+  airwayObstructed:["Vie aeree completamente ostruite","Atemwege vollständig verlegt","Obstruction complète des voies aériennes","Completely obstructed airway"],
+  phPreset:["Condizione acido-base iniziale","Säure-Basen-Ausgangslage","État acido-basique initial","Initial acid–base state"],
+  pCO2Initial:["PaCO₂ iniziale (mmHg)","Initiale PaCO₂ (mmHg)","PaCO₂ initiale (mmHg)","Initial PaCO₂ (mmHg)"],
+  hco3Initial:["Bicarbonato iniziale (mmol/L)","Initiales Bikarbonat (mmol/L)","Bicarbonate initial (mmol/L)","Initial bicarbonate (mmol/L)"],
+  lactateInitial:["Lattato iniziale (mmol/L)","Initiales Laktat (mmol/L)","Lactate initial (mmol/L)","Initial lactate (mmol/L)"],
+  custom:["Personalizzata","Benutzerdefiniert","Personnalisé","Custom"],
+  normal:["Standard","Standard","Standard","Standard"],
+  hypercapnia:["Ipercapnia cronica con compenso","Kompensierte chronische Hyperkapnie","Hypercapnie chronique compensée","Compensated chronic hypercapnia"],
+  metabolicAcidosis:["Acidosi metabolica","Metabolische Azidose","Acidose métabolique","Metabolic acidosis"],
+  mixed:["Acidosi mista","Gemischte Azidose","Acidose mixte","Mixed acidosis"],
+  baseExcess:["Eccesso di basi","Basenüberschuss","Excès de base","Base excess"],
+  simulatedFacility:["Centro di simulazione SIMTACT","SIMTACT-Simulationszentrum","Centre de simulation SIMTACT","SIMTACT simulation centre"]
+ };
+ const locales={it:"it-CH",de:"de-CH",fr:"fr-CH",en:"en-GB"};
+ const index={it:0,de:1,fr:2,en:3};
+ const translate=(language,key)=>words[key]?.[index[language]??0]??key;
+ const dateFormat=language=>new Intl.DateTimeFormat(locales[language]??locales.it,{
+  dateStyle:"short",timeStyle:"medium"
+ });
+ function numberFormat(language,digits){
+  const formatter=new Intl.NumberFormat(locales[language]??locales.it,{
+   maximumFractionDigits:digits,minimumFractionDigits:digits,useGrouping:false
+  });
+  return value=>formatter.format(Math.abs(value)<0.5*10**-digits?0:value);
+ }
+ const unitSets=Object.freeze(["conventional","si"]);
+ const templates=Object.freeze({
+  simtact:{className:"dr-report--simtact"},
+  poct:{className:"dr-report--poct"}
+ });
+ // The adult teaching intervals match the existing manual EGA defaults where available.
+ const analyses=Object.freeze({
+  ph:{label:"pH",unit:"",limits:[7.35,7.45],digits:2},
+  paco2:{label:"PaCO₂",unit:"mmHg",limits:[35,45],digits:1},
+  pao2:{label:"PaO₂",unit:"mmHg",limits:[80,100],digits:1},
+  hco3:{label:"HCO₃⁻",unit:"mmol/L",limits:[22,26],digits:1},
+  baseExcess:{label:"baseExcess",unit:"mmol/L",limits:[-2,2],digits:1},
+  sao2:{label:"SaO₂",unit:"%",limits:[95,100],digits:1},
+  lactate:{label:"lactate",unit:"mmol/L",limits:[0.5,2],digits:1},
+  hb:{label:"hb",unit:"g/dL",limits:[12,17],digits:1},
+  na:{label:"Na⁺",unit:"mmol/L",limits:[135,145],digits:1,manual:true},
+  k:{label:"K⁺",unit:"mmol/L",limits:[3.5,5],digits:1,manual:true},
+  glucose:{label:"glucose",unit:"mmol/L",limits:[3.9,6.1],digits:1,manual:true}
+ });
+ const targets=["monitor","schermo","tutti"];
+ const sampleId=/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
+ const manualLimits={na:[80,200],k:[0.5,20],glucose:[0,80]};
+ const numeric=(value,min,max)=>typeof value==="number"&&Number.isFinite(value)&&value>=min&&value<=max;
+ const simSeconds=value=>numeric(value,0,1e9);
+ const calendarStamp=value=>Number.isSafeInteger(value)&&numeric(value,0,8.64e15);
+ const langOf=options=>options.language||"it";
+ const canonicalTemplate=template=>typeof template==="string"&&Object.hasOwn(templates,template)?template:"simtact";
+ const canonicalUnits=units=>unitSets.includes(units)?units:"conventional";
+
+ function takeAnalyses(data,manual=false){
+  const values={};
+  for(const [key,model] of Object.entries(analyses)){
+   if(Boolean(model.manual)===manual&&numeric(data?.[key],-1e4,1e4))values[key]=data[key];
+  }
+  return values;
+ }
+ function cleanSample(input){
+  if(!input||typeof input.id!=="string"||!sampleId.test(input.id)||input.sampleType!=="arterial"||
+    !simSeconds(input.sampledAt)||!simSeconds(input.availableAt)||input.availableAt<input.sampledAt||
+    !calendarStamp(input.sampledDate)||!numeric(input.fio2,0.2,1))return null;
+  const issuedDate=calendarStamp(input.issuedDate)&&input.issuedDate>=input.sampledDate?input.issuedDate:null;
+  return {id:input.id,sampleType:input.sampleType,sampledAt:input.sampledAt,availableAt:input.availableAt,
+   sampledDate:input.sampledDate,issuedDate,fio2:input.fio2,results:takeAnalyses(input.results),manual:takeAnalyses(input.manual,true)};
+ }
+ function cleanPublication(show){
+  const sample=cleanSample(show?.report);
+  if(!sample||sample.issuedDate===null||sample.id!==show.id||!targets.includes(show.to)||!calendarStamp(show.n))return null;
+  const report={...sample,template:canonicalTemplate(show.report.template),units:canonicalUnits(show.report.units)};
+  return {id:sample.id,to:show.to,n:show.n,report};
+ }
+ function modelRows(sample,units="conventional"){
+  const useSi=units==="si";
+  const out=[];
+  for(const [key,model] of Object.entries(analyses)){
+   const source=model.manual?"manual":"generated";
+   const value=(model.manual?sample.manual:sample.results)?.[key];
+   if(!numeric(value,-1e4,1e4))continue;
+   const [low,high]=model.limits;
+   const flag=value<low?"low":value>high?"high":"";
+   const pressure=useSi&&model.unit==="mmHg", mass=useSi&&model.unit==="g/dL";
+   const factor=pressure?0.133322368:mass?10:1;
+   out.push({key,label:model.label,value:value*factor,low:low*factor,high:high*factor,source,flag,
+    unit:pressure?"kPa":mass?"g/L":model.unit,digits:mass?0:model.digits});
+  }
+  return out;
+ }
+ function formatTime(seconds){
+  const units=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,Math.floor(seconds)%60];
+  return units.slice(units[0]?0:1).map(value=>String(value).padStart(2,"0")).join(":");
+ }
+ function orderSamples(samples){
+  return (Array.isArray(samples)?samples:[]).map(cleanSample).filter(Boolean).sort((a,b)=>a.sampledAt-b.sampledAt||a.sampledDate-b.sampledDate);
+ }
+ function activeMetabolism(state){
+  return state.cardioPulmonary?.metabolic===true&&state.metabolism?.version===1;
+ }
+ function node(tag,className,text){
+  const result=document.createElement(tag);
+  if(className)result.className=className;
+  if(text!==undefined)result.textContent=text;
+  return result;
+ }
+ function definition(list,label,value){
+  list.append(node("dt","",label),node("dd","",value));
+ }
+ function option(select,key,label){
+  const opt=node("option","",label);opt.value=key;select.append(opt);
+ }
+ function column(row,label){
+  const heading=node("th","",label);heading.scope="col";row.append(heading);
+ }
+ function render(raw,options={}){
+  const sample=cleanSample(raw);
+  const lang=langOf(options), t=key=>translate(lang,key);
+  if(!sample||sample.issuedDate===null)return null;
+  const template=templates[canonicalTemplate(raw.template)];
+  const report=node("article","dr-report "+template.className);
+  const header=node("header","dr-report-head");
+  header.append(node("div","dr-facility",options.facility||t("simulatedFacility")),node("h4","",t("title")),node("p","dr-training",t("simulator")));
+  report.append(header);
+  const meta=node("dl","dr-report-meta");
+  const formatter=dateFormat(lang);
+  const patient=typeof options.session==="string"&&/^\d{4}$/.test(options.session)?`SIM-${options.session}`:"SIM";
+  definition(meta,t("patient"),patient);
+  definition(meta,t("requestId"),sample.id);
+  definition(meta,t("collection"),formatter.format(sample.sampledDate));
+  definition(meta,t("release"),formatter.format(sample.issuedDate));
+  definition(meta,t("simulatedTime"),`${formatTime(sample.sampledAt)} → ${formatTime(sample.availableAt)}`);
+  definition(meta,t("sampleType"),t(sample.sampleType));
+  definition(meta,"FiO₂",Intl.NumberFormat(locales[lang]??locales.it,{style:"percent",maximumFractionDigits:1}).format(sample.fio2));
+  report.append(meta);
+  const table=node("table","dr-table"), head=table.createTHead().insertRow();
+  table.setAttribute("aria-label",t("title"));
+  for(const key of ["test","result","unit","reference"])column(head,t(key));
+  const body=table.createTBody();
+  for(const result of modelRows(sample,raw.units)){
+   const row=body.insertRow(), label=node("th","",t(result.label));label.scope="row";
+   if(result.source==="manual")label.append(node("small","dr-manual",t("manual")));
+   row.append(label);
+   const format=numberFormat(lang,result.digits);
+   const amount=row.insertCell();amount.textContent=format(result.value);
+   if(result.flag){
+    row.dataset.flag=result.flag;
+    const flag=node("span","dr-flag",result.flag==="high"?"↑":"↓");
+    flag.setAttribute("aria-label",t(result.flag));flag.title=t(result.flag);amount.append(flag);
+   }
+   row.insertCell().textContent=result.unit||"—";
+   row.insertCell().textContent=`${format(result.low)}–${format(result.high)}`;
+  }
+  report.append(table);
+  return report;
+ }
+
+ function comparison(samples,units,lang){
+  const t=key=>translate(lang,key);
+  const table=node("table","dr-table dr-comparison"), heading=table.createTHead().insertRow();
+  table.setAttribute("aria-label",t("compare"));
+  column(heading,t("test"));
+  samples.forEach(sample=>column(heading,formatTime(sample.sampledAt)));
+  const values=samples.map(sample=>new Map(modelRows(sample,units).map(result=>[result.key,result])));
+  const body=table.createTBody();
+  for(const key of Object.keys(analyses)){
+   if(values.every(set=>!set.has(key)))continue;
+   const row=body.insertRow(), label=node("th","",t(analyses[key].label));label.scope="row";row.append(label);
+   for(const set of values){
+    const result=set.get(key), cell=row.insertCell();
+    cell.textContent=result?`${numberFormat(lang,result.digits)(result.value)} ${result.unit}`.trim():"—";
+    if(result?.source==="manual")cell.append(node("small","dr-manual",t("manual")));
+   }
+  }
+  return table;
+ }
+ function selectField(label,control){
+  const field=node("label","dr-field",label);field.append(control);return field;
+ }
+ function button(label,primary=false){
+  const item=node("button",primary?"btn primary":"btn",label);item.type="button";return item;
+ }
+ function section(label){
+  const detail=node("details","dr-options");detail.append(node("summary","",label));return detail;
+ }
+ function mount(options){
+  const {host,getState,send,canSend,getTarget,facility,session}=options;
+  if(!host)return null;
+  const lang=langOf(options), t=key=>translate(lang,key);
+  host.classList.add("dr-panel");
+  const heading=node("h3","",t("title"));
+  const draw=button(t("sample"),true);draw.id="rmDrawEga";
+  const guidance=node("p","note dr-guidance");
+  const feedback=node("p","note dr-feedback");feedback.setAttribute("role","status");feedback.hidden=true;
+  const history=node("section","dr-history");
+  const select=node("select");select.id="rmEgaHistory";
+  const display=node("div","dr-rendered");
+  const publish=button(t("publish"),true);publish.id="rmPublishEga";
+  const publishStatus=node("span","note dr-published",t("published"));
+  const publishActions=node("div","dr-actions");publishActions.append(publish,publishStatus);
+  const presentation=section(t("reportMode"));
+  const template=node("select");template.id="rmEgaTemplate";
+  for(const key of Object.keys(templates))option(template,key,t(key));
+  template.value=canonicalTemplate(options.defaultTemplate);
+  const units=node("select");units.id="rmEgaUnits";
+  for(const key of unitSets)option(units,key,t(key));
+  units.value=canonicalUnits(options.defaultUnits);
+  const formatFields=node("div","dr-fields");
+  formatFields.append(selectField(t("reportMode"),template),selectField(t("units"),units));
+  presentation.append(formatFields);
+  const additions=section(t("extras")), form=node("form","dr-fields");
+  const manualFields={};
+  for(const key of ["na","k","glucose"]){
+   const input=node("input");input.type="number";input.step="any";[input.min,input.max]=manualLimits[key];
+   input.id="rmEgaSupplement-"+key;
+   manualFields[key]=input;
+   form.append(selectField(`${t(analyses[key].label)} (${analyses[key].unit})`,input));
+  }
+  const save=button(t("save"));save.type="submit";form.append(save);additions.append(form);
+  const compare=section(t("compare")), comparative=node("div","dr-comparison-body");compare.append(comparative);
+  history.append(selectField(t("history"),select),publishActions,presentation,display,additions,compare);
+  host.replaceChildren(heading,draw,guidance,feedback,history);
+
+  let records=[], selectedId="", pending=null, requestedId="", announcedSample="", reportKey="", choicesKey="", extrasKey="", compareKey="";
+  const message=value=>{feedback.textContent=value;feedback.hidden=!value;};
+  function dispatch(type,id,fields={}){
+   if(pending)return;
+   if(!canSend()||!send("ega",{type,id,...fields})){message(t("offline"));return;}
+   pending={type,id};
+   if(type==="sample")requestedId=id;
+   message("");
+   refresh();
+  }
+  function status(reply,accepted){
+   if(settings?.status(reply,accepted))return;
+   if(!pending||pending.id!==reply?.id||pending.type!==reply.type)return;
+   const {type}=pending;pending=null;
+   if(type==="sample"){
+    if(accepted)announcedSample=reply.id;else requestedId="";
+   }
+   message(accepted?t(type==="sample"?"waiting":type==="publish"?"published":"saved"):t("failed"));
+   refresh();
+  }
+  function refresh(){
+   const state=getState()||{}, online=canSend();
+   if(!online)pending=null;
+   const active=activeMetabolism(state);
+   const reason=!online?"offline":!active?"inactive":!state.hemoRun?"paused":"";
+   guidance.hidden=!reason;
+   guidance.textContent=reason?t(reason):"";
+   draw.disabled=!!pending||!!reason;
+   records=orderSamples(state.egaSamples);
+   history.hidden=!records.length;
+   if(!records.some(sample=>sample.id===selectedId))selectedId=records.at(-1)?.id??"";
+   if(records.some(sample=>sample.id===requestedId)){
+    selectedId=requestedId;requestedId="";
+   }
+   if(announcedSample&&records.some(sample=>sample.id===announcedSample&&sample.issuedDate!==null)){
+    announcedSample="";
+    if(feedback.textContent===t("waiting"))message(t("ready"));
+   }
+   const nextChoices=JSON.stringify(records.map(sample=>[sample.id,sample.sampledAt,sample.issuedDate]));
+   if(choicesKey!==nextChoices){
+    choicesKey=nextChoices;select.replaceChildren();
+    for(const sample of records)option(select,sample.id,`${formatTime(sample.sampledAt)} · ${t(sample.issuedDate===null?"waiting":"ready")}`);
+   }
+   select.value=selectedId;
+   const selected=records.find(sample=>sample.id===selectedId);
+   const ready=!!selected&&selected.issuedDate!==null;
+   publishActions.hidden=!ready;presentation.hidden=!ready;additions.hidden=!ready;
+   publish.disabled=!!pending||!online;save.disabled=!!pending||!online;
+   publishStatus.hidden=!state.show?.report||state.show.id!==selectedId;
+   const cleanOptions={...selected,template:template.value,units:units.value};
+   const nextReport=JSON.stringify(cleanOptions);
+   if(reportKey!==nextReport){
+    reportKey=nextReport;
+    const content=ready?render(cleanOptions,{language:lang,facility:facility?.(),session:session?.()}):selected?
+     node("p","note",`${t("waiting")} · ${t("simulatedTime")} ${formatTime(selected.availableAt)}`):null;
+    if(content)display.replaceChildren(content);else display.replaceChildren();
+   }
+   const nextExtras=JSON.stringify([selectedId,selected?.manual]);
+   if(extrasKey!==nextExtras){
+    extrasKey=nextExtras;
+    for(const [key,input] of Object.entries(manualFields))input.value=selected?.manual?.[key]??"";
+   }
+   const pair=records.filter(sample=>sample.issuedDate!==null).slice(-2);
+   const authorized=pair.length===2;compare.hidden=!authorized;
+   const nextCompare=JSON.stringify([units.value,pair]);
+   if(authorized&&compareKey!==nextCompare){
+    compareKey=nextCompare;comparative.replaceChildren(comparison(pair,units.value,lang));
+   }
+   settings?.refresh(state,online);
+  }
+  draw.onclick=()=>{
+   const id=root.crypto?.randomUUID?.();
+   if(!id){message(t("failed"));return;}
+   dispatch("sample",id,{sampleType:"arterial"});
+  };
+  publish.onclick=()=>dispatch("publish",selectedId,{to:getTarget(),template:template.value,units:units.value});
+  form.onsubmit=event=>{
+   event.preventDefault();
+   const existing=records.find(sample=>sample.id===selectedId)?.manual??{};
+   const values=Object.fromEntries(Object.entries(manualFields).map(([key,input])=>[key,input.value===""?null:input.valueAsNumber])
+    .filter(([key,value])=>value!==(existing[key]??null)));
+   if(Object.keys(values).length)dispatch("supplement",selectedId,{values});
+  };
+  select.onchange=()=>{selectedId=select.value;message("");refresh();};
+  template.onchange=units.onchange=refresh;
+  const settings=mountSettings({...options,host:options.settingsHost??host});
+  refresh();
+  return Object.freeze({refresh,status});
+ }
+
+ function mountSettings({host,getState,send,canSend,language}){
+  const model=root.SimtactMetabolism;
+  if(!model)return null;
+  const t=key=>translate(language,key);
+  const details=section(t("settings"));details.classList.add("dr-settings");
+  const form=node("form","dr-fields");
+  const definitions={
+   hemoglobin:{label:t("hb")+" (g/dL)"},metabolicDemand:{label:t("demand")},
+   extractionLimit:{label:t("extraction"),scale:100},frc:{label:t("frc")},
+   clearance:{label:t("clearance"),scale:100},apneicFio2:{label:t("apneicFio2"),scale:100,range:[0.21,1],value:0.21}
+  };
+  const initialDefinitions={paco2:{label:t("pCO2Initial")},bicarbonate:{label:t("hco3Initial")},lactate:{label:t("lactateInitial")}};
+  const initialKeys=Object.keys(initialDefinitions);
+  const acidBaseKeys=["paco2","bicarbonate"];
+  const allDefinitions={...definitions,...initialDefinitions};
+  const dirty=new Set(), inputs={};
+  const acidBasePresets={normal:[null,model.defaultSettings.bicarbonate],hypercapnia:[60,32],metabolicAcidosis:[40,16],mixed:[60,16]};
+  const preset=node("select");preset.id="rmMetabolicPreset";
+  for(const key of [...Object.keys(acidBasePresets),"custom"])option(preset,key,t(key));
+  preset.options[preset.options.length-1].disabled=true;
+  const discrete=node("label","dr-checkbox");
+  const airway=node("input");airway.type="checkbox";airway.id="rmMetabolicAirway";
+  discrete.append(airway,t("airwayObstructed"));
+  const areaForInitial=node("div","dr-settings-initial dr-fields");
+  areaForInitial.append(selectField(t("phPreset"),preset));
+  const feedback=node("p","note");feedback.hidden=true;feedback.setAttribute("role","status");
+  for(const [key,def] of Object.entries(allDefinitions)){
+   const factor=def.scale??1, range=def.range??model.limits[key];
+   const input=node("input");input.type="number";input.step="any";input.inputMode="decimal";input.required=key!=="paco2";
+   input.id="rmMetabolic-"+key;
+   [input.min,input.max]=range.map(value=>value*factor);
+   const area=initialKeys.includes(key)?areaForInitial:form;
+   area.append(selectField(def.label,input));inputs[key]=input;
+   input.oninput=()=>{
+    dirty.add(key);
+    if(acidBaseKeys.includes(key))selectPreset();
+    updateControls();
+   };
+  }
+  form.append(discrete,areaForInitial);
+  const save=button(t("saveSettings"));save.type="submit";save.id="rmSaveMetabolism";
+  form.append(save,feedback);details.append(form);host.append(details);
+  let pending=false,liveState=getState()||{},online=canSend();
+  const notice=value=>{feedback.textContent=value;feedback.hidden=!value;};
+  const read=(key,input)=>input.value===""?null:Number((input.valueAsNumber/(allDefinitions[key].scale??1)).toPrecision(12));
+  function selectPreset(){
+   const values=acidBaseKeys.map(key=>read(key,inputs[key]));
+   preset.value=Object.entries(acidBasePresets).find(([,candidate])=>candidate.every((value,i)=>value===values[i]))?.[0]??"custom";
+  }
+  function updateControls(){
+   const available=liveState.pz==="ADULTO"&&!liveState.caseId;
+   const initialLocked=activeMetabolism(liveState);
+   details.hidden=!available;
+   areaForInitial.hidden=initialLocked;
+   save.disabled=!available||!online||pending||dirty.size===0;
+   for(const [key,input] of Object.entries(inputs))input.disabled=!available||!online||pending||(initialLocked&&initialKeys.includes(key));
+   airway.disabled=!available||!online||pending;
+   preset.disabled=!available||!online||pending||initialLocked;
+  }
+  preset.onchange=()=>{
+   const picked=acidBasePresets[preset.value];
+   if(!picked)return;
+   acidBaseKeys.forEach((key,i)=>{inputs[key].value=picked[i]??"";dirty.add(key);});
+   updateControls();
+  };
+  airway.onchange=()=>{dirty.add("airwayObstructed");updateControls();};
+  form.onsubmit=event=>{
+   event.preventDefault();
+   if(!online||pending||!dirty.size)return;
+   const settings=Object.fromEntries([...dirty].map(key=>[key,key==="airwayObstructed"?airway.checked:read(key,inputs[key])]));
+   if(!send("metabolism",{settings})){notice(t("offline"));return;}
+   pending=true;notice("");updateControls();
+  };
+  function refresh(state,connected){
+   liveState=state;online=connected;
+   if(!online)pending=false;
+   if(activeMetabolism(state))initialKeys.forEach(key=>dirty.delete(key));
+   const canonical=state.metabolismSettings??{};
+   for(const [key,input] of Object.entries(inputs)){
+    if(dirty.has(key)||document.activeElement===input)continue;
+    const def=allDefinitions[key];
+    const stored=Object.hasOwn(canonical,key)?canonical[key]:def.value??model.defaultSettings[key];
+    const value=stored===null?"":String(Number((stored*(def.scale??1)).toPrecision(12)));
+    if(input.value!==value)input.value=value;
+   }
+   if(!dirty.has("airwayObstructed"))airway.checked=canonical.airwayObstructed===true;
+   selectPreset();updateControls();
+  }
+  function status(reply,accepted){
+   if(!pending||(reply?.type&&reply.type!=="metabolism"))return false;
+   pending=false;
+   if(accepted)dirty.clear();
+   notice(t(accepted?"settingsSaved":"settingsFailed"));refresh(getState()||{},canSend());
+   return true;
+  }
+  return {refresh,status};
+ }
+
+ root.SimtactDiagnosticReports=Object.freeze({cleanPublication,orderSamples,modelRows,render,mount});
+})(globalThis);

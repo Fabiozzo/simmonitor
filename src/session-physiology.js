@@ -1,10 +1,15 @@
 import '../public/physiology-core.js';
 import {
-  advanceCirculation, applyGasExchange, canLinkCardiopulmonary, cardiopulmonaryVitalKeys,
+  activateMetabolism, advanceCirculation, applyGasExchange, canLinkCardiopulmonary, cardiopulmonaryVitalKeys,
   editCardiopulmonaryDrive, hasCardiopulmonaryState, prepareRespiration, resetCirculation,
   startCardiopulmonary, stopCardiopulmonary
 } from './session-cardiopulmonary.js';
-import {advanceResuscitation, editDuringResuscitation, mayHandOffResuscitation, pauseSessionResuscitation} from './session-resuscitation.js';
+import {completeBloodGasResults} from './session-blood-gas.js';
+import {hasMetabolism} from './session-metabolism.js';
+import {
+  activateResuscitationMetabolism, advanceResuscitation, editDuringResuscitation,
+  mayHandOffResuscitation, pauseSessionResuscitation
+} from './session-resuscitation.js';
 import {advanceTherapy, conventionalTherapyEffects, issueTherapy as applyTherapyCommand} from './session-therapy.js';
 export {issueResuscitation} from './session-resuscitation.js';
 export {hasCardiopulmonaryState, resuscitationVentilator, setIntegratedVentilator,
@@ -51,8 +56,16 @@ function linkedAllowed(state, integrated=hasCardiopulmonaryState(state)) {
 }
 
 function canStartCompensation(state,profile) {
-  return linkedAllowed(state,hasCardiopulmonaryState(state)||profile?.cardiopulmonary===true) &&
+  return linkedAllowed(state,hasCardiopulmonaryState(state)||profile?.cardiopulmonary===true||profile?.metabolism===true) &&
     (!state.resus || mayHandOffResuscitation(state));
+}
+
+function initializeMetabolicProjection(state,{reset=false}={}) {
+  if (hasMetabolism(state) && !reset) return state;
+  const {hemo} = state;
+  const flow = state.hemoHandoff?.co ?? state.cardioPulmonary?.perfusion ?? engine.deriveHemodynamics(
+    hemo.inputs,hemo.autonomic,conventionalTherapyEffects(state,hemo),state.cardioPulmonary?.circulation).co;
+  return activateMetabolism(state,flow,{reset});
 }
 
 export function startCompensation(state, profile, owner, now, run = owner) {
@@ -60,9 +73,14 @@ export function startCompensation(state, profile, owner, now, run = owner) {
   const previous = engine.cleanHemodynamicState(state.hemo);
   const settings = prepareProfile(previous,previous?.paused ? {} : profile);
   const clock = {owner,at:now,run};
-  let starting = profile?.cardiopulmonary===true ? startCardiopulmonary(state) : state;
+  const metabolic = profile?.metabolism===true;
+  let starting = profile?.cardiopulmonary===true || metabolic ? startCardiopulmonary(state) : state;
   const sameVitals = sample=>sample && vitalKeys.every(key=>sample[key]===state[key]);
-  const finish = sample=>sample && {state:{...sample,hemoReason:'',hemoRun:run},clock};
+  const finish = sample=>{
+    if (!sample) return null;
+    const patient = metabolic ? initializeMetabolicProjection(sample,{reset:!hasCardiopulmonaryState(state)}) : sample;
+    return {state:{...patient,hemoReason:'',hemoRun:run},clock};
+  };
   if (previous?.paused) {
     const hemo = {...settings,autonomic:previous.paused};
     if (state.resus) {
@@ -92,7 +110,12 @@ function beginHandoff(state,co) {
 }
 
 export function requestCompensation(state,profile,clock,owner,now,run = owner) {
-  if (state?.hemo?.autonomic) return {reason:'active'};
+  if (state?.hemo?.autonomic) {
+    if (owner && clock && profile?.metabolism===true && hasCardiopulmonaryState(state) && !hasMetabolism(state)) {
+      return {state:initializeMetabolicProjection(state),clock,upgraded:true};
+    }
+    return {reason:'active'};
+  }
   if (!owner || !canStartCompensation(state,profile) || (state.resus ? clock?.owner!==owner : !!clock)) {
     return {reason:'unavailable'};
   }
@@ -100,9 +123,15 @@ export function requestCompensation(state,profile,clock,owner,now,run = owner) {
 }
 
 export function issueTherapy(state,clock,action,owner,now,run = owner) {
-  return applyTherapyCommand(state,clock,action,()=>state.resus
+  const next = applyTherapyCommand(state,clock,action,()=>state.resus
     ? {reason:'unavailable'}
-    : requestCompensation(state,{cardiopulmonary:action?.cardiopulmonary===true},clock,owner,now,run));
+    : requestCompensation(state,{cardiopulmonary:action?.cardiopulmonary===true,metabolism:action?.metabolism===true},
+      clock,owner,now,run));
+  if (clock && action?.metabolism===true && hasCardiopulmonaryState(next.state) && !hasMetabolism(next.state)) {
+    if (next.state.resus) return {...next,state:activateResuscitationMetabolism(next.state)};
+    if (next.state.hemo?.autonomic) return {...next,state:initializeMetabolicProjection(next.state)};
+  }
+  return next;
 }
 
 function project(state, hemo, seconds=0) {
@@ -160,12 +189,15 @@ export function pausePhysiology(state) {
 }
 
 export function tickPhysiology(state,clock,sender,now) {
-  if (!state.resus) return tickCompensation(state,clock,sender,now);
-  if (!clock || clock.owner!==sender || state.resus.paused) return null;
-  const elapsed = now-clock.at;
-  if (elapsed>=clockTimeout) return {state:pausePhysiology(state),clock:null};
-  if (elapsed<450) return null;
-  return advanceResuscitation(state,clock,elapsed);
+  let next;
+  if (state.resus) {
+    if (!clock || clock.owner!==sender || state.resus.paused) return null;
+    const elapsed = now-clock.at;
+    if (elapsed>=clockTimeout) return {state:pausePhysiology(state),clock:null};
+    if (elapsed<450) return null;
+    next = advanceResuscitation(state,clock,elapsed);
+  } else next = tickCompensation(state,clock,sender,now);
+  return next?.clock ? {...next,state:completeBloodGasResults(next.state,now)} : next;
 }
 
 export function applySessionEdit(state, changes, clock, dynamicEdit = false, legacy = false) {
@@ -179,6 +211,11 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   delete patch.therapy;
   delete patch.therapyElectrical;
   delete patch.cardioPulmonary;
+  delete patch.metabolism;
+  delete patch.metabolismSettings;
+  delete patch.pulseOxUsable;
+  delete patch.egaSamples;
+  if (Object.hasOwn(patch.show??{},'report') || state.egaSamples?.some(sample=>sample.id===patch.show?.id)) delete patch.show;
   const integrated = hasCardiopulmonaryState(state);
   if (integrated) delete patch.vent;
   if (dynamicEdit) {

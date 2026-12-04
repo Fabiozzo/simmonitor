@@ -39,7 +39,7 @@ function makeResuscitation(regia,manual){
  }
  function send(type,extra={}){
   const run=regia.s?.resus?.paused?undefined:regia.s?.hemoRun||undefined;
-  const ok=Sync.command("resus",{type,run,...extra});
+  const ok=Sync.command("resus",{type,run,...(type==="arrest"?{metabolism:true}:{}),...extra});
   feedback.textContent=ok?"":messages.offline;
   return ok;
  }
@@ -540,9 +540,9 @@ function mount(regia){
  }
  manualMode.onclick=takeover;
  reflex.onclick=()=>{
-  if(regia.s?.resus)feedback.textContent=Sync.command("hemo-start",{cardiopulmonary:true})?"":unavailable;
+  if(regia.s?.resus)feedback.textContent=Sync.command("hemo-start",{cardiopulmonary:true,metabolism:true})?"":unavailable;
   else if(regia.s?.hemo?.autonomic)takeover();
-  else if(read())feedback.textContent=Sync.command("hemo-start",{cardiopulmonary:true})?"":unavailable;
+  else if(read())feedback.textContent=Sync.command("hemo-start",{cardiopulmonary:true,metabolism:true})?"":unavailable;
   calc();
  };
  apply.onclick=()=>{const h=read();if(h)send({...h,linked:false},true);};

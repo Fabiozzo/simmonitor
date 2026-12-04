@@ -46,7 +46,7 @@ async function until(messages, predicate) {
   assert.fail('Expected WebSocket message did not arrive: '+messages.map(m=>m.t).join(', '));
 }
 
-test('telemetry and physiology respect authenticated tenants, sessions, roles and clock ownership', async () => {
+test('telemetry, physiology and diagnostics respect tenants, sessions, roles and clock ownership', async () => {
   const {outputFiles} = await build({entryPoints:['src/worker.js'],bundle:true,format:'esm',
     external:['cloudflare:workers'],write:false});
   const mf = new Miniflare(convertV4MiniflareOptions({
@@ -479,6 +479,149 @@ test('telemetry and physiology respect authenticated tenants, sessions, roles an
       assert.deepEqual([linkedDuringArrest.data.sys,linkedDuringArrest.data.dia,linkedDuringArrest.data.rr,linkedDuringArrest.data.etco2],
         [0,0,0,0]);
       assert.equal(isolatedRegia.messages.some(x=>x.t==='state'||x.t==='evt'),false);
+    }
+
+    {
+      const code = '5819';
+      const controller = await open('role=regia',trainer,{code});
+      const observer = await open('role=regia',subdomainTrainer,{code,host:alphaOrigin});
+      const receivingMonitor = await open('role=monitor',device,{code});
+      const receivingScreen = await open('role=screen',device,{code});
+      const otherDevice = await open('role=vent',device,{code});
+      const unrelatedTenant = await open('role=regia',otherTenant,{code,host:betaOrigin});
+      const unrelatedSession = await open('role=regia',trainer,{code:'5820'});
+      const firstId = randomUUID(),secondId = randomUUID();
+      const latest = peer=>peer.messages.filter(frame=>frame.t==='state').at(-1)?.data ?? peer.init.data;
+      const stateAfter = (peer,rev,predicate=()=>true)=>until(peer.messages,frame=>(frame.t==='state'&&
+        frame.data.rev>rev&&predicate(frame.data))).then(frame=>frame.data);
+      const sample = (state,id)=>state.egaSamples?.find(entry=>entry.id===id);
+      async function tick(peer,run,elapsed){
+        await delay(515);
+        const before = latest(observer);
+        peer.send('hemo-tick',run);
+        const next = await stateAfter(observer,before.rev,state=>state.metabolism.elapsed>elapsed);
+        assert.ok(next.metabolism.elapsed-elapsed<=0.5+1e-8);
+        return next;
+      }
+
+      controller.send('seed',{...patient,drive:14,rr:14,spo2:97,etco2:36,vlink:true,metabolism:{version:1},
+        egaSamples:[{id:firstId,issuedDate:7}],show:{id:firstId,to:'tutti',report:{results:{hb:9}}}});
+      const cleanSeed = await stateAfter(observer,0);
+      for (const field of ['metabolism','egaSamples','show']) assert.equal(Object.hasOwn(cleanSeed,field),false);
+      for (const peer of [unrelatedTenant,unrelatedSession]) {
+        peer.send('seed',patient);
+        await stateAfter(peer,0);
+      }
+      observer.send('ega',{type:'sample',id:firstId});
+      assert.equal((await until(observer.messages,frame=>frame.t==='ega-rejected')).data.reason,'unavailable');
+
+      controller.send('hemo-start',{cardiopulmonary:true,metabolism:true});
+      const originalRun = (await until(controller.messages,frame=>frame.t==='hemo-owner')).data;
+      const activated = await stateAfter(observer,cleanSeed.rev,state=>state.cardioPulmonary?.metabolic);
+      assert.deepEqual([activated.hr,activated.sys,activated.dia,activated.rr,activated.spo2,activated.etco2],[78,125,78,14,97,36]);
+      assert.equal(activated.metabolism.elapsed,0);
+      assert.equal(Object.hasOwn(await stateAfter(receivingScreen,cleanSeed.rev),'metabolism'),false);
+
+      const requestFirst = {type:'sample',id:firstId};
+      receivingMonitor.send('ega',requestFirst);
+      otherDevice.send('metabolism',{settings:{hemoglobin:22}});
+      observer.send('ega',requestFirst);
+      const pending = await stateAfter(observer,activated.rev,state=>!!sample(state,firstId));
+      const firstPending = sample(pending,firstId);
+      assert.equal(firstPending.issuedDate,null);
+      assert.equal(firstPending.availableAt-firstPending.sampledAt,15);
+      for (const field of ['snapshot','results','manual']) assert.equal(Object.hasOwn(firstPending,field),false);
+      await until(observer.messages,frame=>frame.t==='ega-ack'&&frame.data.type==='sample'&&frame.data.id===firstId);
+      observer.send('ega',requestFirst);
+      await until(observer.messages,()=>observer.messages.filter(frame=>frame.t==='ega-ack'&&frame.data.id===firstId).length===2);
+      assert.equal(latest(observer).egaSamples.length,1);
+      observer.send('ega',{type:'publish',id:firstId,to:'tutti'});
+      const early = await until(observer.messages,frame=>frame.t==='ega-rejected'&&frame.data.type==='publish');
+      assert.equal(early.data.reason,'unavailable');
+      assert.deepEqual(early.data.id,firstId);
+
+      observer.send('metabolism',{settings:{hemoglobin:7,apneicFio2:0.75}});
+      observer.send('edit',{drive:0});
+      const newInputs = await stateAfter(observer,pending.rev,state=>state.drive===0&&state.metabolismSettings?.hemoglobin===7);
+      assert.equal(newInputs.metabolism.oxygen.hb,activated.metabolism.oxygen.hb);
+      await delay(515);
+      observer.send('hemo-tick',originalRun);
+      await delay(50);
+      assert.equal(latest(observer).metabolism.elapsed,0);
+      controller.send('hemo-tick',originalRun);
+      const apneic = await stateAfter(observer,newInputs.rev,state=>state.metabolism.elapsed>0);
+      assert.equal(apneic.metabolism.oxygen.hb,7);
+      assert.equal(apneic.rr,0);
+      assert.ok(apneic.metabolism.gas.paco2>activated.metabolism.gas.paco2);
+      controller.send('ega',{type:'sample',id:secondId,sampleType:'arterial'});
+      const twoPending = await stateAfter(observer,apneic.rev,state=>!!sample(state,secondId));
+      assert.equal(sample(twoPending,secondId).fio2,0.75);
+      controller.ws.close();
+      const paused = await stateAfter(observer,twoPending.rev,state=>state.hemoReason==='connection');
+      assert.equal(paused.metabolism.elapsed,apneic.metabolism.elapsed);
+      const replacement = await open('role=regia',trainer,{code});
+      assert.deepEqual(replacement.init.data.egaSamples,paused.egaSamples);
+      assert.deepEqual(replacement.init.data.metabolism.stores,paused.metabolism.stores);
+      replacement.send('hemo-start',{cardiopulmonary:true,metabolism:true});
+      const resumedRun = (await until(replacement.messages,frame=>frame.t==='hemo-owner')).data;
+      assert.notEqual(resumedRun,originalRun);
+      let actual = await stateAfter(observer,paused.rev,state=>state.hemoRun===resumedRun);
+      for (let attempt=0;attempt<36 && sample(actual,secondId).issuedDate===null;attempt++) {
+        actual = await tick(replacement,resumedRun,actual.metabolism.elapsed);
+      }
+      const firstIssued = sample(actual,firstId),secondIssued = sample(actual,secondId);
+      assert.ok(firstIssued.issuedDate>=firstIssued.sampledDate);
+      assert.ok(secondIssued.issuedDate>=firstIssued.issuedDate);
+      assert.equal(firstIssued.results.hb,13);
+      assert.equal(secondIssued.results.hb,7);
+      assert.equal(firstIssued.results.paco2,activated.metabolism.gas.paco2);
+      assert.equal(secondIssued.results.paco2,apneic.metabolism.gas.paco2);
+      assert.equal(Object.hasOwn(firstIssued,'snapshot'),false);
+      assert.equal(Object.hasOwn(secondIssued,'snapshot'),false);
+      assert.ok(actual.metabolism.gas.paco2>secondIssued.results.paco2);
+      assert.equal(actual.metabolism.elapsed>=secondIssued.availableAt,true);
+      for (const peer of [receivingMonitor,receivingScreen,otherDevice]) {
+        const frame = await until(peer.messages,message=>message.t==='state'&&message.data.rev===actual.rev);
+        assert.equal(Object.hasOwn(frame.data,'egaSamples'),false);
+        assert.equal(Object.hasOwn(frame.data,'metabolismSettings'),false);
+        assert.equal(frame.data.show?.report,undefined);
+      }
+
+      observer.send('ega',{type:'supplement',id:firstId,values:{hb:20}});
+      assert.equal((await until(observer.messages,frame=>frame.t==='ega-rejected'&&frame.data.type==='supplement')).data.reason,'invalid');
+      observer.send('ega',{type:'supplement',id:firstId,values:{na:137}});
+      const supplemented = await stateAfter(observer,actual.rev,state=>sample(state,firstId)?.manual.na===137);
+      assert.deepEqual(sample(supplemented,firstId).results,firstIssued.results);
+      unrelatedTenant.send('ega',{type:'publish',id:firstId,to:'tutti'});
+      unrelatedSession.send('ega',{type:'publish',id:firstId,to:'tutti'});
+      for(const peer of [unrelatedTenant,unrelatedSession]) {
+        const denied = await until(peer.messages,frame=>frame.t==='ega-rejected');
+        assert.equal(denied.data.reason,'unavailable');
+        assert.equal(Object.hasOwn(latest(peer),'egaSamples'),false);
+      }
+
+      observer.send('ega',{type:'publish',id:firstId,to:'schermo',template:'poct',units:'si'});
+      const published = await stateAfter(receivingScreen,supplemented.rev,state=>state.show?.id===firstId);
+      assert.deepEqual(published.show.report.results,firstIssued.results);
+      assert.deepEqual(published.show.report.manual,{na:137});
+      assert.deepEqual([published.show.report.template,published.show.report.units],['poct','si']);
+      assert.equal(Object.hasOwn(published.show.report,'snapshot'),false);
+      for (const peer of [receivingMonitor,otherDevice]) {
+        assert.equal((await stateAfter(peer,supplemented.rev)).show,null);
+      }
+      const lateMonitor = await open('role=monitor',device,{code});
+      const lateScreen = await open('role=screen',device,{code});
+      assert.equal(lateMonitor.init.data.show,null);
+      assert.deepEqual(lateScreen.init.data.show,published.show);
+      observer.send('ega',{type:'publish',id:secondId,to:'monitor'});
+      const monitorPublication = await stateAfter(receivingMonitor,published.rev,state=>state.show?.id===secondId);
+      assert.equal(monitorPublication.show.report.template,'simtact');
+      assert.equal((await stateAfter(receivingScreen,published.rev)).show,null);
+      observer.send('edit',{show:null});
+      const hidden = await stateAfter(receivingMonitor,monitorPublication.rev,state=>state.show===null);
+      const legacyShow = {id:'m000000000000000000000002',to:'tutti',n:160};
+      observer.send('edit',{show:legacyShow});
+      assert.deepEqual((await stateAfter(receivingMonitor,hidden.rev,state=>state.show?.id===legacyShow.id)).show,legacyShow);
     }
   } finally {
     for(const ws of sockets) if(ws.readyState===1) ws.close();

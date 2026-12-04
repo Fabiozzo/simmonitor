@@ -227,7 +227,7 @@ function create(regia,tr){
   paintPressures(snapshot);paintAlarms(snapshot);text(deviceInfo,configText(config,circulation,values));
 
   const s={rhythm:config.rhythm,vtPulse:config.vtPulse,pacerSpikes:config.pacerSpikes,
-   leadsOff:config.leadsOff,probeOff:config.probeOff,spo2Bad:config.spo2Bad,circulation};
+   leadsOff:config.leadsOff,probeOff:config.probeOff,spo2Bad:config.spo2Bad,pulseOxUsable:values.spo2!=null,circulation};
   const pulse=hasPulse(s);
   // No waveform rate is inferred from targets when its remote numeric input is unavailable.
   const available={
@@ -248,7 +248,7 @@ function create(regia,tr){
   const pulse=hasPulse(s);
   text(vals.hr.lab,hrLabel);
   setNumber("hr",s.leadsOff||["vf","asys"].includes(s.rhythm)?"—":s.hr.toString());
-  setNumber("spo2",s.probeOff||s.spo2Bad||!pulse?"—":s.spo2+"%");
+  setNumber("spo2",s.probeOff||s.spo2Bad||!pulseOximetryAvailable(s)?"—":s.spo2+"%");
   setNumber("pa",(pulse||s.resus)?s.sys+"/"+s.dia:"—");
   setNumber("map",(pulse||s.resus)?Math.round(s.dia+(s.sys-s.dia)/3).toString():"—");
   setNumber("rr",s.rr.toString());

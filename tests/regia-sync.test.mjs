@@ -32,7 +32,7 @@ function harness(initial, {editAcks = true} = {}) {
   runInContext(app,context);
   const {Regia,Sync,Monitor,Vent}=runInContext('({Regia,Sync,Monitor,Vent})',context);
   runInContext('Store.subscribe=()=>{}',context);
-  for(const name of ['build','buildTabs','buildMonitorTab','buildIntv','buildVent','renderLib','status','sync']){
+  for(const name of ['build','buildTabs','buildMonitorTab','buildIntv','buildVent','renderLib','status','sync','initMedia']){
     Regia[name]=()=>{};
   }
   Regia.start('1234');
@@ -194,12 +194,26 @@ test('therapy acknowledgements are independent of vital edits and the local chan
   assert.equal(Object.hasOwn(Sync.bc.sent.at(-1),'therapy'),false);
 });
 
+test('diagnostic actions and authoritative metabolic data stay outside generic state edits',()=>{
+  const {Sync,ws}=harness({...patient,rev:1000});
+  const received=[];
+  Sync.onEgaResult=(data,status)=>received.push([data.id,status]);
+  ws.frame({t:'ega-ack',data:{id:'sample-1',type:'sample'}});
+  ws.frame({t:'ega-rejected',data:{id:'sample-2',type:'publish',reason:'unavailable'}});
+  assert.deepEqual(received,[['sample-1','ega-ack'],['sample-2','ega-rejected']]);
+  const authoritative={metabolism:{version:1},metabolismSettings:{hemoglobin:8},egaSamples:[{id:'sample-1'}],
+    pulseOxUsable:false,show:{id:'sample-1',report:{id:'sample-1'}}};
+  Sync.send({...patient,...authoritative},{...authoritative,spo2:88});
+  assert.deepEqual(ws.sent.at(-1).data,{spo2:88});
+  Sync.send({...patient},{show:null});
+  assert.deepEqual(ws.sent.at(-1).data,{show:null});
+});
+
 test('the Worker acknowledges committed edits only to their source socket',async()=>{
   const workerURL=new URL('../src/worker.js',import.meta.url);
   const source=readFileSync(workerURL,'utf8')
     .replace('import { DurableObject } from "cloudflare:workers";','class DurableObject {}')
-    .replace('"./session-physiology.js"',JSON.stringify(new URL('./session-physiology.js',workerURL).href))
-    .replace('"../public/device-telemetry.js"',JSON.stringify(new URL('../public/device-telemetry.js',workerURL).href));
+    .replace(/((?:from|import) )"(\.{1,2}\/[^"\r\n]+)"/g,(_,prefix,path)=>prefix+JSON.stringify(new URL(path,workerURL).href));
   const {Session}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
   const socket=role=>({role,received:[],send(message){this.received.push(JSON.parse(message));},
     deserializeAttachment(){return role;}});

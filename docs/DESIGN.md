@@ -39,6 +39,8 @@ In 2.22.1-dev the first compatible therapy activates physiology from the current
 
 In 2.23-dev a single Integrated physiology action starts the model for a compatible adult patient. The first compatible therapy can start the same mode. Ventilator settings stay on the participant device. The instructor sees the current respiratory source and can select spontaneous breathing or apnea from Ventilation. Gas, alveolar ventilation and pleural estimates sit in a closed group. The simplified CPR breaths control is available when the ventilator is out of use. Manual controls remain available during the simulation. [Sprint 2.23](SPRINT-2.23.md)
 
+In 2.24-dev Diagnostics offers a single action to collect an arterial sample. Pending samples show when results will be ready on the simulated clock. A short chronological history and an explicit publish action remain accessible on mobile. Template, units, manual supplements and metabolic settings use closed sections. The participant reads the released report in the existing diagnostics overlay. [Sprint 2.24](SPRINT-2.24.md)
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

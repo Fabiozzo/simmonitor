@@ -1,6 +1,9 @@
 import '../public/physiology-core.js';
 import '../public/respiratory-core.js';
 import '../public/cardiopulmonary-core.js';
+import {
+  advanceMetabolism,effectiveMetabolicMechanics,hasMetabolism,initializeSessionMetabolism,pulseOxUsable
+} from './session-metabolism.js';
 
 const respiratory = globalThis.SimtactRespiratory;
 const coupling = globalThis.SimtactCardiopulmonary;
@@ -45,7 +48,8 @@ export function startCardiopulmonary(state) {
 }
 
 export function stopCardiopulmonary(state) {
-  return hasCardiopulmonaryState(state) ? {...state,cardioPulmonary:null} : state;
+  return hasCardiopulmonaryState(state) ? {...state,cardioPulmonary:null,
+    ...(Object.hasOwn(state,'pulseOxUsable') ? {pulseOxUsable:null} : {})} : state;
 }
 
 export function editCardiopulmonaryDrive(state,drive) {
@@ -69,8 +73,15 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const mechanics = respiratory.mechanics(state,activeVentilator(state),{
     drive:arrest?0:cardiorespiration.drive,oxygenBoost
   });
-  return {...cardiorespiration,mechanics,
+  return {...cardiorespiration,mechanics:hasMetabolism(state) ? effectiveMetabolicMechanics(state,mechanics) : mechanics,
     oxygenBoostRemaining:Math.max(0,cardiorespiration.oxygenBoostRemaining-seconds)};
+}
+
+export function activateMetabolism(state,perfusion,{reset=false,mechanics}={}) {
+  if (hasMetabolism(state) && !reset) return state;
+  const patient = startCardiopulmonary(state);
+  const breathing = mechanics ?? prepareRespiration(patient,0,{arrest:patient.resus && patient.resus.phase!=='rosc'}).mechanics;
+  return initializeSessionMetabolism(patient,effectiveMetabolicMechanics(patient,breathing),perfusion,{reset});
 }
 
 export function advanceCirculation(cardiorespiration,seconds,{hemo,effects,baseline}) {
@@ -85,10 +96,12 @@ export function advanceCirculation(cardiorespiration,seconds,{hemo,effects,basel
 
 export function applyGasExchange(state,cardiorespiration,perfusion,seconds) {
   const {mechanics} = cardiorespiration;
-  const gas = respiratory.stepGasExchange(cardiorespiration.gas,mechanics,perfusion,seconds);
+  const metabolic = hasMetabolism(state) && advanceMetabolism(state,mechanics,perfusion,seconds);
+  const gas = metabolic ? metabolic.gas : respiratory.stepGasExchange(cardiorespiration.gas,mechanics,perfusion,seconds);
   const trk = {...state.trk};
   for (const key of gasVitals) trk[key] = 0;
-  return {...state,cardioPulmonary:{...cardiorespiration,gas,perfusion},trk,
+  return {...state,...(metabolic ? {metabolism:metabolic,pulseOxUsable:pulseOxUsable(state,perfusion)} : {}),
+    cardioPulmonary:{...cardiorespiration,gas,perfusion},trk,
     drive:cardiorespiration.drive,rr:Math.round(gas.rr),spo2:Math.round(gas.sao2),etco2:gas.etco2};
 }
 

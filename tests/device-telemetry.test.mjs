@@ -86,8 +86,7 @@ test('delayed frames cannot refresh the device beyond the server sample lifetime
 const workerURL = new URL('../src/worker.js',import.meta.url);
 const workerSource = readFileSync(workerURL,'utf8')
   .replace('import { DurableObject } from "cloudflare:workers";','class DurableObject {}')
-  .replace('"./session-physiology.js"',JSON.stringify(new URL('./session-physiology.js',workerURL).href))
-  .replace('"../public/device-telemetry.js"',JSON.stringify(new URL('../public/device-telemetry.js',workerURL).href));
+  .replace(/((?:from|import) )"(\.{1,2}\/[^"\r\n]+)"/g,(_,prefix,path)=>prefix+JSON.stringify(new URL(path,workerURL).href));
 const {default:worker, Session} = await import('data:text/javascript;base64,'+Buffer.from(workerSource).toString('base64'));
 
 const socket = role => ({

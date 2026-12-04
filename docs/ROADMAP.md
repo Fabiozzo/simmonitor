@@ -11,7 +11,7 @@ Progressive Disclosure applies to every new feature. Standard scenarios must be 
 
 Physiology development continues in roadmap order. Introduce Progressive Disclosure as features are added. The future **Physiology Lab** will provide access to coefficients, equations and model validation tools as a separate planned capability.
 
-## Current development build — 2.23-dev
+## Current development build — 2.24-dev
 - Existing simulated monitor/defibrillator, ICU/spot monitor, ventilators, scenario library and branched phases, diagnostic-media features in multi-tenant environment.
 - Instructor Live Command Center with desktop three-column layout, mobile shortcuts, persistent mobile vitals, selectable monitor telemetry with a local target projection fallback, device counts and recent events.
 - Experimental algebraic haemodynamics, session-persisted inputs, explicit linkage to HR and BP targets and existing monitor interpolation. The legacy static workflow serves the free adult sinus-rhythm patient without active/applied ventilation. Existing scenarios remain manual/scripted.
@@ -21,6 +21,7 @@ Physiology development continues in roadmap order. Introduce Progressive Disclos
 - Opt-in therapy panel with repeatable IV/IO boluses, titratable infusions and crystalloid delivery on the physiology clock. The educational PK/PD profiles are ready for clinical review.
 - Patient state continuity when starting conventional physiology, with activation on the first eligible therapy and the existing manual override. [Sprint 2.22.1](SPRINT-2.22.1.md)
 - Integrated physiology for a free adult patient with or without a ventilator. One session clock owns heart–lung coupling, gas dynamics, resuscitation and therapy. [Sprint 2.23](SPRINT-2.23.md) · [Model and review](CARDIOPULMONARY.md)
+- Oxygen transport, alveolar and tissue gas stores, lactate, acid–base and dynamic arterial sampling on the shared clock. Published reports use selectable presentation for the same structured result. [Sprint 2.24](SPRINT-2.24.md) · [Model and review](METABOLISM.md)
 - DEV deployment isolated from production, no production D1/R2. Production feature parity cannot be inferred from DEV.
 
 ## Ordered work
@@ -34,7 +35,7 @@ Physiology development continues in roadmap order. Introduce Progressive Disclos
 | 6 | Resuscitation model with separate electrical activity, myocardial contraction, perfusion, capnography and ROSC | [Sprint 2.21.1](SPRINT-2.21.1.md) and [paired trajectory dossier](REVIEW-RESUSCITATION-2.21.1.md) for clinical review |
 | 7 | Therapeutic model with time-dependent effects for fluids, blood, vasopressors/inotropes and sedatives | [Sprint 2.22](SPRINT-2.22.md) adds seven profiles. Sedatives, analgesics, curarisation, metabolic drugs and blood products remain planned. |
 | 8 | Integrated cardiopulmonary interactions and spontaneous respiration | [2.23-dev](SPRINT-2.23.md) adds an experimental venous compartment and ventricular load coupling. Separate ventricular volumes, ventilation feedback on compression flow and calibrated disease profiles remain planned. |
-| 9 | Oxygen transport, metabolism, acid-base, dynamic EGA/lab samples | Planned for 2.24, including tissue oxygen delivery, CO₂ stores and lactate |
+| 9 | Oxygen transport, metabolism, acid-base, dynamic EGA/lab samples | [2.24-dev](SPRINT-2.24.md) adds effective gas and lactate stores, acid–base and arterial samples. Venous sampling, renal compensation, dynamic electrolytes, glucose and full tenant template configuration remain planned. |
 | 10 | Physiologic disease presets and scenario integration; adult first, pediatric separately | Planned |
 | 11 | Complete session event history, trends, CRM observation/debrief/export | Planned |
 | ongoing | Device fidelity: ECG, pleth, ART, capnography, ventilator curves and artefacts | Planned / incremental |

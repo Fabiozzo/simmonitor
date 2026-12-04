@@ -2,8 +2,8 @@ import '../public/pharmacology-core.js';
 
 const engine = globalThis.SimtactPharmacology;
 const allowedFields = {
-  dose:['drug','dose','unit','route','cardiopulmonary'],
-  start:['drug','dose','unit','route','cardiopulmonary'],
+  dose:['drug','dose','unit','route','cardiopulmonary','metabolism'],
+  start:['drug','dose','unit','route','cardiopulmonary','metabolism'],
   rate:['infusionId','dose','unit'],
   stop:['infusionId'],
   weight:['weight'],
@@ -17,11 +17,12 @@ export function issueTherapy(state,clock,action,activate) {
   if (!action || !validId(action.id) || typeof action.type!=='string' || !Object.hasOwn(allowedFields,action.type) ||
       !Object.keys(action).every(key=>key==='type' || key==='id' || key==='run' || allowedFields[action.type].includes(key)) ||
       (action.cardiopulmonary!==undefined && typeof action.cardiopulmonary!=='boolean') ||
+      (action.metabolism!==undefined && typeof action.metabolism!=='boolean') ||
       (action.run!==undefined && !validId(action.run))) return {reason:'invalid'};
   if (state?.pz!=='ADULTO' || state.caseId) return {reason:'unavailable'};
   if (action.run!==undefined && action.run!==clock?.run) return {reason:'stale'};
 
-  const {run,cardiopulmonary,...command} = action;
+  const {run,cardiopulmonary,metabolism,...command} = action;
   const current = state.therapy ?? engine.initializeTherapy();
   const therapy = engine.applyTherapy(current,command);
   if (!therapy) return {reason:'invalid'};

@@ -1,9 +1,10 @@
 import '../public/physiology-core.js';
 import '../public/resuscitation-core.js';
 import {
-  applyGasExchange, cardiopulmonaryVitalKeys, editCardiopulmonaryDrive, hasCardiopulmonaryState,
+  activateMetabolism, applyGasExchange, cardiopulmonaryVitalKeys, editCardiopulmonaryDrive, hasCardiopulmonaryState,
   prepareRespiration, resetCirculation, resuscitationVentilator, startCardiopulmonary, stopCardiopulmonary
 } from './session-cardiopulmonary.js';
+import {effectiveMetabolicMechanics,hasMetabolism} from './session-metabolism.js';
 import {advanceTherapy, conventionalTherapyEffects, resuscitationElectricalProjection, therapyEffects} from './session-therapy.js';
 
 const hemodynamics = globalThis.SimtactPhysiology;
@@ -20,8 +21,8 @@ const ranges = {
 const settings = ['rate','quality','depth','recoil','ventilation','ventilating','pseudoPea','roscFunction'];
 const ecg = ['rhythm','hr'];
 const commandFields = {
-  arrest:[...ecg,...settings], cpr:settings, 'stop-cpr':settings, rosc:[...ecg,...settings],
-  rhythm:ecg, settings, resume:[], manual:[],
+  arrest:[...ecg,...settings,'metabolism'], cpr:settings, 'stop-cpr':settings, rosc:[...ecg,...settings],
+  rhythm:ecg, settings, resume:['metabolism'], manual:[],
   shock:[...ecg,'artifact'], pace:['electrical','mechanical','rate'],
 };
 const intervalKeys = ['noFlow','lowFlow','compressions'];
@@ -37,7 +38,7 @@ function validCommand(action) {
   for (const [key,[min,max]] of Object.entries(ranges)) {
     if (Object.hasOwn(action,key) && (!Number.isFinite(action[key]) || action[key]<min || action[key]>max)) return false;
   }
-  for (const key of ['ventilating','artifact','electrical','mechanical']) {
+  for (const key of ['ventilating','artifact','electrical','mechanical','metabolism']) {
     if (Object.hasOwn(action,key) && typeof action[key]!=='boolean') return false;
   }
   if (Object.hasOwn(action,'rate')) {
@@ -81,16 +82,42 @@ function holdHemodynamics(raw) {
     paused:hemo.autonomic || hemo.paused});
 }
 
-function project(state, resus, run) {
+function resuscitationRespiration(state,seconds,{phase,ventilation,baseline}) {
+  const arrest = phase!=='rosc';
+  const respiration = prepareRespiration(state,seconds,{arrest});
+  if (resuscitationVentilator(state) || ventilation<=0) return respiration;
+  const {mechanics} = respiration;
+  // The existing hand-ventilation control becomes an explicit input to the
+  // same gas stores. The reference volume scales with predicted body weight.
+  const alveolarVentilation = 4.2*mechanics.pbw/70*ventilation/100;
+  const rr = baseline.rr || 10;
+  const effective = effectiveMetabolicMechanics(state,{...mechanics,source:'manual',rr,alveolarVentilation,
+    minuteVentilation:alveolarVentilation/0.65,tidalVolume:alveolarVentilation/0.65/rr*1000});
+  return {...respiration,mechanics:effective};
+}
+
+export function activateResuscitationMetabolism(state,resus=state.resus) {
+  if (hasMetabolism(state)) return state;
+  const patient = startCardiopulmonary(state);
+  const {mechanics} = resuscitationRespiration(patient,0,resus);
+  return activateMetabolism(patient,resus.perfusion.pulmonary,{mechanics});
+}
+
+function project(state, resus, run, observe=true) {
   const {sys,dia,etco2} = resus.perfusion;
   const rr = resus.ventilation>0 ? (resus.baseline.rr || 10) : 0;
-  const gas = resuscitationVentilator(state) && state.cardioPulmonary?.gas;
+  const metabolic = hasMetabolism(state);
+  const gas = (metabolic || resuscitationVentilator(state)) && state.cardioPulmonary?.gas;
   const sampling = gas && resus.perfusion.pulmonary>0;
   const trk = {...state.trk};
   for (const key of outputs) trk[key] = 0;
-  const projected = {...state,resus,hemoRun:run,trk,sys:Math.round(sys),dia:Math.round(dia),
+  let projected = {...state,resus,hemoRun:run,trk,sys:Math.round(sys),dia:Math.round(dia),
     etco2:gas ? sampling ? gas.etco2 : 0 : etco2,rr:gas ? Math.round(gas.rr) : rr};
-  if (gas && !sampling && gas.etco2>0) {
+  if (metabolic && observe) {
+    const respiration = resuscitationRespiration(projected,0,resus);
+    projected = applyGasExchange(projected,respiration,resus.perfusion.pulmonary,0);
+    projected.resus = {...resus,perfusion:{...resus.perfusion,etco2:projected.etco2}};
+  } else if (!metabolic && gas && !sampling && gas.etco2>0) {
     projected.cardioPulmonary = {...state.cardioPulmonary,
       gas:{...gas,etco2:0},perfusion:resus.perfusion.pulmonary};
   }
@@ -128,7 +155,7 @@ function pacingChange(state,action) {
     rhythm:'paced',hr:action.rate,vtPulse:false,pacerSpikes:false,resusPacing};
 }
 
-function nextInterval(clock,before,after,now,restart,beforeEffects,afterEffects) {
+function nextInterval(clock,before,after,now,restart,beforeEffects,afterEffects,metabolic) {
   const from = engine.measureResuscitationInterval(before,0.5,beforeEffects);
   const to = engine.measureResuscitationInterval(after,0.5,afterEffects);
   if (!restart && intervalKeys.every(key=>from[key]===to[key])) return clock;
@@ -146,6 +173,10 @@ function nextInterval(clock,before,after,now,restart,beforeEffects,afterEffects)
       seconds:(clock.pendingTherapy?.seconds??0)+seconds,
       flowSeconds:(clock.pendingTherapy?.flowSeconds??0)+before.perfusion.pulmonary*seconds,
     };
+  }
+  if (metabolic && seconds>0) {
+    const {phase,ventilation,baseline:{rr},perfusion:{pulmonary}} = before;
+    updated.pendingMetabolism = [...clock.pendingMetabolism??[],{seconds,phase,ventilation,baseline:{rr},pulmonary}];
   }
   return updated;
 }
@@ -167,7 +198,8 @@ export function issueResuscitation(state,clock,action,owner,now,newRun) {
     const updated = {...state,...electrical,resusPacing:null,hemoHandoff:null,
       hemo:holdHemodynamics(hemo),hemoReason:''};
     if (state.therapyElectrical) updated.therapyElectrical = null;
-    const patient = resuscitationVentilator(updated) ? startCardiopulmonary(updated) : updated;
+    const patient = action.metabolism===true ? activateResuscitationMetabolism(updated,resus)
+      : resuscitationVentilator(updated) ? startCardiopulmonary(updated) : updated;
     return {state:project(resetCirculation(patient),resus,lease.run),clock:lease,acquired:!clock};
   }
   if ((!current.paused && (!clock || action.run!==clock.run)) || (current.paused && action.run)) return reject('stale');
@@ -179,7 +211,8 @@ export function issueResuscitation(state,clock,action,owner,now,newRun) {
     if (action.type !== 'resume' || clock) return reject('unavailable');
     const lease = {owner,at:now,run:newRun};
     const resus = engine.resumeResuscitation(current);
-    return resus ? {state:project(state,resus,lease.run),clock:lease,acquired:true} : reject('unavailable');
+    const patient = action.metabolism===true && resus ? activateResuscitationMetabolism(state,resus) : state;
+    return resus ? {state:project(patient,resus,lease.run),clock:lease,acquired:true} : reject('unavailable');
   }
   if (action.type === 'resume') return reject('active');
 
@@ -219,7 +252,7 @@ export function issueResuscitation(state,clock,action,owner,now,newRun) {
   if (!resus) return reject('unavailable');
   const startsPhase = resus.phase!==current.phase || action.type==='arrest';
   return {state:project(updated,resus,clock.run),
-    clock:nextInterval(clock,current,resus,now,startsPhase,therapyEffects(state),therapyEffects(updated))};
+    clock:nextInterval(clock,current,resus,now,startsPhase,therapyEffects(state),therapyEffects(updated),hasMetabolism(state))};
 }
 
 export function advanceResuscitation(state,clock,elapsed) {
@@ -235,13 +268,22 @@ export function advanceResuscitation(state,clock,elapsed) {
     ? ((clock.pendingTherapy?.flowSeconds??0)+current.perfusion.pulmonary*seconds)/therapySeconds : 0;
   const medicated = advanceTherapy(state,therapySeconds,perfusion);
   const integrated = hasCardiopulmonaryState(medicated);
+  const metabolic = hasMetabolism(medicated);
   const ventilated = integrated && resuscitationVentilator(medicated);
   const respiration = integrated ? prepareRespiration(medicated,seconds,{arrest:current.phase!=='rosc'}) : null;
   const resus = engine.stepResuscitation({...current,time},seconds,therapyEffects(medicated),
-    ventilated ? respiration.mechanics : undefined);
+    ventilated ? respiration.mechanics : metabolic ? {} : undefined);
   if (!resus || resus.paused) return null;
-  let next = project(medicated,resus,clock.run);
-  if (ventilated && seconds>0) {
+  let next = project(medicated,resus,clock.run,false);
+  if (metabolic) {
+    for (const segment of clock.pendingMetabolism??[]) {
+      const breathing = resuscitationRespiration(next,segment.seconds,segment);
+      next = applyGasExchange(next,breathing,segment.pulmonary,segment.seconds);
+    }
+    const breathing = resuscitationRespiration(next,seconds,resus);
+    next = applyGasExchange(next,breathing,resus.perfusion.pulmonary,seconds);
+    next.resus = {...resus,perfusion:{...resus.perfusion,etco2:next.etco2}};
+  } else if (ventilated && seconds>0) {
     next = applyGasExchange(next,respiration,resus.perfusion.pulmonary,seconds);
     next.resus = {...resus,perfusion:{...resus.perfusion,etco2:next.etco2}};
   } else if (integrated && !ventilated) {

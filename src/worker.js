@@ -9,6 +9,8 @@ import {
   requestCompensation, resuscitationVentilator, setIntegratedVentilator, startCardiopulmonary,
   tickPhysiology, validatedVentilator
 } from "./session-physiology.js";
+import {issueBloodGas} from "./session-blood-gas.js";
+import {issueMetabolicSettings} from "./session-metabolism.js";
 import "../public/device-telemetry.js";
 
 const telemetry = globalThis.SimtactDeviceTelemetry;
@@ -728,13 +730,24 @@ async function superApi(request, env, url, rest) {
 
 /* ---------------- live session ---------------- */
 const MAX_STATE = 8 * 1024;
-const MAX_THERAPY_COMMAND = 1024;
+const MAX_DOMAIN_COMMAND = 1024;
 const WS_ROLES = ["monitor", "vent", "screen"];
 
-function participantState(state) {
-  if (!state || (!Object.hasOwn(state,"therapy") && !Object.hasOwn(state,"therapyElectrical"))) return state;
-  const {therapy,therapyElectrical,...physiology} = state;
-  return physiology;
+function instructorState(state) {
+  if (!state?.egaSamples?.length) return state;
+  return {...state,egaSamples:state.egaSamples.map(({snapshot,results,manual,...sample})=>{
+    return sample.issuedDate===null ? sample : {...sample,results,manual};
+  })};
+}
+
+function participantState(state,role) {
+  if (!state) return state;
+  const {therapy,therapyElectrical,metabolism,metabolismSettings,egaSamples,...physiology} = state;
+  const {show} = physiology;
+  if (!show?.report) return physiology;
+  const audience = role==="monitor" ? "monitor" : role==="screen" ? "schermo" : null;
+  const inAudience = audience && (show.to===audience || show.to==="tutti");
+  return inAudience ? physiology : {...physiology,show:null};
 }
 
 function withObservedVentilator({state,ventInput}) {
@@ -756,7 +769,7 @@ export class Session extends DurableObject {
       const attachment = role === "monitor" ? this.monitorAttachment(params.get("device")) : crypto.randomUUID();
       this.ctx.acceptWebSocket(server, [role]);
       server.serializeAttachment(attachment);
-      server.send(JSON.stringify({t:"init", data:role === "regia" ? current.state : participantState(current.state),
+      server.send(JSON.stringify({t:"init", data:role === "regia" ? instructorState(current.state) : participantState(current.state,role),
         ...(role === "monitor" ? {deviceId:attachment.id} : {}),
         ...(role === "regia" ? {serverNow:Date.now(), editAcks:true} : {})}));
       this.broadcastPeers();
@@ -818,14 +831,19 @@ export class Session extends DurableObject {
     else if (hasCardiopulmonaryState(previous) && !hasCardiopulmonaryState(state)) storage.ventHold = true;
     await this.ctx.storage.put(storage);
     await this.ctx.storage.setAlarm(next.clock ? next.clock.at + clockTimeout : now + 7 * 24 * 3600 * 1000);
-    const packet = {t:"state",data:state};
+    const packet = {t:"state",data:instructorState(state)};
     const out = JSON.stringify(packet);
-    const publicState = participantState(state);
-    const publicOut = publicState === state ? out : JSON.stringify({t:"state",data:publicState});
+    const publicOutputs = new Map();
     for (const peer of this.ctx.getWebSockets()) {
       try {
+        const [role] = this.ctx.getTags(peer);
         if (peer === editor) peer.send(JSON.stringify({...packet,ack:editId}));
-        else peer.send(out === publicOut || this.ctx.getTags(peer).includes("regia") ? out : publicOut);
+        else if (role === "regia") peer.send(out);
+        else {
+          const output = publicOutputs.get(role) ?? JSON.stringify({t:"state",data:participantState(state,role)});
+          publicOutputs.set(role,output);
+          peer.send(output);
+        }
       } catch {}
     }
     return state;
@@ -893,17 +911,30 @@ export class Session extends DurableObject {
       for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
       return;
     }
-    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus","therapy"].includes(m.t) ||
+    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus","therapy","metabolism","ega"].includes(m.t) ||
         !this.ctx.getTags(ws).includes("regia")) return;
     if (m.t !== "hemo-tick" && (!m.data || typeof m.data !== "object" || Array.isArray(m.data))) return;
-    if (m.t === "therapy" && message.length > MAX_THERAPY_COMMAND) return;
+    if (["therapy","metabolism","ega"].includes(m.t) && message.length > MAX_DOMAIN_COMMAND) return;
     await this.ctx.blockConcurrencyWhile(async () => {
       const live = await this.loadLive();
       const {state,clock} = live;
       const owner = ws.deserializeAttachment();
       let next;
-      if (m.t === "therapy") {
-        const patient = !clock && m.data.cardiopulmonary===true ? withObservedVentilator(live) : state;
+      if (m.t === "metabolism" || m.t === "ega") {
+        const {id,type} = m.data;
+        const correlation = m.t === "ega" ? {id:typeof id==="string" && id.length<=36 ? id : null,
+          type:typeof type==="string" && type.length<=16 ? type : null} : {};
+        const result = m.t === "ega" ? issueBloodGas(state,clock,m.data,Date.now())
+          : issueMetabolicSettings(state,clock,m.data);
+        if (result.reason) {
+          ws.send(JSON.stringify({t:m.t+"-rejected",data:{...correlation,reason:result.reason}}));
+        } else {
+          if (!result.duplicate) await this.saveLive(state,result);
+          ws.send(JSON.stringify({t:m.t+"-ack",data:correlation}));
+        }
+        return;
+      } else if (m.t === "therapy") {
+        const patient = !clock && (m.data.cardiopulmonary===true || m.data.metabolism===true) ? withObservedVentilator(live) : state;
         const therapy = owner ? issueTherapy(patient,clock,m.data,owner,Date.now(),clock?undefined:crypto.randomUUID())
           : {reason:"unavailable"};
         const id = typeof m.data.id === "string" && m.data.id.length<=64 ? m.data.id : null;
@@ -925,7 +956,7 @@ export class Session extends DurableObject {
           return;
         }
       } else if (m.t === "hemo-start") {
-        const patient = m.data.cardiopulmonary===true ? withObservedVentilator(live) : state;
+        const patient = m.data.cardiopulmonary===true || m.data.metabolism===true ? withObservedVentilator(live) : state;
         next = requestCompensation(patient,m.data,clock,owner,Date.now(),crypto.randomUUID());
         if (next.reason) {
           ws.send(JSON.stringify({t:"hemo-rejected",data:next.reason}));
@@ -950,11 +981,11 @@ export class Session extends DurableObject {
       if (next) {
         const editId = m.t === "edit" && Number.isSafeInteger(m.editId) && m.editId > 0 ? m.editId : null;
         await this.saveLive(state,next,editId === null ? undefined : ws,editId);
-        if (m.t === "hemo-start" || next.acquired) ws.send(JSON.stringify({t:"hemo-owner",data:next.clock.run}));
+        if (m.t === "hemo-start" && !next.upgraded || next.acquired) ws.send(JSON.stringify({t:"hemo-owner",data:next.clock.run}));
       } else if (m.t === "hemo-edit") {
         ws.send(JSON.stringify({t:"hemo-rejected",data:state?.hemo?.autonomic?"active":"unavailable"}));
       } else if (m.t === "seed" && state) {
-        ws.send(JSON.stringify({t:"state",data:state}));
+        ws.send(JSON.stringify({t:"state",data:instructorState(state)}));
       }
     });
   }

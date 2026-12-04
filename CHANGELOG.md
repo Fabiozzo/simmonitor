@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.24-dev — 2026-12-04
+
+- Added oxygen transport, effective oxygen and CO₂ stores, lactate production and clearance, and acid–base balance on the existing integrated clock. Apnea now evolves through gas mass balances, with distinct room air, preoxygenation, apneic oxygen and complete obstruction cases.
+- Separated arterial saturation from the pulse oximeter's ability to measure in low pulsatile flow. Preserved resuscitation, drug and legacy scenario behavior at their existing entry points.
+- Added one-click simulated arterial blood gas sampling, session history, sample-time results, optional manual analytes and explicit publication in the Diagnostics tab. Generic SIMTACT and local POCT templates use the same structured result. [Sprint and verification](docs/SPRINT-2.24.md) · [Model](docs/METABOLISM.md) · [Trajectory dossier](docs/REVIEW-METABOLISM-2.24.md)
+
 ## 2.23-dev — 2026-12-04
 
 - Added opt-in integrated physiology for the free adult patient. The connected ventilator, spontaneous drive, haemodynamics, gas exchange, CPR and therapy share the existing session state and clock.

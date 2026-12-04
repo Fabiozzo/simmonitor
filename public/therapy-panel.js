@@ -205,7 +205,7 @@ function create(regia,tr,openPhysiology) {
   if(pending)return;
   const id=root.crypto?.randomUUID?.();
   const activate=(type==="dose"||type==="start")&&!regia.s?.hemoRun;
-  if(!id||!Sync.command("therapy",{type,id,run:regia.s?.hemoRun||undefined,...(activate?{cardiopulmonary:true}:{}),...fields})){
+  if(!id||!Sync.command("therapy",{type,id,run:regia.s?.hemoRun||undefined,...(activate?{cardiopulmonary:true,metabolism:true}:{}),...fields})){
    report(labels.offline);
    return;
   }
