@@ -26,3 +26,9 @@ La fisiologia integrata usa un solo stato paziente e il clock esistente della se
 ## Limiti
 
 La resistenza polmonare, le pressioni pleuriche, l’effetto dell’ipovolemia e i carichi ventricolari sono approssimazioni a valori medi. Il passaggio da compressioni a perfusione spontanea può produrre il calo pressorio di breve durata mostrato nel dossier. Il successivo raccordo al motore convenzionale conserva l'ultimo campione. La calibrazione per singola patologia, i compartimenti ventricolari indipendenti e gli effetti della ventilazione sul flusso generato dalle compressioni rimangono da sviluppare. La 2.24 coprirà metabolismo, trasporto tissutale e acido-base. La libreria terapeutica resta invariata, con ingressi respiratori predisposti per uno sviluppo successivo. Il dossier verifica traiettorie didattiche e richiede revisione clinica.
+
+## Rilascio DEV · 2026-12-04
+
+Il commit `cf8ea87` è sul branch `simtact/physiology-command-center`. Il deployment è stato eseguito con `npx wrangler deploy --config wrangler.dev.jsonc`. Cloudflare ha pubblicato `simtact-dev` con versione `78ef8d2d-caf9-4ac9-9fdc-3481d2b06adf` e soli binding `SESSION`, `LIBRARY` e `ASSETS`.
+
+Dopo la pubblicazione, l'HTML e i tre moduli verificati corrispondevano byte per byte al commit. Uno smoke test in una sessione sintetica nuova ha collegato regia, ventilatore e monitor via WebSocket, confermato il primo campione a 50 bpm e 125/78 mmHg, verificato un tick con ventilazione meccanica a 18 atti/min e rilevato lo scollegamento del ventilatore. [Worker DEV](https://simtact-dev.fabiolanzi.workers.dev)
