@@ -12,13 +12,13 @@ const allowedFields = {
 const manualAnalytes = {na:[80,200],k:[0.5,20],glucose:[0,80]};
 
 function prepareSample(state,id,now) {
-  const {gas,oxygen,acidBase,lactate,stores,elapsed} = state.metabolism;
+  const {gas,oxygen,acidBase,lactate,stores,elapsed,samplingQuality} = state.metabolism;
   const mechanics = state.cardioPulmonary.mechanics;
   const {hr,sys,dia,rr,temp10} = state;
   const fio2 = inspiredOxygen(state,mechanics);
   return {
     id,sampleType:'arterial',sampledAt:elapsed,availableAt:elapsed+turnaroundSeconds,
-    sampledDate:now,issuedDate:null,fio2,
+    sampledDate:now,issuedDate:null,fio2,...(samplingQuality ? {samplingQuality} : {}),
     snapshot:structuredClone({vitals:{hr,sys,dia,rr,temp10},phase:state.resus?.phase??'conventional',
       perfusion:state.cardioPulmonary.perfusion,mechanics,
       airwayObstructed:state.metabolismSettings?.airwayObstructed===true,gas,oxygen,acidBase,lactate,stores}),
@@ -70,9 +70,9 @@ export function issueBloodGas(state,clock,action,now) {
 
   const {to,template='simtact',units:system='conventional'} = action;
   if (!audiences.has(to) || !templates.has(template) || !units.has(system)) return {reason:'invalid'};
-  const {id,sampleType,sampledAt,availableAt,sampledDate,issuedDate,fio2,results,manual} = sample;
+  const {id,sampleType,sampledAt,availableAt,sampledDate,issuedDate,fio2,results,manual,samplingQuality} = sample;
   const report = {id,sampleType,sampledAt,availableAt,sampledDate,issuedDate,fio2,
-    results,manual,template,units:system};
+    results,manual,template,units:system,...(samplingQuality ? {samplingQuality} : {})};
   const previous = Number.isSafeInteger(state.show?.n) ? state.show.n : 0;
   return {state:{...state,show:{id,to,n:Math.max(now,previous+1),report}},clock};
 }

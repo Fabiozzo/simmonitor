@@ -76,3 +76,15 @@ test('history uses simulated collection time and preserves pending metadata',()=
   assert.equal(records[0].availableAt,26);
   assert.equal(records[1].snapshot,undefined);
 });
+
+test('diagnostic reports preserve recognized sample quality without changing results',()=>{
+  const [collected]=reports.orderSamples([{...sample,samplingQuality:'stagnant'}]);
+  assert.equal(collected.samplingQuality,'stagnant');
+  for(const samplingQuality of ['stagnant','low-flow','perfused']){
+    const {report}=reports.cleanPublication(share({...sample,samplingQuality}));
+    assert.equal(report.samplingQuality,samplingQuality);
+    assert.deepEqual(report.results,sample.results);
+  }
+  assert.equal(reports.cleanPublication(share({...sample,samplingQuality:'unknown'})).report.samplingQuality,undefined);
+  assert.equal(reports.cleanPublication(share()).report.samplingQuality,undefined);
+});

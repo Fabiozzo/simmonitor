@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.25-dev — 2026-12-05
+
+- Added experimental shock substrates with severity, compensatory reserve, prior duration and progression. Haemorrhage, vasoplegia, left and right ventricular dysfunction, pulmonary embolism and tension pneumothorax feed the shared physiological engines. Causal controls and supportive interventions remain distinct.
+- Added opt-in metabolic V2 with separate tissue perfusion and oxygen utilization, independent acid equivalents and sample-time perfusion quality. Existing sessions retain their physiological defaults.
+- Added a progressive-disclosure Diseases panel for free adult sessions. The case library preserves an additive contract for future dynamic and hybrid phase execution. [Sprint](docs/SPRINT-2.25.md) · [Models](docs/DISEASE-MODELS.md) · [Trajectory dossier](docs/REVIEW-DISEASE-MODELS-2.25.md)
+
 ## 2.24.1-dev — 2026-12-05
 
 - Added nine educational PK/PD profiles for sedation, analgesia, neuromuscular blockade and selective reversal. Central respiratory drive, muscle function and awareness are separate. Existing drug profiles retain their coefficients.

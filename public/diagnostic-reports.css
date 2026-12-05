@@ -53,3 +53,4 @@
  .dr-report .dr-table thead th:nth-child(2){width:23%}
  .dr-report .dr-table thead th:nth-child(3){width:17%}
 }
+.dr-report .dr-sampling-quality{font-size:.875em;margin:8px 0;padding:8px 10px;border-inline-start:3px solid #536a7c;background:#eef2f5;color:#172635}

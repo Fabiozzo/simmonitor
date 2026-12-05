@@ -1485,9 +1485,11 @@ details.card[open] summary{margin-bottom:10px}
 <script src="/resuscitation-core.js"></script>
 <script src="/pharmacology-core.js"></script>
 <script src="/metabolism-core.js"></script>
+<script src="/disease-core.js"></script>
 <script src="/device-telemetry.js"></script>
 <script src="/monitor-preview.js"></script>
 <script src="/therapy-panel.js"></script>
+<script src="/disease-panel.js"></script>
 <script src="/diagnostic-reports.js"></script>
 <script src="/command-center.js"></script>
 <script>
@@ -1850,7 +1852,7 @@ function physio(s, vIn){
   if(!v?.on) return null;
   const coupled=s.cardioPulmonary;
   const now=coupled?(coupled.oxygenBoostRemaining>0?0:v.o2):Date.now();
-  const patient=coupled ? {...s,drive:ventilatorDrive(s)} : s;
+  const patient=coupled ? {...s,...coupled.mechanics?.lungInputs,drive:ventilatorDrive(s)} : s;
   const {asv,...metrics}=SimtactRespiratory.legacyPhysio(patient,v,{now,pulse:hasPulse(s),translate:T,
     tidalTransmission:coupled?.mechanics?.tidalTransmission});
   if(asv) v._asv=asv;
@@ -1905,6 +1907,8 @@ function clean(o){
   s.neurology=o.neurology??null;
   s.metabolism=o.metabolism?.version===1 ? o.metabolism : null;
   s.metabolismSettings=o.metabolismSettings??null;
+  s.disease=o.disease??null;
+  s.diseaseStatus=o.diseaseStatus??null;
   s.egaSamples=Array.isArray(o.egaSamples)?o.egaSamples:[];
   s.pulseOxUsable=typeof o.pulseOxUsable==='boolean'?o.pulseOxUsable:null;
   s.therapy = globalThis.SimtactPharmacology?.cleanTherapy(o.therapy)??null;
@@ -1924,6 +1928,13 @@ function clean(o){
   return s;
 }
 function str(v,max){ return typeof v==='string' ? v.slice(0,max) : ''; }
+function cleanDiseaseAction(action){
+  if(action?.type==='control' && Object.keys(action).length===1) return {type:'control'};
+  if(action?.type!=='relieve' || !Object.keys(action).every(key=>key==='type'||key==='remaining')) return null;
+  const {remaining}=action;
+  return remaining===undefined ? {type:'relieve'}
+    : Number.isFinite(remaining)&&remaining>=0&&remaining<1 ? {type:'relieve',remaining} : null;
+}
 function cleanPhase(f){
   if(!f || typeof f!=='object') return null;
   const st=clean(Object.assign({}, f.stato||{}));
@@ -1932,14 +1943,26 @@ function cleanPhase(f){
   const dopo=(Array.isArray(f.dopo)?f.dopo:[]).slice(0,8).map(d=>d&&typeof d==='object'?{label:str(d.label,80)||T('Evoluzione'), fase:num(d.fase,0,29,0),
     tipo:['ok','ko'].includes(d.tipo)?d.tipo:'', intervento:INTV_IDS.includes(d.intervento)?d.intervento:''}:null).filter(Boolean);
   const mostra = typeof f.mostra==='string' && /^m[0-9a-f]{24}$/.test(f.mostra) ? f.mostra : '';
-  return {nome:str(f.nome,60)||T('Fase'), note:str(f.note,1200), stato, trend:num(f.trend,0,120,0), nibp:!!f.nibp, dopo, mostra};
+  const diseaseAction=cleanDiseaseAction(f.diseaseAction);
+  return {nome:str(f.nome,60)||T('Fase'), note:str(f.note,1200), stato, trend:num(f.trend,0,120,0), nibp:!!f.nibp, dopo, mostra,
+    ...(diseaseAction?{diseaseAction}:{})};
 }
 function cleanCase(d,id){
   if(!d || typeof d!=='object') return null;
   const fasi=(Array.isArray(d.fasi)?d.fasi:[]).slice(0,30).map(cleanPhase).filter(Boolean);
+  const specification=d.diseaseScenario;
+  const initial=specification?.version===1&&['dynamic','hybrid'].includes(specification.mode)
+    ? globalThis.SimtactDisease?.validateSettings(specification.initial) : null;
+  if(initial && specification.mode==='hybrid') {
+    const disease=SimtactDisease.initialize(initial);
+    for(const phase of fasi) if(phase.diseaseAction&&!SimtactDisease.intervene(disease,phase.diseaseAction)) delete phase.diseaseAction;
+  } else {
+    for(const phase of fasi) delete phase.diseaseAction;
+  }
   return {id:String(id), titolo:str(d.titolo,80)||T('Caso senza titolo'), categoria:str(d.categoria,40), descrizione:str(d.descrizione,800),
     monitor:Object.prototype.hasOwnProperty.call(MONITORS,d.monitor)?d.monitor:'defib', fasi,
-    media:(Array.isArray(d.media)?d.media:[]).filter(x=>typeof x==='string' && /^m[0-9a-f]{24}$/.test(x)).slice(0,40)};
+    media:(Array.isArray(d.media)?d.media:[]).filter(x=>typeof x==='string' && /^m[0-9a-f]{24}$/.test(x)).slice(0,40),
+    ...(initial?{diseaseScenario:{version:1,mode:specification.mode,initial}}:{})};
 }
 function phaseSummary(st){
   const r={sinus:T('Sinusale'),af:T('FA'),vt:st.vtPulse?T('TV con polso'):T('TV'),vf:T('FV'),asys:T('Asistolia'),pea:T('PEA'),svt:T('TPSV'),bav1:T('BAV I'),bav2a:T('BAV II Mobitz 1'),bav2b:T('BAV II Mobitz 2'),bav3:T('BAV III'),tdp:T('Torsione di punta'),paced:T('Pacemaker')}[st.rhythm];
@@ -1985,7 +2008,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.24.1-dev';
+const APP_VERSION = '2.25-dev';
 const APP_DATE = '05/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -2085,6 +2108,7 @@ const Sync = {
         else if(this.role==='regia'&&this.wsOk&&(m.t==='ega-ack'||m.t==='ega-rejected')) this.onEgaResult?.(m.data,m.t);
         else if(this.role==='regia'&&this.wsOk&&(m.t==='metabolism-ack'||m.t==='metabolism-rejected')) this.onMetabolismResult?.(m.data,m.t);
         else if(this.role==='regia'&&this.wsOk&&(m.t==='airway-ack'||m.t==='airway-rejected')) this.onAirwayResult?.(m.t==='airway-ack');
+        else if(this.role==='regia'&&this.wsOk&&(m.t==='disease-ack'||m.t==='disease-rejected')) this.onDiseaseResult?.(m.data,m.t==='disease-ack');
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
       ws.onclose=()=>{
@@ -2178,7 +2202,7 @@ const Sync = {
     return {db:this.dbOk, room:this.roomOk && !!this.nroom && this.nroom.connected(), monitors, vents};
   },
   editableState(state){
-    const {therapy,therapyElectrical,cardioPulmonary,metabolism,metabolismSettings,egaSamples,pulseOxUsable,airwaySettings,neurology,show,...editable}=state;
+    const {therapy,therapyElectrical,cardioPulmonary,metabolism,metabolismSettings,disease,diseaseStatus,egaSamples,pulseOxUsable,airwaySettings,neurology,show,...editable}=state;
     if(Object.hasOwn(state,'show')&&!show?.report)editable.show=show;
     return editable;
   },

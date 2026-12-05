@@ -1,5 +1,6 @@
 import '../public/metabolism-core.js';
 import '../public/pharmacology-core.js';
+import {diseaseModifiers} from './session-disease.js';
 
 const metabolism = globalThis.SimtactMetabolism;
 const pharmacology = globalThis.SimtactPharmacology;
@@ -38,11 +39,16 @@ function metabolicContext(state,mechanics,perfusion) {
   const {airwayObstructed} = state.metabolismSettings ?? {};
   const therapy = state.therapy && pharmacology.therapySummary(state.therapy);
   const adrenergic = therapy?.active.find(({drug})=>drug==='epinephrine')?.intensity ?? 0;
+  const baselineHemoglobin = metabolism.cleanSettings(state.metabolismSettings).hemoglobin;
+  const {microcirculation,oxygenUse,clearance,demand,stress,hemoglobin} =
+    diseaseModifiers(state,{hemoglobin:baselineHemoglobin}) ?? {};
   return {settings:state.metabolismSettings,mechanics,perfusion,
     weight:therapy?.weight ?? mechanics?.pbw,
     temperature:Number.isFinite(state.temp10) ? state.temp10/10 : undefined,
     apneicFio2:inspiredOxygen(state,mechanics),
-    airwayObstructed,effects:{adrenergic}};
+    airwayObstructed,effects:{adrenergic,tissuePerfusion:microcirculation,oxygenUtilization:oxygenUse,
+      clearanceMultiplier:clearance,demandMultiplier:demand,lactateStress:stress,
+      hemoglobinDelta:hemoglobin==null ? undefined : hemoglobin-baselineHemoglobin}};
 }
 
 export function inspiredOxygen(state,mechanics) {
@@ -55,12 +61,18 @@ export function inspiredOxygen(state,mechanics) {
 }
 
 export function initializeSessionMetabolism(state,mechanics,perfusion,{reset=false}={}) {
-  if (hasMetabolism(state) && !reset) return state;
-  const initialized = metabolism.initializeMetabolism({gas:state.cardioPulmonary.gas,
-    ...metabolicContext(state,mechanics,perfusion)});
+  if (hasMetabolism(state) && !reset) return state.disease ? upgradeSessionMetabolism(state) : state;
+  const previous = !reset && state.disease && state.metabolism?.modelVersion===2 ? state.metabolism : null;
+  const initialized = previous ?? metabolism.initializeMetabolism({gas:state.cardioPulmonary.gas,
+    ...metabolicContext(state,mechanics,perfusion),modelVersion:state.disease?2:undefined});
   const current = {...initialized,elapsed:state.metabolism?.elapsed ?? initialized.elapsed};
   return {...state,metabolism:current,pulseOxUsable:pulseOxUsable(state,perfusion),
     cardioPulmonary:{...state.cardioPulmonary,metabolic:true,gas:current.gas,perfusion}};
+}
+
+export function upgradeSessionMetabolism(state) {
+  if (!hasMetabolism(state) || state.metabolism.modelVersion===2) return state;
+  return {...state,metabolism:metabolism.upgradeMetabolism(state.metabolism)};
 }
 
 export function advanceMetabolism(state,mechanics,perfusion,seconds) {

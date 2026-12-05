@@ -6,6 +6,7 @@ import {
 } from './session-metabolism.js';
 import {describeNeurology,respiratoryInputs} from './session-airway.js';
 import {sympatheticReserve} from './session-therapy.js';
+import {diseaseLungInputs} from './session-disease.js';
 
 const respiratory = globalThis.SimtactRespiratory;
 const coupling = globalThis.SimtactCardiopulmonary;
@@ -74,10 +75,12 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const cardiorespiration = state.cardioPulmonary;
   const oxygenBoost = cardiorespiration.oxygenBoostRemaining>0;
   const inputs = respiratoryInputs(state,arrest);
-  const {spontaneousVentilation,...ventilation} = respiratory.mechanics(state,activeVentilator(state),{
-    drive:arrest?0:cardiorespiration.drive,oxygenBoost,...inputs.options
+  const lungInputs = diseaseLungInputs(state);
+  const {spontaneousVentilation,...ventilation} = respiratory.mechanics(lungInputs ? {...state,...lungInputs} : state,
+    activeVentilator(state),{
+    drive:arrest?0:cardiorespiration.drive,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
   });
-  const mechanics = effectiveMetabolicMechanics(state,ventilation);
+  const mechanics = effectiveMetabolicMechanics(state,lungInputs ? {...ventilation,lungInputs} : ventilation);
   const neurology = describeNeurology(state,inputs,mechanics,spontaneousVentilation);
   return {...cardiorespiration,mechanics,neurology,
     oxygenBoostRemaining:Math.max(0,cardiorespiration.oxygenBoostRemaining-seconds)};
@@ -90,12 +93,15 @@ export function activateMetabolism(state,perfusion,{reset=false,mechanics}={}) {
   return initializeSessionMetabolism(patient,effectiveMetabolicMechanics(patient,breathing),perfusion,{reset});
 }
 
-export function advanceCirculation(cardiorespiration,seconds,{hemo,effects,baseline}) {
+export function advanceCirculation(cardiorespiration,seconds,{hemo,effects,baseline,modifiers}) {
   const drivers = hemo.autonomic.drivers;
+  const rightFunction = modifiers?.rvFunction==null ? undefined
+    : modifiers.rvFunction-0.65*hemo.inputs.obstruction;
   const circulation = coupling.stepCirculation(cardiorespiration.circulation,seconds,{
     mechanics:cardiorespiration.mechanics,baseline,volume:drivers.volume,fluid:effects?.volume,
     contractility:drivers.contractility,obstruction:drivers.obstruction,
-    venousTone:100*(hemo.autonomic.responses?.vasoconstrictor??hemo.autonomic.response??0)
+    venousTone:100*(hemo.autonomic.responses?.vasoconstrictor??hemo.autonomic.response??0)+(modifiers?.venousTone??0),
+    rvFunction:rightFunction,lvFunction:modifiers?.lvFunction
   });
   return {...cardiorespiration,circulation};
 }

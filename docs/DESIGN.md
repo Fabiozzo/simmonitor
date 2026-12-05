@@ -43,6 +43,8 @@ In 2.24-dev Diagnostics offers a single action to collect an arterial sample. Pe
 
 In 2.24.1-dev Therapies keeps the same drug form and places quick oxygen and manual ventilation next to the respiratory summary. The instructor can prepare oxygen before induction and see awareness, analgesia, muscle function, airway patency and ventilation source independently. Pain, respiratory reserve and airway obstruction sit in a closed group alongside the existing specialist therapy settings. The participant sees the device readings and the instructor can switch to manual vital control from the existing shortcuts. [Sprint 2.24.1](SPRINT-2.24.1.md)
 
+In 2.25-dev Diseases offers profile, severity and evolution in a free adult session. Quick actions address an active cause, such as bleeding control or relief of obstruction. Prior duration, compensatory reserve and specialist settings sit in closed details. Manual remains available from Live. The Diagnostics templates retain the same result layout and show a sample-time note when modeled flow is low or absent. [Sprint 2.25](SPRINT-2.25.md)
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

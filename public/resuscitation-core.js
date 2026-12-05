@@ -207,7 +207,7 @@
   function volumeFilling(volume){
     return volume<=100?volume/100:1+(volume-100)*0.004;
   }
-  function compressionTargets(state,effects,ventilatoryAtrialPressure){
+  function compressionTargets(state,effects,ventilatoryAtrialPressure,thoracicPressure=0){
     const {volume,obstruction,svr}=state.substrate;
     const effectiveVolume=bounded(volume+effects.volume,30,130,volume);
     const filling=volumeFilling(effectiveVolume);
@@ -219,8 +219,9 @@
     const recoil=state.recoil/100;
     const cadence=Math.min(state.rate/defaults.rate,defaults.rate/state.rate);
     const compressionEffort=depth*cadence;
-    const compressionFlowFactor=compressionEffort*(0.22+0.78*recoil)*filling*passage/afterload;
-    const residualCapacity=0.85*filling*passage/afterload;
+    const thoracicReturn=Math.max(0.25,1-0.045*thoracicPressure);
+    const compressionFlowFactor=compressionEffort*(0.22+0.78*recoil)*filling*passage/afterload*thoracicReturn;
+    const residualCapacity=0.85*filling*passage/afterload*thoracicReturn;
     const respiratoryLoad=ventilatoryAtrialPressure??0.025*Math.max(0,state.ventilation-100);
     const venousPressure=(3.5*filling+0.10*obstruction+13*(1-recoil)*compressionEffort+
       respiratoryLoad)*Math.min(1,compressionEffort*2);
@@ -250,7 +251,8 @@
     // capnography and the normalized hand-ventilation proxy no longer loads RAP.
     const pleuralPressure=mechanics&&Number.isFinite(mechanics.pleuralPressure)
       ? bounded(mechanics.pleuralPressure*0.73556,0,30,0) : undefined;
-    const cpr=compressionTargets(state,effects,pleuralPressure);
+    const cpr=compressionTargets(state,effects,pleuralPressure,
+      bounded(mechanics?.lungInputs?.thoracicPressure,0,24,0));
     const recovering=phase==='rosc';
     const myocardialGoal=myocardialTarget(state,effects);
     const myocardial=approach(state.myocardial,myocardialGoal,step,recovering?roscTime:cprTime);

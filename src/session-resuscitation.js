@@ -5,6 +5,7 @@ import {
   prepareRespiration, resetCirculation, resuscitationVentilator, startCardiopulmonary, stopCardiopulmonary
 } from './session-cardiopulmonary.js';
 import {effectiveMetabolicMechanics,hasMetabolism} from './session-metabolism.js';
+import {advanceDisease,diseaseResuscitationReference,resuscitationDiseaseState} from './session-disease.js';
 import {advanceTherapy, conventionalTherapyEffects, resuscitationElectricalProjection, sympatheticReserve,
   therapyEffects} from './session-therapy.js';
 
@@ -56,15 +57,16 @@ export function eligibleForResuscitation(state) {
 
 function prearrestState(state, hemo) {
   const offsets = hemo?.autonomic && conventionalTherapyEffects(state,hemo);
+  const circulation=state.disease ? state.cardioPulmonary?.circulation : undefined;
   // The drugs remain active in resuscitation. Capture a reference without drug
   // modifiers so their pressure and flow effects are not applied twice after ROSC.
   const unmedicated = offsets && [offsets.inotropy,offsets.arterialTone,offsets.volume,offsets.chronotropy]
-    .some(value=>value!==0) ? hemodynamics.targetPatch(hemo) : null;
+    .some(value=>value!==0) ? hemodynamics.targetPatch(hemo,undefined,circulation) : null;
   const sys = bounded(unmedicated?.sys ?? state.sys,0,300,0);
   const dia = bounded(unmedicated?.dia ?? state.dia,0,sys,0);
   const map = dia + (sys-dia)/3;
   const autonomic = hemo?.autonomic || hemo?.paused;
-  const dynamic = autonomic ? hemodynamics.deriveHemodynamics(hemo.inputs,autonomic) : null;
+  const dynamic = autonomic ? hemodynamics.deriveHemodynamics(hemo.inputs,autonomic,undefined,circulation) : null;
   const staticModel = hemo?.linked ? hemodynamics.hemodynamics(hemo.inputs) : null;
   // Manual sessions have pressures but no modeled output. Use the existing pressure-flow estimate.
   const bridgeCo = unmedicated ? undefined : state.hemoHandoff?.co;
@@ -117,6 +119,7 @@ function project(state, resus, run, observe=true) {
   const trk = {...state.trk};
   for (const key of outputs) trk[key] = 0;
   let projected = {...state,resus,hemoRun:run,trk,sys:Math.round(sys),dia:Math.round(dia),
+    ...(state.diseaseStatus ? {diseaseStatus:null} : {}),
     etco2:gas ? sampling ? gas.etco2 : 0 : etco2,rr:gas ? Math.round(gas.rr) : rr};
   if (metabolic && observe) {
     const respiration = resuscitationRespiration(projected,0,resus);
@@ -189,7 +192,7 @@ function nextInterval(clock,before,after,now,restart,beforeEffects,afterEffects,
 export function issueResuscitation(state,clock,action,owner,now,newRun) {
   if (!state || !owner) return reject('unavailable');
   if (!validCommand(action)) return reject('invalid');
-  const current = engine.cleanResuscitation(state.resus);
+  const current = engine.cleanResuscitation(resuscitationDiseaseState(state,state.resus));
   if (!current) {
     if (action.type !== 'arrest' || !eligibleForResuscitation(state)) return reject('unavailable');
     if (clock && clock.owner !== owner) return reject('active');
@@ -202,6 +205,7 @@ export function issueResuscitation(state,clock,action,owner,now,newRun) {
     const lease = {owner,at:now,run:clock?.run || newRun};
     const updated = {...state,...electrical,resusPacing:null,hemoHandoff:null,
       hemo:holdHemodynamics(hemo),hemoReason:''};
+    if (state.disease) updated.diseaseResus=diseaseResuscitationReference(state,resus);
     if (state.therapyElectrical) updated.therapyElectrical = null;
     const patient = action.metabolism===true ? activateResuscitationMetabolism(updated,resus)
       : resuscitationVentilator(updated) ? startCardiopulmonary(updated) : updated;
@@ -271,13 +275,20 @@ export function advanceResuscitation(state,clock,elapsed) {
   const therapySeconds = (clock.pendingTherapy?.seconds??0)+seconds;
   const perfusion = therapySeconds>0
     ? ((clock.pendingTherapy?.flowSeconds??0)+current.perfusion.pulmonary*seconds)/therapySeconds : 0;
-  const medicated = advanceTherapy(state,therapySeconds,perfusion);
+  const previousMetabolicSeconds=(clock.pendingMetabolism??[]).reduce((total,segment)=>total+segment.seconds,0);
+  const priorFlow=(clock.pendingMetabolism??[]).reduce((total,segment)=>total+segment.pulmonary*segment.seconds,0);
+  const diseaseSeconds=previousMetabolicSeconds+seconds;
+  const meanFlow=diseaseSeconds>0 ? (priorFlow+current.perfusion.pulmonary*seconds)/diseaseSeconds : 0;
+  const medicated = advanceDisease(advanceTherapy(state,therapySeconds,perfusion),diseaseSeconds,
+    {hemorrhageFlowFraction:Math.min(1,meanFlow/5.25)});
   const integrated = hasCardiopulmonaryState(medicated);
   const metabolic = hasMetabolism(medicated);
   const supported = integrated && usesIntegratedRespiration(medicated);
   const respiration = integrated ? prepareRespiration(medicated,seconds,{arrest:current.phase!=='rosc'}) : null;
-  const resus = engine.stepResuscitation({...current,time},seconds,therapyEffects(medicated),
-    supported ? respiration.mechanics : metabolic ? {} : undefined);
+  const adjusted=resuscitationDiseaseState(medicated,{...current,time});
+  const lungInputs=respiration?.mechanics.lungInputs;
+  const mechanics=supported ? respiration.mechanics : metabolic ? {lungInputs} : undefined;
+  const resus = engine.stepResuscitation(adjusted,seconds,therapyEffects(medicated),mechanics);
   if (!resus || resus.paused) return null;
   let next = project(medicated,resus,clock.run,false);
   if (metabolic) {
@@ -317,6 +328,7 @@ export function mayHandOffResuscitation(state) {
 
 function leaveResuscitation(state, changes={}) {
   const next = {...stopCardiopulmonary(state),...changes,resus:null,resusPacing:null,hemoRun:''};
+  if (state.diseaseResus) next.diseaseResus=null;
   if (state.therapyElectrical) next.therapyElectrical = null;
   // Legacy monitors infer mechanical activity from rhythm.
   if (!Object.hasOwn(changes,'rhythm') && state.resus?.phase!=='rosc' &&

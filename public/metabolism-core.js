@@ -14,6 +14,9 @@
   const referenceBicarbonate=24.4; // mmol / L
   const redistributionRate=0.36; // min^-1, lactate tissue-to-blood at 5.25 L/min
   const lactateClearanceRate=0.045; // min^-1, full clearance at 5.25 L/min
+  const mmolOxygenPerMl=0.0446; // mmol O2 per mL STPD
+  const acidTransferRate=0.30; // min^-1, exchangeable acid equivalents at nominal perfusion
+  const acidClearanceRate=0.035; // min^-1, net recovery of the effective buffer pool
   const limits=Object.freeze({
     hemoglobin:[2,25],metabolicDemand:[20,300],extractionLimit:[0.05,0.85],frc:[0.6,6],
     clearance:[0,1],bicarbonate:[5,55],paco2:[12,120],lactate:[0,35]
@@ -30,11 +33,22 @@
       [field,bounded(raw?.[field],min,max,defaultSettings[field])]));
   }
 
-  function cleanEffects(raw){
+  function cleanEffects(raw,refined=false){
+    const hemoglobinRange=refined?limits.hemoglobin[1]-limits.hemoglobin[0]:10;
     return {
       adrenergic:bounded(raw?.adrenergic,0,1,0),demandMultiplier:bounded(raw?.demandMultiplier,0.25,4,1),
-      hemodilution:bounded(raw?.hemodilution,0,0.6,0),hemoglobinDelta:bounded(raw?.hemoglobinDelta,-10,10,0),
+      hemodilution:bounded(raw?.hemodilution,0,0.6,0),
+      hemoglobinDelta:bounded(raw?.hemoglobinDelta,-hemoglobinRange,hemoglobinRange,0),
       bufferChange:bounded(raw?.bufferChange,-4,4,0)
+    };
+  }
+
+  function tissueEffects(raw){
+    return {
+      tissuePerfusion:bounded(raw?.tissuePerfusion,0,1,1),
+      oxygenUtilization:bounded(raw?.oxygenUtilization,0,1,1),
+      clearanceMultiplier:bounded(raw?.clearanceMultiplier,0,1,1),
+      lactateStress:bounded(raw?.lactateStress,0,1,0)
     };
   }
 
@@ -73,14 +87,14 @@
       respiratory:paco2-40};
   }
 
-  function conditions(settings,referenceWeight,context){
+  function conditions(settings,referenceWeight,context,refined=false){
     const mechanics=context.mechanics;
     const flow=bounded(context.perfusion,0,25,0);
     const blocked=context.airwayObstructed===true;
     const va=blocked?0:bounded(mechanics?.alveolarVentilation,0,50,0);
     const weight=bounded(context.weight,25,220,referenceWeight);
     const temperature=bounded(context.temperature,25,45,37);
-    const effects=cleanEffects(context.effects);
+    const effects={...cleanEffects(context.effects,refined),...(refined?tissueEffects(context.effects):{})};
     const hb=clamp(settings.hemoglobin*(1-effects.hemodilution)+effects.hemoglobinDelta,...limits.hemoglobin);
     const demand=3.5*weight*settings.metabolicDemand/100*Math.pow(2,(temperature-37)/10)*effects.demandMultiplier;
     const fio2=bounded(mechanics?.fio2,0.21,1,0.21);
@@ -102,11 +116,22 @@
   const emptyRates=()=>({oxygenVentilation:0,oxygenApneic:0,oxygenLungTransfer:0,oxygenConsumption:0,
     hemoglobinOxygenChange:0,lungVolumeOxygenChange:0,co2Production:0,co2Transport:0,co2Elimination:0,
     lactateProduction:0,lactateWashout:0,lactateClearance:0});
+  const emptyAcidRates=()=>({acidProduction:0,acidWashout:0,acidClearance:0});
 
-  function initializeMetabolism({gas={},settings:rawSettings,mechanics,perfusion=5.25,weight,temperature,effects}={}){
+  function samplingQuality(flow){
+    if(flow===0)return 'stagnant';
+    return flow<1.5?'low-flow':'perfused';
+  }
+
+  function extractionLimit(settings,env){
+    return settings.extractionLimit*(env.effects.tissuePerfusion??1)*(env.effects.oxygenUtilization??1);
+  }
+
+  function initializeMetabolism({gas={},settings:rawSettings,mechanics,perfusion=5.25,weight,temperature,effects,modelVersion}={}){
     const settings=cleanSettings(rawSettings);
     const referenceWeight=bounded(weight,25,220,bounded(mechanics?.pbw,25,220,70));
-    const {hb,demand,flow,fio2,shunt}=conditions(settings,referenceWeight,{mechanics,perfusion,temperature,effects});
+    const env=conditions(settings,referenceWeight,{mechanics,perfusion,temperature,effects},modelVersion===2);
+    const {hb,demand,flow,fio2,shunt}=env;
     const initialSaturation=bounded(gas.sao2,0,100,Number.isFinite(gas.pao2)?100*saturation(gas.pao2):97);
     const pao2=bounded(gas.pao2,0,dryPressure,inverseOxygen(initialSaturation/100,saturation));
     const paco2=settings.paco2??bounded(gas.paco2,1,200,40);
@@ -118,14 +143,20 @@
     const arterialCO2=11*normalize*paco2;
     const tissuePressure=paco2+baselineProduction/(5.25*6.7);
     const bloodVolume=24*normalize; // dL of effective rapidly exchanging blood
-    const oxygen=transport(initialArterial,hb,demand,flow,settings.extractionLimit,0);
+    const oxygen=transport(initialArterial,hb,demand,flow,extractionLimit(settings,env),0);
     const buffer=settings.bicarbonate+nonBicarbonateBuffer*(6.1+Math.log10(settings.bicarbonate/(co2Solubility*paco2))-7.4);
     const arterialLactate=settings.lactate*0.22*referenceWeight;
     const stores={frc:settings.frc,lungO2:settings.frc*stpdPerLitre*Math.min(fio2,(pao2+8+32*shunt)/dryPressure),
       bloodO2:bloodVolume*initialArterial,oxygenDebt:0,arterialCO2,tissueCO2:42*normalize*tissuePressure,
       arterialLactate,tissueLactate:lactateClearanceRate*arterialLactate/redistributionRate,buffer};
-    return {version:1,elapsed:0,referenceWeight,settings,gas:{pao2,paco2,sao2:initialSaturation,etco2,rr},
+    const state={version:1,elapsed:0,referenceWeight,settings,gas:{pao2,paco2,sao2:initialSaturation,etco2,rr},
       oxygen,acidBase:acidBase(paco2,buffer),lactate:{arterial:settings.lactate},stores,rates:emptyRates()};
+    return modelVersion===2?withAcidStores(state,samplingQuality(flow)):state;
+  }
+
+  function withAcidStores(state,quality){
+    return {...state,modelVersion:2,samplingQuality:quality,
+      stores:{...state.stores,tissueAcid:0,arterialAcid:0},rates:{...state.rates,...emptyAcidRates()}};
   }
 
   function cleanMetabolism(raw){
@@ -138,9 +169,22 @@
       !finiteFields(raw.oxygen,['hb','cao2','do2','demand','vo2','extraction','debt'])||
       !finiteFields(raw.acidBase,['ph','bicarbonate','baseExcess','metabolic','respiratory'])||
       !finiteFields(raw.lactate,['arterial'])||!finiteFields(raw.rates,Object.keys(emptyRates())))return null;
+    if(raw.modelVersion!==undefined&&raw.modelVersion!==2)return null;
+    if(raw.modelVersion===2&&(!['stagnant','low-flow','perfused'].includes(raw.samplingQuality)||
+      !finiteFields(raw.stores,['tissueAcid','arterialAcid'])||
+      !finiteFields(raw.rates,Object.keys(emptyAcidRates()))))return null;
     return {version:1,elapsed:raw.elapsed,referenceWeight:raw.referenceWeight,settings:cleanSettings(raw.settings),
+      ...(raw.modelVersion===2?{modelVersion:2,samplingQuality:raw.samplingQuality}:{}),
       gas:{...raw.gas},oxygen:{...raw.oxygen},acidBase:{...raw.acidBase},lactate:{...raw.lactate},
       stores:{...raw.stores},rates:{...raw.rates}};
+  }
+
+  function upgradeMetabolism(raw){
+    const state=cleanMetabolism(raw);
+    if(!state||state.modelVersion===2)return state;
+    const {cao2,do2}=state.oxygen;
+    const flow=cao2>0?do2/(10*cao2):0;
+    return withAcidStores(state,samplingQuality(flow));
   }
 
   function advanceOxygen(previous,settings,env,minutes,bloodVolume){
@@ -150,7 +194,8 @@
     const startingContent=stores.bloodO2/bloodVolume;
     const rebase=(hb-previous.oxygen.hb)*boundOxygen*gas.sao2/100*bloodVolume;
     const available=Math.max(0,startingContent*bloodVolume+rebase);
-    const o2=transport(available/bloodVolume,hb,demand,flow,settings.extractionLimit,stores.oxygenDebt);
+    const limit=extractionLimit(settings,env);
+    const o2=transport(available/bloodVolume,hb,demand,flow,limit,stores.oxygenDebt);
     // A lower configured FRC expels gas at the previous composition. A larger
     // volume dilutes the reservoir until replenished by the airway source.
     const lungBefore=stores.lungO2*Math.min(1,settings.frc/stores.frc);
@@ -171,7 +216,7 @@
     const content=bloodO2/bloodVolume;
     const pao2=inverseOxygen(content,pressure=>oxygenContent(pressure,hb));
     return {pao2,sao2:100*saturation(pao2),lungO2,bloodO2,oxygenDebt,
-      oxygen:transport(content,hb,demand,flow,settings.extractionLimit,oxygenDebt),
+      oxygen:transport(content,hb,demand,flow,limit,oxygenDebt),
       rates:{oxygenVentilation:ventilatoryFlow,oxygenApneic:apneicFlow,oxygenLungTransfer:transfer,
         oxygenConsumption:lowerConsumption,hemoglobinOxygenChange:available-stores.bloodO2,
         lungVolumeOxygenChange:lungBefore-stores.lungO2}};
@@ -196,22 +241,45 @@
       rates:{co2Production:production,co2Transport:exchange,co2Elimination:elimination}};
   }
 
-  function advanceLactate(stores,settings,env,oxygenUsed,minutes,referenceWeight){
+  function advanceLactate(stores,settings,env,oxygenUsed,minutes,referenceWeight,refined){
     const {demand,flow,effects,weight}=env;
     const distribution=0.22*referenceWeight;
     const baselineProduction=lactateClearanceRate*distribution;
     const stress=Math.max(0,demand/(3.5*weight)-1);
-    const production=baselineProduction+0.015*Math.max(0,demand-oxygenUsed)+0.50*stress+0.90*effects.adrenergic;
+    const deficit=Math.max(0,demand-oxygenUsed);
+    const production=baselineProduction+0.015*deficit+0.50*stress+0.90*effects.adrenergic+
+      (refined?0.015*deficit*(deficit/demand)+0.90*effects.lactateStress:0);
     const relativeFlow=clamp(flow/5.25,0,1.8);
+    const tissueFlow=relativeFlow*(effects.tissuePerfusion??1);
     const washout=Math.min(stores.tissueLactate/minutes+production,
-      redistributionRate*relativeFlow*stores.tissueLactate);
+      redistributionRate*tissueFlow*stores.tissueLactate);
     const clearance=Math.min(stores.arterialLactate/minutes+washout,
-      lactateClearanceRate*settings.clearance*Math.pow(relativeFlow,0.75)*stores.arterialLactate);
+      lactateClearanceRate*settings.clearance*Math.pow(relativeFlow,0.75)*stores.arterialLactate*
+      (effects.clearanceMultiplier??1));
     const tissueLactate=stores.tissueLactate+minutes*(production-washout);
     const arterialLactate=stores.arterialLactate+minutes*(washout-clearance);
-    const buffer=clamp(stores.buffer+minutes*(effects.bufferChange-0.65*(washout-clearance)/distribution),-70,90);
+    const buffer=refined?stores.buffer:
+      clamp(stores.buffer+minutes*(effects.bufferChange-0.65*(washout-clearance)/distribution),-70,90);
     return {tissueLactate,arterialLactate,buffer,lactate:{arterial:arterialLactate/distribution},
       rates:{lactateProduction:production,lactateWashout:washout,lactateClearance:clearance}};
+  }
+
+  function advanceAcid(stores,settings,env,oxygenUsed,minutes,referenceWeight){
+    const {demand,flow,effects}=env;
+    const deficit=Math.max(0,demand-oxygenUsed);
+    // The nonlinear yield is illustrative. Track non-volatile proton equivalents
+    // separately so adrenergic lactate is not counted again as a buffer loss.
+    const production=mmolOxygenPerMl*deficit*(0.30+0.70*deficit/demand);
+    const relativeFlow=clamp(flow/5.25,0,1.8);
+    const washout=Math.min(stores.tissueAcid/minutes+production,
+      acidTransferRate*relativeFlow*effects.tissuePerfusion*stores.tissueAcid);
+    const clearance=Math.min(stores.arterialAcid/minutes+washout,
+      acidClearanceRate*settings.clearance*effects.clearanceMultiplier*Math.pow(relativeFlow,0.75)*stores.arterialAcid);
+    const tissueAcid=stores.tissueAcid+minutes*(production-washout);
+    const arterialAcid=stores.arterialAcid+minutes*(washout-clearance);
+    const buffer=stores.buffer+minutes*(effects.bufferChange-(washout-clearance)/(0.22*referenceWeight));
+    return {buffer,stores:{tissueAcid,arterialAcid},
+      rates:{acidProduction:production,acidWashout:washout,acidClearance:clearance}};
   }
 
   function endTidal(previous,paco2,env,seconds){
@@ -225,13 +293,15 @@
     if(!previous||!Number.isFinite(seconds)||seconds<0)return previous;
     const {referenceWeight}=previous;
     const settings=cleanSettings({...previous.settings,...context.settings});
-    const env=conditions(settings,referenceWeight,context);
+    const refined=previous.modelVersion===2;
+    const env=conditions(settings,referenceWeight,context,refined);
+    const versioned=refined?{modelVersion:2,samplingQuality:samplingQuality(env.flow)}:{};
     const rr=context.mechanics||env.blocked?env.rr:previous.gas.rr;
     if(seconds===0){
       const {hb,cao2}=previous.oxygen;
-      return {...previous,settings,gas:{...previous.gas,rr,
+      return {...previous,...versioned,settings,gas:{...previous.gas,rr,
         etco2:env.flow<=0||env.blocked||(context.mechanics&&(env.rr<=0||env.va<=0.05))?0:previous.gas.etco2},
-        oxygen:transport(cao2,hb,env.demand,env.flow,settings.extractionLimit,previous.stores.oxygenDebt)};
+        oxygen:transport(cao2,hb,env.demand,env.flow,extractionLimit(settings,env),previous.stores.oxygenDebt)};
     }
     const dt=Math.min(maxStep,seconds);
     const minutes=dt/60;
@@ -241,14 +311,16 @@
     const {paco2,arterialCO2,tissueCO2,rates:co2Rates}=
       advanceCarbonDioxide(previous.stores,env,oxygenRates.oxygenConsumption,minutes,scale);
     const {arterialLactate,tissueLactate,buffer,lactate,rates:lactateRates}=
-      advanceLactate(previous.stores,settings,env,oxygenRates.oxygenConsumption,minutes,referenceWeight);
-    return {version:1,elapsed:previous.elapsed+dt,referenceWeight,settings,
+      advanceLactate(previous.stores,settings,env,oxygenRates.oxygenConsumption,minutes,referenceWeight,refined);
+    const acid=refined?advanceAcid(previous.stores,settings,env,oxygenRates.oxygenConsumption,minutes,referenceWeight):null;
+    return {version:1,...versioned,elapsed:previous.elapsed+dt,referenceWeight,settings,
       gas:{pao2,paco2,sao2,rr,etco2:endTidal(previous.gas.etco2,paco2,env,dt)},
-      oxygen,acidBase:acidBase(paco2,buffer),lactate,
-      stores:{frc:settings.frc,lungO2,bloodO2,oxygenDebt,arterialCO2,tissueCO2,arterialLactate,tissueLactate,buffer},
-      rates:{...oxygenRates,...co2Rates,...lactateRates}};
+      oxygen,acidBase:acidBase(paco2,acid?.buffer??buffer),lactate,
+      stores:{frc:settings.frc,lungO2,bloodO2,oxygenDebt,arterialCO2,tissueCO2,arterialLactate,tissueLactate,
+        buffer:acid?.buffer??buffer,...acid?.stores},
+      rates:{...oxygenRates,...co2Rates,...lactateRates,...acid?.rates}};
   }
 
   root.SimtactMetabolism=Object.freeze({defaultSettings,limits,cleanSettings,cleanEffects,
-    initializeMetabolism,cleanMetabolism,stepMetabolism});
+    initializeMetabolism,cleanMetabolism,stepMetabolism,upgradeMetabolism});
 })(globalThis);

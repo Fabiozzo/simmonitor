@@ -11,6 +11,8 @@
   collection:["Prelievo","Entnahme","Prélèvement","Collected"],
   release:["Emissione","Ausgabe","Émission","Issued"],
   sampleType:["Campione","Probe","Échantillon","Sample"],
+  stagnant:["Il campione riflette il sangue arterioso stagnante. Il metabolismo dei tessuti può evolvere separatamente.","Die Probe zeigt stehendes arterielles Blut. Der Gewebestoffwechsel kann sich unabhängig davon verändern.","Le prélèvement représente le sang artériel stagnant. Le métabolisme des tissus peut évoluer séparément.","The sample reflects stagnant arterial blood. Tissue metabolism may evolve independently."],
+  "low-flow":["La perfusione ridotta limita la rappresentatività del campione per l’intero organismo.","Bei geringer Perfusion ist die Probe nur eingeschränkt für den Gesamtorganismus repräsentativ.","La faible perfusion réduit la représentativité du prélèvement pour l’ensemble de l’organisme.","Low perfusion limits how well this sample represents the whole body."],
   simulatedTime:["Tempo simulato","Simulationszeit","Temps simulé","Simulated time"],
   test:["Analisi","Analyse","Analyse","Analyte"],
   result:["Risultato","Ergebnis","Résultat","Result"],
@@ -77,6 +79,7 @@
   return value=>formatter.format(Math.abs(value)<0.5*10**-digits?0:value);
  }
  const unitSets=Object.freeze(["conventional","si"]);
+ const samplingTypes=["stagnant","low-flow","perfused"];
  const templates=Object.freeze({
   simtact:{className:"dr-report--simtact"},
   poct:{className:"dr-report--poct"}
@@ -118,6 +121,7 @@
     !calendarStamp(input.sampledDate)||!numeric(input.fio2,0.2,1))return null;
   const issuedDate=calendarStamp(input.issuedDate)&&input.issuedDate>=input.sampledDate?input.issuedDate:null;
   return {id:input.id,sampleType:input.sampleType,sampledAt:input.sampledAt,availableAt:input.availableAt,
+   ...(samplingTypes.includes(input.samplingQuality)?{samplingQuality:input.samplingQuality}:{}),
    sampledDate:input.sampledDate,issuedDate,fio2:input.fio2,results:takeAnalyses(input.results),manual:takeAnalyses(input.manual,true)};
  }
  function cleanPublication(show){
@@ -187,6 +191,9 @@
   definition(meta,t("sampleType"),t(sample.sampleType));
   definition(meta,"FiO₂",Intl.NumberFormat(locales[lang]??locales.it,{style:"percent",maximumFractionDigits:1}).format(sample.fio2));
   report.append(meta);
+  if(sample.samplingQuality==="stagnant"||sample.samplingQuality==="low-flow"){
+   report.append(node("p","dr-sampling-quality",t(sample.samplingQuality)));
+  }
   const table=node("table","dr-table"), head=table.createTHead().insertRow();
   table.setAttribute("aria-label",t("title"));
   for(const key of ["test","result","unit","reference"])column(head,t(key));

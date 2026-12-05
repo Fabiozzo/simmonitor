@@ -1,0 +1,150 @@
+/* Experimental substrates for the existing simulated physiology.
+ * Duration is simulated time. Volume and red-cell mass use their nominal
+ * pre-insult amounts as denominators. No module output is a vital sign.
+ */
+(function(root){
+  'use strict';
+
+  const presets=Object.freeze({
+    mild:{burden:0.28,bloodLoss:0.12,bleedingRate:0.006},
+    moderate:{burden:0.56,bloodLoss:0.27,bleedingRate:0.013},
+    severe:{burden:0.84,bloodLoss:0.50,bleedingRate:0.022}
+  });
+  const progressionMinutes=Object.freeze({
+    hemorrhage:null,sepsis:32,'cardiogenic-left':28,'cardiogenic-right':28,
+    'pulmonary-embolism':25,'tension-pneumothorax':9
+  });
+  const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate'];
+  const maxBloodLoss=0.76;
+  const maxRetained=0.45;
+  const maxPriorMinutes=1440;
+  const maxStep=86400;
+  const within=(value,min,max)=>Number.isFinite(value)&&value>=min&&value<=max;
+  const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+  const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
+
+  function validateSettings(raw){
+    if(!isRecord(raw)||!Object.keys(raw).every(key=>settingKeys.includes(key)))return null;
+    const {profile,severity='moderate',progression=false,compensation='compensated',
+      reserve=100,priorMinutes=0,bleedingRate}=raw;
+    if(typeof profile!=='string'||!Object.hasOwn(progressionMinutes,profile)||
+       typeof severity!=='string'||!Object.hasOwn(presets,severity)||
+       typeof progression!=='boolean'||!['compensated','decompensated'].includes(compensation)||
+       !within(reserve,0,100)||!within(priorMinutes,0,maxPriorMinutes)||
+       (bleedingRate!==undefined&&(profile!=='hemorrhage'||!within(bleedingRate,0,0.08))))return null;
+    return {profile,severity,progression,compensation,reserve,priorMinutes,
+      ...(bleedingRate!==undefined?{bleedingRate}:{})};
+  }
+
+  function advanceBurden(burden,minutes,profile){
+    return burden+(1-burden)*-Math.expm1(-minutes/progressionMinutes[profile]);
+  }
+
+  function hemorrhageBurden(bloodLoss){
+    return Math.min(1,bloodLoss/maxBloodLoss);
+  }
+
+  function initialize(settings,{hemoglobin=13}={}){
+    const config=validateSettings(settings);
+    if(!config)return null;
+    const {profile,severity,progression,priorMinutes}=config;
+    const preset=presets[severity];
+    const base={version:1,config,elapsed:0,burden:preset.burden,source:1};
+    if(profile==='hemorrhage'){
+      const bleedingRate=progression?(config.bleedingRate??preset.bleedingRate):0;
+      const bloodLoss=Math.min(maxBloodLoss,preset.bloodLoss+bleedingRate*priorMinutes);
+      // Before simulated treatment, whole-blood loss removes equal fractions of
+      // blood and RBC mass. It does not itself dilute the remaining blood.
+      return {...base,burden:hemorrhageBurden(bloodLoss),source:bleedingRate>0?1:0,
+        hemorrhage:{bloodLoss,redCellMass:1-bloodLoss,retainedCrystalloid:0,
+          initialHemoglobin:bounded(hemoglobin,2,25,13),bleedingRate}};
+    }
+    return progression?{...base,burden:advanceBurden(preset.burden,priorMinutes,profile)}:base;
+  }
+
+  function isDisease(state){
+    if(state?.version!==1||!validateSettings(state.config)||!within(state.elapsed,0,Number.MAX_SAFE_INTEGER)||
+       !within(state.burden,0,1)||!within(state.source,0,1))return false;
+    if(state.config.profile!=='hemorrhage')return true;
+    const ledger=state.hemorrhage;
+    return within(ledger?.bloodLoss,0,maxBloodLoss)&&within(ledger.redCellMass,0,1)&&
+      within(ledger.retainedCrystalloid,0,maxRetained)&&within(ledger.initialHemoglobin,2,25)&&
+      within(ledger.bleedingRate,0,0.08);
+  }
+
+  function advance(state,seconds,{retainedCrystalloidFraction,hemorrhageFlowFraction}={}){
+    if(!isDisease(state))return null;
+    if(!within(seconds,0,maxStep)||seconds===0)return state;
+    const elapsed=Math.min(Number.MAX_SAFE_INTEGER,state.elapsed+seconds);
+    const minutes=seconds/60;
+    const {profile,progression}=state.config;
+    if(profile!=='hemorrhage'){
+      const burden=progression&&state.source>0?advanceBurden(state.burden,minutes,profile):state.burden;
+      return {...state,elapsed,burden};
+    }
+    const ledger=state.hemorrhage;
+    const retainedCrystalloid=bounded(retainedCrystalloidFraction,0,maxRetained,ledger.retainedCrystalloid);
+    const flow=bounded(hemorrhageFlowFraction,0,1,1);
+    const removed=Math.min(maxBloodLoss-ledger.bloodLoss,ledger.bleedingRate*state.source*flow*minutes);
+    const bloodLoss=Math.min(maxBloodLoss,ledger.bloodLoss+removed);
+    const priorTotal=1-ledger.bloodLoss+retainedCrystalloid;
+    const redCellMass=ledger.redCellMass*(1-removed/priorTotal);
+    return {...state,elapsed,burden:hemorrhageBurden(bloodLoss),
+      hemorrhage:{...ledger,bloodLoss,redCellMass,retainedCrystalloid}};
+  }
+
+  function availableInterventions(state){
+    if(!isDisease(state)||state.source<=0)return [];
+    if(state.config.profile==='hemorrhage')return [{type:'control'}];
+    if(['pulmonary-embolism','tension-pneumothorax'].includes(state.config.profile))return [{type:'relieve'}];
+    return [];
+  }
+
+  function intervene(state,action){
+    if(!isRecord(action)||!availableInterventions(state).some(({type})=>type===action.type))return null;
+    if(action.type==='control')return Object.keys(action).length===1?{...state,source:0}:null;
+    if(!Object.keys(action).every(key=>key==='type'||key==='remaining'))return null;
+    const remaining=action.remaining===undefined?0:action.remaining;
+    return within(remaining,0,1)&&remaining<state.source?{...state,source:remaining}:null;
+  }
+
+  function modifiers(state,{hemoglobin}={}){
+    if(!isDisease(state))return null;
+    const {profile,compensation,reserve}=state.config;
+    const neutral={volume:0,contractility:0,svr:0,obstruction:0,venousTone:0,rvFunction:null,lvFunction:null,
+      alveolarDeadSpace:0,shunt:0,thoracicPressure:0,complianceMultiplier:1,microcirculation:1,oxygenUse:1,
+      demand:1,clearance:1,stress:0,hemoglobin:null,reserve:reserve*(compensation==='decompensated'?0.25:1)};
+    const burden=state.burden;
+    if(profile==='hemorrhage'){
+      const ledger=state.hemorrhage;
+      const total=1-ledger.bloodLoss+ledger.retainedCrystalloid;
+      const concentration=bounded(hemoglobin,2,25,ledger.initialHemoglobin)*ledger.redCellMass/total;
+      // The volume effect from therapy is already applied in the session.
+      return {...neutral,volume:-100*ledger.bloodLoss,stress:0.2*burden,hemoglobin:concentration};
+    }
+    if(profile==='sepsis'){
+      return {...neutral,svr:-68*burden,venousTone:-65*burden,contractility:-26*burden**2,
+        microcirculation:1-0.63*burden,oxygenUse:1-0.34*burden,demand:1+0.45*burden,
+        clearance:1-0.59*burden,stress:0.85*burden};
+    }
+    if(profile==='cardiogenic-left'){
+      return {...neutral,contractility:-82*burden,shunt:28*burden};
+    }
+    if(profile==='cardiogenic-right'){
+      return {...neutral,obstruction:66*burden,rvFunction:100-64*burden};
+    }
+    const unrelieved=burden*state.source;
+    if(unrelieved===0)return neutral;
+    if(profile==='pulmonary-embolism'){
+      // Obstruction already limits forward flow. Use normal intrinsic RV
+      // function so coupling does not infer a second impairment from it.
+      return {...neutral,obstruction:66*unrelieved,rvFunction:100,alveolarDeadSpace:39*unrelieved};
+    }
+    // Scale the existing pneumothorax mechanism. Downstream pleural pressure
+    // drives reduced filling without a second offset on the forward flow.
+    return {...neutral,thoracicPressure:12*unrelieved,shunt:20*unrelieved,
+      alveolarDeadSpace:15*unrelieved,complianceMultiplier:1-0.50*unrelieved};
+  }
+
+  root.SimtactDisease=Object.freeze({validateSettings,initialize,advance,availableInterventions,intervene,modifiers});
+})(globalThis);

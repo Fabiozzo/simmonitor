@@ -5,13 +5,14 @@
 // - Without DB the site works as before (single shared library, optional EDIT_PIN).
 import { DurableObject } from "cloudflare:workers";
 import {
-  applySessionEdit, clockTimeout, hasCardiopulmonaryState, issueResuscitation, issueTherapy, pausePhysiology,
+  applySessionEdit, clockTimeout, hasCardiopulmonaryState, issueDisease, issueResuscitation, issueTherapy, pausePhysiology,
   requestCompensation, resuscitationVentilator, setIntegratedVentilator, startCardiopulmonary,
   tickPhysiology, validatedVentilator
 } from "./session-physiology.js";
 import {issueBloodGas} from "./session-blood-gas.js";
 import {issueMetabolicSettings} from "./session-metabolism.js";
 import {issueAirwaySettings} from "./session-airway.js";
+import {validCaseDisease} from "./session-disease.js";
 import {isNeuroRespiratoryAdministration} from "./session-therapy.js";
 import "../public/device-telemetry.js";
 
@@ -316,6 +317,7 @@ async function multi(request, env, url) {
     if (!isTrainer(a)) return err("forbidden", 403);
     if (method === "PUT") {
       const doc = await body(request, MAX_CASE);
+      if (!validCaseDisease(doc)) return err("bad_disease_scenario", 400);
       delete doc.id;
       await env.DB.prepare("INSERT INTO cases (tenant_id,id,doc,updated,updated_by) VALUES (?,?,?,?,?) ON CONFLICT(tenant_id,id) DO UPDATE SET doc=excluded.doc, updated=excluded.updated, updated_by=excluded.updated_by")
         .bind(T.id, id, JSON.stringify(doc), Date.now(), a.user.username).run();
@@ -736,15 +738,18 @@ const MAX_DOMAIN_COMMAND = 1024;
 const WS_ROLES = ["monitor", "vent", "screen"];
 
 function instructorState(state) {
-  if (!state?.egaSamples?.length) return state;
-  return {...state,egaSamples:state.egaSamples.map(({snapshot,results,manual,...sample})=>{
+  if (!state) return state;
+  const {diseaseResus,...visible}=state;
+  if (!state.egaSamples?.length) return visible;
+  return {...visible,egaSamples:state.egaSamples.map(({snapshot,results,manual,...sample})=>{
     return sample.issuedDate===null ? sample : {...sample,results,manual};
   })};
 }
 
 function participantState(state,role) {
   if (!state) return state;
-  const {therapy,therapyElectrical,metabolism,metabolismSettings,egaSamples,airwaySettings,neurology,...physiology} = state;
+  const {therapy,therapyElectrical,metabolism,metabolismSettings,egaSamples,airwaySettings,neurology,
+    disease,diseaseStatus,diseaseResus,...physiology} = state;
   const {show} = physiology;
   if (!show?.report) return physiology;
   const audience = role==="monitor" ? "monitor" : role==="screen" ? "schermo" : null;
@@ -913,16 +918,27 @@ export class Session extends DurableObject {
       for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
       return;
     }
-    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus","therapy","metabolism","airway","ega"].includes(m.t) ||
+    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus","therapy","metabolism","airway","ega","disease"].includes(m.t) ||
         !this.ctx.getTags(ws).includes("regia")) return;
     if (m.t !== "hemo-tick" && (!m.data || typeof m.data !== "object" || Array.isArray(m.data))) return;
-    if (["therapy","metabolism","airway","ega"].includes(m.t) && message.length > MAX_DOMAIN_COMMAND) return;
+    if (["therapy","metabolism","airway","ega","disease"].includes(m.t) && message.length > MAX_DOMAIN_COMMAND) return;
     await this.ctx.blockConcurrencyWhile(async () => {
       const live = await this.loadLive();
       const {state,clock} = live;
       const owner = ws.deserializeAttachment();
       let next;
-      if (m.t === "metabolism" || m.t === "airway" || m.t === "ega") {
+      if (m.t === "disease") {
+        const patient=m.data.type==="start" ? withObservedVentilator(live) : state;
+        const result=issueDisease(patient,clock,m.data,owner,Date.now(),crypto.randomUUID());
+        if (result.reason) {
+          ws.send(JSON.stringify({t:"disease-rejected",data:{reason:result.reason}}));
+        } else {
+          await this.saveLive(state,result);
+          if (result.acquired) ws.send(JSON.stringify({t:"hemo-owner",data:result.clock.run}));
+          ws.send(JSON.stringify({t:"disease-ack",data:{}}));
+        }
+        return;
+      } else if (m.t === "metabolism" || m.t === "airway" || m.t === "ega") {
         const {id,type} = m.data;
         const correlation = m.t === "ega" ? {id:typeof id==="string" && id.length<=36 ? id : null,
           type:typeof type==="string" && type.length<=16 ? type : null} : {};
@@ -1074,6 +1090,7 @@ export class Library extends DurableObject {
       let doc;
       try { doc = JSON.parse(body); } catch { return json({ error: "bad_json" }, 400); }
       if (!doc || typeof doc !== "object" || Array.isArray(doc)) return json({ error: "bad_json" }, 400);
+      if (!validCaseDisease(doc)) return json({error:"bad_disease_scenario"},400);
       doc.id = id;
       await this.ctx.storage.put("case:" + id, doc);
       return json({ ok: true });

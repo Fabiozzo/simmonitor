@@ -1,0 +1,262 @@
+/* Instructor controls for the authoritative disease profile. */
+(function(root) {
+"use strict";
+
+function node(tag,text,className) {
+ const element=document.createElement(tag);
+ if(text!==undefined)element.textContent=text;
+ if(className)element.className=className;
+ return element;
+}
+
+function field(text,input) {
+ const label=node("label",text);
+ label.append(input);
+ return label;
+}
+
+function select(id,options,initial) {
+ const input=node("select");
+ input.id=id;
+ for(const [value,text] of Object.entries(options)){
+  const option=node("option",text);
+  option.value=value;
+  input.append(option);
+ }
+ input.value=initial;
+ return input;
+}
+
+function number(id,min,max,initial,step=1) {
+ const input=node("input");
+ Object.assign(input,{id,type:"number",min,max,step,value:initial,inputMode:step===1?"numeric":"decimal",required:true});
+ return input;
+}
+
+function button(text,action,style="btn") {
+ const element=node("button",text,style);
+ element.type="button";
+ element.dataset.diseaseAction=action;
+ return element;
+}
+
+function updateText(element,text) {
+ if(element.textContent!==text)element.textContent=text;
+}
+
+function create(regia,tr,manual,onResume) {
+ const profiles={
+  hemorrhage:tr("Emorragia","Blutung","Hémorragie","Haemorrhage"),
+  sepsis:tr("Shock distributivo (sepsi)","Distributiver Schock (Sepsis)","Choc distributif (sepsis)","Distributive shock (sepsis)"),
+  "cardiogenic-left":tr("Shock cardiogeno sinistro","Linksventrikulärer Schock","Choc cardiogénique gauche","Left ventricular shock"),
+  "cardiogenic-right":tr("Shock cardiogeno destro","Rechtsventrikulärer Schock","Choc cardiogénique droit","Right ventricular shock"),
+  "pulmonary-embolism":tr("Embolia polmonare","Lungenembolie","Embolie pulmonaire","Pulmonary embolism"),
+  "tension-pneumothorax":tr("Pneumotorace iperteso","Spannungspneumothorax","Pneumothorax sous tension","Tension pneumothorax")
+ };
+ const severities={
+  mild:tr("Lieve","Leicht","Légère","Mild"),
+  moderate:tr("Moderata","Mittel","Modérée","Moderate"),
+  severe:tr("Severa","Schwer","Sévère","Severe")
+ };
+ const compensation={
+  compensated:tr("Compensato","Kompensiert","Compensé","Compensated"),
+  decompensated:tr("Scompensato","Dekompensiert","Décompensé","Decompensated")
+ };
+ const copy={
+  heading:tr("Patologie","Krankheitsprofile","Pathologies","Disease profiles"),
+  stable:tr("Stabile","Stabil","Stable","Stable"),
+  progressive:tr("Progressiva","Fortschreitend","Progressive","Progressive"),
+  running:tr("Fisiologia attiva","Physiologie aktiv","Physiologie active","Physiology active"),
+  paused:tr("Fisiologia in pausa","Physiologie pausiert","Physiologie en pause","Physiology paused"),
+  manual:tr("Controllo manuale","Manuelle Steuerung","Contrôle manuel","Manual control"),
+  offline:tr("Connessione necessaria","Verbindung erforderlich","Connexion requise","Connection required"),
+  causal:tr("Azioni sulla causa","Ursächliche Maßnahmen","Actions sur la cause","Actions on the cause"),
+  controlled:tr("Sanguinamento inattivo","Blutung inaktiv","Saignement inactif","Bleeding inactive"),
+  relieved:tr("Causa ostruttiva rimossa","Obstruktion aufgehoben","Cause obstructive levée","Obstruction relieved"),
+  settings:tr("Impostazioni avanzate","Erweiterte Einstellungen","Réglages avancés","Advanced settings"),
+  working:tr("Comando in corso…","Befehl wird ausgeführt…","Commande en cours…","Sending command…"),
+  accepted:tr("Comando applicato.","Befehl angewendet.","Commande appliquée.","Command applied."),
+  invalid:tr("Impostazioni non valide.","Ungültige Einstellungen.","Réglages invalides.","Invalid settings."),
+  stale:tr("La sessione è cambiata. Verifica lo stato e riprova.","Die Sitzung hat sich geändert. Status prüfen und erneut versuchen.","La session a changé. Vérifiez son état et réessayez.","The session changed. Check its state and try again."),
+  unavailable:tr("Comando non disponibile nello stato attuale.","Befehl im aktuellen Zustand nicht verfügbar.","Commande indisponible dans cet état.","Command unavailable in the current state."),
+  unrepresentable:tr("La fisiologia non può partire dai parametri correnti.","Die Physiologie kann mit den aktuellen Werten nicht starten.","La physiologie ne peut pas démarrer avec les valeurs actuelles.","Physiology cannot start from the current values."),
+  active:tr("È già attivo un profilo.","Ein Profil ist bereits aktiv.","Un profil est déjà actif.","A profile is already active.")
+ };
+
+ const panel=node("details",undefined,"cc-panel cc-disease");
+ panel.id="ccDisease";
+ const heading=node("summary",copy.heading);
+ const feedback=node("p",undefined,"note cc-disease-feedback");
+ feedback.setAttribute("role","status");
+ panel.append(heading);
+
+ const form=node("form");
+ const profile=select("ccDiseaseProfile",{"":tr("Scegli una patologia","Profil auswählen","Choisir une pathologie","Choose a profile"),...profiles},"");
+ profile.required=true;
+ const severity=select("ccDiseaseSeverity",severities,"moderate");
+ const progression=select("ccDiseaseProgression",{stable:copy.stable,progressive:copy.progressive},"stable");
+ const opening=node("fieldset",undefined,"cc-disease-fields");
+ opening.append(field(tr("Patologia","Krankheitsprofil","Pathologie","Profile"),profile),
+  field(tr("Gravità","Schweregrad","Gravité","Severity"),severity),
+  field(tr("Evoluzione spontanea","Spontaner Verlauf","Évolution spontanée","Spontaneous course"),progression));
+ const advanced=node("details",undefined,"cc-disease-advanced");
+ const advancedFields=node("div",undefined,"cc-disease-fields");
+ const prior=number("ccDiseasePriorMinutes",0,1440,0);
+ const reserve=number("ccDiseaseReserve",0,100,100);
+ const compensationMode=select("ccDiseaseCompensation",compensation,"compensated");
+ const rate=number("ccDiseaseBleedingRate",0,8,1,0.1);
+ const rateField=field(tr("Perdita di sangue (% volemia/min)","Blutverlust (% Blutvolumen/min)","Perte de sang (% volémie/min)","Blood loss (% blood volume/min)"),rate);
+ const custom=node("input");custom.type="checkbox";
+ const customRate=field(tr("Imposta la velocità di sanguinamento","Blutungsrate einstellen","Régler le débit du saignement","Set the bleeding rate"),custom);
+ customRate.className="cc-disease-check";
+ advancedFields.append(field(tr("Stato all'inizio","Ausgangszustand","État initial","Initial state"),compensationMode),
+  field(tr("Durata precedente (min)","Bisherige Dauer (min)","Durée préalable (min)","Prior duration (min)"),prior),
+  field(tr("Riserva compensatoria (%)","Kompensationsreserve (%)","Réserve compensatoire (%)","Compensatory reserve (%)"),reserve),
+  customRate,rateField);
+ advanced.append(node("summary",copy.settings),advancedFields);
+ opening.append(advanced);
+ const start=button(tr("Avvia profilo","Profil starten","Démarrer le profil","Start profile"),"start","btn primary");
+ start.type="submit";
+ opening.append(start);
+ form.append(opening);
+ const formHint=node("p",undefined,"note");
+ panel.append(form,formHint);
+
+ const active=node("section",undefined,"cc-disease-active");
+ const stateLine=node("p",undefined,"cc-disease-state");
+ const causeLabel=node("h3",copy.causal);
+ const causeLine=node("p",undefined,"note");
+ const actions=node("div",undefined,"cc-disease-actions");
+ const control=button(tr("Arresta emorragia","Blutung stoppen","Arrêter l’hémorragie","Control bleeding"),"control","btn primary");
+ const relieve=button(tr("Rimuovi l’ostruzione","Obstruktion aufheben","Lever l’obstruction","Relieve obstruction"),"relieve","btn primary");
+ const resume=button(tr("Riprendi fisiologia","Physiologie fortsetzen","Reprendre la physiologie","Resume physiology"),"resume","btn primary");
+ const takeover=button(copy.manual,"manual");
+ actions.append(control,relieve,resume,takeover);
+ const activeDetails=node("details",undefined,"cc-disease-advanced");
+ const activeValues=node("p",undefined,"note");
+ const partialActions=node("div",undefined,"cc-disease-fields");
+ const fractions=select("ccDiseaseRemaining",{"0.75":"75 %","0.5":"50 %","0.25":"25 %"},"0.5");
+ const partialLabel=field(tr("Ostruzione residua","Verbleibende Obstruktion","Obstruction résiduelle","Remaining obstruction"),fractions);
+ const partial=button(tr("Applica riduzione","Verringerung anwenden","Appliquer la réduction","Apply reduction"),"partial");
+ partialActions.append(partialLabel,partial);
+ const clear=button(tr("Rimuovi il profilo","Profil entfernen","Retirer le profil","Remove profile"),"clear");
+ activeDetails.append(node("summary",copy.settings),activeValues,partialActions,clear);
+ active.append(stateLine,causeLabel,causeLine,actions,activeDetails);
+ panel.append(active,feedback);
+
+ let pending=null;
+ let awaitingResume=null;
+ const formatted=new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1});
+
+ function send(type,extra={}) {
+  if(pending)return;
+  const run=regia.s?.hemoRun;
+  const generation=type==="start"?null:regia.s?.disease?.generation;
+  if(!Sync.command("disease",{type,...(run?{run}:{}),...(generation?{generation}:{}),...extra})){
+   updateText(feedback,copy.offline);
+   return;
+  }
+  pending={socket:Sync.ws,type};
+  updateText(feedback,copy.working);
+  sync();
+ }
+
+ function toggleRate() {
+  const progressingHemorrhage=profile.value==="hemorrhage"&&progression.value==="progressive";
+  customRate.hidden=!progressingHemorrhage;
+  rateField.hidden=!progressingHemorrhage||!custom.checked;
+  rate.disabled=rateField.hidden;
+ }
+ profile.onchange=progression.onchange=custom.onchange=toggleRate;
+ form.onsubmit=event=>{
+  event.preventDefault();
+  const config={profile:profile.value,severity:severity.value,progression:progression.value==="progressive",
+   compensation:compensationMode.value,priorMinutes:prior.valueAsNumber,reserve:reserve.valueAsNumber};
+  if(!rate.disabled)config.bleedingRate=rate.valueAsNumber/100;
+  send("start",{config});
+ };
+ control.onclick=()=>send("intervene",{action:{type:"control"}});
+ relieve.onclick=()=>send("intervene",{action:{type:"relieve"}});
+ partial.onclick=()=>send("intervene",{action:{type:"relieve",remaining:Number(fractions.value)}});
+ clear.onclick=()=>send("clear");
+ takeover.onclick=manual;
+ resume.onclick=()=>{
+  if(!onResume()){updateText(feedback,copy.offline);return;}
+  awaitingResume=Sync.ws;
+  updateText(feedback,copy.working);
+  sync();
+ };
+ Sync.onDiseaseResult=(data,accepted)=>{
+  if(!pending)return;
+  const {type}=pending;
+  pending=null;
+  if(accepted&&type==="start"&&regia.s?.disease){
+   panel.open=true;
+   heading.focus({preventScroll:true});
+  }
+  updateText(feedback,accepted?copy.accepted:(copy[data?.reason]||copy.unavailable));
+  sync();
+ };
+
+ function sync() {
+  const patient=regia.s,disease=patient?.disease,config=disease?.config;
+  const hasProfile=Object.hasOwn(profiles,config?.profile);
+  const activeClock=!!patient?.hemoRun&&!patient?.resus?.paused;
+  if(pending&&(!Sync.wsOk||pending.socket!==Sync.ws))pending=null;
+  if(awaitingResume&&(activeClock||!Sync.wsOk)){
+   awaitingResume=null;
+   updateText(feedback,activeClock?copy.accepted:copy.offline);
+  }
+  const eligible=patient?.pz==="ADULTO"&&!patient.caseId;
+  const conventional=eligible&&patient.rhythm==="sinus"&&patient.hr>0&&!patient.resus;
+  panel.hidden=!eligible;
+  form.hidden=hasProfile;
+  active.hidden=!hasProfile;
+  opening.disabled=!conventional||!Sync.wsOk||!!pending;
+  formHint.hidden=hasProfile||!opening.disabled||!!pending;
+  if(!formHint.hidden)updateText(formHint,Sync.wsOk?copy.unavailable:copy.offline);
+  if(!hasProfile){updateText(heading,copy.heading);return;}
+
+  const title=profiles[config.profile];
+  updateText(heading,title);
+  const status=activeClock?copy.running:patient.hemoReason==="manual"?copy.manual:copy.paused;
+  updateText(stateLine,[severities[config.severity],status].filter(Boolean).join(" · "));
+  const bleeding=config.profile==="hemorrhage";
+  const embolism=config.profile==="pulmonary-embolism";
+  const obstructed=embolism||config.profile==="tension-pneumothorax";
+  const interventions=root.SimtactDisease?.availableInterventions(disease)??[];
+  const hasSource=disease.source>0;
+  const controlled=bleeding&&!hasSource,relieved=obstructed&&!hasSource;
+  control.hidden=!interventions.some(({type})=>type==="control");
+  relieve.hidden=!interventions.some(({type})=>type==="relieve");
+  causeLabel.hidden=!(bleeding||obstructed);
+  causeLine.hidden=!(controlled||relieved);
+  if(!causeLine.hidden)updateText(causeLine,controlled?copy.controlled:copy.relieved);
+  resume.hidden=activeClock||!conventional;
+  const disabled=!Sync.wsOk||!!pending;
+  for(const button of [control,relieve])button.disabled=disabled;
+  clear.disabled=disabled||!!patient.resus;
+  resume.disabled=disabled||!!awaitingResume;
+  partialActions.hidden=!embolism||disease.source<=0.25;
+  for(const option of fractions.options)option.disabled=Number(option.value)>=disease.source;
+  if(fractions.selectedOptions[0]?.disabled)fractions.value=Array.from(fractions.options).find(option=>!option.disabled)?.value??"";
+  fractions.disabled=partial.disabled=disabled;
+  const age=formatted.format((config.priorMinutes??0)+(disease.elapsed??0)/60);
+  const minutes=tr("Durata del profilo","Dauer des Profils","Durée du profil","Profile duration");
+  updateText(activeValues,[config.progression?copy.progressive:copy.stable,compensation[config.compensation],minutes+" "+age+" min"].filter(Boolean).join(" · "));
+ }
+
+ function rejectResume(reason) {
+  if(!awaitingResume)return false;
+  awaitingResume=null;
+  updateText(feedback,copy[reason]||copy.unavailable);
+  sync();
+  return true;
+ }
+
+ toggleRate();
+ return {el:panel,sync,rejectResume};
+}
+
+root.SimtactDiseasePanel=Object.freeze({create});
+})(globalThis);

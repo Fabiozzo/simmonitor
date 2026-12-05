@@ -98,6 +98,10 @@ The therapy state supplies separate effects on awareness, analgesia, central res
 
 The prolonged metabolic audit checks tissue and blood lactate, production, transfer, clearance, the acid–base balance and post-ROSC washout. The detected amplitude limits in these synthetic cases remain documented for review. [Extended metabolic dossier](REVIEW-METABOLISM-2.24.1.md)
 
+## Integrated disease models (2.25-dev)
+
+An instructor can select one substrate for a free adult session. Disease modifies the cardiovascular driver targets, lung inputs and tissue oxygen and metabolism model. The same clock advances treatment and disease through arrest, compressions and ROSC. Pausing or taking manual control freezes disease evolution. The new metabolic model keeps separate acid equivalents and provides the perfusion context of a simulated arterial sample. Children and authored phase execution retain the existing path. [Disease models](DISEASE-MODELS.md) · [Trajectory dossier](REVIEW-DISEASE-MODELS-2.25.md)
+
 ## Future validation examples
 - Normovolemic steady state, graded hemorrhage with initially maintained pressure then decompensation; volume restoration and recovery.
 - Distributive shock with low SVR and varying cardiac reserve; cardiogenic shock with impaired contractility; obstructive shock with impaired filling.

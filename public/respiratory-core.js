@@ -259,7 +259,7 @@
     const musclePressure=supported?.pmus??spontaneous.pmus;
     const spontaneousShare=rr>0?Math.min(1,effectiveDrive/rr):0;
     const pleuralPressure=-3.2+transmission*alveolarPressure-0.1*musclePressure*spontaneousShare+
-      (patient.vevt==='pnx'?12:0);
+      (patient.vevt==='pnx'?12:bounded(options.thoracicPressure,0,24,0));
     const transpulmonaryPressure=alveolarPressure-pleuralPressure;
     const recruitment=lung.recl*bounded((peep+autoPeep-3)/10,0,1,0);
     const overdistension=bounded((transpulmonaryPressure-11)/12,0,1,0);

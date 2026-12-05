@@ -329,7 +329,12 @@ function mount(regia){
  const scenario=node("div","cc-case");
  const free=node("section","cc-panel cc-free");free.append(node("h3","",tr("Scenario","Szenario","Scénario","Scenario")),node("strong","",tr("Paziente libero","Freier Patient","Patient libre","Free patient")));
  const load=node("button","btn",tr("Carica scenario","Szenario laden","Charger un scénario","Load scenario"));load.type="button";load.onclick=()=>regia.showTab("casi");free.append(load);
- scenario.append(free,by("rCase"));scenario.id="ccScenario";
+ const scriptedDiseaseNote=node("p","note",tr("Questo scenario segue i parametri delle fasi. Il profilo patologico salvato è riservato a una versione futura.",
+  "Dieses Szenario nutzt die Werte der Phasen. Das gespeicherte Krankheitsprofil ist für eine spätere Version vorgesehen.",
+  "Ce scénario suit les paramètres de ses phases. Le profil pathologique enregistré est prévu pour une version ultérieure.",
+  "This scenario follows its phase parameters. The saved disease profile is reserved for a future version."));
+ scriptedDiseaseNote.hidden=true;
+ scenario.append(free,by("rCase"),scriptedDiseaseNote);scenario.id="ccScenario";
  left.append(scenario);
  const devices=node("section","cc-panel cc-devices");devices.append(node("h3","",tr("Dispositivi","Geräte","Appareils","Devices")));
  const devStatus=node("p","cc-device-status","—");devices.append(devStatus);left.append(devices);
@@ -414,7 +419,9 @@ function mount(regia){
   unrepresentable:tr("Il modello non riesce a riprodurre FC e pressione attuali con questi parametri. Il controllo manuale resta disponibile.","Das Modell kann die aktuelle Herzfrequenz und den Blutdruck mit diesen Parametern nicht abbilden. Die manuelle Steuerung bleibt verfügbar.","Le modèle ne peut pas reproduire la fréquence cardiaque et la pression actuelles avec ces paramètres. Le contrôle manuel reste disponible.","The model cannot reproduce the current heart rate and blood pressure with these settings. Manual control remains available."),
   stale:tr("La sessione è cambiata. Verifica lo stato e riprova.","Die Sitzung hat sich geändert. Status prüfen und erneut versuchen.","La session a changé. Vérifiez son état et réessayez.","The session changed. Check its state and try again.")
  };
- Sync.onHemoRejected=reason=>{feedback.textContent=rejections[reason]||rejections.stale;};
+ Sync.onHemoRejected=reason=>{
+  if(!disease?.rejectResume(reason))feedback.textContent=rejections[reason]||rejections.stale;
+ };
  const volumeActions=node("div","cc-hemo-mode");
  for(const [delta,label] of [[-10,tr("Perdita −10 p.p.","Verlust −10 Pp.","Perte −10 pts","Loss −10 pp")],[10,tr("Volume +10 p.p.","Volumen +10 Pp.","Volume +10 pts","Volume +10 pp")]]){
    const b=node("button","btn",label);b.type="button";
@@ -469,7 +476,7 @@ function mount(regia){
   const effects=dynamic?root.SimtactPharmacology?.deriveConventionalTherapy?.(patient.therapy,active.autonomic.drivers.hr,
    {sympatheticReserve:patient.neurology?.sympatheticReserve}):null;
   const coupled=patient?.cardioPulmonary;
-  const result=dynamic?engine.deriveHemodynamics(active.inputs,active.autonomic,effects,coupled?.circulation):h&&engine.hemodynamics(h.inputs);
+  const result=dynamic?(patient.diseaseStatus??engine.deriveHemodynamics(active.inputs,active.autonomic,effects,coupled?.circulation)):h&&engine.hemodynamics(h.inputs);
   const valid=h&&engine.targetPatch(h), eligible=canIntegratePhysiology(patient);
   const source=coupled?.mechanics?.source;
   ventilationStatus.hidden=!source;
@@ -576,6 +583,9 @@ function mount(regia){
  const therapy=root.SimtactPharmacology&&root.SimtactTherapyPanel?.create(regia,tr,()=>
   focusSection(regia.s?.resus?resuscitation.el:hemo));
  if(therapy)center.append(therapy.el);
+ const disease=root.SimtactDiseasePanel?.create(regia,tr,takeover,()=>
+  Sync.command("hemo-start",{cardiopulmonary:true,metabolism:true}));
+ if(disease)center.append(disease.el);
  center.append(hemo,manual);work.append(left,center,right);tab.append(work);
  // Navigation on narrow screens avoids hunting through a long control page.
  const destinations=[[preview.el,tr("Monitor","Monitor","Moniteur","Monitor")],
@@ -591,8 +601,9 @@ function mount(regia){
   b.onclick=()=>focusSection(target);shortcuts.append(b);
  }
  regia.ccRefresh=()=>{
-  syncHemodynamics();resuscitation.sync();therapy?.sync();preview.sync();free.hidden=!by("rCase").hidden;
+  syncHemodynamics();resuscitation.sync();therapy?.sync();disease?.sync();preview.sync();free.hidden=!by("rCase").hidden;
   const s=regia.s,pressure=s.resus?.perfusion||s;
+  scriptedDiseaseNote.hidden=!regia.findCase(s.caseId)?.diseaseScenario;
   mapTile.lastElementChild.textContent=s.resus||hasPulse(s)?Math.round(pressure.dia+(pressure.sys-pressure.dia)/3):"—";
   refreshDevices();
  };
