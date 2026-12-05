@@ -19,10 +19,16 @@ Il profilo è eseguibile nella sessione libera adulta. La libreria conserva e va
 - `node --test --test-isolation=none tests/device-telemetry.integration.mjs` ha superato la suite Miniflare/WebSocket. Verificati due regie sullo stesso clock, ruoli, isolamento di sessione e tenant, rifiuto di payload sovradimensionati o non validi, run e generazioni obsoleti, riconnessione, override e riservatezza della patologia. Il contratto ibrido si salva nel catalogo con D1 sintetico e conserva il comportamento delle fasi.
 - `node scripts/review-disease.mjs --check` riproduce 16 traiettorie integrate, 6 campioni EGA e 5 prove metaboliche appaiate. I dossier storici cardiopolmonare, metabolico, metabolico prolungato e RSI si rigenerano senza differenze.
 - Chromium su Worker DEV locale ha verificato IT 360 px, DE 390 px, FR 768 px ed EN 1440 px, due regie, monitor ICU e ventilatore T1. Il percorso emorragico comprende impostazioni avanzate, controllo della fonte da seconda regia, clock preservato, riconnessione, override e scenario legacy. I dispositivi mobili sono emulati.
-- In Chromium 158.0.8127.0 la prova con pneumotorace ha verificato il calo di compliance sul T1, la continuità del profilo durante arresto, RCP e ROSC, il recupero della compliance dopo l'azione causale e la nota sul campione EGA a flusso nullo in regia e ICU. Le prove completate si sono concluse senza errori JavaScript, di console o HTTP.
+- Sul candidato finale Chromium 158.0.8127.0 ha ripetuto i percorsi nelle quattro lingue. La prova con pneumotorace ha verificato il calo di compliance sul T1, la continuità del profilo durante arresto, RCP e ROSC, il recupero della compliance dopo l'azione causale e la nota sul campione EGA a flusso nullo in regia e ICU. Le prove completate si sono concluse senza errori JavaScript, di console o HTTP.
 - Sul candidato finale, Chromium a 390 px ha verificato il passaggio da sepsi con metabolismo V2 a un caso tradizionale, con rilascio del clock e ripristino del percorso legacy. Il normalizzatore usato dal salvataggio conserva il contratto ibrido e la sua azione causale.
 - Controllo sintattico dei JavaScript, `git diff --check` e dry run con `wrangler.dev.jsonc` superati. Il Worker DEV espone soltanto i binding `SESSION`, `LIBRARY` e `ASSETS`.
 
 ## Limiti
 
 La 2.25 usa proxy didattici della microcircolazione, della funzione ventricolare e dell'acidosi. Emoderivati, compartimenti ventricolari indipendenti, cause immunologiche della sepsi e associazione operativa del motore alle fasi richiedono incrementi dedicati. I confronti con studi sperimentali servono alla revisione del modello. [Dossier riproducibile](REVIEW-DISEASE-MODELS-2.25.md)
+
+## Rilascio DEV · 2026-12-05
+
+Il commit applicativo `e797e7a` è sul branch `simtact/physiology-command-center`. Il comando `npx wrangler deploy --config wrangler.dev.jsonc` ha pubblicato `simtact-dev` con ID Cloudflare `93e8673d-4a08-43fb-b61d-4b02bd965807` e i soli binding `SESSION`, `LIBRARY` e `ASSETS`. [Worker DEV](https://simtact-dev.fabiolanzi.workers.dev)
+
+Lo smoke test remoto ha verificato l'identità byte per byte dei dieci asset pubblicati. In una nuova sessione sintetica due regie hanno condiviso il clock e osservato la progressione emorragica. La seconda ha controllato la fonte con la perdita pregressa conservata. Il Worker ha respinto una generazione obsoleta, limitato i dati del monitor ai campi del dispositivo e sospeso il clock all'uscita della regia proprietaria.
