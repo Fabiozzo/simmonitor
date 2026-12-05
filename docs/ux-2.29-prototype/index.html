@@ -1,64 +1,19 @@
 <!doctype html>
 <html lang="it">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SIMTACT · Revisione UX 2.29</title>
-<link rel="stylesheet" href="style.css"><script defer src="prototype.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIMTACT · Revisione UX 2.29</title>
+  <link rel="stylesheet" href="style.css">
+  <script>
+    const legacy = { "#regia": "console.html", "#esami": "ega.html", "#debrief": "debrief.html" };
+    location.replace(legacy[location.hash] ?? "review.html");
+  </script>
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="#regia">SIMTACT <span>Medical</span></a>
-  <nav aria-label="Mockup">
-    <a href="#regia" data-route="regia">Regia</a><a href="#esami" data-route="esami">Esami</a><a href="#debrief" data-route="debrief">Debrief</a><a href="#revisione" data-route="revisione">Revisione</a>
-  </nav>
-</header>
 <main>
-<header class="overview"><div><p class="label">Prototipo UX 2.29 · Dati dimostrativi</p><h1 id="page-title" tabindex="-1">Shock emorragico</h1><p id="subtitle">Controllo della causa</p></div><div class="session-controls" id="session-controls"><span class="pill" id="status">Connesso · Fisiologia</span><button id="pause">Pausa</button></div></header>
-<section id="regia" class="view">
-  <div class="console">
-    <article class="card monitor">
-      <div class="section-top"><div><p class="label">Misura osservata</p><h2>Monitor</h2></div><label class="sr" for="device">Dispositivo</label><select id="device"><option value="bed">Monitor letto</option><option value="backup">Monitor di riserva</option></select></div>
-      <button class="wave-toggle" id="toggle-wave" aria-controls="waveforms" aria-expanded="true">Chiudi tracciati</button>
-      <div id="waveforms"><canvas id="wave" role="img" aria-label="Tracciati statici dimostrativi ECG, pletismografia e respirazione"></canvas></div>
-      <div class="readouts"><div><span>FC</span><strong id="measured-hr">108</strong><small>bpm</small></div><div><span>SpO₂</span><strong id="measured-spo">95</strong><small>%</small></div><div><span>PA</span><strong id="measured-bp">112/70</strong><small>mmHg</small></div></div>
-    </article>
-    <article class="card targets"><div class="section-top"><div><p class="label">Target impostati</p><h2>Parametri immediati</h2></div></div>
-     <div class="vital"><label for="hr">FC</label><input id="hr" type="range" min="40" max="180" value="108"><label class="sr" for="hr-value">FC numerica</label><input id="hr-value" type="number" min="40" max="180" value="108"><span>bpm</span></div>
-     <div class="vital"><label for="spo">SpO₂</label><input id="spo" type="range" min="65" max="100" value="95"><label class="sr" for="spo-value">SpO₂ numerica</label><input id="spo-value" type="number" min="65" max="100" value="95"><span>%</span></div>
-     <div class="pressure"><span>PA</span><label class="sr" for="sys">Sistolica</label><input id="sys" type="number" min="50" max="220" value="112"><span>/</span><label class="sr" for="dia">Diastolica</label><input id="dia" type="number" min="25" max="150" value="70"><span>mmHg</span></div>
-     <button id="mode" class="primary">Passa a manuale</button>
-     <details><summary>Impostazioni avanzate</summary><p>Nel prototipo sono rappresentati solo i controlli principali.</p></details>
-    </article>
-  </div>
-  <div class="actions"><a class="button primary" href="#esami">Esami / EGA</a><button data-dialog="therapy">Terapie</button><button data-dialog="scenario">Scenari</button><button data-dialog="finish">Concludi esercitazione</button></div>
-</section>
-<section id="esami" class="view" hidden>
-  <div class="card narrow">
-  <p class="label" id="sample-source">Campione calcolato · Esempio</p><h2>Emogasanalisi</h2>
-  <p id="sample-intro">Preleva un campione dimostrativo e scegli dove mostrare il referto.</p>
-  <button id="sample" class="primary">Preleva campione</button>
-  <div id="report" hidden><div class="readouts report"><div><span>pH</span><strong>7,32</strong></div><div><span>PaCO₂</span><strong>36</strong><small>mmHg</small></div><div><span>Lattato</span><strong>2,4</strong><small>mmol/L</small></div></div>
-  <div class="form-actions"><label>Destinatario <select id="destination"><option>Monitor letto</option><option>Schermo partecipanti</option></select></label><button class="primary" id="publish">Pubblica referto</button></div></div>
-  <p id="published" aria-live="polite"></p><a href="#regia">Torna in regia</a>
-  </div>
-</section>
-<section id="debrief" class="view" hidden>
-  <div class="card"><div class="section-top"><div><p class="label" id="debrief-status">Esempio di debrief</p><h2>Riepilogo dell’esercitazione</h2></div><div class="exports"><button data-export="json">Esporta JSON</button><button data-export="csv">Esporta CSV</button></div></div>
-  <div class="tabs" aria-label="Sezioni debrief"><button data-tab="summary" aria-pressed="true">Risultato</button><button data-tab="timeline" aria-pressed="false">Cronologia</button><button data-tab="notes" aria-pressed="false">Note</button></div>
-  <div id="summary" data-pane><p>Scenario dimostrativo di controllo della causa. Consulta la cronologia per ricostruire decisioni, esami e interventi.</p><div class="summary-metrics"><span><strong>08:42</strong>Avvio</span><span><strong>08:49</strong>Ultimo evento di esempio</span></div></div>
-  <div id="timeline" data-pane hidden><details><summary>08:42 · Controllo della causa</summary><p>Inizio della fase dimostrativa.</p></details><details><summary>08:47 · Trattamento accettato</summary><p>Evento di esempio inserito nella cronologia.</p></details><details><summary>08:49 · EGA</summary><p id="timeline-report">Referto di esempio.</p></details></div>
-  <div id="notes" data-pane hidden><form id="note-form"><label>Nota dimostrativa <textarea id="note" required maxlength="250" rows="3"></textarea></label><button class="primary">Aggiungi nota</button></form><ul id="notes-list"></ul><details><summary>Observer facoltativo</summary><p>Un osservatore può aggiungere contesto al debrief. La regia può concludere ed esportare anche senza Observer.</p></details></div>
-  </div>
-</section>
-<section id="revisione" class="view" hidden>
-  <div class="card narrow"><h2>Approvazione dei layout</h2><p>Verificare il percorso da parte di un formatore nuovo: modificare un parametro, mettere in pausa, richiedere e pubblicare un EGA, esportare il debrief.</p>
-  <ul><li>La testata mostra scenario, connessione e pausa.</li><li>I target sono distinti dai valori mostrati sul monitor.</li><li>EGA disponibile in modalità fisiologica e manuale.</li><li>Observer facoltativo e layout adattivo al dispositivo.</li></ul>
-  <p>Il prototipo conserva le interazioni solo fino alla ricarica. Usa esclusivamente valori dimostrativi e attende l’approvazione dei layout.</p>
-  <a class="button primary" href="UX-2.29.md" download>Scarica UX-2.29.md e wireframe</a></div>
-</section>
-<p id="feedback" aria-live="polite"></p>
+  <h1>SIMTACT · Revisione UX 2.29</h1>
+  <p><a class="button primary" href="review.html">Apri la revisione</a></p>
 </main>
-<dialog id="therapy"><h2>Terapie</h2><p>Nel prototipo puoi aggiungere un intervento di esempio alla cronologia.</p><form method="dialog"><button value="close">Chiudi</button><button value="add" class="primary">Aggiungi esempio</button></form></dialog>
-<dialog id="scenario"><h2>Scenari</h2><p>Shock emorragico · Controllo della causa</p><form method="dialog"><button value="close">Chiudi</button><button value="reset" class="primary">Ripristina esempio</button></form></dialog>
-<dialog id="finish"><h2>Concludere l’esercitazione?</h2><p>Il riepilogo è disponibile nel debrief.</p><form method="dialog"><button value="close">Annulla</button><button value="end" class="primary">Concludi e apri il debrief</button></form></dialog>
-</body></html>
+</body>
+</html>

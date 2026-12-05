@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIMTACT Medical · Observer</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .observer-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .observer-clock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .observer-clock span { display: block; color: var(--muted); }
+    .observer-clock time {
+      display: block;
+      font-size: clamp(2.5rem, 12vw, 4rem);
+      line-height: 1;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -.05em;
+    }
+    .observer-quick, .observer-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .observer-quick button {
+      min-height: 52px;
+      text-align: left;
+      font-weight: 650;
+      overflow-wrap: anywhere;
+    }
+    .observer-quick .observer-active { background: #e2f2ed; border-color: #7bb6a7; }
+    .observer-forms summary, .observer-log summary, .observer-access summary {
+      display: flex;
+      align-items: center;
+      gap: .55rem;
+      min-height: 44px;
+      font-weight: 650;
+    }
+    .observer-forms summary::before, .observer-log summary::before, .observer-access summary::before {
+      content: '';
+      width: .43rem;
+      height: .43rem;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(-45deg);
+    }
+    .observer-forms details[open] > summary::before,
+    .observer-log details[open] > summary::before,
+    .observer-access[open] > summary::before { transform: rotate(45deg); }
+    .observer-forms { margin-top: 18px; }
+    .observer-forms details { margin-top: 4px; padding-top: 4px; }
+    .observer-fields label { display: grid; align-content: start; gap: 5px; font-size: .92rem; }
+    .observer-fields .wide { grid-column: 1 / -1; }
+    .observer-fields :is(input, select, textarea) {
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+    }
+    .observer-fields input[type=text] {
+      padding: 8px 11px;
+      border: 1px solid #aebfc2;
+      border-radius: 8px;
+      min-height: 44px;
+    }
+    .observer-log ol { list-style: none; padding: 0; margin: 12px 0 0; }
+    .observer-event {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: start;
+      gap: 4px 12px;
+      padding: 12px 0;
+      border-top: 1px solid var(--line);
+    }
+    .observer-event > time { font-weight: 750; color: var(--teal); font-variant-numeric: tabular-nums; }
+    .observer-event p { margin: 3px 0; overflow-wrap: anywhere; }
+    .observer-stamp { color: var(--muted); font-size: .88rem; }
+    .observer-uncertain {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #fff3da;
+      color: #69430d;
+      font-size: .85rem;
+      font-weight: 650;
+    }
+    .observer-access dl { margin-bottom: 0; }
+    .observer-access dt { margin-top: 12px; font-weight: 650; }
+    .observer-access dd { margin: 0; }
+    .observer-mode { margin-top: 14px; color: var(--muted); font-size: .88rem; }
+    @media (max-width: 690px) {
+      .observer-grid { grid-template-columns: minmax(0, 1fr); }
+      .observer-clock { margin-bottom: 12px; }
+      .observer-grid .card { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="review.html">SIMTACT <span>Medical</span></a>
+    <nav aria-label="Revisione del prototipo">
+      <a href="review.html">Revisione 2.29</a>
+      <a href="console.html">Regia</a>
+      <a href="observer.html" aria-current="page">Observer</a>
+    </nav>
+  </header>
+  <main>
+    <header class="overview">
+      <div>
+        <p class="label">Mockup statico · Dati dimostrativi</p>
+        <h1>Observer</h1>
+        <p>Shock emorragico · Controllo della causa</p>
+      </div>
+      <span class="pill">Connesso · Observer autorizzato</span>
+    </header>
+
+    <div class="observer-grid">
+      <section class="card" id="osservazione" aria-labelledby="record-heading">
+        <div class="observer-clock">
+          <div>
+            <span>Tempo dall’avvio</span>
+            <time datetime="PT4M38S">04:38</time>
+          </div>
+          <a class="button" href="#observer-log">Ultimi eventi</a>
+        </div>
+        <h2 id="record-heading">Registra osservazione</h2>
+        <div class="observer-quick" aria-label="Eventi a un tocco">
+          <button type="button" class="observer-active">Inizio RCP</button>
+          <button type="button">Interruzione RCP</button>
+          <button type="button">Controllo ritmo</button>
+          <button type="button">Defibrillazione</button>
+          <button type="button">Accesso IV/IO</button>
+          <button type="button">Ventilazione</button>
+          <button type="button">Gestione vie aeree</button>
+          <button type="button">ROSC</button>
+          <button type="button">Prelievi ed esami</button>
+          <button type="button">Chiamata di aiuto</button>
+        </div>
+        <div class="observer-forms">
+          <details>
+            <summary>Farmaco osservato</summary>
+            <div class="observer-fields">
+              <label class="wide">Farmaco
+                <select>
+                  <option value="">Seleziona</option>
+                  <option>Adrenalina</option>
+                  <option>Amiodarone</option>
+                  <option>Altro farmaco</option>
+                </select>
+              </label>
+              <label>Dose <input type="number" step="any" min="0" inputmode="decimal"></label>
+              <label>Unità
+                <select>
+                  <option value="">Seleziona</option>
+                  <option>mg</option>
+                  <option>µg</option>
+                  <option>mL</option>
+                </select>
+              </label>
+              <label>Via
+                <select>
+                  <option value="">Seleziona</option>
+                  <option>IV</option>
+                  <option>IO</option>
+                  <option>Altra via</option>
+                </select>
+              </label>
+              <label>Tempo evento (mm:ss) <input type="text" placeholder="04:38"></label>
+              <div class="wide"><button class="primary" type="button">Registra farmaco</button></div>
+            </div>
+            <p class="observer-stamp">La regia configura la lista rapida prima dell’esercitazione.</p>
+          </details>
+          <details>
+            <summary>Evento personalizzato o nota CRM</summary>
+            <div class="observer-fields">
+              <label>Tipo
+                <select>
+                  <option>Evento personalizzato</option>
+                  <option>CRM · Comunicazione</option>
+                  <option>CRM · Distribuzione compiti</option>
+                  <option>CRM · Sicurezza</option>
+                </select>
+              </label>
+              <label>Tempo evento (mm:ss) <input type="text" placeholder="04:38"></label>
+              <label class="wide">Osservazione <textarea rows="2"></textarea></label>
+              <div class="wide"><button class="primary" type="button">Registra osservazione</button></div>
+            </div>
+          </details>
+          <details>
+            <summary>Registra un evento precedente</summary>
+            <div class="observer-fields">
+              <label>Evento
+                <select>
+                  <option>Inizio RCP</option>
+                  <option>Interruzione RCP</option>
+                  <option>Controllo ritmo</option>
+                  <option>Defibrillazione</option>
+                  <option>Accesso IV/IO</option>
+                  <option>Ventilazione</option>
+                  <option>Gestione vie aeree</option>
+                  <option>ROSC</option>
+                  <option>Prelievi ed esami</option>
+                  <option>Chiamata di aiuto</option>
+                </select>
+              </label>
+              <label>Tempo evento (mm:ss) <input type="text" value="03:52"></label>
+              <label class="wide">Nota facoltativa <textarea rows="2"></textarea></label>
+              <p class="observer-stamp wide">La sessione assegna il tempo di registrazione al salvataggio.</p>
+              <div class="wide"><button class="primary" type="button">Registra evento</button></div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="card observer-log" id="observer-log" aria-labelledby="log-heading">
+        <h2 id="log-heading">Ultimi eventi</h2>
+        <p class="observer-stamp">Registro condiviso con la regia</p>
+        <ol>
+          <li class="observer-event">
+            <time datetime="PT4M24S">04:24</time>
+            <div>
+              <strong>Inizio RCP</strong>
+              <p class="observer-stamp">Observer · registrato alle 04:24</p>
+              <details>
+                <summary>Correggi ultima osservazione</summary>
+                <div class="observer-fields">
+                  <label>Tempo corretto (mm:ss) <input type="text" value="04:24"></label>
+                  <label class="wide">Motivo della correzione <textarea rows="2"></textarea></label>
+                  <p class="observer-stamp wide">Il registro conserva l’originale, l’autore, l’orario e il motivo della modifica.</p>
+                  <div class="wide"><button class="primary" type="button">Salva correzione</button></div>
+                </div>
+              </details>
+            </div>
+          </li>
+          <li class="observer-event">
+            <time datetime="PT4M12S">04:12</time>
+            <div>
+              <strong>Defibrillazione</strong>
+              <p class="observer-stamp">Defibrillatore virtuale · registrato alle 04:12</p>
+              <p class="observer-stamp">Observer · evento 04:13, registrato alle 04:19</p>
+              <details>
+                <summary><span class="observer-uncertain">Possibile stesso intervento</span></summary>
+                <p>Due fonti, una correlazione da verificare. Il registro conserva entrambe le voci e il riepilogo segnala l’incertezza del conteggio.</p>
+              </details>
+            </div>
+          </li>
+          <li class="observer-event">
+            <time datetime="PT3M52S">03:52</time>
+            <div>
+              <strong>Accesso IV/IO</strong>
+              <p class="observer-stamp">Observer · registrato alle 04:18</p>
+              <details>
+                <summary>Vedi correzione</summary>
+                <p>Observer ha corretto il tempo dell’evento da 03:57 a 03:52 alle 04:21. Motivo registrato «Tempo verificato con il cronometro».</p>
+              </details>
+            </div>
+          </li>
+          <li class="observer-event">
+            <time datetime="PT3M15S">03:15</time>
+            <div>
+              <strong>CRM · Comunicazione</strong>
+              <p>Il team ha assegnato un referente per il defibrillatore.</p>
+              <p class="observer-stamp">Regia · registrato alle 03:32</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+    </div>
+
+    <details class="observer-access">
+      <summary>Stati di accesso e connessione</summary>
+      <dl>
+        <dt>Accesso richiesto</dt>
+        <dd>Chiedi alla regia un invito privato Observer per consultare e aggiornare il registro. Il codice monitor collega lo schermo partecipante.</dd>
+        <dt>Invito scaduto o revocato</dt>
+        <dd>Richiedi un nuovo invito Observer alla regia.</dd>
+        <dt>Connessione interrotta</dt>
+        <dd>Registro mostrato fino all’ultima conferma. Ricollegati per aggiornare il registro e verificare lo stato di eventuali invii.</dd>
+      </dl>
+    </details>
+    <p class="observer-mode">Le azioni di questa schermata aggiungono osservazioni al registro della simulazione.</p>
+  </main>
+</body>
+</html>

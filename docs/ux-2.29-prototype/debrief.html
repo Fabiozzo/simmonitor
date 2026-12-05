@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIMTACT Medical · Mockup Debriefing</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .debrief .overview { align-items: flex-start }
+    .debrief .lede { color: var(--muted); margin-top: 6px }
+    .debrief .summary { border-left: 4px solid var(--teal) }
+    .debrief .section-top { align-items: flex-start }
+    .debrief .section-top .lede { max-width: 62ch }
+    .debrief .links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+    .debrief .links a { margin: 0 }
+    .debrief .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 18px 0 0 }
+    .debrief .metrics div { padding: 10px 12px; background: var(--paper); border-radius: 8px }
+    .debrief .metrics dt { color: var(--muted); font-size: .88rem }
+    .debrief .metrics dd { margin: 2px 0 0; font-size: clamp(1.25rem, 3.2vw, 1.75rem); font-weight: 750; font-variant-numeric: tabular-nums }
+    .debrief .review-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-top: 16px }
+    .debrief .events { list-style: none; margin: 12px 0 0; padding: 0 }
+    .debrief .events li { display: grid; grid-template-columns: 4rem 1fr; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line) }
+    .debrief time { font-variant-numeric: tabular-nums; color: var(--teal); font-weight: 700 }
+    .debrief .event-meta { font-size: .88rem; color: var(--muted); margin-top: 2px }
+    .debrief .discussion h3 { margin: 14px 0 2px; font-size: 1rem }
+    .debrief .discussion h3:first-of-type { margin-top: 8px }
+    .debrief .discussion p:not(.event-meta) { margin-top: 2px }
+    .debrief .secondary { margin-top: 16px }
+    .debrief .secondary summary { min-height: 44px; padding: 8px 0; font-weight: 680 }
+    .debrief details { padding-top: 0; scroll-margin-top: 12px }
+    .debrief :target { outline: 2px solid var(--teal); outline-offset: 3px }
+    .debrief .secondary label { display: block; font-size: .9rem; font-weight: 650 }
+    .debrief input[type=search] { min-height: 44px; width: min(100%, 22rem); padding: 8px 11px; border: 1px solid #aebfc2; border-radius: 8px }
+    .debrief .secondary .fields { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 12px }
+    .debrief .secondary .fields div { min-width: 0; max-width: 100% }
+    .debrief .comparison { overflow-x: auto }
+    .debrief table { border-collapse: collapse; width: 100%; text-align: left; font-size: .9rem }
+    .debrief caption { text-align: left; color: var(--muted); margin: 4px 0 }
+    .debrief td, .debrief th { border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: top }
+    .debrief button:disabled, .debrief input:disabled, .debrief select:disabled { background: var(--paper); color: var(--muted); opacity: 1; cursor: default }
+    .debrief footer { margin-top: 16px; color: var(--muted); font-size: .88rem }
+    @media (max-width: 700px) {
+      .debrief .review-grid { grid-template-columns: 1fr }
+      .debrief .metrics div { padding: 8px }
+    }
+    @media print {
+      .top, .debrief .links, .debrief .secondary, .debrief .overview .pill { display: none }
+      .debrief .review-grid { display: block }
+      .debrief .card { break-inside: avoid; margin: 0 0 12px }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="review.html">SIMTACT <span>Medical</span></a>
+    <nav aria-label="Revisione del layout">
+      <a href="review.html">Proposta 2.29</a>
+      <a href="console.html">Regia</a>
+      <a href="#riepilogo" aria-current="page">Debriefing</a>
+    </nav>
+  </header>
+  <main class="debrief">
+    <header class="overview">
+      <div>
+        <p class="label">Mockup 2.29 · Dati dimostrativi</p>
+        <h1>Debriefing</h1>
+        <p class="lede">Shock emorragico · Esercitazione conclusa</p>
+      </div>
+      <span class="pill">Accesso privato · Esecuzione 2</span>
+    </header>
+
+    <section class="summary card" id="riepilogo" aria-labelledby="titolo-riepilogo">
+      <div class="section-top">
+        <div>
+          <h2 id="titolo-riepilogo">Riepilogo dell’esercitazione</h2>
+          <p class="lede">Scenario ibrido. Il gruppo ha riconosciuto il sanguinamento, attivato il controllo della causa e rivalutato il paziente simulato.</p>
+        </div>
+        <div class="links">
+          <a class="button primary" href="#rapporto">Rapporto ed esportazione</a>
+          <a class="button" href="#accesso">Apri su un altro dispositivo</a>
+        </div>
+      </div>
+      <dl class="metrics">
+        <div><dt>Durata reale</dt><dd>08:16</dd></div>
+        <div><dt>Controllo della causa</dt><dd>04:20</dd></div>
+        <div><dt>EGA pubblicate</dt><dd>1</dd></div>
+      </dl>
+    </section>
+
+    <div class="review-grid">
+      <section class="card" aria-labelledby="titolo-cronologia">
+        <h2 id="titolo-cronologia">Cronologia essenziale</h2>
+        <p class="lede">Tempo trascorso dall’avvio dell’esercitazione</p>
+        <ol class="events">
+          <li><time datetime="PT0S">00:00</time><div><strong>Avvio dello scenario</strong><p class="event-meta">Regia · Fase Compenso iniziale</p></div></li>
+          <li><time datetime="PT3M52S">03:52</time><div><strong>Accesso IV/IO</strong><p class="event-meta">Observer · Registrato a 04:18 · Corretto a 04:21</p></div></li>
+          <li><time datetime="PT4M20S">04:20</time><div><strong>Controllo del sanguinamento</strong><p class="event-meta">Scenario · Passaggio alla fase Controllo della causa</p></div></li>
+          <li><time datetime="PT4M24S">04:24</time><div><strong>Inizio RCP</strong><p class="event-meta">Observer</p></div></li>
+          <li><time datetime="PT6M24S">06:24</time><div><strong>Referto EGA pubblicato</strong><p class="event-meta">Campione fisiologico prelevato a 05:52 · Schermo partecipanti</p></div></li>
+          <li><time datetime="PT8M16S">08:16</time><div><strong>Esercitazione conclusa</strong><p class="event-meta">Regia</p></div></li>
+        </ol>
+        <div class="links"><a class="button" href="#dettaglio">Cerca tra tutti gli eventi</a></div>
+      </section>
+
+      <section class="card discussion" aria-labelledby="titolo-discussione">
+        <h2 id="titolo-discussione">Osservazioni CRM</h2>
+        <h3>Punto positivo</h3>
+        <p>L’assegnazione dei compiti è stata ripetuta a voce.</p>
+        <p class="event-meta">03:15 · Comunicazione · Regia</p>
+        <h3>Punto da discutere</h3>
+        <p>Chi aveva il compito di rivalutare i parametri dopo il controllo della causa?</p>
+        <p class="event-meta">04:20 · Distribuzione dei compiti · Regia</p>
+        <details>
+          <summary>Contesto delle osservazioni</summary>
+          <p>La prima nota è stata registrata retrospettivamente a 03:32. La seconda è stata aggiunta dopo la conclusione usando il momento dell’evento.</p>
+        </details>
+      </section>
+    </div>
+
+    <section class="card secondary" aria-labelledby="titolo-approfondimenti">
+      <h2 id="titolo-approfondimenti">Approfondimenti e rapporto</h2>
+
+      <details id="rapporto">
+        <summary>Rapporto ed esportazione</summary>
+        <p>Il rapporto di simulazione include riepilogo, cronologia e osservazioni. Il JSON conserva anche campioni, trend e metadati di conservazione. Il CSV riporta gli eventi e una riga di copertura.</p>
+        <div class="links" aria-label="Esportazioni rappresentate nel mockup">
+          <button type="button" disabled>Rapporto stampabile</button>
+          <button type="button" disabled>Esporta JSON</button>
+          <button type="button" disabled>Esporta CSV</button>
+        </div>
+      </details>
+
+      <details id="dettaglio">
+        <summary>Registro completo e ricerca avanzata</summary>
+        <div class="fields">
+          <div><label for="find-event">Cerca evento</label><input id="find-event" type="search" placeholder="Testo o autore" disabled></div>
+          <div><label for="category">Categoria</label><select id="category" disabled><option>Tutte le categorie</option></select></div>
+        </div>
+        <p>03:52 · Accesso IV/IO · Observer. Registrato a 04:18. Orario corretto a 04:21, con revisione precedente nel registro.</p>
+        <p>04:12 · Defibrillazione · Dispositivo virtuale. L’osservazione delle 04:13, registrata a 04:19, potrebbe riferirsi allo stesso shock. Correlazione da confermare.</p>
+        <p>04:20 · Controllo del sanguinamento · Scenario. Comando confermato, associato alla fase Controllo della causa.</p>
+      </details>
+
+      <details id="trend">
+        <summary>Trend fisiologici e confronto con le misure</summary>
+        <p>Frequenza cardiaca · Esempio del contesto vicino alla prima nota CRM</p>
+        <div class="comparison" tabindex="0" role="region" aria-label="Confronto frequenza cardiaca">
+          <table>
+            <caption>Valori in bpm</caption>
+            <thead><tr><th scope="col">Tempo</th><th scope="col">Canonico</th><th scope="col">Override</th><th scope="col">Monitor</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">03:05</th><td>113</td><td>—</td><td>112</td></tr>
+              <tr><th scope="row">03:15</th><td>112</td><td>—</td><td>112</td></tr>
+              <tr><th scope="row">03:25</th><td>110</td><td>—</td><td>Indisponibile</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="event-meta">Copertura e risoluzione disponibili per ciascun tratto storico.</p>
+      </details>
+
+      <details id="diagnostica">
+        <summary>Campioni EGA e reperti diagnostici</summary>
+        <p><strong>EGA arteriosa</strong> · Origine fisiologica · Prelievo 05:52 · Pubblicazione 06:24 allo schermo partecipanti · Template SIMTACT.</p>
+        <p><strong>ECG 12 derivazioni</strong> · Reperto della fase Compenso iniziale · Pubblicato su monitor.</p>
+      </details>
+
+      <details id="conservazione">
+        <summary>Copertura e conservazione</summary>
+        <p>Esempio di riepilogo della copertura. Eventi rimossi per limiti di conservazione 0. Le eventuali perdite e la risoluzione dei trend compaiono anche nelle esportazioni.</p>
+        <p>Archivio entro la durata residua della sessione · Fino a 5 esecuzioni · Fino a 7 giorni per le esecuzioni concluse.</p>
+      </details>
+
+      <details id="accesso">
+        <summary>Accesso privato da un altro dispositivo</summary>
+        <p>La regia può consultare qui il debrief oppure invitare un dispositivo con il permesso di lettura del rapporto. L’invito è circoscritto alla sessione e revocabile dalla regia.</p>
+        <div class="links"><button type="button" disabled>Crea invito al debriefing</button></div>
+      </details>
+    </section>
+    <footer>Documentazione di simulazione · Pulsanti di esportazione e invito rappresentati per la revisione del layout.</footer>
+  </main>
+  <script>
+    function revealTarget() {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target instanceof HTMLDetailsElement) {
+        target.open = true;
+        target.scrollIntoView({ block: "start" });
+        target.querySelector("summary").focus({ preventScroll: true });
+      }
+    }
+    addEventListener("hashchange", revealTarget);
+    document.querySelectorAll('a[href^="#"]').forEach(link => {
+      link.addEventListener("click", () => {
+        if (link.hash === location.hash) revealTarget();
+      });
+    });
+    revealTarget();
+  </script>
+</body>
+</html>

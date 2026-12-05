@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIMTACT · Preleva EGA</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .ega { max-width: 1000px; }
+    .ega-title { margin-bottom: 20px; }
+    .ega-title a { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 6px; }
+    .ega-title p, .subtle { color: var(--muted); }
+    .ega .card { margin-bottom: 16px; }
+    .ega .card h2 { margin-bottom: 10px; }
+    .ega .card p + p { margin-top: 8px; }
+    .ega .actions { margin: 14px 0 0; }
+    .ega .actions > * { flex: 0 1 auto; }
+    .ega .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }
+    .ega .status-grid article { background: var(--paper); padding: 14px; border-radius: 10px; }
+    .ega .status-grid p { margin-top: 4px; }
+    .ega h3 { margin: 0; font-size: 1.05rem; }
+    .ega .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 10px 14px; margin: 14px 0; }
+    .ega .field-grid label, .ega .choices label { display: grid; gap: 4px; }
+    .ega .field-grid label span { font-weight: 650; }
+    .ega .field-grid small { color: var(--muted); font-weight: 480; }
+    .ega .field-grid input { padding-inline: 8px; }
+    .ega .report-meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0; }
+    .ega .report-meta dt { color: var(--muted); font-size: .88rem; }
+    .ega .report-meta dd { margin: 0; font-weight: 650; }
+    .ega .analyses { width: 100%; border-collapse: collapse; text-align: left; }
+    .ega .analyses th, .ega .analyses td { padding: 9px 5px; border-bottom: 1px solid var(--line); }
+    .ega .analyses tbody th { font-weight: 640; }
+    .ega .warning { background: #fff3dc; border-left: 4px solid #aa670d; border-radius: 6px; padding: 12px; margin-top: 14px; }
+    .ega details { margin-top: 12px; }
+    .ega summary { min-height: 44px; padding: 9px 0; font-weight: 650; }
+    .ega .choices { display: grid; align-items: end; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 12px; margin-top: 16px; }
+    .ega .choices select { width: 100%; }
+    .ega section { scroll-margin-top: 16px; }
+    .ega .state, .manual-only { display: none; }
+    .ega .state:target, .ega:not(:has(.state:target)) #origine, [data-ega-mode="manuale"] .manual-only { display: block; }
+    [data-ega-mode="manuale"] .non-manual { display: none; }
+    @media (max-width: 520px) {
+      .ega .actions > * { flex: 1 1 auto; }
+      .ega .analyses { font-size: .9rem; }
+    }
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="review.html">SIMTACT <span>Medical</span></a>
+  <nav aria-label="Revisione del prototipo">
+    <a href="review.html">Revisione 2.29</a>
+    <a href="console.html">Regia</a>
+    <a href="ega.html" aria-current="page">EGA</a>
+  </nav>
+</header>
+<main class="ega">
+  <header class="ega-title">
+    <a href="console.html">← Torna in regia</a>
+    <h1>Preleva EGA</h1>
+    <p>Mockup con dati di simulazione. Esplora la scelta della fonte, la preparazione e il referto.</p>
+  </header>
+
+  <section id="origine" class="card state" aria-labelledby="origine-title">
+    <h2 id="origine-title">Origine del referto</h2>
+    <p class="label non-manual">Shock emorragico · Controllo della causa · Scenario ibrido</p>
+    <p class="label manual-only">Sessione libera · Controllo manuale</p>
+    <div class="status-grid" style="margin-top: 14px">
+      <article class="non-manual">
+        <h3>Fisiologia</h3>
+        <p>Acquisisce lo stato del motore al momento del prelievo.</p>
+        <div class="actions"><a class="button primary" href="#attesa-fisiologia">Preleva dalla fisiologia</a></div>
+      </article>
+      <article class="non-manual">
+        <h3>Scenario</h3>
+        <p>Usa il referto programmato per la fase Controllo della causa.</p>
+        <div class="actions"><a class="button" href="#attesa-scenario">Usa il referto della fase</a></div>
+      </article>
+      <article>
+        <h3>Manuale</h3>
+        <p>Compila un referto per l’esercitazione corrente.</p>
+        <div class="actions"><a class="button" href="#manuale">Compila referto</a></div>
+      </article>
+    </div>
+    <details class="non-manual">
+      <summary>Disponibilità nelle altre sessioni</summary>
+      <ul>
+        <li>In sessione libera manuale è disponibile la compilazione.</li>
+        <li>In uno scenario tradizionale sono disponibili la compilazione e i referti programmati per il caso.</li>
+        <li>Negli scenari dinamici e ibridi puoi sempre compilare. Il prelievo fisiologico richiede un motore attivo e i referti di scenario compaiono quando programmati.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section id="manuale" class="card state" aria-labelledby="manuale-title">
+    <h2 id="manuale-title">Compila referto</h2>
+    <p class="label">Origine manuale · Bozza con esempio dimostrativo</p>
+    <div class="actions">
+      <a class="button" href="#valori-demo">Carica valori normali dimostrativi</a>
+      <a class="button" href="#ultimo-referto">Riusa ultimo referto</a>
+    </div>
+    <div class="field-grid" role="group" aria-label="Analiti principali">
+      <label><span>pH</span><input type="number" step="0.01" value="7.40" inputmode="decimal"></label>
+      <label><span>PaCO₂ <small>mmHg</small></span><input type="number" step="0.1" value="40" inputmode="decimal"></label>
+      <label><span>PaO₂ <small>mmHg</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>HCO₃⁻ <small>mmol/L</small></span><input type="number" step="0.1" value="18" inputmode="decimal"></label>
+    </div>
+    <details><summary>Completa altri analiti</summary>
+      <div class="field-grid" role="group" aria-label="Altri analiti">
+      <label><span>Eccesso di basi <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>SaO₂ <small>%</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Lattato <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Emoglobina <small>g/dL</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Na⁺ <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>K⁺ <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Glucosio <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+    </div>
+      <p class="subtle">I campi lasciati vuoti risultano come analiti indisponibili.</p>
+    </details>
+    <aside class="warning" aria-label="Esempio di avviso di coerenza">
+      <strong>Verifica la coerenza acido-base</strong>
+      <p>pH, PaCO₂ e HCO₃⁻ inseriti sono incoerenti tra loro. Puoi correggerli oppure confermare i valori inseriti.</p>
+    </aside>
+    <div class="actions"><a class="button primary" href="#attesa-manuale">Conferma prelievo</a><a class="button" href="#origine">Cambia origine</a></div>
+  </section>
+
+  <section id="valori-demo" class="card state" aria-labelledby="valori-demo-title">
+    <h2 id="valori-demo-title">Valori normali dimostrativi</h2>
+    <p class="label">Esempio normale per la simulazione. I campi restano modificabili.</p>
+    <div class="field-grid" role="group" aria-label="Analiti principali">
+      <label><span>pH</span><input type="number" step="0.01" value="7.40" inputmode="decimal"></label>
+      <label><span>PaCO₂ <small>mmHg</small></span><input type="number" step="0.1" value="40" inputmode="decimal"></label>
+      <label><span>PaO₂ <small>mmHg</small></span><input type="number" step="0.1" value="92" inputmode="decimal"></label>
+      <label><span>HCO₃⁻ <small>mmol/L</small></span><input type="number" step="0.1" value="24.5" inputmode="decimal"></label>
+    </div>
+    <details><summary>Completa altri analiti</summary>
+      <div class="field-grid" role="group" aria-label="Altri analiti">
+      <label><span>Eccesso di basi <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>SaO₂ <small>%</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Lattato <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Emoglobina <small>g/dL</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Na⁺ <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>K⁺ <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Glucosio <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+    </div>
+      <p class="subtle">I campi lasciati vuoti risultano come analiti indisponibili.</p>
+    </details>
+    <div class="actions"><a class="button primary" href="#attesa-demo">Conferma prelievo</a><a class="button" href="#manuale">Torna alla compilazione</a></div>
+  </section>
+
+  <section id="ultimo-referto" class="card state" aria-labelledby="ultimo-referto-title">
+    <h2 id="ultimo-referto-title">Copia nel nuovo referto</h2>
+    <p class="label">Ultimo referto · 08:42 · Provenienza scenario</p>
+    <p>Rivedi i valori copiati prima del prelievo. Il nuovo referto è manuale e conserva il riferimento all’originale.</p>
+    <div class="field-grid" role="group" aria-label="Analiti principali">
+      <label><span>pH</span><input type="number" step="0.01" value="7.32" inputmode="decimal"></label>
+      <label><span>PaCO₂ <small>mmHg</small></span><input type="number" step="0.1" value="36" inputmode="decimal"></label>
+      <label><span>PaO₂ <small>mmHg</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>HCO₃⁻ <small>mmol/L</small></span><input type="number" step="0.1" value="18.3" inputmode="decimal"></label>
+    </div>
+    <details><summary>Completa altri analiti</summary>
+      <div class="field-grid" role="group" aria-label="Altri analiti">
+      <label><span>Eccesso di basi <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>SaO₂ <small>%</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Lattato <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Emoglobina <small>g/dL</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Na⁺ <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>K⁺ <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+      <label><span>Glucosio <small>mmol/L</small></span><input type="number" step="0.1" inputmode="decimal"></label>
+    </div>
+      <p class="subtle">I campi lasciati vuoti risultano come analiti indisponibili.</p>
+    </details>
+    <div class="actions"><a class="button primary" href="#attesa-copia">Conferma prelievo</a><a class="button" href="#manuale">Torna alla compilazione</a></div>
+  </section>
+
+  <section id="attesa-fisiologia" class="card state non-manual" aria-labelledby="attesa-fisiologia-title">
+    <h2 id="attesa-fisiologia-title">Prelievo acquisito</h2>
+    <p class="label">08:49 · Fisiologia · Stato canonico acquisito al prelievo</p>
+    <p role="status">Referto in preparazione · Restano 15 secondi simulati.</p>
+    <div class="actions"><a class="button primary" href="#risultato">Vedi referto pronto</a><a class="button" href="#problemi">Vedi stati di interruzione</a></div>
+  </section>
+
+  <section id="attesa-scenario" class="card state non-manual" aria-labelledby="attesa-scenario-title">
+    <h2 id="attesa-scenario-title">Prelievo acquisito</h2>
+    <p class="label">08:49 · Scenario · Controllo della causa</p>
+    <p role="status">Referto programmato in preparazione · Disponibile alle 08:49:15. La preparazione prosegue anche con lo scenario in pausa.</p>
+    <div class="actions"><a class="button primary" href="#risultato-scenario">Vedi referto pronto</a><a class="button" href="#problemi">Vedi stati di interruzione</a></div>
+  </section>
+
+  <section id="attesa-manuale" class="card state" aria-labelledby="attesa-manuale-title">
+    <h2 id="attesa-manuale-title">Prelievo acquisito</h2>
+    <p class="label">08:49 · Manuale</p>
+    <p role="status">Referto in preparazione · Disponibile alle 08:49:15. La preparazione prosegue anche senza fisiologia attiva.</p>
+    <div class="actions"><a class="button primary" href="#risultato-manuale">Vedi referto pronto</a><a class="button" href="#problemi">Vedi stati di interruzione</a></div>
+  </section>
+
+  <section id="attesa-demo" class="card state" aria-labelledby="attesa-demo-title">
+    <h2 id="attesa-demo-title">Prelievo acquisito</h2>
+    <p class="label">08:49 · Manuale · Valori normali dimostrativi</p>
+    <p role="status">Referto in preparazione · Disponibile alle 08:49:15. La preparazione prosegue anche senza fisiologia attiva.</p>
+    <div class="actions"><a class="button primary" href="#risultato-demo">Vedi referto pronto</a><a class="button" href="#problemi">Vedi stati di interruzione</a></div>
+  </section>
+
+  <section id="attesa-copia" class="card state" aria-labelledby="attesa-copia-title">
+    <h2 id="attesa-copia-title">Prelievo acquisito</h2>
+    <p class="label">08:49 · Manuale · Copia del referto delle 08:42</p>
+    <p role="status">Referto in preparazione · Disponibile alle 08:49:15. La preparazione prosegue anche senza fisiologia attiva.</p>
+    <div class="actions"><a class="button primary" href="#risultato-copia">Vedi referto pronto</a><a class="button" href="#problemi">Vedi stati di interruzione</a></div>
+  </section>
+
+  <section id="problemi" class="card state" aria-labelledby="problemi-title">
+    <h2 id="problemi-title">Pausa, disconnessione o errore</h2>
+    <div class="status-grid">
+      <article class="non-manual"><h3>Fisiologia in pausa</h3><p>Il referto fisiologico resta in attesa. Riprendi la fisiologia dalla regia per completarlo. Puoi scegliere un prelievo manuale.</p></article>
+      <article><h3>Connessione interrotta</h3><p>Riconnetti la regia per verificare lo stato del prelievo. La bozza resta visibile durante la riconnessione.</p></article>
+      <article><h3>Prelievo respinto</h3><p>La sessione ha rifiutato il prelievo. Rivedi la fonte o recupera la bozza prima di riprovare.</p></article>
+    </div>
+    <div class="actions"><a class="button primary" href="#manuale">Apri compilazione manuale</a><a class="button" href="#origine">Rivedi l’origine</a></div>
+  </section>
+
+  <section id="risultato" class="card state non-manual" aria-labelledby="risultato-title">
+    <h2 id="risultato-title">Referto EGA arteriosa</h2>
+    <p class="pill" role="status">Risultato disponibile</p>
+    <dl class="report-meta">
+      <div><dt>Origine</dt><dd>Fisiologia</dd></div>
+      <div><dt>Prelievo</dt><dd>08:49:00</dd></div>
+      <div><dt>Refertazione</dt><dd>08:49:15</dd></div>
+    </dl>
+    <table class="analyses">
+      <caption class="sr">Risultati dimostrativi</caption>
+      <thead><tr><th scope="col">Analita</th><th scope="col">Risultato</th><th scope="col">Unità</th><th scope="col">Provenienza</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">pH</th><td>7,32</td><td>—</td><td>Fisiologia</td></tr>
+        <tr><th scope="row">PaCO₂</th><td>36</td><td>mmHg</td><td>Fisiologia</td></tr>
+        <tr><th scope="row">HCO₃⁻</th><td>18,3</td><td>mmol/L</td><td>Fisiologia</td></tr>
+        <tr><th scope="row">Lattato</th><td>2,4</td><td>mmol/L</td><td>Fisiologia</td></tr>
+        <tr><th scope="row">Na⁺</th><td>138</td><td>mmol/L</td><td>Manuale</td></tr>
+      </tbody>
+    </table>
+    <div class="choices">
+      <label>Modello del referto <select><option>SIMTACT</option><option>POCT</option></select></label>
+      <label>Destinatario <select><option>Schermo partecipanti</option><option>Monitor</option><option>Entrambi</option></select></label>
+    </div>
+    <div class="actions"><a class="button primary" href="#pubblicato">Pubblica referto</a><a class="button" href="console.html">Torna in regia</a></div>
+  </section>
+
+  <section id="risultato-scenario" class="card state non-manual" aria-labelledby="risultato-scenario-title">
+    <h2 id="risultato-scenario-title">Referto EGA arteriosa</h2>
+    <p class="pill" role="status">Risultato disponibile</p>
+    <dl class="report-meta">
+      <div><dt>Origine</dt><dd>Scenario · Controllo della causa</dd></div>
+      <div><dt>Prelievo</dt><dd>08:49:00</dd></div>
+      <div><dt>Refertazione</dt><dd>08:49:15</dd></div>
+    </dl>
+    <table class="analyses">
+      <caption class="sr">Risultati dimostrativi</caption>
+      <thead><tr><th scope="col">Analita</th><th scope="col">Risultato</th><th scope="col">Unità</th><th scope="col">Provenienza</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">pH</th><td>7,35</td><td>—</td><td>Scenario</td></tr>
+        <tr><th scope="row">PaCO₂</th><td>38</td><td>mmHg</td><td>Scenario</td></tr>
+        <tr><th scope="row">HCO₃⁻</th><td>20,8</td><td>mmol/L</td><td>Scenario</td></tr>
+      </tbody>
+    </table>
+    <div class="choices">
+      <label>Modello del referto <select><option>SIMTACT</option><option>POCT</option></select></label>
+      <label>Destinatario <select><option>Schermo partecipanti</option><option>Monitor</option><option>Entrambi</option></select></label>
+    </div>
+    <div class="actions"><a class="button primary" href="#pubblicato">Pubblica referto</a><a class="button" href="console.html">Torna in regia</a></div>
+  </section>
+
+  <section id="risultato-manuale" class="card state" aria-labelledby="risultato-manuale-title">
+    <h2 id="risultato-manuale-title">Referto EGA arteriosa</h2>
+    <p class="pill" role="status">Risultato disponibile</p>
+    <dl class="report-meta">
+      <div><dt>Origine</dt><dd>Manuale</dd></div>
+      <div><dt>Prelievo</dt><dd>08:49:00</dd></div>
+      <div><dt>Refertazione</dt><dd>08:49:15</dd></div>
+    </dl>
+    <table class="analyses">
+      <caption class="sr">Risultati dimostrativi</caption>
+      <thead><tr><th scope="col">Analita</th><th scope="col">Risultato</th><th scope="col">Unità</th><th scope="col">Provenienza</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">pH</th><td>7,40</td><td>—</td><td>Manuale</td></tr>
+        <tr><th scope="row">PaCO₂</th><td>40</td><td>mmHg</td><td>Manuale</td></tr>
+        <tr><th scope="row">HCO₃⁻</th><td>18</td><td>mmol/L</td><td>Manuale</td></tr>
+      </tbody>
+    </table>
+    <p class="warning"><strong>Coerenza acido-base da verificare.</strong> Valori confermati dal formatore.</p>
+    <div class="choices">
+      <label>Modello del referto <select><option>SIMTACT</option><option>POCT</option></select></label>
+      <label>Destinatario <select><option>Schermo partecipanti</option><option>Monitor</option><option>Entrambi</option></select></label>
+    </div>
+    <div class="actions"><a class="button primary" href="#pubblicato">Pubblica referto</a><a class="button" href="console.html">Torna in regia</a></div>
+  </section>
+
+  <section id="risultato-demo" class="card state" aria-labelledby="risultato-demo-title">
+    <h2 id="risultato-demo-title">Referto EGA arteriosa</h2>
+    <p class="pill" role="status">Risultato disponibile</p>
+    <dl class="report-meta">
+      <div><dt>Origine</dt><dd>Manuale · Valori normali dimostrativi</dd></div>
+      <div><dt>Prelievo</dt><dd>08:49:00</dd></div>
+      <div><dt>Refertazione</dt><dd>08:49:15</dd></div>
+    </dl>
+    <table class="analyses">
+      <caption class="sr">Risultati dimostrativi</caption>
+      <thead><tr><th scope="col">Analita</th><th scope="col">Risultato</th><th scope="col">Unità</th><th scope="col">Provenienza</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">pH</th><td>7,40</td><td>—</td><td>Manuale</td></tr>
+        <tr><th scope="row">PaCO₂</th><td>40</td><td>mmHg</td><td>Manuale</td></tr>
+        <tr><th scope="row">PaO₂</th><td>92</td><td>mmHg</td><td>Manuale</td></tr>
+        <tr><th scope="row">HCO₃⁻</th><td>24,5</td><td>mmol/L</td><td>Manuale</td></tr>
+      </tbody>
+    </table>
+    <div class="choices">
+      <label>Modello del referto <select><option>SIMTACT</option><option>POCT</option></select></label>
+      <label>Destinatario <select><option>Schermo partecipanti</option><option>Monitor</option><option>Entrambi</option></select></label>
+    </div>
+    <div class="actions"><a class="button primary" href="#pubblicato">Pubblica referto</a><a class="button" href="console.html">Torna in regia</a></div>
+  </section>
+
+  <section id="risultato-copia" class="card state" aria-labelledby="risultato-copia-title">
+    <h2 id="risultato-copia-title">Referto EGA arteriosa</h2>
+    <p class="pill" role="status">Risultato disponibile</p>
+    <dl class="report-meta">
+      <div><dt>Origine</dt><dd>Manuale · Copia del referto delle 08:42</dd></div>
+      <div><dt>Prelievo</dt><dd>08:49:00</dd></div>
+      <div><dt>Refertazione</dt><dd>08:49:15</dd></div>
+    </dl>
+    <table class="analyses">
+      <caption class="sr">Risultati dimostrativi</caption>
+      <thead><tr><th scope="col">Analita</th><th scope="col">Risultato</th><th scope="col">Unità</th><th scope="col">Provenienza</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">pH</th><td>7,32</td><td>—</td><td>Manuale</td></tr>
+        <tr><th scope="row">PaCO₂</th><td>36</td><td>mmHg</td><td>Manuale</td></tr>
+        <tr><th scope="row">HCO₃⁻</th><td>18,3</td><td>mmol/L</td><td>Manuale</td></tr>
+      </tbody>
+    </table>
+    <div class="choices">
+      <label>Modello del referto <select><option>SIMTACT</option><option>POCT</option></select></label>
+      <label>Destinatario <select><option>Schermo partecipanti</option><option>Monitor</option><option>Entrambi</option></select></label>
+    </div>
+    <div class="actions"><a class="button primary" href="#pubblicato">Pubblica referto</a><a class="button" href="console.html">Torna in regia</a></div>
+  </section>
+
+  <section id="pubblicato" class="card state" aria-labelledby="pubblicato-title">
+    <h2 id="pubblicato-title">Referto pubblicato</h2>
+    <p role="status">Esempio di conferma · 08:50 · Schermo partecipanti · Modello SIMTACT</p>
+    <div class="actions"><a class="button primary" href="console.html">Torna in regia</a><a class="button" href="#origine">Nuovo prelievo</a></div>
+  </section>
+</main>
+<script>
+  if (new URLSearchParams(location.search).get("modalita") === "manuale") {
+    document.documentElement.dataset.egaMode = "manuale";
+    for (const link of document.querySelectorAll('a[href="console.html"], a[href="ega.html"]')) {
+      link.href += "?modalita=manuale";
+    }
+    const showManualSource = () => {
+      const current = document.getElementById(location.hash.slice(1));
+      if (current?.classList.contains("non-manual")) location.replace("#origine");
+    };
+    addEventListener("hashchange", showManualSource);
+    showManualSource();
+  }
+</script>
+</body>
+</html>

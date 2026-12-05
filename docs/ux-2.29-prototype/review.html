@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIMTACT · Revisione UX 2.29</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .layout-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+    .layout-list .card p, #configurazione p { margin: 8px 0; }
+    .layout-list .button { min-height: 44px; align-content: center; }
+    .screen-links, .review-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    .screen-links { margin-top: 8px; }
+    .screen-links a, .review-links a { min-height: 44px; align-content: center; color: var(--teal); }
+    #configurazione, .review-links { margin-top: 16px; }
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="review.html">SIMTACT <span>Medical</span></a>
+  <nav aria-label="Revisione">
+    <a href="review.html" aria-current="page">Revisione</a>
+    <a href="console.html">Regia</a>
+    <a href="observer.html">Observer</a>
+    <a href="debrief.html">Debriefing</a>
+  </nav>
+</header>
+<main>
+  <header class="overview">
+    <div><h1>Revisione dei layout · 2.29</h1><p>Apri una schermata alla volta. I mockup usano dati dimostrativi.</p></div>
+  </header>
+  <div class="layout-list">
+    <section class="card">
+      <h2>Regia</h2>
+      <p>Anteprima e vitali affiancati su desktop. Su smartphone i tracciati si aprono sopra i comandi.</p>
+      <div class="screen-links">
+        <a class="button primary" href="console.html">Scenario ibrido</a>
+        <a class="button" href="console.html?modalita=manuale">Sessione manuale</a>
+      </div>
+      <div class="screen-links" aria-label="Screenshot Regia">
+        <a href="screenshots/regia-desktop.png">Desktop</a>
+        <a href="screenshots/regia-smartphone.png">Smartphone</a>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Preleva EGA</h2>
+      <p>Scelta della fonte, compilazione, attesa, anteprima e pubblicazione.</p>
+      <div class="screen-links"><a class="button" href="ega.html">Apri EGA</a></div>
+      <div class="screen-links" aria-label="Screenshot EGA">
+        <a href="screenshots/ega-desktop.png">Desktop</a>
+        <a href="screenshots/ega-smartphone.png">Smartphone</a>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Observer</h2>
+      <p>Cronometro, registrazione rapida, correzioni e ultimi eventi.</p>
+      <div class="screen-links"><a class="button" href="observer.html">Apri Observer</a></div>
+      <div class="screen-links" aria-label="Screenshot Observer">
+        <a href="screenshots/observer-desktop.png">Desktop</a>
+        <a href="screenshots/observer-smartphone.png">Smartphone</a>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Debriefing</h2>
+      <p>Riepilogo, cronologia essenziale, osservazioni CRM e approfondimenti.</p>
+      <div class="screen-links"><a class="button" href="debrief.html">Apri debriefing</a></div>
+      <div class="screen-links" aria-label="Screenshot Debriefing">
+        <a href="screenshots/debriefing-desktop.png">Desktop</a>
+        <a href="screenshots/debriefing-smartphone.png">Smartphone</a>
+      </div>
+    </section>
+  </div>
+  <section class="card" id="configurazione">
+    <h2>Configurazione</h2>
+    <p>Libreria, editor dei casi e delle fasi, collegamento dei dispositivi, inviti, allarmi e preferiti farmaci dell’Observer.</p>
+    <details id="specialistica">
+      <summary>Fisiologia specialistica</summary>
+      <p>Impostazioni dei modelli già disponibili, comprese riserve fisiologiche, parametri delle cause, dettagli respiratori e opzioni avanzate di rianimazione.</p>
+    </details>
+  </section>
+  <footer class="review-links">
+    <a href="UX-2.29.md" download>Analisi e criteri di approvazione</a>
+    <a href="https://github.com/Fabiozzo/simmonitor/tree/simtact/ux-2.29-review/docs/ux-2.29-prototype">Sorgenti e screenshot su GitHub</a>
+  </footer>
+</main>
+</body>
+</html>

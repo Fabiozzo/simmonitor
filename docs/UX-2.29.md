@@ -1,5 +1,7 @@
 # SIMTACT 2.29 · Proposta UX da approvare
 
+Per la revisione con Fabio, aprire la [tavola dei mockup 2.29](ux-2.29-prototype/review.html) e la [proposta aggiornata con analisi dei flussi](ux-2.29-prototype/UX-2.29.md). I wireframe qui sotto documentano la prima bozza.
+
 Lo sprint 2.29 si ferma a workflow e mockup. Fabio approva le attività standard, le etichette delle modalità e i controlli in verticale prima di passare all'implementazione.
 
 ## Regia desktop
