@@ -7,6 +7,7 @@ import {
 import {completeBloodGasResults} from './session-blood-gas.js';
 import {hasMetabolism, upgradeSessionMetabolism} from './session-metabolism.js';
 import {advanceDisease,applyDiseaseCommand,diseaseDrivers,diseaseModifiers,keepDiseaseForPatient} from './session-disease.js';
+import {managedScenario,scenarioControl} from './session-eligibility.js';
 import {
   activateResuscitationMetabolism, advanceResuscitation, editDuringResuscitation,
   mayHandOffResuscitation, pauseSessionResuscitation
@@ -81,7 +82,9 @@ export function startCompensation(state, profile, owner, now, run = owner) {
   const sameVitals = sample=>sample && vitalKeys.every(key=>sample[key]===state[key]);
   const finish = sample=>{
     if (!sample) return null;
-    const patient = metabolic ? initializeMetabolicProjection(sample,{reset:!hasCardiopulmonaryState(state)&&!state.disease}) : sample;
+    const patient = metabolic ? initializeMetabolicProjection(sample,{
+      reset:!hasCardiopulmonaryState(state)&&!state.disease&&!managedScenario(state)
+    }) : sample;
     return {state:{...patient,hemoReason:'',hemoRun:run},clock};
   };
   if (previous?.paused) {
@@ -113,7 +116,7 @@ function beginHandoff(state,co) {
 }
 
 export function requestCompensation(state,profile,clock,owner,now,run = owner) {
-  if (state?.disease) profile = {...profile,cardiopulmonary:true,metabolism:true};
+  if (state?.disease || managedScenario(state)) profile = {...profile,cardiopulmonary:true,metabolism:true};
   if (state?.hemo?.autonomic) {
     if (owner && clock && profile?.metabolism===true && hasCardiopulmonaryState(state) && !hasMetabolism(state)) {
       return {state:initializeMetabolicProjection(state),clock,upgraded:true};
@@ -127,7 +130,7 @@ export function requestCompensation(state,profile,clock,owner,now,run = owner) {
 }
 
 export function issueDisease(state,clock,action,owner,now,run=owner) {
-  if (!owner) return {reason:'unavailable'};
+  if (!owner || (managedScenario(state) && action?.type!=='intervene')) return {reason:'unavailable'};
   const next=applyDiseaseCommand(state,clock,action,run);
   if (!next.state || action.type!=='start') return next;
   if (!clock) {
@@ -142,7 +145,7 @@ export function issueDisease(state,clock,action,owner,now,run=owner) {
 export function issueTherapy(state,clock,action,owner,now,run = owner) {
   const neuroRespiratory = isNeuroRespiratoryAdministration(action);
   const metabolic = action?.metabolism===true || neuroRespiratory;
-  const next = applyTherapyCommand(state,clock,action,()=>state.resus
+  const next = applyTherapyCommand(state,clock,action,()=>state.resus || managedScenario(state)
     ? {reason:'unavailable'}
     : requestCompensation(state,{cardiopulmonary:action?.cardiopulmonary===true,metabolism:metabolic},
       clock,owner,now,run));
@@ -211,7 +214,8 @@ export function tickCompensation(state, clock, sender, now) {
 }
 
 export function pausePhysiology(state) {
-  return state.resus ? pauseSessionResuscitation(state) : stopCompensation(state,'connection');
+  const patient = state.resus ? pauseSessionResuscitation(state) : stopCompensation(state,'connection');
+  return scenarioControl(patient,'paused');
 }
 
 export function tickPhysiology(state,clock,sender,now) {
@@ -223,7 +227,15 @@ export function tickPhysiology(state,clock,sender,now) {
     if (elapsed<450) return null;
     next = advanceResuscitation(state,clock,elapsed);
   } else next = tickCompensation(state,clock,sender,now);
-  return next?.clock ? {...next,state:completeBloodGasResults(next.state,now)} : next;
+  if (!next?.clock) return next && {...next,state:scenarioControl(next.state,'paused')};
+  let patient = completeBloodGasResults(next.state,now);
+  if (managedScenario(patient)) {
+    const {scenario}=patient;
+    const elapsed=scenario.elapsed+Math.min((now-clock.at)/1000,0.5);
+    const override=scenario.override?.expiresAt>elapsed ? scenario.override : null;
+    patient={...patient,scenario:{...scenario,elapsed,override}};
+  }
+  return {...next,state:patient};
 }
 
 export function applySessionEdit(state, changes, clock, dynamicEdit = false, legacy = false) {
@@ -246,6 +258,17 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   delete patch.disease;
   delete patch.diseaseStatus;
   delete patch.diseaseResus;
+  delete patch.scenario;
+  delete patch.scenarioPlan;
+  delete patch.scenarioReceipts;
+  if (patch.show?.source==='scenario') {
+    const {source,...manualShow}=patch.show;
+    patch.show=manualShow;
+  }
+  if (managedScenario(state)) {
+    if (legacy || ['caseId','phaseIdx','pz'].some(key=>Object.hasOwn(patch,key)&&patch[key]!==state[key])) return null;
+    for (const key of ['caseId','phaseIdx','pz']) delete patch[key];
+  }
   if (Object.hasOwn(patch.show??{},'report') || state.egaSamples?.some(sample=>sample.id===patch.show?.id)) delete patch.show;
   const integrated = hasCardiopulmonaryState(state);
   if (integrated) delete patch.vent;
@@ -278,9 +301,12 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   }
   const next = editCardiopulmonaryDrive(keepDiseaseForPatient(state,{...state,...patch}),patch.drive);
   const manual = overrideKeys.some(key=>Object.hasOwn(patch,key)) ||
-    (integrated && cardiopulmonaryVitalKeys.some(key=>Object.hasOwn(patch,key)));
+    ((integrated||managedScenario(state)) && cardiopulmonaryVitalKeys.some(key=>Object.hasOwn(patch,key)));
   // An explicit legacy calculation carries its own static targets.
   const staticCalculation = patch.hemo?.linked && vitalKeys.every(key => Object.hasOwn(patch,key));
+  if (managedScenario(state) && (manual || (Object.hasOwn(patch,'hemo') && !patch.hemo?.linked))) {
+    return {state:scenarioControl(stopCompensation(next,'manual'),'manual',true),clock:null};
+  }
   if (state.hemo?.autonomic || clock) {
     if (!linkedAllowed(next)) return {state:stopCompensation(next,'unsupported'), clock:null};
     if (manual || legacy || (patch.hemo && !patch.hemo.linked) || patch.hemo === null) {

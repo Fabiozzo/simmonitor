@@ -7,6 +7,7 @@ import {
 import {describeNeurology,respiratoryInputs} from './session-airway.js';
 import {sympatheticReserve} from './session-therapy.js';
 import {diseaseLungInputs} from './session-disease.js';
+import {physiologyPatient} from './session-eligibility.js';
 
 const respiratory = globalThis.SimtactRespiratory;
 const coupling = globalThis.SimtactCardiopulmonary;
@@ -36,7 +37,7 @@ export function hasCardiopulmonaryState(state) {
 }
 
 export function canLinkCardiopulmonary(state) {
-  return state?.pz==='ADULTO' && !state.caseId && state.rhythm==='sinus' && state.hr>0;
+  return physiologyPatient(state) && state.rhythm==='sinus' && state.hr>0;
 }
 
 export function startCardiopulmonary(state) {

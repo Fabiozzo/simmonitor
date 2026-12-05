@@ -1,9 +1,12 @@
 import '../public/disease-core.js';
 import '../public/metabolism-core.js';
+import '../public/scenario-core.js';
+import {managedScenario,physiologyPatient} from './session-eligibility.js';
 
 const disease = globalThis.SimtactDisease;
 const metabolism = globalThis.SimtactMetabolism;
 const driverKeys = ['volume','contractility','svr','obstruction'];
+const noDrivers={volume:0,contractility:0,svr:0,obstruction:0};
 const fields = {start:['config'],intervene:['generation','action'],clear:['generation']};
 
 export function diseaseModifiers(state,settings) {
@@ -44,7 +47,7 @@ export function applyDiseaseCommand(state,clock,command,generation) {
   if (!command || typeof command.type!=='string' || !Object.hasOwn(fields,command.type) ||
       !Object.keys(command).every(key=>key==='type'||key==='run'||fields[command.type].includes(key)) ||
       (command.run!==undefined && (typeof command.run!=='string'||command.run.length>64))) return {reason:'invalid'};
-  if (state?.pz!=='ADULTO'||state.caseId) return {reason:'unavailable'};
+  if (!physiologyPatient(state)) return {reason:'unavailable'};
   if (command.run!==clock?.run) return {reason:'stale'};
   if (command.type==='start') {
     if (state.disease || state.resus) return {reason:'active'};
@@ -67,8 +70,9 @@ export function applyDiseaseCommand(state,clock,command,generation) {
 }
 
 export function diseaseResuscitationReference(state,resus) {
-  const modifiers=diseaseModifiers(state);
-  if (!modifiers) return null;
+  const active=diseaseModifiers(state);
+  if (!active && !managedScenario(state)) return null;
+  const modifiers={...(active??noDrivers)};
   const {inputs,autonomic}=state.hemo??{};
   if (inputs && autonomic) {
     // At an abrupt arrest, the existing hemodynamic drivers may still be
@@ -83,8 +87,8 @@ export function diseaseResuscitationReference(state,resus) {
 
 export function resuscitationDiseaseState(state,resus) {
   const original=state.diseaseResus;
-  const current=diseaseModifiers(state);
-  if (!resus || !original || !current) return resus;
+  if (!resus || !original) return resus;
+  const current=diseaseModifiers(state)??noDrivers;
   const {substrate,baseline,modifiers,thoracicPressure}=original;
   const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
   const adjust=(key,min,max)=>clamp(substrate[key]+current[key]-modifiers[key],min,max);
@@ -105,23 +109,10 @@ export function resuscitationDiseaseState(state,resus) {
 
 export function keepDiseaseForPatient(state,next) {
   const diseaseMetabolism=state.metabolism?.modelVersion===2;
-  return (state.disease || state.diseaseResus || diseaseMetabolism) && (next.pz!=='ADULTO'||next.caseId)
+  return (state.disease || state.diseaseResus || diseaseMetabolism) && !physiologyPatient(next)
     ? {...next,disease:null,diseaseStatus:null,diseaseResus:null,...(diseaseMetabolism ? {metabolism:null} : {})} : next;
 }
 
-// The case library preserves the opt-in contract for the scenario runtime.
-// The 2.25 live runner only executes it in free adult sessions.
 export function validCaseDisease(document) {
-  const specification=document?.diseaseScenario;
-  const phases=Array.isArray(document?.fasi) ? document.fasi : [];
-  if (specification===undefined) return phases.every(phase=>phase?.diseaseAction===undefined);
-  if (!specification || specification.version!==1 || !['dynamic','hybrid'].includes(specification.mode) ||
-      !Object.keys(specification).every(key=>['version','mode','initial'].includes(key))) return false;
-  const initial=disease.validateSettings(specification.initial);
-  if (!initial) return false;
-  const initialSubstrate=disease.initialize(initial);
-  return phases.every(phase=>{
-    const action=phase?.diseaseAction;
-    return action===undefined || specification.mode==='hybrid' && !!disease.intervene(initialSubstrate,action);
-  });
+  return globalThis.SimtactScenario.validateCase(document).ok;
 }

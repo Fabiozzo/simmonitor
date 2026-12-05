@@ -5,6 +5,7 @@ import {
   prepareRespiration, resetCirculation, resuscitationVentilator, startCardiopulmonary, stopCardiopulmonary
 } from './session-cardiopulmonary.js';
 import {effectiveMetabolicMechanics,hasMetabolism} from './session-metabolism.js';
+import {managedScenario,physiologyPatient,scenarioControl} from './session-eligibility.js';
 import {advanceDisease,diseaseResuscitationReference,resuscitationDiseaseState} from './session-disease.js';
 import {advanceTherapy, conventionalTherapyEffects, resuscitationElectricalProjection, sympatheticReserve,
   therapyEffects} from './session-therapy.js';
@@ -52,7 +53,7 @@ function validCommand(action) {
 }
 
 export function eligibleForResuscitation(state) {
-  return state?.pz === 'ADULTO' && !state.caseId;
+  return physiologyPatient(state);
 }
 
 function prearrestState(state, hemo) {
@@ -192,6 +193,9 @@ function nextInterval(clock,before,after,now,restart,beforeEffects,afterEffects,
 export function issueResuscitation(state,clock,action,owner,now,newRun) {
   if (!state || !owner) return reject('unavailable');
   if (!validCommand(action)) return reject('invalid');
+  if (managedScenario(state) && state.scenario.status!=='running' && !['resume','manual'].includes(action.type)) {
+    return reject('unavailable');
+  }
   const current = engine.cleanResuscitation(resuscitationDiseaseState(state,state.resus));
   if (!current) {
     if (action.type !== 'arrest' || !eligibleForResuscitation(state)) return reject('unavailable');
@@ -205,7 +209,7 @@ export function issueResuscitation(state,clock,action,owner,now,newRun) {
     const lease = {owner,at:now,run:clock?.run || newRun};
     const updated = {...state,...electrical,resusPacing:null,hemoHandoff:null,
       hemo:holdHemodynamics(hemo),hemoReason:''};
-    if (state.disease) updated.diseaseResus=diseaseResuscitationReference(state,resus);
+    if (state.disease || managedScenario(state)) updated.diseaseResus=diseaseResuscitationReference(state,resus);
     if (state.therapyElectrical) updated.therapyElectrical = null;
     const patient = action.metabolism===true ? activateResuscitationMetabolism(updated,resus)
       : resuscitationVentilator(updated) ? startCardiopulmonary(updated) : updated;
@@ -336,7 +340,7 @@ function leaveResuscitation(state, changes={}) {
   const hemo = hemodynamics.cleanHemodynamicState(next.hemo);
   if (hemo) next.hemo = hemodynamics.cleanHemodynamicState({...hemo,
     linked:hemo.linked && hemodynamics.canLink(next),paused:null});
-  return next;
+  return scenarioControl(next,'manual',true);
 }
 
 export function editDuringResuscitation(state,patch,clock,legacy) {

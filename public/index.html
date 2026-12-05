@@ -1486,10 +1486,13 @@ details.card[open] summary{margin-bottom:10px}
 <script src="/pharmacology-core.js"></script>
 <script src="/metabolism-core.js"></script>
 <script src="/disease-core.js"></script>
+<script src="/scenario-core.js"></script>
+<script src="/scenario-examples.js"></script>
 <script src="/device-telemetry.js"></script>
 <script src="/monitor-preview.js"></script>
 <script src="/therapy-panel.js"></script>
 <script src="/disease-panel.js"></script>
+<script src="/scenario-panel.js"></script>
 <script src="/diagnostic-reports.js"></script>
 <script src="/command-center.js"></script>
 <script>
@@ -1909,6 +1912,7 @@ function clean(o){
   s.metabolismSettings=o.metabolismSettings??null;
   s.disease=o.disease??null;
   s.diseaseStatus=o.diseaseStatus??null;
+  s.scenario=o.scenario?.generation ? o.scenario : null;
   s.egaSamples=Array.isArray(o.egaSamples)?o.egaSamples:[];
   s.pulseOxUsable=typeof o.pulseOxUsable==='boolean'?o.pulseOxUsable:null;
   s.therapy = globalThis.SimtactPharmacology?.cleanTherapy(o.therapy)??null;
@@ -1935,35 +1939,36 @@ function cleanDiseaseAction(action){
   return remaining===undefined ? {type:'relieve'}
     : Number.isFinite(remaining)&&remaining>=0&&remaining<1 ? {type:'relieve',remaining} : null;
 }
-function cleanPhase(f){
+function cleanPhase(f,physiological=false){
   if(!f || typeof f!=='object') return null;
   const st=clean(Object.assign({}, f.stato||{}));
-  const stato={}; for(const k of PHASE_KEYS) stato[k]=st[k];
-  if(f.stato && typeof f.stato==='object' && 'lung' in f.stato) for(const k of VKEYS) stato[k]=st[k];
+  const stato={};
+  if(physiological){
+    for(const k of [...PHASE_KEYS,...VKEYS,'pz']) if(Object.hasOwn(f.stato??{},k)) stato[k]=f.stato[k];
+  }else{
+    for(const k of PHASE_KEYS) stato[k]=st[k];
+    if(f.stato && typeof f.stato==='object' && 'lung' in f.stato) for(const k of VKEYS) stato[k]=st[k];
+  }
   const dopo=(Array.isArray(f.dopo)?f.dopo:[]).slice(0,8).map(d=>d&&typeof d==='object'?{label:str(d.label,80)||T('Evoluzione'), fase:num(d.fase,0,29,0),
     tipo:['ok','ko'].includes(d.tipo)?d.tipo:'', intervento:INTV_IDS.includes(d.intervento)?d.intervento:''}:null).filter(Boolean);
   const mostra = typeof f.mostra==='string' && /^m[0-9a-f]{24}$/.test(f.mostra) ? f.mostra : '';
-  const diseaseAction=cleanDiseaseAction(f.diseaseAction);
+  const diseaseAction=physiological ? f.diseaseAction : cleanDiseaseAction(f.diseaseAction);
   return {nome:str(f.nome,60)||T('Fase'), note:str(f.note,1200), stato, trend:num(f.trend,0,120,0), nibp:!!f.nibp, dopo, mostra,
-    ...(diseaseAction?{diseaseAction}:{})};
+    ...(diseaseAction!==undefined&&diseaseAction!==null?{diseaseAction}:{}),
+    ...(physiological&&Object.hasOwn(f,'physiologyAction')?{physiologyAction:f.physiologyAction}:{})};
 }
 function cleanCase(d,id){
   if(!d || typeof d!=='object') return null;
-  const fasi=(Array.isArray(d.fasi)?d.fasi:[]).slice(0,30).map(cleanPhase).filter(Boolean);
   const specification=d.diseaseScenario;
-  const initial=specification?.version===1&&['dynamic','hybrid'].includes(specification.mode)
-    ? globalThis.SimtactDisease?.validateSettings(specification.initial) : null;
-  if(initial && specification.mode==='hybrid') {
-    const disease=SimtactDisease.initialize(initial);
-    for(const phase of fasi) if(phase.diseaseAction&&!SimtactDisease.intervene(disease,phase.diseaseAction)) delete phase.diseaseAction;
-  } else {
-    for(const phase of fasi) delete phase.diseaseAction;
-  }
+  const physiological=Object.hasOwn(d,'diseaseScenario');
+  const fasi=(Array.isArray(d.fasi)?d.fasi:[]).slice(0,30).map(phase=>cleanPhase(phase,physiological)).filter(Boolean);
+  if(!physiological) for(const phase of fasi) delete phase.diseaseAction;
   return {id:String(id), titolo:str(d.titolo,80)||T('Caso senza titolo'), categoria:str(d.categoria,40), descrizione:str(d.descrizione,800),
     monitor:Object.prototype.hasOwnProperty.call(MONITORS,d.monitor)?d.monitor:'defib', fasi,
     media:(Array.isArray(d.media)?d.media:[]).filter(x=>typeof x==='string' && /^m[0-9a-f]{24}$/.test(x)).slice(0,40),
-    ...(initial?{diseaseScenario:{version:1,mode:specification.mode,initial}}:{})};
+    ...(physiological?{diseaseScenario:specification}:{})};
 }
+const scenarioText=(it,de,fr,en)=>({it,de,fr,en})[LANG]||it;
 function phaseSummary(st){
   const r={sinus:T('Sinusale'),af:T('FA'),vt:st.vtPulse?T('TV con polso'):T('TV'),vf:T('FV'),asys:T('Asistolia'),pea:T('PEA'),svt:T('TPSV'),bav1:T('BAV I'),bav2a:T('BAV II Mobitz 1'),bav2b:T('BAV II Mobitz 2'),bav3:T('BAV III'),tdp:T('Torsione di punta'),paced:T('Pacemaker')}[st.rhythm];
   const parts=[r];
@@ -1987,7 +1992,7 @@ function capnographyStatus(state,rr=state.rr){
   return (state.resus||state.hemoHandoff||state.cardioPulmonary)&&rr<=0?'apnea':'measured';
 }
 function canIntegratePhysiology(s){
-  return !!s&&s.rhythm==='sinus'&&s.hr>0&&s.pz==='ADULTO'&&!s.caseId;
+  return !!s&&s.rhythm==='sinus'&&s.hr>0&&s.pz==='ADULTO'&&(!s.caseId||!!s.scenario);
 }
 function hasPulse(s){
   const circulation=monitorCirculation(s);
@@ -2008,7 +2013,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.25-dev';
+const APP_VERSION = '2.26-dev';
 const APP_DATE = '05/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -2109,6 +2114,7 @@ const Sync = {
         else if(this.role==='regia'&&this.wsOk&&(m.t==='metabolism-ack'||m.t==='metabolism-rejected')) this.onMetabolismResult?.(m.data,m.t);
         else if(this.role==='regia'&&this.wsOk&&(m.t==='airway-ack'||m.t==='airway-rejected')) this.onAirwayResult?.(m.t==='airway-ack');
         else if(this.role==='regia'&&this.wsOk&&(m.t==='disease-ack'||m.t==='disease-rejected')) this.onDiseaseResult?.(m.data,m.t==='disease-ack');
+        else if(this.role==='regia'&&this.wsOk&&(m.t==='scenario-ack'||m.t==='scenario-rejected')) this.onScenarioResult?.(m.data,m.t==='scenario-ack');
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
       ws.onclose=()=>{
@@ -2202,7 +2208,7 @@ const Sync = {
     return {db:this.dbOk, room:this.roomOk && !!this.nroom && this.nroom.connected(), monitors, vents};
   },
   editableState(state){
-    const {therapy,therapyElectrical,cardioPulmonary,metabolism,metabolismSettings,disease,diseaseStatus,egaSamples,pulseOxUsable,airwaySettings,neurology,show,...editable}=state;
+    const {therapy,therapyElectrical,cardioPulmonary,metabolism,metabolismSettings,disease,diseaseStatus,scenario,egaSamples,pulseOxUsable,airwaySettings,neurology,show,...editable}=state;
     if(Object.hasOwn(state,'show')&&!show?.report)editable.show=show;
     return editable;
   },
@@ -3350,6 +3356,9 @@ const Regia = {
       // resume an existing session (from db) or follow another regia device
       const n=clean(d);
       if(src==='init' || src==='ws' || n.rev>this.s.rev || (!adopted && src==='db')){
+        const scenario=n.scenario;
+        if(scenario?.definition) this.scenarioDefinition={generation:scenario.generation,case:cleanCase(scenario.definition,scenario.caseId)};
+        else if(scenario?.generation!==this.scenarioDefinition?.generation) this.scenarioDefinition=null;
         adopted=true; this.s=n; this.sentState=structuredClone(n); this.sync();
       }
     }, st=>this.status(st));
@@ -3385,6 +3394,10 @@ const Regia = {
   },
   set(patch){
     // Existing scenario phases, rhythm changes and direct vital overrides retain priority.
+    if(this.s.scenario){
+      Sync.send(this.s,patch,false);
+      return;
+    }
     const coupled=!!this.s.cardioPulmonary;
     const manualGas=coupled&&['rr','spo2','etco2'].some(k=>k in patch);
     const manual=coupled&&(manualGas||['hr','sys','dia','rhythm','caseId','phaseIdx','pz'].some(k=>k in patch)||patch.hemo?.linked===false);
@@ -3579,17 +3592,31 @@ const Regia = {
     if(!this.skinEls) return;
     for(const [id,b] of this.skinEls) b.classList.toggle('on', this.s.skin===id);
     for(const [id,b] of this.dlEls) b.classList.toggle('on', this.s.dlay===id);
-    for(const b of document.getElementById('rPz').children) b.classList.toggle('on', b.dataset.v===this.s.pz);
+    for(const b of document.getElementById('rPz').children){
+      b.classList.toggle('on', b.dataset.v===this.s.pz);
+      b.disabled=!!this.s.scenario;
+    }
     const bi=document.getElementById('rBed'); if(document.activeElement!==bi) bi.value=this.s.bed;
   },
 
   /* ---------- case library ---------- */
-  allCases(){ return CASES.map(c=>Object.assign({builtin:true},c)).concat(this.myCases||[]); },
-  findCase(id){ return id ? this.allCases().find(c=>c.id===id) : null; },
+  examples(){ return globalThis.SimtactScenarioExamples?.cases(LANG)??[]; },
+  allCases(){ return [...CASES,...this.examples()].map(c=>Object.assign({builtin:true},c)).concat(this.myCases||[]); },
+  findCase(id){
+    if(!id)return null;
+    const stored=this.scenarioDefinition;
+    if(stored?.generation===this.s.scenario?.generation&&stored?.case?.id===id){
+      return this.examples().find(c=>c.id===id)??stored.case;
+    }
+    return this.allCases().find(c=>c.id===id)??null;
+  },
   renderLib(){
     const mk=(c)=>{
       const el=document.createElement('div'); el.className='ccard';
-      const cat=document.createElement('div'); cat.className='cat'; cat.textContent=(c.categoria||T('Caso'))+' · '+c.fasi.length+(c.fasi.length===1?T(' fase'):T(' fasi'))+' · '+MONITORS[c.monitor].nome.split(' (')[0];
+      const cat=document.createElement('div'); cat.className='cat';
+      const mode=c.diseaseScenario?.mode==='hybrid'?scenarioText('Ibrida','Hybrid','Hybride','Hybrid'):
+        c.diseaseScenario?.mode==='dynamic'?scenarioText('Dinamica','Dynamisch','Dynamique','Dynamic'):null;
+      cat.textContent=[c.categoria||T('Caso'),mode,c.fasi.length+(c.fasi.length===1?T(' fase'):T(' fasi')),MONITORS[c.monitor]?.nome.split(' (')[0]].filter(Boolean).join(' · ');
       const h=document.createElement('h4'); h.textContent=c.titolo;
       const p=document.createElement('p'); p.textContent=c.descrizione;
       const row=document.createElement('div'); row.className='row';
@@ -3599,6 +3626,8 @@ const Regia = {
       const ed=document.createElement('button'); ed.type='button'; ed.className='btn'; ed.textContent=c.builtin?T('Duplica e modifica'):T('Modifica');
       ed.onclick=()=>this.openEditor(c, !!c.builtin); row.append(ed);
       if(!c.builtin){
+        const duplicate=document.createElement('button');duplicate.type='button';duplicate.className='btn';duplicate.textContent=T('Duplica e modifica');
+        duplicate.onclick=()=>this.openEditor(c,true);row.append(duplicate);
         const del=document.createElement('button'); del.type='button'; del.className='btn'; del.textContent=T('Elimina'); let armed=null;
         del.onclick=()=>{ if(!armed){ del.textContent=T('Tocca per confermare'); del.style.color='var(--ui-danger)'; armed=setTimeout(()=>{armed=null; del.textContent=T('Elimina'); del.style.color='';},3000); return; }
           clearTimeout(armed); this.deleteCase(c); };
@@ -3611,11 +3640,33 @@ const Regia = {
     if(!this.myCases.length){ const p=document.createElement('p'); p.className='note'; p.style.margin='0';
       p.textContent = Account.demo ? T('Nella demo i casi non si salvano. Accedi con l\'account della tua struttura.') : Store.available() ? T('Nessun caso personale. Crea un caso nuovo o duplica uno di quelli pre-caricati.') : T('I casi personali si salvano quando la pagina è aperta da claude.ai con il tuo account.'); my.append(p); }
     for(const c of this.myCases) my.append(mk(c));
-    for(const c of CASES) (c.corso?co:bi).append(mk(Object.assign({builtin:true},c)));
+    for(const c of [...CASES,...this.examples()]) (c.corso?co:bi).append(mk(Object.assign({builtin:true},c)));
   },
-  startCase(c){ this.applyPhase(c,0); this.showTab('comandi'); },
+  startCase(c){
+    const begin=()=>{
+      if(c.diseaseScenario){
+        const check=SimtactScenario.validateCase(c);
+        if(!check.ok){ this.toast(SimtactScenarioPanel.feedback(scenarioText,check.reason,check.phase)); return; }
+        this.ccScenario?.execute('start',{caseId:c.id,audience:this.mTarget},()=>this.showTab('comandi'));
+      }else{
+        this.applyPhase(c,0);
+        this.showTab('comandi');
+      }
+    };
+    if(this.s.scenario){
+      if(this.s.scenario.caseId===c.id){ this.showTab('comandi');return; }
+      this.toast(scenarioText('Concludi il caso attivo prima di avviarne un altro.',
+        'Beende den laufenden Fall, bevor du einen anderen startest.',
+        'Terminez le cas en cours avant d’en démarrer un autre.',
+        'End the current case before starting another.'));
+    }else begin();
+  },
   applyPhase(c,i,extra){
     const f=c.fasi[i]; if(!f) return;
+    if(c.diseaseScenario){
+      if(i!==this.s.phaseIdx&&this.s.scenario?.caseId===c.id) this.ccScenario?.execute('phase',{index:i,audience:this.mTarget});
+      return;
+    }
     const full=cleanPhase(f);
     const patch=Object.assign({}, full.stato, {trend:f.trend||0, caseId:c.id, phaseIdx:i}, extra||{});
     if(i===0 && c.monitor) patch.skin=c.monitor;
@@ -3625,7 +3676,7 @@ const Regia = {
   },
   /* While a case runs: hide the quick scenarios and show only the case's own rhythms, with the case's rates. */
   rhythmCtx(){
-    const $=id=>document.getElementById(id), c=this.findCase(this.s.caseId), on=!!(c&&c.fasi.length);
+    const $=id=>document.getElementById(id), c=this.findCase(this.s.caseId), on=!!(c&&c.fasi.length&&!this.s.scenario);
     let ctx=null;
     if(on){ ctx=new Map();
       c.fasi.forEach((f,j)=>{ const st=Object.assign({}, DEF, cleanPhase(f).stato);
@@ -3645,16 +3696,29 @@ const Regia = {
     const $=id=>document.getElementById(id), bar=$('rCase');
     const c=this.findCase(this.s.caseId);
     const ck=c?c.id:''; if(ck!==this.lastCtxCase){ this.lastCtxCase=ck; this.allRhythms=false; }
-    this.rhythmCtx();
-    if(!c || !c.fasi.length){ bar.hidden=true; return; }
+    if(!c || !c.fasi.length){ this.lastCaseDefinition=null;this.rhythmCtx();bar.hidden=true;return; }
     bar.hidden=false;
     const i=Math.min(this.s.phaseIdx, c.fasi.length-1), f=c.fasi[i];
     const key=c.id+':'+i; if(key!==this.lastPhaseKey){ this.lastPhaseKey=key; this.phaseStart=Date.now(); }
+    const run=this.s.scenario;
+    if(run){
+      const phaseKey=run.generation+':'+run.phaseRevision;
+      if(phaseKey===this.renderedCasePhase&&this.lastCaseDefinition===this.scenarioDefinition){
+        this.tickCase();
+        return;
+      }
+      this.renderedCasePhase=phaseKey;this.lastCaseDefinition=this.scenarioDefinition;
+    }else this.renderedCasePhase=null;
+    this.rhythmCtx();
     $('rCaseTitle').textContent=c.titolo;
-    const ph=$('rPhases'); ph.textContent='';
+    const ph=$('rPhases'), focus=ph.contains(document.activeElement)?document.activeElement?.dataset.phase:null;
+    ph.textContent='';
     c.fasi.forEach((x,j)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=(j+1)+'. '+x.nome;
+      b.dataset.phase=String(j);
       if(j===i) b.className='on'; else if(j<i) b.className='done';
-      b.onclick=()=>this.applyPhase(c,j); ph.append(b); if(j===i && ph.scrollWidth>ph.clientWidth) ph.scrollLeft=Math.max(0,b.offsetLeft-ph.offsetLeft-(ph.clientWidth-b.offsetWidth)/2); });
+      if(run&&j===i)b.setAttribute('aria-current','step');
+      b.onclick=()=>this.applyPhase(c,j); ph.append(b);if(focus===b.dataset.phase)b.focus({preventScroll:true});
+      if(j===i && ph.scrollWidth>ph.clientWidth) ph.scrollLeft=Math.max(0,b.offsetLeft-ph.offsetLeft-(ph.clientWidth-b.offsetWidth)/2); });
     const pn=$('rPhaseNote'); pn.textContent='';
     const t=document.createElement('span'); t.className='pn'; t.textContent=T('Fase ')+(i+1)+T(' di ')+c.fasi.length+': '+f.nome; pn.append(t, f.note||T('Nessuna nota.'));
     $('rPrev').disabled = i===0;
@@ -3662,6 +3726,7 @@ const Regia = {
     $('rNext').textContent = i>=c.fasi.length-1 ? T('Ultima fase') : T('Fase successiva ▶');
     $('rPrev').onclick=()=>this.applyPhase(c,i-1);
     $('rNext').onclick=()=>this.applyPhase(c,i+1);
+    $('rCaseClose').hidden=!!run;
     $('rCaseClose').onclick=()=>this.set({caseId:'',phaseIdx:0});
     // branches (evolutions) of this phase
     const br=$('rBranches'); br.textContent='';
@@ -3784,6 +3849,18 @@ const Regia = {
     if(f) for(const d of (f.dopo||[]).filter(d=>d.intervento===it.id)){
       const tgt=c.fasi[d.fase]; add(d.label, T('Dal caso · vai a ')+(tgt?(d.fase+1)+'. '+tgt.nome:'?'), d.tipo, ()=>{ keepPre(); this.applyPhase(c,d.fase,Object.assign(fxp(), o.rate&&tgt&&tgt.stato&&tgt.stato.rhythm==='paced'?{hr:o.rate}:{})); });
     }
+    if(this.s.scenario){
+      const electrical=it.fx==='shock'||it.id==='pacing';
+      const label=electrical?scenarioText('Apri rianimazione','Reanimation öffnen','Ouvrir la réanimation','Open resuscitation'):
+        scenarioText('Apri terapie','Therapien öffnen','Ouvrir les thérapies','Open therapies');
+      $('rSheetSub').textContent=scenarioText('Seleziona un’evoluzione del caso o apri il comando dedicato.',
+        'Wähle einen Fallverlauf oder öffne die passende Steuerung.',
+        'Sélectionnez une évolution du cas ou ouvrez la commande dédiée.',
+        'Select a case branch or open the dedicated controls.');
+      add(label,null,'',()=>electrical?this.ccOpenResuscitation?.():this.ccOpenTherapy?.());
+      $('rSheet').hidden=false;
+      return;
+    }
     for(const e of esitiGenerici(it.id,this.s)){
       const patch = Object.assign({}, e.patch, o.rate && e.patch.rhythm==='paced' ? {hr:o.rate} : {});
       const label = o.rate && e.patch.rhythm==='paced' ? T('Cattura (ritmo da pacemaker)')+' '+o.rate : e.label;
@@ -3792,10 +3869,22 @@ const Regia = {
     $('rSheet').hidden=false;
   },
   closeSheet(){ document.getElementById('rSheet').hidden=true; },
-  tickCase(){ if(!this.s.caseId) return; const e=Math.floor((Date.now()-this.phaseStart)/1000); document.getElementById('rCaseTimer').textContent=T('in fase da ')+pad(Math.floor(e/60))+':'+pad(e%60); },
+  tickCase(){
+    if(!this.s.caseId)return;
+    const output=document.getElementById('rCaseTimer'), run=this.s.scenario;
+    output.hidden=!!run&&!Number.isFinite(run.phaseStartedAt);
+    const seconds=run ? (run.elapsed??0)-(run.phaseStartedAt??0) : (Date.now()-this.phaseStart)/1000;
+    const elapsed=Math.max(0,Math.floor(seconds));
+    output.textContent=T('in fase da ')+pad(Math.floor(elapsed/60))+':'+pad(elapsed%60);
+  },
 
   /* ---------- case editor ---------- */
   currentPhaseState(){ const st={}; for(const k of PHASE_KEYS) st[k]=this.s[k]; if(this.s.vent) for(const k of VKEYS) st[k]=this.s[k]; return st; },
+  newPhysiologicalPhase(){
+    const titolo=T('Fase ')+(this.edit.fasi.length+1);
+    const stato=this.edit.fasi.length?{}:{rhythm:'sinus',hr:75,sys:117,dia:75,spo2:97,rr:14,etco2:36,temp10:370,co2On:true};
+    return {nome:titolo,note:'',stato,nibp:false,dopo:[]};
+  },
   openEditor(c, duplicate){
     const base = c ? JSON.parse(JSON.stringify(c)) : {titolo:'',categoria:'',descrizione:'',monitor:this.s.skin,fasi:[]};
     delete base.builtin;
@@ -3815,18 +3904,30 @@ const Regia = {
       field(T('Descrizione'),'textarea',E.descrizione,v=>E.descrizione=v,{maxLength:800,id:'edDesc'}));
     const ml=document.createElement('label'); ml.append(T('Monitor da usare')); const sel=document.createElement('select'); sel.id='edMon';
     for(const id in MONITORS){ const o=document.createElement('option'); o.value=id; o.textContent=MONITORS[id].nome; sel.append(o); } sel.value=E.monitor; sel.onchange=()=>E.monitor=sel.value; ml.append(sel); wrap.append(ml);
+    wrap.append(SimtactScenarioPanel.prepareEditor(E,scenarioText,()=>this.renderEditor(),()=>this.newPhysiologicalPhase()));
+    const physiological=!!E.diseaseScenario;
     const h2=document.createElement('h3'); h2.textContent=T('Fasi (storyboard)'); h2.style.marginTop='8px'; wrap.append(h2);
-    const hint=document.createElement('p'); hint.className='note'; hint.style.margin='0'; hint.textContent=T('Imposta i valori nella scheda Comandi, poi torna qui e salvali in una fase con "Usa valori attuali". Con le evoluzioni crei i bivi: ogni pulsante porta a una fase, e se lo leghi a un intervento compare anche tra gli esiti di quell\'intervento.'); wrap.append(hint);
+    const hint=document.createElement('p'); hint.className='note'; hint.style.margin='0'; hint.textContent=physiological
+      ? scenarioText('Le fasi possono presentare note o reperti. In modalità ibrida puoi associare azioni alla fase.',
+        'Phasen können Hinweise oder Befunde zeigen. Im Hybridmodus kannst du Phasenaktionen hinzufügen.',
+        'Les phases peuvent présenter des notes ou des examens. En mode hybride, associez une action à la phase.',
+        'Phases can present notes or tests. In hybrid mode you can add a phase action.')
+      : T('Imposta i valori nella scheda Comandi, poi torna qui e salvali in una fase con "Usa valori attuali". Con le evoluzioni crei i bivi: ogni pulsante porta a una fase, e se lo leghi a un intervento compare anche tra gli esiti di quell\'intervento.'); wrap.append(hint);
     E.fasi.forEach((f,j)=>{
       const fc=document.createElement('div'); fc.className='fcard';
       fc.append(field(T('Fase ')+(j+1)+T(': nome'),'input',f.nome,v=>f.nome=v,{maxLength:60,id:'edF'+j+'n'}));
       fc.append(field(T('Note per il formatore'),'textarea',f.note,v=>f.note=v,{maxLength:1200,id:'edF'+j+'t'}));
-      const sum=document.createElement('div'); sum.className='fsum'; sum.textContent=phaseSummary(f.stato); fc.append(sum);
+      const sum=document.createElement('div'); sum.className='fsum';
+      sum.textContent=physiological&&j>0?scenarioText('Vitali dal motore fisiologico','Vitalwerte vom Physiologiemodell',
+        'Constantes calculées par la physiologie','Vitals from the physiology engine'):phaseSummary(physiological?SimtactScenario.initialVitals(f.stato):f.stato);
+      fc.append(sum);
       const opts=document.createElement('div'); opts.className='row'; opts.style.alignItems='center';
       const tl=document.createElement('label'); tl.style.flexDirection='row'; tl.style.alignItems='center'; tl.style.gap='6px'; tl.append(T('Transizione'));
       const ts=document.createElement('select'); ts.style.width='auto'; for(const [v,l] of [[0,'immediata'],[10,'10 s'],[30,'30 s'],[60,'60 s']]){ const o=document.createElement('option'); o.value=v; o.textContent=l; ts.append(o);} ts.value=String(f.trend||0); ts.onchange=()=>f.trend=Number(ts.value); tl.append(ts);
       const nl=document.createElement('label'); nl.style.flexDirection='row'; nl.style.alignItems='center'; nl.style.gap='6px'; const nc=document.createElement('input'); nc.type='checkbox'; nc.style.width='auto'; nc.checked=!!f.nibp; nc.onchange=()=>f.nibp=nc.checked; nl.append(nc,T('Misura NIBP'));
-      opts.append(tl,nl); fc.append(opts);
+      if(!physiological)opts.append(tl);
+      opts.append(nl); fc.append(opts);
+      if(physiological)fc.append(SimtactScenarioPanel.phaseEditor(E,j,scenarioText));
       // evolutions
       const evh=document.createElement('div'); evh.className='note'; evh.style.margin='4px 0 0'; evh.textContent=T('Evoluzioni (bivi) da questa fase'); fc.append(evh);
       f.dopo=f.dopo||[];
@@ -3847,15 +3948,17 @@ const Regia = {
       fc.append(addEv);
       const row=document.createElement('div'); row.className='row';
       const btn=(t,fn)=>{ const b=document.createElement('button'); b.type='button'; b.className='btn'; b.textContent=t; b.onclick=fn; row.append(b); return b; };
-      btn(T('Usa valori attuali'),()=>{ f.stato=this.currentPhaseState(); this.renderEditor(); this.toast(T('Valori salvati nella fase')); });
-      btn(T('Prova'),()=>{ this.set(Object.assign({}, f.stato, {trend:f.trend||0})); this.toast(T('Fase inviata al monitor')); });
+      if(!physiological||j===0)btn(T('Usa valori attuali'),()=>{ f.stato=this.currentPhaseState(); this.renderEditor(); this.toast(T('Valori salvati nella fase')); });
+      if(!physiological)btn(T('Prova'),()=>{ this.set(Object.assign({}, f.stato, {trend:f.trend||0})); this.toast(T('Fase inviata al monitor')); });
       if(j>0) btn('↑',()=>{ [E.fasi[j-1],E.fasi[j]]=[E.fasi[j],E.fasi[j-1]]; this.renderEditor(); });
       if(j<E.fasi.length-1) btn('↓',()=>{ [E.fasi[j+1],E.fasi[j]]=[E.fasi[j],E.fasi[j+1]]; this.renderEditor(); });
       btn(T('Elimina'),()=>{ E.fasi.splice(j,1); this.renderEditor(); });
       fc.append(row); wrap.append(fc);
     });
-    const add=document.createElement('button'); add.type='button'; add.className='btn'; add.textContent=T('+ Aggiungi fase con i valori attuali');
-    add.onclick=()=>{ if(E.fasi.length>=30) return; E.fasi.push({nome:T('Fase ')+(E.fasi.length+1),note:'',stato:this.currentPhaseState(),trend:0,nibp:false}); this.renderEditor(); };
+    const add=document.createElement('button'); add.type='button'; add.className='btn';
+    add.textContent=physiological?scenarioText('Aggiungi fase','Phase hinzufügen','Ajouter une phase','Add phase'):T('+ Aggiungi fase con i valori attuali');
+    add.onclick=()=>{ if(E.fasi.length>=30) return; E.fasi.push(physiological?this.newPhysiologicalPhase():
+      {nome:T('Fase ')+(E.fasi.length+1),note:'',stato:this.currentPhaseState(),trend:0,nibp:false}); this.renderEditor(); };
     wrap.append(add);
     const act=document.createElement('div'); act.className='row';
     const save=document.createElement('button'); save.type='button'; save.className='btn primary'; save.textContent=T('Salva caso'); save.style.flex='1';
@@ -3867,13 +3970,21 @@ const Regia = {
   async saveCase(){
     const E=this.edit; if(!E) return;
     if(!E.titolo.trim()){ this.toast(T('Dai un titolo al caso')); document.getElementById('edTitle').focus(); return; }
+    const unsupported=document.querySelector('#rEditor :invalid');
+    if(unsupported){ if(unsupported.closest('details'))unsupported.closest('details').open=true;unsupported.reportValidity();return; }
+    const validated=SimtactScenario.validateCase(E);
+    if(!validated.ok){ this.toast(SimtactScenarioPanel.feedback(scenarioText,validated.reason,validated.phase));return; }
     const doc=cleanCase(E,E.id); delete doc.id;
+    if(validated.mode!=='legacy'){
+      doc.diseaseScenario=validated.specification;
+      doc.fasi=validated.phases;
+    }
     if(!Store.available()){ this.toast(Account.demo ? T('Nella demo i casi non si salvano. Accedi con l\'account della tua struttura.') : T('Salvataggio non disponibile: apri la pagina da claude.ai')); return; }
     try{ await Store.save(E.id, doc); this.toast(T('Caso salvato')); this.closeEditor(); }
     catch(e){ this.toast(e && e.code==='pin' ? T('PIN mancante o errato: impostalo nella scheda Casi') : e && e.code==='invalid_argument' ? T('Non hai i permessi per salvare casi') : T('Salvataggio non riuscito, riprova')); }
   },
   async deleteCase(c){
-    try{ await Store.remove(c.id); this.toast(T('Caso eliminato')); if(this.s.caseId===c.id) this.set({caseId:'',phaseIdx:0}); }
+    try{ await Store.remove(c.id); this.toast(T('Caso eliminato')); if(this.s.caseId===c.id&&!this.s.scenario) this.set({caseId:'',phaseIdx:0}); }
     catch(e){ this.toast(e && e.code==='pin' ? T('PIN mancante o errato: impostalo nella scheda Casi') : T('Eliminazione non riuscita')); }
   }
 };
@@ -5145,7 +5256,8 @@ const MEDIA_ID = /^m[0-9a-f]{24}$/;
 function cleanShow(o){
   if(o?.report) return globalThis.SimtactDiagnosticReports?.cleanPublication(o)??null;
   if(!o || typeof o!=='object' || !MEDIA_ID.test(o.id)) return null;
-  return {id:o.id, to:['monitor','schermo','tutti'].includes(o.to)?o.to:'tutti', n:num(o.n,0,1e15,0)};
+  return {id:o.id, to:['monitor','schermo','tutti'].includes(o.to)?o.to:'tutti', n:num(o.n,0,1e15,0),
+    ...(o.source==='scenario'?{source:'scenario'}:{})};
 }
 const Account = {
   multi:false, me:null, user:null, tenant:null,
@@ -5478,7 +5590,11 @@ Object.assign(Regia, {
     this.diagnostics.refresh();
     for(const b of $('rmTarget').children) b.classList.toggle('on', b.dataset.v===this.mTarget);
     const cur=sh&&MediaLib.get(sh.id);
-    $('rmNow').textContent = sh ? (sh.report?T('Emogasanalisi arteriosa'):cur?.name||T('Esame')) + ' · ' + {monitor:T('sul monitor'),schermo:T('sullo schermo'),tutti:T('su monitor e schermo')}[sh.to] : T('Niente: il monitor mostra solo i parametri.');
+    const source=sh?.report?scenarioText('Campione generato','Simulierte Probe','Prélèvement simulé','Simulated sample'):
+      sh?.source==='scenario'?scenarioText('Reperto del caso','Szenariobefund','Examen du scénario','Scenario result'):'';
+    $('rmNow').textContent = sh ? [sh.report?T('Emogasanalisi arteriosa'):cur?.name||T('Esame'),source,
+      {monitor:T('sul monitor'),schermo:T('sullo schermo'),tutti:T('su monitor e schermo')}[sh.to]].filter(Boolean).join(' · ')
+      : T('Niente: il monitor mostra solo i parametri.');
     $('rmHide').hidden=!sh;
     if(!Account.multi||Account.demo)return;
     for(const b of $('rmFilter').children) b.classList.toggle('on', b.dataset.v===this.mFilter);
@@ -5508,7 +5624,7 @@ Object.assign(Regia, {
 { const o=Regia.start; Regia.start=function(code){ o.call(this,code); this.initMedia(); }; }
 { const o=Regia.applyPhase; Regia.applyPhase=function(c,i,extra){
     const f=c.fasi[i], id=f&&f.mostra;
-    if(id && MEDIA_ID.test(id) && Account.multi) extra=Object.assign({show:{id, to:this.mTarget, n:Date.now()}}, extra||{});
+    if(!c.diseaseScenario&&id && MEDIA_ID.test(id) && Account.multi) extra=Object.assign({show:{id, to:this.mTarget, n:Date.now()}}, extra||{});
     o.call(this,c,i,extra); }; }
 /* case editor: the case's media list and "show at the start of this phase" */
 { const o=Regia.renderEditor; Regia.renderEditor=function(){

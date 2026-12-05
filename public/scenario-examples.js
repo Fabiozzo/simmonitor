@@ -1,0 +1,147 @@
+/* Synthetic, editable training cases built from the same public case contract. */
+(function(root) {
+  "use strict";
+
+  const examples=[
+    {
+      profile:'hemorrhage',mode:'hybrid',severity:'moderate',progression:true,priorMinutes:8,reserve:75,
+      stato:{hr:96,sys:109,dia:69,spo2:97,rr:22,etco2:32,temp10:367},
+      metabolism:{hemoglobin:12.8,lactate:2.4,bicarbonate:20,paco2:33},
+      diseaseAction:{type:'control'},
+      translations:{
+        it:['Shock emorragico progressivo','Seguire portata e perdita ematica prima e dopo il controllo della fonte.',
+          'Sanguinamento simulato attivo da 8 minuti. Confrontare pressione, perfusione ed EGA durante il supporto.',
+          'Controllo della fonte','La perdita si arresta. Volume perso e massa eritrocitaria residua rimangono quelli raggiunti.'],
+        de:['Fortschreitender hämorrhagischer Schock','Kreislauf und Blutverlust vor und nach Blutungskontrolle vergleichen.',
+          'Die simulierte Blutung besteht seit 8 Minuten. Blutdruck, Perfusion und Blutgase unter Unterstützung vergleichen.',
+          'Blutung kontrolliert','Der Blutverlust stoppt. Das bereits verlorene Volumen und die verbleibende Erythrozytenmasse bleiben bestehen.'],
+        fr:['Choc hémorragique progressif','Comparer le débit et la perte sanguine avant et après le contrôle de la source.',
+          'Hémorragie simulée active depuis 8 minutes. Comparer pression, perfusion et gaz du sang pendant le soutien.',
+          'Contrôle de la source','La perte de sang cesse. Le déficit de volume et la masse érythrocytaire résiduelle sont conservés.'],
+        en:['Progressive haemorrhagic shock','Compare circulation and blood loss before and after source control.',
+          'Simulated bleeding has been active for 8 minutes. Compare pressure, perfusion and blood gases during support.',
+          'Bleeding controlled','Blood loss stops. The existing volume deficit and remaining red cell mass are preserved.']
+      }
+    },
+    {
+      profile:'sepsis',mode:'dynamic',severity:'moderate',progression:true,priorMinutes:18,reserve:85,
+      stato:{hr:108,sys:117,dia:70,spo2:96,rr:24,etco2:31,temp10:384},
+      metabolism:{lactate:3.2,bicarbonate:20,paco2:32},
+      translations:{
+        it:['Shock distributivo a fenotipo settico','Distinguere pressione arteriosa, perfusione tissutale e andamento metabolico.',
+          'Adulto sintetico febbrile con vasoplegia e lattato iniziale elevato. Valutare ossigenazione, portata ed EGA in serie.',
+          'Rivalutazione della perfusione','Il supporto pressorio può migliorare la PAM mentre persiste il difetto microcircolatorio.'],
+        de:['Distributiver Schock mit septischem Phänotyp','Arteriellen Druck, Gewebeperfusion und Stoffwechselverlauf unterscheiden.',
+          'Simulierter fieberhafter Erwachsener mit Vasoplegie und initial erhöhtem Laktat. Oxygenierung und Verlauf der Blutgase beurteilen.',
+          'Perfusion erneut beurteilen','Kreislaufunterstützung kann den Mitteldruck verbessern, während die Mikrozirkulation beeinträchtigt bleibt.'],
+        fr:['Choc distributif à phénotype septique','Distinguer pression artérielle, perfusion tissulaire et évolution métabolique.',
+          'Adulte synthétique fébrile, avec vasoplégie et lactate initial élevé. Suivre oxygénation, débit et gaz du sang.',
+          'Réévaluation de la perfusion','Le soutien de la pression peut améliorer la PAM alors que le défaut microcirculatoire persiste.'],
+        en:['Distributive shock with septic phenotype','Distinguish arterial pressure, tissue perfusion and metabolic trends.',
+          'Febrile synthetic adult with vasoplegia and elevated initial lactate. Assess oxygenation, flow and serial blood gases.',
+          'Perfusion reassessment','Pressure support can improve MAP while impaired microcirculation persists.']
+      }
+    },
+    {
+      profile:'cardiogenic-left',mode:'dynamic',severity:'severe',progression:false,priorMinutes:12,reserve:50,
+      stato:{hr:98,sys:104,dia:68,spo2:92,rr:26,etco2:30,temp10:370},
+      metabolism:{lactate:2.9,bicarbonate:21,paco2:35},
+      translations:{
+        it:['Shock cardiogeno sinistro','Collegare contrattilità, congestione e risposta al supporto.',
+          'Profilo sinistro con bassa riserva, dispnea e lattato iniziale elevato. Osservare portata, scambio gassoso ed EGA.',
+          'Rivalutazione del supporto','Un inotropo può aumentare la portata. L’ossigenazione dipende anche dallo shunt e dal supporto respiratorio.'],
+        de:['Linksventrikulärer kardiogener Schock','Kontraktilität, Stauung und Reaktion auf Unterstützung verknüpfen.',
+          'Linksventrikuläres Profil mit geringer Reserve, Atemnot und initial erhöhtem Laktat. Herzzeitvolumen, Gasaustausch und Blutgase verfolgen.',
+          'Unterstützung erneut beurteilen','Inotropie kann das Herzzeitvolumen erhöhen. Die Oxygenierung hängt auch vom Shunt und der Atemunterstützung ab.'],
+        fr:['Choc cardiogénique gauche','Relier contractilité, congestion et réponse au soutien.',
+          'Profil gauche avec faible réserve, dyspnée et lactate initial élevé. Suivre débit, échanges gazeux et gaz du sang.',
+          'Réévaluation du soutien','Le soutien inotrope peut augmenter le débit. L’oxygénation dépend aussi du shunt et de l’assistance respiratoire.'],
+        en:['Left ventricular cardiogenic shock','Relate contractility, congestion and response to support.',
+          'Left ventricular profile with reduced reserve, dyspnoea and elevated initial lactate. Observe cardiac output, gas exchange and blood gases.',
+          'Support reassessment','Inotropic support can increase cardiac output. Oxygenation also depends on shunt and respiratory support.']
+      }
+    },
+    {
+      profile:'cardiogenic-right',mode:'dynamic',severity:'severe',progression:false,priorMinutes:10,reserve:60,
+      stato:{hr:100,sys:106,dia:70,spo2:96,rr:21,etco2:31,temp10:369},
+      metabolism:{lactate:2.6,bicarbonate:22,paco2:36},
+      translations:{
+        it:['Insufficienza ventricolare destra','Riconoscere la riduzione del flusso anterogrado e valutare gli effetti del carico.',
+          'Adulto sintetico con ridotta funzione destra e ossigenazione inizialmente conservata. Confrontare pressione e perfusione.',
+          'Rivalutazione del flusso','La risposta al supporto dipende da riempimento e carico polmonare. Confrontare il profilo con l’embolia.'],
+        de:['Rechtsventrikuläre Insuffizienz','Verminderten Vorwärtsfluss erkennen und Folgen der Belastung beurteilen.',
+          'Simulierter Erwachsener mit verminderter Rechtsherzfunktion und initial erhaltener Oxygenierung. Druck und Perfusion vergleichen.',
+          'Vorwärtsfluss erneut beurteilen','Die Reaktion auf Unterstützung hängt von Füllung und pulmonaler Last ab. Mit dem Embolieprofil vergleichen.'],
+        fr:['Insuffisance ventriculaire droite','Reconnaître la baisse du débit antérograde et évaluer les effets de la charge.',
+          'Adulte synthétique avec dysfonction droite et oxygénation initialement conservée. Comparer pression et perfusion.',
+          'Réévaluation du débit','La réponse au soutien dépend du remplissage et de la charge pulmonaire. Comparer avec le profil embolique.'],
+        en:['Right ventricular failure','Identify reduced forward flow and assess the effects of loading.',
+          'Synthetic adult with impaired right ventricular function and initially preserved oxygenation. Compare pressure and perfusion.',
+          'Forward flow reassessment','Response to support depends on filling and pulmonary load. Compare this profile with pulmonary embolism.']
+      }
+    },
+    {
+      profile:'pulmonary-embolism',mode:'hybrid',severity:'moderate',progression:false,priorMinutes:12,reserve:75,
+      stato:{hr:108,sys:111,dia:71,spo2:91,rr:25,etco2:27,temp10:369},
+      metabolism:{lactate:2.5,bicarbonate:21,paco2:34},
+      diseaseAction:{type:'relieve',remaining:0.25},
+      translations:{
+        it:['Embolia polmonare','Distinguere ostruzione vascolare e spazio morto alveolare.',
+          'Adulto sintetico dispnoico. Confrontare il gradiente PaCO₂–EtCO₂, la perfusione e la risposta al supporto.',
+          'Ostruzione ridotta','La fase riduce esplicitamente l’ostruzione al 25% della causa iniziale. Osservare portata e scambio gassoso.'],
+        de:['Lungenembolie','Gefässobstruktion und alveolären Totraum unterscheiden.',
+          'Simulierter Erwachsener mit Atemnot. PaCO₂–EtCO₂-Differenz, Perfusion und Unterstützungsreaktion vergleichen.',
+          'Obstruktion vermindert','Die Phase reduziert die verbleibende Ursache auf 25% des Anfangswerts. Blutfluss und Gasaustausch verfolgen.'],
+        fr:['Embolie pulmonaire','Distinguer obstruction vasculaire et espace mort alvéolaire.',
+          'Adulte synthétique dyspnéique. Comparer le gradient PaCO₂–EtCO₂, la perfusion et la réponse au soutien.',
+          'Obstruction réduite','La phase ramène l’obstruction résiduelle à 25% de la cause initiale. Observer le débit et les échanges gazeux.'],
+        en:['Pulmonary embolism','Distinguish vascular obstruction from alveolar dead space.',
+          'Dyspnoeic synthetic adult. Compare the PaCO₂–EtCO₂ gap, perfusion and response to support.',
+          'Obstruction reduced','The phase explicitly reduces the residual obstruction to 25% of its starting cause. Observe flow and gas exchange.']
+      }
+    },
+    {
+      profile:'tension-pneumothorax',mode:'hybrid',severity:'severe',progression:true,priorMinutes:3,reserve:65,
+      stato:{hr:106,sys:107,dia:67,spo2:90,rr:27,etco2:31,temp10:370},
+      metabolism:{lactate:2,bicarbonate:23,paco2:40},
+      diseaseAction:{type:'relieve'},
+      translations:{
+        it:['Pneumotorace iperteso','Collegare ventilazione, pressione pleurica e ritorno venoso.',
+          'Adulto sintetico con dispnea. Confrontare compliance e perfusione durante ossigenazione o ventilazione.',
+          'Causa rimossa','La rimozione esplicita riduce la pressione pleurica. Compliance e portata rispondono secondo il modello.'],
+        de:['Spannungspneumothorax','Ventilation, Pleuradruck und venösen Rückstrom miteinander verknüpfen.',
+          'Simulierter Erwachsener mit Atemnot. Compliance und Perfusion unter Oxygenierung oder Beatmung vergleichen.',
+          'Ursache behoben','Die explizite Behebung senkt den Pleuradruck. Compliance und Herzzeitvolumen reagieren im Modell.'],
+        fr:['Pneumothorax sous tension','Relier ventilation, pression pleurale et retour veineux.',
+          'Adulte synthétique dyspnéique. Comparer la compliance et la perfusion sous oxygénation ou ventilation.',
+          'Cause traitée','La correction explicite réduit la pression pleurale. La compliance et le débit évoluent selon le modèle.'],
+        en:['Tension pneumothorax','Connect ventilation, pleural pressure and venous return.',
+          'Dyspnoeic synthetic adult. Compare compliance and perfusion during oxygenation or ventilation.',
+          'Cause relieved','Explicit relief reduces pleural pressure. Compliance and cardiac output respond through the model.']
+      }
+    }
+  ];
+
+  const categories={it:'Esempi fisiologici',de:'Physiologische Beispiele',
+    fr:'Exemples physiologiques',en:'Physiological examples'};
+
+  function cases(language='it'){
+    const lang=typeof language==='string'&&Object.hasOwn(categories,language)?language:'it';
+    return examples.map(({profile,mode,severity,progression,priorMinutes,reserve,stato,metabolism,diseaseAction,translations})=>{
+      const [titolo,descrizione,entryNote,review,reviewNote]=translations[lang];
+      return {
+        id:'sim-ex-'+profile,titolo,descrizione,categoria:categories[lang],monitor:'icu',builtin:true,media:[],
+        diseaseScenario:{version:1,mode,initial:{profile,severity,progression,priorMinutes,reserve},
+          patient:{metabolism:{...metabolism}}},
+        fasi:[
+          {nome:titolo,note:entryNote,stato:{rhythm:'sinus',co2On:true,...stato},nibp:true,trend:0,mostra:'',
+            dopo:[{label:review,fase:1,tipo:'',intervento:''}]},
+          {nome:review,note:reviewNote,stato:{},nibp:false,trend:0,mostra:'',dopo:[],
+            ...(diseaseAction?{diseaseAction:{...diseaseAction}}:{})}
+        ]
+      };
+    });
+  }
+
+  root.SimtactScenarioExamples=Object.freeze({cases});
+})(globalThis);

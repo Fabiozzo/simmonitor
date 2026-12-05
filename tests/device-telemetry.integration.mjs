@@ -33,7 +33,7 @@ async function fixture(db, tenant, role, password) {
   const token = randomBytes(32).toString('hex');
   const hash = createHash('sha256').update(token).digest('hex');
   await db.prepare('INSERT INTO sessions (id,user_id,tenant_id,role,expires) VALUES (?,?,?,?,?)')
-    .bind(hash,user,tenant,role,Date.now()+60_000).run();
+    .bind(hash,user,tenant,role,Date.now()+180_000).run();
   return token;
 }
 
@@ -825,6 +825,230 @@ test('telemetry, physiology and diagnostics respect tenants, sessions, roles and
       const scripted=await stateAfter(replacement,cleared.rev,state=>state.caseId===caseId);
       assert.deepEqual([scripted.hr,scripted.sys,scripted.dia,scripted.hemoRun],[66,101,62,'']);
       await reject(start,'unavailable');
+    }
+    {
+      const code='5825';
+      const caseId='synthetic-hybrid-226';
+      const legacyId='synthetic-legacy-226';
+      const betaOnlyId='synthetic-beta-only-226';
+      const caseHeaders=token=>({Cookie:'sm_sess='+token,'x-sm':'1','content-type':'application/json'});
+      const save=(id,definition,token=trainer,host=origin)=>mf.dispatchFetch(host+'/api/casi/'+id,{
+        method:'PUT',headers:caseHeaders(token),body:JSON.stringify(definition)
+      });
+      const examResponse=await mf.dispatchFetch(origin+'/api/media/lab',{method:'POST',headers:caseHeaders(trainer),
+        body:JSON.stringify({name:'Synthetic admission EGA',data:{sample:'arterial',rows:[
+          {test:'pH',value:'7.31',unit:'',ref:'7.35–7.45',flag:'L'}
+        ]}})
+      });
+      assert.equal(examResponse.status,200);
+      const {id:examId}=await examResponse.json();
+      const initial={profile:'hemorrhage',severity:'moderate',progression:true,priorMinutes:2,reserve:75};
+      const firstPhase={nome:'Synthetic baseline',stato:{hr:75,sys:117,dia:75,rhythm:'sinus',pz:'ADULTO',
+        rr:14,drive:14,spo2:97,etco2:36}};
+      const authored={titolo:'Synthetic hybrid',monitor:'icu',media:[examId],
+        diseaseScenario:{version:1,mode:'hybrid',initial,patient:{
+          metabolism:{hemoglobin:10,lactate:3,bicarbonate:20,paco2:36},
+          respiration:{fio2:0.3},therapies:[{type:'dose',drug:'atropine',dose:1,unit:'mg',route:'iv'}]
+        }},
+        fasi:[firstPhase,{nome:'Source control',mostra:examId,stato:{hr:42,sys:70,dia:30,spo2:75,rr:8},
+          diseaseAction:{type:'control'}},{nome:'Temporary overlay',stato:{},
+          physiologyAction:{type:'override',values:{hr:95},seconds:1}}]};
+      const legacy={titolo:'Synthetic legacy',monitor:'icu',fasi:[firstPhase,{nome:'Legacy pressure',
+        stato:{hr:65,sys:103,dia:61}}]};
+      assert.equal((await save(caseId,authored)).status,200);
+      assert.equal((await save(legacyId,legacy)).status,200);
+      assert.equal((await save(betaOnlyId,authored,otherTenant,betaOrigin)).status,200);
+
+      const controller=await open('role=regia',trainer,{code});
+      const observer=await open('role=regia',subdomainTrainer,{code,host:alphaOrigin});
+      const monitor=await open('role=monitor',device,{code});
+      const screen=await open('role=screen',device,{code});
+      const remoteTenant=await open('role=regia',otherTenant,{code,host:betaOrigin});
+      const remoteSession=await open('role=regia',trainer,{code:'5826'});
+      const latest=peer=>peer.messages.filter(frame=>frame.t==='state').at(-1)?.data ?? peer.init.data;
+      const stateAfter=(peer,rev,predicate=()=>true)=>until(peer.messages,frame=>frame.t==='state'&&
+        frame.data.rev>rev&&predicate(frame.data)).then(frame=>frame.data);
+      const receipt=(peer,id)=>until(peer.messages,frame=>['scenario-ack','scenario-rejected'].includes(frame.t)&&
+        frame.data.id===id);
+      const request=(peer,type,from,fields={})=>{
+        const {generation,phaseRevision}=from?.scenario??{};
+        const message={type,id:randomUUID(),...(generation?{generation,phaseRevision}:{}),...fields};
+        peer.send('scenario',message);
+        return receipt(peer,message.id);
+      };
+      const ack=async(...parameters)=>assert.equal((await request(...parameters)).t,'scenario-ack');
+      const reject=async(...parameters)=>assert.equal((await request(...parameters)).t,'scenario-rejected');
+      const realTick=async(peer,run)=>{
+        const before=latest(peer).rev;
+        await delay(505);
+        peer.send('hemo-tick',run);
+        return stateAfter(peer,before);
+      };
+
+      for (const peer of [controller,remoteTenant,remoteSession]) peer.send('seed',patient);
+      const seeded=await stateAfter(observer,0);
+      const isolated=await Promise.all([stateAfter(remoteTenant,0),stateAfter(remoteSession,0)]);
+      monitor.send('scenario',{type:'start',id:randomUUID(),caseId});
+      await reject(remoteTenant,'start',null,{caseId});
+      await reject(observer,'start',null,{caseId:betaOnlyId});
+      await reject(observer,'start',null,{caseId,definition:authored});
+      const start={type:'start',id:randomUUID(),caseId};
+      controller.send('scenario',start);
+      assert.equal((await receipt(controller,start.id)).t,'scenario-ack');
+      const firstRun=(await until(controller.messages,frame=>frame.t==='hemo-owner')).data;
+      const loaded=await stateAfter(observer,seeded.rev,state=>state.caseId===caseId);
+      assert.equal(loaded.scenario.mode,'hybrid');
+      assert.equal(loaded.phaseIdx,0);
+      assert.equal(loaded.hemoRun,firstRun);
+      assert.deepEqual([loaded.hr,loaded.sys,loaded.dia],[75,117,75]);
+      assert.equal(loaded.metabolism.settings.lactate,3);
+      assert.equal(loaded.metabolism.settings.bicarbonate,20);
+      assert.equal(loaded.metabolism.settings.hemoglobin,10);
+      assert.equal(loaded.metabolism.settings.paco2,36);
+      assert.equal(loaded.airwaySettings.fio2,0.3);
+      assert.ok(loaded.therapy.journal.some(entry=>entry.drug==='atropine'));
+      observer.send('scenario',start);
+      assert.equal((await receipt(observer,start.id)).t,'scenario-ack');
+      assert.equal(latest(observer).rev,loaded.rev);
+
+      const early=await realTick(controller,firstRun);
+      assert.ok(early.disease.elapsed>0);
+      const liveDose={type:'dose',id:'scenario-crystalloid',drug:'crystalloid',dose:250,unit:'mL',route:'iv',run:firstRun};
+      observer.send('therapy',liveDose);
+      const medicated=await stateAfter(observer,early.rev,state=>state.therapy?.journal.some(entry=>entry.id===liveDose.id));
+      const sampleId=randomUUID();
+      observer.send('ega',{type:'sample',id:sampleId});
+      const sampled=await stateAfter(observer,medicated.rev,state=>state.egaSamples?.some(sample=>sample.id===sampleId));
+      const compareAndSet={generation:sampled.scenario.generation,phaseRevision:sampled.scenario.phaseRevision};
+      observer.send('edit',{phaseIdx:2});
+      const [left,right]=await Promise.all([
+        request(controller,'phase',sampled,{index:1}),request(observer,'phase',sampled,{index:1})
+      ]);
+      assert.deepEqual([left.t,right.t].sort(),['scenario-ack','scenario-rejected']);
+      assert.equal([left,right].find(frame=>frame.t==='scenario-rejected').data.reason,'stale');
+      const controlled=await stateAfter(observer,sampled.rev,state=>state.phaseIdx===1);
+      assert.equal(controlled.disease.source,0);
+      assert.deepEqual(controlled.disease.hemorrhage,sampled.disease.hemorrhage);
+      assert.deepEqual(controlled.therapy,sampled.therapy);
+      assert.deepEqual(controlled.metabolism,sampled.metabolism);
+      assert.equal(controlled.hemoRun,firstRun);
+      assert.deepEqual([controlled.hr,controlled.sys,controlled.dia,controlled.spo2,controlled.rr],
+        [sampled.hr,sampled.sys,sampled.dia,sampled.spo2,sampled.rr]);
+      assert.equal(controlled.show.id,examId);
+      const displayed=await stateAfter(monitor,sampled.rev,state=>state.show?.id===examId);
+      for (const key of ['scenario','scenarioPlan','scenarioReceipts','egaSamples','therapy'])
+        assert.equal(Object.hasOwn(displayed,key),false);
+      const media=await mf.dispatchFetch(origin+'/api/media/'+examId,{headers:caseHeaders(device)});
+      assert.equal(media.status,200);
+      assert.equal((await media.json()).data.rows[0].value,'7.31');
+      await reject(observer,'phase',controlled,{...compareAndSet,index:0});
+
+      await ack(observer,'phase',controlled,{index:2});
+      const overriddenPhase=await stateAfter(observer,controlled.rev,state=>state.phaseIdx===2);
+      assert.equal(overriddenPhase.hr,95);
+      assert.equal(overriddenPhase.hemoRun,firstRun);
+      let advanced=overriddenPhase;
+      for(let count=0;count<32;count++){
+        advanced=await realTick(controller,firstRun);
+        if(advanced.egaSamples.some(sample=>sample.id===sampleId&&sample.issuedDate!==null)) break;
+      }
+      assert.equal(advanced.scenario.override,null);
+      const issue=advanced.egaSamples.find(sample=>sample.id===sampleId);
+      assert.ok(issue.issuedDate!==null);
+      assert.equal(issue.sampledAt,sampled.egaSamples.find(sample=>sample.id===sampleId).sampledAt);
+      assert.ok(Number.isFinite(issue.results.ph));
+      observer.send('ega',{type:'publish',id:sampleId,to:'schermo',template:'poct',units:'si'});
+      const publication=await stateAfter(screen,advanced.rev,state=>state.show?.id===sampleId);
+      assert.deepEqual(publication.show.report.results,issue.results);
+      assert.equal(publication.show.report.template,'poct');
+      await ack(observer,'repeat',latest(observer));
+      const repeated=await stateAfter(observer,publication.rev,state=>state.phaseIdx===2);
+      assert.equal(repeated.scenario.override,null);
+      assert.equal(repeated.hemoRun,firstRun);
+      await ack(observer,'pause',repeated);
+      const pausedRun=await stateAfter(observer,repeated.rev,state=>!state.hemoRun);
+      assert.equal(pausedRun.scenario.status,'paused');
+      assert.deepEqual(pausedRun.metabolism.stores,repeated.metabolism.stores);
+      await ack(controller,'resume',pausedRun);
+      const activeRun=(await until(controller.messages,frame=>frame.t==='hemo-owner'&&frame.data!==firstRun)).data;
+      const back=await stateAfter(observer,pausedRun.rev,state=>state.hemoRun===activeRun);
+      assert.equal(back.scenario.generation,loaded.scenario.generation);
+
+      const resusCommand=async(type,fields,predicate)=>{
+        const before=latest(observer).rev;
+        controller.send('resus',{type,run:activeRun,...fields});
+        return stateAfter(observer,before,predicate);
+      };
+      const arrested=await resusCommand('arrest',{rhythm:'pea',hr:55,ventilation:100},state=>state.resus?.phase==='arrest');
+      assert.equal(arrested.scenario.generation,loaded.scenario.generation);
+      await resusCommand('cpr',{quality:100},state=>state.resus?.phase==='cpr');
+      const compressions=await realTick(controller,activeRun);
+      assert.ok(compressions.resus.perfusion.compressions>0);
+      const rosc=await resusCommand('rosc',{rhythm:'sinus',hr:80},state=>state.resus?.phase==='rosc');
+      assert.equal(rosc.disease.source,0);
+      assert.equal(rosc.therapy.journal.length,medicated.therapy.journal.length);
+      assert.deepEqual(rosc.egaSamples.find(sample=>sample.id===sampleId).results,issue.results);
+
+      controller.ws.close();
+      const disconnected=await stateAfter(observer,rosc.rev,state=>!state.hemoRun);
+      const replacement=await open('role=regia',trainer,{code});
+      assert.equal(replacement.init.data.scenario.generation,disconnected.scenario.generation);
+      assert.deepEqual(replacement.init.data.metabolism.stores,disconnected.metabolism.stores);
+      replacement.send('scenario',start);
+      assert.equal((await receipt(replacement,start.id)).t,'scenario-ack');
+      assert.equal(latest(replacement).rev,replacement.init.data.rev);
+      await ack(replacement,'resume',disconnected);
+      const newRun=(await until(replacement.messages,frame=>frame.t==='hemo-owner')).data;
+      assert.notEqual(newRun,activeRun);
+      const resumed=await stateAfter(observer,disconnected.rev,state=>state.hemoRun===newRun);
+      assert.equal(resumed.scenario.generation,loaded.scenario.generation);
+      await ack(observer,'manual',resumed);
+      const manual=await stateAfter(observer,resumed.rev,state=>!state.hemoRun);
+      assert.equal(manual.scenario.status,'manual');
+      observer.send('edit',{hr:85,sys:110,dia:70});
+      const written=await stateAfter(observer,manual.rev,state=>state.hr===85&&state.sys===110&&state.dia===70);
+      assert.deepEqual(written.metabolism.stores,resumed.metabolism.stores);
+      await ack(replacement,'resume',written);
+      const continued=await stateAfter(observer,written.rev,state=>state.hemoRun);
+      assert.ok(continued.therapy.journal.some(entry=>entry.id===liveDose.id));
+
+      await ack(replacement,'restart',continued);
+      const restarted=await stateAfter(observer,continued.rev,state=>state.scenario.generation!==loaded.scenario.generation);
+      assert.equal(restarted.phaseIdx,0);
+      assert.notEqual(restarted.hemoRun,continued.hemoRun);
+      assert.equal(restarted.disease.elapsed,0);
+      assert.ok(restarted.disease.source>0);
+      assert.equal(restarted.metabolism.elapsed,0);
+      assert.ok(restarted.therapy.journal.some(entry=>entry.drug==='atropine'));
+      assert.ok(!restarted.therapy.journal.some(entry=>entry.id===liveDose.id));
+      assert.equal(restarted.egaSamples?.length??0,0);
+      await reject(observer,'phase',continued,{index:1});
+
+      await ack(observer,'end',restarted);
+      const ended=await stateAfter(observer,restarted.rev,state=>!state.caseId&&!state.hemoRun);
+      observer.send('edit',{caseId:legacyId,phaseIdx:1,...legacy.fasi[1].stato});
+      const old=await stateAfter(observer,ended.rev,state=>state.caseId===legacyId);
+      assert.deepEqual([old.hr,old.sys,old.dia],[65,103,61]);
+      assert.ok(!old.scenario);
+      assert.ok(!old.hemoRun);
+      for(const [index,peer] of [remoteTenant,remoteSession].entries()){
+        assert.equal(latest(peer).rev,isolated[index].rev);
+        assert.ok(!latest(peer).scenario);
+      }
+      assert.ok(!monitor.messages.some(frame=>frame.t.startsWith('scenario-')));
+
+      const examples=['hemorrhage','sepsis','cardiogenic-left','cardiogenic-right','pulmonary-embolism','tension-pneumothorax'];
+      let before=old;
+      for (const profile of examples) {
+        const caseId='sim-ex-'+profile;
+        await ack(observer,'start',null,{caseId});
+        const example=await stateAfter(observer,before.rev,state=>state.caseId===caseId);
+        assert.equal(example.disease.config.profile,profile);
+        assert.ok(example.hemoRun);
+        assert.equal(example.metabolism.modelVersion,2);
+        await ack(observer,'end',example);
+        before=await stateAfter(observer,example.rev,state=>!state.caseId&&!state.hemoRun);
+      }
     }
   } finally {
     for(const ws of sockets) if(ws.readyState===1) ws.close();

@@ -207,8 +207,8 @@ function create(regia,tr,manual,onResume) {
    awaitingResume=null;
    updateText(feedback,activeClock?copy.accepted:copy.offline);
   }
-  const eligible=patient?.pz==="ADULTO"&&!patient.caseId;
-  const conventional=eligible&&patient.rhythm==="sinus"&&patient.hr>0&&!patient.resus;
+  const eligible=patient?.pz==="ADULTO"&&(!patient.caseId||!!patient.scenario&&hasProfile);
+  const conventional=eligible&&!patient.scenario&&patient.rhythm==="sinus"&&patient.hr>0&&!patient.resus;
   panel.hidden=!eligible;
   form.hidden=hasProfile;
   active.hidden=!hasProfile;
@@ -233,8 +233,9 @@ function create(regia,tr,manual,onResume) {
   causeLine.hidden=!(controlled||relieved);
   if(!causeLine.hidden)updateText(causeLine,controlled?copy.controlled:copy.relieved);
   resume.hidden=activeClock||!conventional;
-  const disabled=!Sync.wsOk||!!pending;
+  const disabled=!Sync.wsOk||!!pending||!!patient.scenario&&patient.scenario.status!=="running";
   for(const button of [control,relieve])button.disabled=disabled;
+  clear.hidden=!!patient.scenario;
   clear.disabled=disabled||!!patient.resus;
   resume.disabled=disabled||!!awaitingResume;
   partialActions.hidden=!embolism||disease.source<=0.25;

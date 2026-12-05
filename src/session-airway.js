@@ -1,4 +1,5 @@
 import '../public/pharmacology-core.js';
+import {physiologyPatient} from './session-eligibility.js';
 
 const pharmacology = globalThis.SimtactPharmacology;
 const controls = {fio2:[0.21,1],pain:[0,1],respiratoryReserve:[0,1],
@@ -6,7 +7,7 @@ const controls = {fio2:[0.21,1],pain:[0,1],respiratoryReserve:[0,1],
 const neutral = {sedation:0,analgesia:0,respiratoryDepression:0,neuromuscularBlock:0};
 
 export function issueAirwaySettings(state,clock,action) {
-  if (state?.pz!=='ADULTO' || state.caseId) return {reason:'unavailable'};
+  if (!physiologyPatient(state)) return {reason:'unavailable'};
   const patch = action?.settings;
   if (!patch || typeof patch!=='object' || Array.isArray(patch) || Object.keys(action).length!==1 ||
       !Object.keys(patch).length) return {reason:'invalid'};

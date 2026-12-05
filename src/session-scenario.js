@@ -1,0 +1,174 @@
+import '../public/scenario-core.js';
+import '../public/disease-core.js';
+import '../public/metabolism-core.js';
+import {applyDiseaseCommand} from './session-disease.js';
+import {managedScenario,scenarioControl} from './session-eligibility.js';
+import {issueResuscitation,pausePhysiology,requestCompensation,stopCompensation} from './session-physiology.js';
+
+const engine=globalThis.SimtactScenario;
+const disease=globalThis.SimtactDisease;
+const metabolism=globalThis.SimtactMetabolism;
+const idPattern=/^[A-Za-z0-9_-]{1,64}$/;
+const mediaPattern=/^m[0-9a-f]{24}$/;
+const audiences=new Set(['monitor','schermo','tutti']);
+const fields={start:['caseId','audience'],phase:['index','audience'],repeat:['audience'],restart:['audience'],
+  pause:[],resume:[],manual:[],end:[]};
+const text=(value,length)=>typeof value==='string'?value.slice(0,length):'';
+const failure=reason=>({reason});
+
+export function validScenarioCommand(action) {
+  if (!action || typeof action.type!=='string' || !Object.hasOwn(fields,action.type) ||
+      typeof action.id!=='string' || !idPattern.test(action.id)) return false;
+  const allowed=action.type==='start' ? ['id','type',...fields.start] : ['id','type','generation','phaseRevision',...fields[action.type]];
+  if (!Object.keys(action).every(key=>allowed.includes(key)) ||
+      (action.audience!==undefined && !audiences.has(action.audience))) return false;
+  if (action.type==='start') return typeof action.caseId==='string' && idPattern.test(action.caseId);
+  return typeof action.generation==='string' && idPattern.test(action.generation) &&
+    Number.isSafeInteger(action.phaseRevision) && action.phaseRevision>0 &&
+    (action.type!=='phase'||Number.isInteger(action.index));
+}
+
+function visibleDefinition(document,caseId,parsed) {
+  return {id:caseId,titolo:text(document.titolo,80),categoria:text(document.categoria,40),
+    descrizione:text(document.descrizione,800),
+    monitor:['defib','icu','spot'].includes(document.monitor)?document.monitor:'defib',
+    media:(Array.isArray(document.media)?document.media:[]).filter(id=>typeof id==='string'&&mediaPattern.test(id)).slice(0,40),
+    fasi:parsed.phases,diseaseScenario:parsed.specification};
+}
+
+function clearPatient(state) {
+  return {...state,hemo:null,hemoRun:'',hemoReason:'',hemoHandoff:null,
+    cardioPulmonary:null,metabolism:null,metabolismSettings:null,pulseOxUsable:null,
+    therapy:null,therapyElectrical:null,egaSamples:[],airwaySettings:null,neurology:null,
+    resus:null,resusPacing:null,disease:null,diseaseResus:null,diseaseStatus:null,
+    trend:0,trk:{},show:null,scenario:null,scenarioPlan:null};
+}
+
+function stagePatient(state,plan,run) {
+  const {initial,patient}=plan.definition.diseaseScenario;
+  const {airwayObstructed,...airwaySettings}=patient?.respiration??{};
+  const metabolismSettings={...patient?.metabolism,
+    ...(airwayObstructed===undefined?{}:{airwayObstructed})};
+  const {hemoglobin}=metabolism.cleanSettings(metabolismSettings);
+  return {...clearPatient(state),...plan.initialState,skin:plan.definition.monitor,
+    caseId:plan.definition.id,phaseIdx:0,metabolismSettings,airwaySettings,
+    therapy:engine.initialTherapy(patient),disease:{...disease.initialize(initial,{hemoglobin}),generation:run},
+    scenario:{caseId:plan.definition.id,mode:plan.definition.diseaseScenario.mode,generation:run,
+      phaseRevision:1,phaseIdx:0,status:'running',elapsed:0,phaseStartedAt:0,override:null,lastAction:null},
+    scenarioPlan:{...plan,applied:[]}};
+}
+
+function applyPhaseAction(state,clock,phase,nonce) {
+  const action=phase.physiologyAction ?? phase.diseaseAction;
+  if (!action) return {state,clock,outcome:null};
+  const finish=(patient,lease=clock,result='applied')=>({state:patient,clock:lease,outcome:{type:action.type,result}});
+  switch (action.type) {
+    case 'control':
+    case 'relieve': {
+      const applied=applyDiseaseCommand(state,clock,{type:'intervene',run:clock?.run,
+        generation:state.disease?.generation,action});
+      return applied.state ? finish(applied.state) : finish(state,clock,'unavailable');
+    }
+    case 'replace-disease': {
+      const {hemoglobin}=metabolism.cleanSettings(state.metabolismSettings);
+      return finish({...state,disease:{...disease.initialize(action.config,{hemoglobin}),generation:nonce},diseaseStatus:null});
+    }
+    case 'clear-disease':
+      return finish({...state,disease:null,diseaseStatus:null});
+    case 'pause':
+      return finish(pausePhysiology(state),null);
+    case 'override':
+      return clock ? finish({...state,scenario:{...state.scenario,
+        override:{values:action.values,expiresAt:state.scenario.elapsed+action.seconds}}})
+        : finish(state,clock,'unavailable');
+    default:
+      return finish(state,clock,'unavailable');
+  }
+}
+
+function enterPhase(state,clock,index,{now,nonce,audience,first=false}) {
+  const {scenarioPlan,scenario}=state;
+  const phase=scenarioPlan.definition.fasi[index];
+  if (!phase) return failure('invalid-phase');
+  const context=engine.phaseContext(phase.stato);
+  const diagnostic=phase.mostra && scenarioPlan.definition.media.includes(phase.mostra)
+    ? {id:phase.mostra,to:audience??'tutti',n:Math.max(now,(state.show?.n??0)+1),source:'scenario'}
+    : null;
+  const patient={...state,...context,phaseIdx:index,
+    ...(phase.nibp?{nibpReq:(state.nibpReq??0)+1}:{}),
+    ...(diagnostic?{show:diagnostic}:{})};
+  const needsAction=!scenarioPlan.applied.includes(index);
+  const applied=needsAction ? applyPhaseAction(patient,clock,phase,nonce) : {state:patient,clock,outcome:null};
+  return {state:{...applied.state,
+    scenarioPlan:{...scenarioPlan,applied:needsAction?[...scenarioPlan.applied,index]:scenarioPlan.applied},
+    scenario:{...applied.state.scenario,phaseIdx:index,phaseRevision:scenario.phaseRevision+(first?0:1),
+      phaseStartedAt:scenario.elapsed,lastAction:applied.outcome}},clock:applied.clock};
+}
+
+function beginScenario(state,plan,owner,now,nonce,audience) {
+  const prepared=stagePatient(state,plan,nonce);
+  const started=requestCompensation(prepared,{metabolism:true},null,owner,now,nonce);
+  if (!started.state) return started;
+  const initial=enterPhase(started.state,started.clock,0,{now,nonce,audience,first:true});
+  return {...initial,acquired:!!initial.clock};
+}
+
+function changeControl(state,clock,type,owner,now,nonce) {
+  if (type==='pause') {
+    return clock ? {state:pausePhysiology(state),clock:null} : failure('unavailable');
+  }
+  if (type==='manual') {
+    if (state.scenario.status==='manual') return failure('unavailable');
+    if (state.resus) return issueResuscitation(state,clock,{type:'manual',run:clock?.run},owner,now,nonce);
+    return {state:scenarioControl(stopCompensation(state,'manual'),'manual',true),clock:null};
+  }
+  if (clock) return failure('active');
+  const next=state.resus ? issueResuscitation(state,null,{type:'resume'},owner,now,nonce)
+    : requestCompensation(state,{metabolism:true},null,owner,now,nonce);
+  return next.state ? {state:scenarioControl(next.state,'running'),clock:next.clock,acquired:true} : next;
+}
+
+export function scenarioReplay(state,id) {
+  return state?.scenarioReceipts?.includes(id)??false;
+}
+
+export function issueScenario(state,clock,action,owner,now,nonce,document) {
+  if (!validScenarioCommand(action)) return failure('invalid');
+  if (!state || !owner) return failure('unavailable');
+  if (scenarioReplay(state,action.id)) return {duplicate:true};
+  let next;
+  if (action.type==='start') {
+    if (managedScenario(state)) return failure('active');
+    if (!document) return failure('not-found');
+    const parsed=engine.validateCase(document);
+    if (!parsed.ok) return failure(parsed.reason);
+    if (parsed.mode==='legacy') return failure('invalid');
+    const plan={definition:visibleDefinition(document,action.caseId,parsed),initialState:parsed.initialState};
+    next=beginScenario(state,plan,owner,now,nonce,action.audience);
+  } else {
+    if (!managedScenario(state) || action.generation!==state.scenario.generation ||
+        action.phaseRevision!==state.scenario.phaseRevision) return failure('stale');
+    if (action.type==='end') next={state:{...clearPatient(state),caseId:'',phaseIdx:0},clock:null};
+    else if (action.type==='restart') next=beginScenario(state,state.scenarioPlan,owner,now,nonce,action.audience);
+    else if (action.type==='phase'||action.type==='repeat') {
+      const index=action.type==='repeat'?state.scenario.phaseIdx:action.index;
+      if (action.type==='phase' && index===state.scenario.phaseIdx) return failure('invalid-phase');
+      next=enterPhase(state,clock,index,{now,nonce,audience:action.audience});
+    } else next=changeControl(state,clock,action.type,owner,now,nonce);
+  }
+  if (!next.state) return next;
+  const scenarioReceipts=[...(state.scenarioReceipts??[]).slice(-63),action.id];
+  return {...next,state:{...next.state,scenarioReceipts}};
+}
+
+export function scenarioVitals(state) {
+  const override=managedScenario(state) && state.scenario.override;
+  if (!override) return state;
+  const projected={...state,...override.values};
+  // A single temporary pressure input can never invert systolic/diastolic.
+  if (projected.dia>projected.sys) {
+    if (Object.hasOwn(override.values,'sys')) projected.dia=projected.sys;
+    else projected.sys=projected.dia;
+  }
+  return projected;
+}

@@ -1,0 +1,176 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../public/scenario-examples.js';
+import {applySessionEdit,issueDisease,issueResuscitation,issueTherapy,pausePhysiology,tickPhysiology}
+  from '../src/session-physiology.js';
+import {issueBloodGas} from '../src/session-blood-gas.js';
+import {issueScenario,scenarioVitals} from '../src/session-scenario.js';
+
+const owner='instructor';
+const epoch=400_000;
+const starter={pz:'ADULTO',caseId:'',hr:75,sys:117,dia:75,rhythm:'sinus',drive:14,rr:14,spo2:97,etco2:36,vlink:true,trk:{}};
+const media='m000000000000000000000001';
+const defined={
+  titolo:'Sessione sintetica',monitor:'icu',media:[media],
+  diseaseScenario:{version:1,mode:'hybrid',initial:{profile:'hemorrhage',progression:true},patient:{
+    metabolism:{lactate:6,bicarbonate:16,paco2:36,hemoglobin:10},
+    respiration:{fio2:0.35},weight:70,
+    therapies:[{type:'dose',drug:'crystalloid',dose:250,unit:'mL',route:'iv'}]
+  }},
+  fasi:[{nome:'Ingresso',stato:{hr:75,sys:117,dia:75}},
+    {nome:'Controllo',mostra:media,nibp:true,stato:{hr:190,sys:220,dia:150,temp10:381},diseaseAction:{type:'control'}},
+    {nome:'Pausa',stato:{},physiologyAction:{type:'pause'}},
+    {nome:'Override',stato:{},physiologyAction:{type:'override',values:{spo2:71},seconds:2}},
+    {nome:'Rimozione',stato:{},physiologyAction:{type:'clear-disease'}},
+    {nome:'Nuovo substrato',stato:{},physiologyAction:{type:'replace-disease',config:{profile:'pulmonary-embolism'}}}]
+};
+
+function command(session,type,extra={},options={}){
+  const {state,clock}=session;
+  const {id=type,generation=state.scenario?.generation,phaseRevision=state.scenario?.phaseRevision,
+    sender=owner,now=clock?.at??epoch,nonce='next-'+id,doc}=options;
+  const address=type==='start'?{}:{generation,phaseRevision};
+  return issueScenario(state,clock,{type,id,...address,...extra},sender,now,nonce,doc);
+}
+
+function begin(doc=defined,caseId='case-1'){
+  const next=command({state:starter,clock:null},'start',{caseId},{doc});
+  assert.ok(next.clock,next.reason);
+  return next;
+}
+
+function advance(session,seconds=0.5,sender=session.clock.owner){
+  for(let elapsed=0;elapsed<seconds;elapsed+=0.5){
+    session=tickPhysiology(session.state,session.clock,sender,session.clock.at+500);
+    assert.ok(session?.clock);
+  }
+  return session;
+}
+
+function resuscitate(session,type,settings={}){
+  const {state,clock}=session;
+  const next=issueResuscitation(state,clock,{type,run:clock.run,...settings},clock.owner,clock.at,'unused');
+  assert.ok(next.clock,next.reason);
+  return next;
+}
+
+test('all six built-in cases run with a stable single authority and preserve their modes',()=>{
+  const cases=globalThis.SimtactScenarioExamples.cases('it');
+  assert.equal(cases.length,6);
+  for(const definition of cases){
+    const active=advance(begin(definition,definition.id),30);
+    assert.equal(active.state.disease.config.profile,definition.diseaseScenario.initial.profile);
+    assert.equal(active.state.scenario.elapsed,30);
+    assert.equal(active.state.metabolism.elapsed,30);
+    assert.equal(active.state.scenario.status,'running');
+    const second=command(active,'phase',{index:1},{id:'second'});
+    assert.ok(second.state,second.reason);
+    assert.equal(second.state.scenario.phaseIdx,1);
+    assert.equal(second.clock,active.clock);
+    assert.equal(second.state.metabolism,active.state.metabolism);
+  }
+});
+
+test('a case seeds oxygen, acid-base, Hb and therapy without retroactively aging the metabolic pools',()=>{
+  const active=begin();
+  const {state,clock}=active;
+  assert.deepEqual([state.hr,state.sys,state.dia],[75,117,75]);
+  assert.deepEqual([state.metabolism.gas.paco2,state.metabolism.lactate.arterial,state.metabolism.oxygen.hb],[36,6,10]);
+  assert.equal(state.scenario.elapsed,0);
+  assert.equal(state.metabolism.elapsed,0);
+  assert.equal(state.therapy.journal.length,1);
+  assert.equal(state.therapy.fluidDelivered,250);
+  assert.equal(state.airwaySettings.fio2,0.35);
+  assert.equal(state.caseId,'case-1');
+  assert.equal(tickPhysiology(state,clock,'observer',epoch+500),null);
+  const bad={...defined,fasi:[{stato:{hr:75,sys:50,dia:90}}]};
+  assert.deepEqual(command({state:starter,clock:null},'start',{caseId:'bad'},{doc:bad}),{reason:'unrepresentable'});
+});
+
+test('phase CAS and persistent receipts protect prior inputs; repeat publishes presentation without applying actions again',()=>{
+  const active=advance(begin(),10);
+  const competingVersion=active.state.scenario.phaseRevision;
+  const second=command(active,'phase',{index:1,audience:'schermo'},{id:'phase-1',sender:'observer'});
+  const {state,clock}=second;
+  assert.equal(state.scenario.lastAction.type,'control');
+  assert.equal(state.disease.source,0);
+  assert.equal(clock,active.clock);
+  assert.equal(state.therapy,active.state.therapy);
+  assert.equal(state.metabolism,active.state.metabolism);
+  assert.equal(state.hr,active.state.hr);
+  assert.equal(state.sys,active.state.sys);
+  assert.equal(state.temp10,381);
+  assert.deepEqual(state.show,{id:media,to:'schermo',n:clock.at,source:'scenario'});
+  assert.deepEqual(command(second,'phase',{index:3},{id:'competing',phaseRevision:competingVersion}),{reason:'stale'});
+  assert.deepEqual(command(second,'phase',{index:1},{id:'phase-1',phaseRevision:competingVersion}),{duplicate:true});
+  assert.equal(applySessionEdit(state,{caseId:'other',phaseIdx:4,hr:200},clock),null);
+  const repeated=command(second,'repeat',{audience:'monitor'},{id:'replay-presentation'});
+  assert.equal(repeated.state.disease,state.disease);
+  assert.equal(repeated.state.scenario.lastAction,null);
+  assert.equal(repeated.state.nibpReq,state.nibpReq+1);
+  assert.equal(repeated.state.show.to,'monitor');
+  assert.ok(repeated.state.show.n>state.show.n);
+});
+
+test('pause, temporary projected vitals, manual changes, reconnect and restart have independent effects',()=>{
+  const active=advance(begin(),15);
+  const paused=command(active,'phase',{index:2},{id:'pause-phase'});
+  assert.equal(paused.clock,null);
+  assert.equal(paused.state.scenario.status,'paused');
+  assert.equal(paused.state.scenario.elapsed,active.state.scenario.elapsed);
+  const resumed=command(paused,'resume',{}, {id:'resume',sender:'other',now:epoch+60_000});
+  assert.equal(resumed.clock.owner,'other');
+  const override=command(resumed,'phase',{index:3},{id:'override'});
+  assert.equal(scenarioVitals(override.state).spo2,71);
+  assert.notEqual(override.state.spo2,71);
+  assert.equal(advance(override,2).state.scenario.override,null);
+  const manual=applySessionEdit(override.state,{sys:115,dia:75},override.clock);
+  assert.equal(manual.clock,null);
+  assert.equal(manual.state.scenario.status,'manual');
+  assert.equal(manual.state.scenario.override,null);
+  const restored=command(manual,'resume',{}, {id:'manual-resume',now:epoch+120_000});
+  assert.deepEqual(restored.state.metabolism,manual.state.metabolism);
+  assert.deepEqual([restored.state.sys,restored.state.dia],[115,75]);
+  const disconnected={state:pausePhysiology(restored.state),clock:null};
+  assert.equal(disconnected.state.scenario.status,'paused');
+  const reset=command(disconnected,'restart',{}, {id:'restart',sender:'other',now:epoch+180_000});
+  assert.equal(reset.state.scenario.phaseIdx,0);
+  assert.equal(reset.state.scenario.elapsed,0);
+  assert.equal(reset.state.metabolism.elapsed,0);
+  assert.equal(reset.state.therapy.journal.length,1);
+  assert.equal(reset.state.disease.source,1);
+  assert.notEqual(reset.state.scenario.generation,restored.state.scenario.generation);
+  assert.deepEqual(command(reset,'restart',{}, {id:'restart',generation:restored.state.scenario.generation}),{duplicate:true});
+  const ended=command(reset,'end');
+  assert.equal(ended.state.caseId,'');
+  assert.equal(ended.state.scenario,null);
+  assert.equal(ended.state.metabolism,null);
+  assert.equal(ended.state.therapy,null);
+  assert.equal(ended.clock,null);
+});
+
+test('resuscitation, interventions and EGA remain valid while a scenario is authoritative',()=>{
+  const active=advance(begin(),10);
+  const {state,clock}=active;
+  const sample={type:'sample',id:'00000000-0000-4000-8000-000000000001'};
+  const drawn=issueBloodGas(state,clock,sample,clock.at);
+  assert.ok(drawn.state);
+  const dose=issueTherapy(drawn.state,clock,{type:'dose',id:'sim-dose',run:clock.run,drug:'atropine',dose:0.5,unit:'mg',route:'iv'},
+    'observer',clock.at);
+  assert.ok(dose.state,dose.reason);
+  const arrested=advance(resuscitate(dose,'arrest',{rhythm:'pea',hr:55}),4);
+  const withClot=command(arrested,'phase',{index:5},{id:'clot'});
+  assert.equal(withClot.state.disease.config.profile,'pulmonary-embolism');
+  const compressing=advance(resuscitate(withClot,'cpr',{quality:100,ventilation:100}),10);
+  assert.equal(compressing.state.scenario.generation,state.scenario.generation);
+  assert.ok(compressing.state.resus.substrate.obstruction>0);
+  const relieved=issueDisease(compressing.state,compressing.clock,{type:'intervene',run:clock.run,
+    generation:compressing.state.disease.generation,action:{type:'relieve'}},'observer',compressing.clock.at);
+  assert.ok(relieved.state,relieved.reason);
+  const rosc=advance(resuscitate(relieved,'rosc',{rhythm:'sinus',hr:80}),20);
+  assert.equal(rosc.state.scenario.status,'running');
+  assert.equal(rosc.state.disease.source,0);
+  assert.equal(rosc.state.therapy.journal.length,2);
+  assert.equal(rosc.state.egaSamples[0].results.lactate,drawn.state.egaSamples[0].results.lactate);
+  assert.notEqual(rosc.state.egaSamples[0].issuedDate,null);
+});

@@ -1,6 +1,7 @@
 import '../public/metabolism-core.js';
 import '../public/pharmacology-core.js';
 import {diseaseModifiers} from './session-disease.js';
+import {managedScenario,physiologyPatient} from './session-eligibility.js';
 
 const metabolism = globalThis.SimtactMetabolism;
 const pharmacology = globalThis.SimtactPharmacology;
@@ -11,7 +12,7 @@ export function hasMetabolism(state) {
 }
 
 export function issueMetabolicSettings(state,clock,action) {
-  if (state?.pz!=='ADULTO' || state.caseId) return {reason:'unavailable'};
+  if (!physiologyPatient(state)) return {reason:'unavailable'};
   const patch = action?.settings;
   if (!patch || typeof patch!=='object' || Array.isArray(patch) || Object.keys(action).length!==1 ||
       !Object.keys(patch).length) return {reason:'invalid'};
@@ -62,7 +63,7 @@ export function inspiredOxygen(state,mechanics) {
 
 export function initializeSessionMetabolism(state,mechanics,perfusion,{reset=false}={}) {
   if (hasMetabolism(state) && !reset) return state.disease ? upgradeSessionMetabolism(state) : state;
-  const previous = !reset && state.disease && state.metabolism?.modelVersion===2 ? state.metabolism : null;
+  const previous = !reset && (state.disease||managedScenario(state)) && state.metabolism?.version===1 ? state.metabolism : null;
   const initialized = previous ?? metabolism.initializeMetabolism({gas:state.cardioPulmonary.gas,
     ...metabolicContext(state,mechanics,perfusion),modelVersion:state.disease?2:undefined});
   const current = {...initialized,elapsed:state.metabolism?.elapsed ?? initialized.elapsed};

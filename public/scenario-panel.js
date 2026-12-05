@@ -1,0 +1,394 @@
+/* Instructor presentation for the Scenario Engine. Session messages own phase execution. */
+(function(root) {
+"use strict";
+
+function node(tag,text,className){
+ const result=document.createElement(tag);
+ if(text!==undefined)result.textContent=text;
+ if(className)result.className=className;
+ return result;
+}
+
+function labelled(title,input){
+ const label=node("label",title);
+ label.append(input);
+ return label;
+}
+
+function select(id,options,value,change){
+ const input=node("select");
+ input.id=id;
+ for(const [key,title] of Object.entries(options)){
+  const option=node("option",title);
+  option.value=key;
+  input.append(option);
+ }
+ input.value=value;
+ input.onchange=()=>change(input.value);
+ return input;
+}
+
+function number(id,value,[min,max],step,change){
+ const input=node("input");
+ Object.assign(input,{id,type:"number",inputMode:step===1?"numeric":"decimal",min,max,step,value:value??""});
+ input.oninput=()=>change(input.value===""?undefined:input.valueAsNumber);
+ return input;
+}
+
+function setOptional(target,key,value){
+ if(value===undefined)delete target[key];
+ else target[key]=value;
+}
+
+function labels(tr){
+ return {
+  modes:{legacy:tr("Tradizionale","Traditionell","Traditionnel","Traditional"),
+   dynamic:tr("Dinamica","Dynamisch","Dynamique","Dynamic"),hybrid:tr("Ibrida","Hybrid","Hybride","Hybrid")},
+  profiles:{hemorrhage:tr("Emorragia","Blutung","Hémorragie","Haemorrhage"),
+   sepsis:tr("Shock distributivo (sepsi)","Distributiver Schock (Sepsis)","Choc distributif (sepsis)","Distributive shock (sepsis)"),
+   "cardiogenic-left":tr("Shock cardiogeno sinistro","Linksventrikulärer Schock","Choc cardiogénique gauche","Left ventricular shock"),
+   "cardiogenic-right":tr("Disfunzione ventricolare destra","Rechtsventrikuläre Dysfunktion","Dysfonction ventriculaire droite","Right ventricular dysfunction"),
+   "pulmonary-embolism":tr("Embolia polmonare","Lungenembolie","Embolie pulmonaire","Pulmonary embolism"),
+   "tension-pneumothorax":tr("Pneumotorace iperteso","Spannungspneumothorax","Pneumothorax sous tension","Tension pneumothorax")},
+  severities:{mild:tr("Lieve","Leicht","Légère","Mild"),moderate:tr("Moderata","Mittel","Modérée","Moderate"),
+   severe:tr("Severa","Schwer","Sévère","Severe")},
+  courses:{stable:tr("Stabilizzata","Stabilisiert","Stable","Stable"),progressive:tr("Progressiva","Fortschreitend","Progressive","Progressive")},
+  compensation:{compensated:tr("Compensato","Kompensiert","Compensé","Compensated"),decompensated:tr("Scompensato","Dekompensiert","Décompensé","Decompensated")},
+  vitals:{hr:tr("FC (bpm)","HF (bpm)","FC (bpm)","HR (bpm)"),sys:tr("PAS (mmHg)","Systolisch (mmHg)","PAS (mmHg)","SBP (mmHg)"),
+   dia:tr("PAD (mmHg)","Diastolisch (mmHg)","PAD (mmHg)","DBP (mmHg)"),
+   rr:tr("FR (/min)","AF (/min)","FR (/min)","RR (/min)"),spo2:"SpO₂ (%)",etco2:"EtCO₂ (mmHg)",
+   temp10:tr("Temperatura (°C)","Temperatur (°C)","Température (°C)","Temperature (°C)")},
+  metabolism:{hemoglobin:tr("Emoglobina (g/dL)","Hämoglobin (g/dL)","Hémoglobine (g/dL)","Haemoglobin (g/dL)"),
+   lactate:tr("Lattato (mmol/L)","Laktat (mmol/L)","Lactate (mmol/L)","Lactate (mmol/L)"),
+   bicarbonate:tr("Bicarbonato (mmol/L)","Bicarbonat (mmol/L)","Bicarbonate (mmol/L)","Bicarbonate (mmol/L)"),
+   paco2:"PaCO₂ (mmHg)"},
+  actions:{"":tr("Nessuna","Keine","Aucune","None"),control:tr("Controlla il sanguinamento","Blutung stillen","Contrôler le saignement","Control bleeding"),
+   relieve:tr("Rimuovi l’ostruzione","Obstruktion aufheben","Lever l’obstruction","Relieve obstruction"),
+   "replace-disease":tr("Cambia patologia","Erkrankung ändern","Changer de pathologie","Change disease"),
+   "clear-disease":tr("Rimuovi la patologia","Erkrankung entfernen","Retirer la pathologie","Clear disease"),
+   pause:tr("Metti in pausa","Pausieren","Mettre en pause","Pause"),
+   override:tr("Imposta vitali temporanei","Vitalwerte vorübergehend setzen","Imposer des constantes temporaires","Temporarily set vitals")}
+ };
+}
+
+const defaults=()=>({profile:"hemorrhage",severity:"moderate",progression:false,compensation:"compensated",reserve:100,priorMinutes:0});
+const vitalBounds={hr:[0,300],sys:[0,300],dia:[0,250],rr:[0,80],spo2:[0,100],etco2:[0,120],temp10:[25,45]};
+
+function profileFields(config,tr,prefix,changed){
+ const copy=labels(tr), fields=node("div",undefined,"cc-scenario-fields");
+ fields.append(
+  labelled(tr("Patologia","Erkrankung","Pathologie","Disease"),select(prefix+"Profile",copy.profiles,config.profile,key=>{config.profile=key;changed();})),
+  labelled(tr("Gravità","Schweregrad","Gravité","Severity"),select(prefix+"Severity",copy.severities,config.severity??"moderate",key=>{config.severity=key;changed();})),
+  labelled(tr("Evoluzione spontanea","Spontaner Verlauf","Évolution spontanée","Spontaneous course"),select(prefix+"Progression",copy.courses,config.progression?"progressive":"stable",key=>{config.progression=key==="progressive";changed();}))
+ );
+ return fields;
+}
+
+function prepareEditor(doc,tr,rebuild,initialPhase){
+ const copy=labels(tr), panel=node("section",undefined,"cc-scenario-editor");
+ const modeValue=doc.diseaseScenario?.mode??"legacy";
+ const mode=select("edScenarioMode",copy.modes,modeValue,value=>{
+  if(value==="legacy"){
+   delete doc.diseaseScenario;
+   for(const phase of doc.fasi){delete phase.diseaseAction;delete phase.physiologyAction;}
+  }else{
+   doc.diseaseScenario={...doc.diseaseScenario,version:1,mode:value,initial:doc.diseaseScenario?.initial??defaults()};
+   if(value==="dynamic")for(const phase of doc.fasi){delete phase.diseaseAction;delete phase.physiologyAction;}
+   if(!doc.fasi.length)doc.fasi.push(initialPhase());
+  }
+  rebuild();
+  document.getElementById("edScenarioMode")?.focus({preventScroll:true});
+ });
+ panel.append(labelled(tr("Modalità dello scenario","Szenariomodus","Mode du scénario","Scenario mode"),mode));
+ if(modeValue==="legacy")return panel;
+ const specification=doc.diseaseScenario, config=specification.initial??(specification.initial=defaults());
+ const summary=node("p",undefined,"note");
+ const update=()=>{
+  if(config.profile!=="hemorrhage")delete config.bleedingRate;
+   if(rateField)rateField.hidden=config.profile!=="hemorrhage"||!config.progression;
+  summary.textContent=[copy.profiles[config.profile],copy.severities[config.severity??"moderate"],
+   copy.courses[config.progression?"progressive":"stable"]].filter(Boolean).join(" · ");
+ };
+ let rateField;
+ panel.append(profileFields(config,tr,"edScenario",update),summary);
+ update();
+ const expanded=node("details",undefined,"cc-scenario-advanced");
+ expanded.append(node("summary",tr("Configurazione avanzata del paziente","Erweiterte Patienteneinstellungen","Configuration avancée du patient","Advanced patient setup")));
+ const history=node("p",tr("La durata pregressa modifica la patologia. Imposta i valori metabolici iniziali per rappresentare alterazioni già presenti.",
+  "Die Vordauer verändert die Erkrankung. Stellen Sie metabolische Ausgangswerte für bestehende Störungen ein.",
+  "La durée préalable modifie la pathologie. Réglez les valeurs métaboliques initiales pour représenter les troubles préexistants.",
+  "Prior duration changes the disease. Set initial metabolic values to represent existing disturbances."),"note");
+ const reserve=node("div",undefined,"cc-scenario-fields");
+ reserve.append(
+  labelled(tr("Durata pregressa (min)","Vordauer (min)","Durée préalable (min)","Prior duration (min)"),
+   number("edScenarioPrior",config.priorMinutes??0,[0,1440],1,value=>setOptional(config,"priorMinutes",value))),
+  labelled(tr("Riserva compensatoria (%)","Kompensationsreserve (%)","Réserve compensatoire (%)","Compensatory reserve (%)"),
+   number("edScenarioReserve",config.reserve??100,[0,100],1,value=>setOptional(config,"reserve",value))),
+  labelled(tr("Compenso iniziale","Ausgangskompensation","Compensation initiale","Initial compensation"),
+   select("edScenarioCompensation",copy.compensation,config.compensation??"compensated",value=>{config.compensation=value;}))
+ );
+ rateField=labelled(tr("Perdita di sangue (% volemia/min)","Blutverlust (% Blutvolumen/min)","Perte de sang (% volémie/min)","Blood loss (% blood volume/min)"),
+  number("edScenarioBleedingRate",config.bleedingRate===undefined?undefined:config.bleedingRate*100,[0,8],"any",
+   value=>setOptional(config,"bleedingRate",value===undefined?undefined:value/100)));
+ reserve.append(rateField);update();
+ expanded.append(history,reserve);
+ const patient=specification.patient??(specification.patient={});
+ const first=doc.fasi[0];
+ if(first){
+  const vitals=node("div",undefined,"cc-scenario-fields");
+  for(const [key,title] of Object.entries(copy.vitals)){
+   const temperature=key==="temp10";
+   const divisor=temperature?10:1;
+   vitals.append(labelled(title,number("edScenarioInitial-"+key,first.stato[key]===undefined?undefined:first.stato[key]/divisor,
+    vitalBounds[key],temperature?0.1:1,value=>setOptional(first.stato,key,value===undefined?undefined:Math.round(value*divisor)))));
+  }
+  expanded.append(node("h4",tr("Vitali iniziali","Ausgangsvitalwerte","Constantes initiales","Initial vitals")),vitals);
+ }
+ const metabolic=patient.metabolism??(patient.metabolism={});
+ const metabolicFields=node("div",undefined,"cc-scenario-fields");
+ for(const [key,title] of Object.entries(copy.metabolism)){
+  const [min,max]=root.SimtactMetabolism.limits[key];
+  metabolicFields.append(labelled(title,number("edScenarioMetabolism-"+key,metabolic[key],[min,max],"any",
+   value=>setOptional(metabolic,key,value))));
+ }
+ expanded.append(node("h4",tr("Condizioni metaboliche","Stoffwechsellage","État métabolique","Metabolic conditions")),metabolicFields);
+ const respiration=patient.respiration??(patient.respiration={});
+ const respiratoryFields=node("div",undefined,"cc-scenario-fields");
+ respiratoryFields.append(
+  labelled("FiO₂ (%)",number("edScenarioFiO2",respiration.fio2===undefined?undefined:respiration.fio2*100,[21,100],1,
+   value=>setOptional(respiration,"fio2",value===undefined?undefined:value/100))),
+  labelled(tr("Riserva respiratoria (%)","Atemreserve (%)","Réserve respiratoire (%)","Respiratory reserve (%)"),
+   number("edScenarioRespiratoryReserve",respiration.respiratoryReserve===undefined?undefined:respiration.respiratoryReserve*100,[0,100],1,
+   value=>setOptional(respiration,"respiratoryReserve",value===undefined?undefined:value/100)))
+ );
+ for(const [key,title] of [
+  ["airwayObstructed",tr("Vie aeree ostruite","Verlegte Atemwege","Voies aériennes obstruées","Obstructed airway")],
+  ["bagging",tr("Ventilazione manuale attiva","Manuelle Beatmung aktiv","Ventilation manuelle active","Manual ventilation active")]
+ ]){
+  const input=node("input");
+  Object.assign(input,{id:"edScenarioResp-"+key,type:"checkbox",checked:respiration[key]===true});
+  input.onchange=()=>{respiration[key]=input.checked;};
+  respiratoryFields.append(labelled(title,input));
+ }
+ expanded.append(node("h4",tr("Respirazione iniziale","Ausgangsatmung","Respiration initiale","Initial breathing")),respiratoryFields);
+ expanded.append(therapyFields(patient,tr));
+ panel.append(expanded);
+ return panel;
+}
+
+function therapyFields(patient,tr){
+ const section=node("section",undefined,"cc-scenario-initial-therapies");
+ const therapies=patient.therapies??(patient.therapies=[]);
+ const catalog=root.SimtactPharmacology.catalog;
+ const drugLabels=Object.fromEntries(Object.keys(catalog).map(key=>[key,key]));
+ const add=node("button",tr("Aggiungi terapia","Therapie hinzufügen","Ajouter une thérapie","Add therapy"),"btn");
+ add.type="button";
+ function render(){
+  const fields=node("div",undefined,"cc-scenario-fields");
+  fields.append(labelled(tr("Peso per la terapia (kg)","Gewicht für die Therapie (kg)","Poids pour la thérapie (kg)","Therapy weight (kg)"),
+   number("edScenarioWeight",patient.weight,[2,350],"any",value=>setOptional(patient,"weight",value))));
+  for(let i=0;i<therapies.length;i++){
+   const item=therapies[i], prefix="edScenarioTherapy"+i;
+   const row=node("div",undefined,"cc-scenario-fields cc-scenario-therapy");
+   const selected=catalog[item.drug];
+   const units=(item.type==="start"?selected?.rateUnits:selected?.bolusUnits)??[];
+   const redraw=()=>{render();document.getElementById(prefix+"Drug")?.focus({preventScroll:true});};
+   row.append(labelled(tr("Farmaco o fluido","Arzneimittel oder Flüssigkeit","Médicament ou soluté","Drug or fluid"),
+    select(prefix+"Drug",{"":tr("Scegli","Auswählen","Choisir","Choose"),...drugLabels},item.drug??"",value=>{
+     item.drug=value;delete item.unit;item.type="dose";redraw();
+    })),
+    labelled(tr("Somministrazione","Verabreichung","Administration","Administration"),
+    select(prefix+"Type",selected?.rateUnits.length?{dose:tr("Bolo","Bolus","Bolus","Bolus"),start:tr("Infusione","Infusion","Perfusion","Infusion")}:
+     {dose:tr("Bolo","Bolus","Bolus","Bolus")},item.type,value=>{item.type=value;delete item.unit;redraw();})),
+    labelled(tr("Quantità o velocità","Menge oder Rate","Quantité ou débit","Amount or rate"),
+     number(prefix+"Amount",item.dose,[0,root.SimtactPharmacology.limits.maxAmount],"any",value=>setOptional(item,"dose",value))),
+    labelled(tr("Unità","Einheit","Unité","Unit"),
+     select(prefix+"Unit",{"":tr("Scegli","Auswählen","Choisir","Choose"),...Object.fromEntries(units.map(unit=>[unit,unit]))},item.unit??"",value=>{item.unit=value;})),
+    labelled(tr("Via","Zugang","Voie","Route"),select(prefix+"Route",{iv:"IV",io:"IO"},item.route,value=>{item.route=value;}))
+   );
+   const remove=node("button",tr("Rimuovi terapia","Therapie entfernen","Retirer la thérapie","Remove therapy"),"btn");
+   remove.type="button";
+   remove.onclick=()=>{therapies.splice(i,1);render();add.focus();};
+   row.append(remove);fields.append(row);
+  }
+  add.disabled=therapies.length>=root.SimtactScenario.maxTherapies;
+  section.replaceChildren(node("h4",tr("Terapie iniziali","Ausgangstherapien","Thérapies initiales","Initial therapies")),fields,add);
+ }
+ add.onclick=()=>{therapies.push({type:"dose",route:"iv"});render();document.getElementById("edScenarioTherapy"+(therapies.length-1)+"Drug")?.focus();};
+ render();
+ return section;
+}
+
+function phaseEditor(doc,index,tr){
+ const phase=doc.fasi[index], copy=labels(tr), panel=node("div",undefined,"cc-scenario-phase");
+ if(doc.diseaseScenario?.mode!=="hybrid")return panel;
+ const render=()=>{
+  const action=phase.diseaseAction??phase.physiologyAction;
+  const id="edScenarioPhaseAction"+index;
+  const selectAction=select(id,copy.actions,action?.type??"",value=>{
+   delete phase.diseaseAction;
+   delete phase.physiologyAction;
+   if(value==="control"||value==="relieve")phase.diseaseAction={type:value};
+   else if(value==="replace-disease")phase.physiologyAction={type:value,config:{...doc.diseaseScenario.initial}};
+   else if(value==="override")phase.physiologyAction={type:value,seconds:30,values:{}};
+   else if(value)phase.physiologyAction={type:value};
+   render();
+   document.getElementById(id)?.focus({preventScroll:true});
+  });
+  panel.replaceChildren(labelled(tr("Azione all’ingresso in fase","Aktion beim Phasenwechsel","Action à l’entrée dans la phase","Action on phase entry"),selectAction));
+  if(action?.type==="replace-disease"){
+   panel.append(profileFields(action.config,tr,id,()=>{if(action.config.profile!=="hemorrhage")delete action.config.bleedingRate;}));
+  }
+  if(action?.type==="relieve"){
+   panel.append(labelled(tr("Ostruzione residua (%)","Verbleibende Obstruktion (%)","Obstruction résiduelle (%)","Remaining obstruction (%)"),
+    number(id+"Remaining",action.remaining===undefined?0:action.remaining*100,[0,99],1,
+     value=>setOptional(action,"remaining",value===undefined?undefined:value/100))));
+  }
+  if(action?.type==="override"){
+   const fields=node("div",undefined,"cc-scenario-fields");
+   fields.append(labelled(tr("Durata simulata (s)","Simulierte Dauer (s)","Durée simulée (s)","Simulated duration (s)"),
+    number(id+"Seconds",action.seconds??30,[1,300],1,value=>setOptional(action,"seconds",value))));
+   for(const key of ["hr","sys","dia","rr","spo2","etco2"]){
+    fields.append(labelled(copy.vitals[key],number(id+"-"+key,action.values[key],vitalBounds[key],1,
+     value=>setOptional(action.values,key,value))));
+   }
+   panel.append(fields);
+  }
+ };
+ render();
+ return panel;
+}
+
+function feedback(tr,reason,phase){
+ const reasons={
+  unrepresentable:tr("Modifica i vitali iniziali. Prova con ritmo sinusale, FC 75 e PA 117/75.",
+   "Passe die Ausgangsvitalwerte an. Versuche Sinusrhythmus, HF 75 und Blutdruck 117/75.",
+   "Modifiez les constantes initiales. Essayez un rythme sinusal, une FC de 75 et une PA de 117/75.",
+   "Adjust the initial vitals. Try sinus rhythm, HR 75 and BP 117/75."),
+  stale:tr("Lo scenario è cambiato. Controlla la fase e riprova.","Das Szenario hat sich geändert. Prüfe die Phase und versuche es erneut.",
+   "Le scénario a changé. Vérifiez la phase et réessayez.","The scenario changed. Check the phase and try again."),
+  unavailable:tr("Comando indisponibile nello stato attuale.","Befehl in diesem Zustand nicht verfügbar.",
+   "Commande indisponible dans cet état.","Command unavailable in the current state."),
+  active:tr("Concludi prima lo scenario attivo.","Beende zuerst das laufende Szenario.",
+   "Terminez d’abord le scénario en cours.","End the current scenario first."),
+  "not-found":tr("Il caso non è nel catalogo. Salvalo e riprova.","Der Fall ist nicht im Katalog. Speichere ihn und versuche es erneut.",
+   "Le cas est absent du catalogue. Enregistrez-le et réessayez.","The case is missing from the library. Save it and try again."),
+  "invalid-patient":tr("Verifica i valori iniziali e completa unità e quantità delle terapie inserite.",
+   "Prüfe die Ausgangswerte und vervollständige Einheiten und Mengen der erfassten Therapien.",
+   "Vérifiez les valeurs initiales et complétez les unités et quantités des thérapies saisies.",
+   "Check initial values and complete amount and unit for each listed therapy."),
+  "invalid-phases":tr("Aggiungi almeno una fase.","Füge mindestens eine Phase hinzu.",
+   "Ajoutez au moins une phase.","Add at least one phase."),
+  "invalid-phase":tr("Verifica l’azione, i valori e il collegamento al prossimo passaggio.",
+   "Prüfe Aktion, Werte und Verknüpfung zur nächsten Phase.",
+   "Vérifiez l’action, les valeurs et le lien vers la phase suivante.",
+   "Check the action, its values and the branch destination."),
+  offline:tr("Connessione necessaria.","Verbindung erforderlich.","Connexion requise.","Connection required.")
+ };
+ const invalid=tr("Verifica l’impostazione dello scenario e i valori indicati.", "Prüfe die Szenarioeinstellungen und Eingabewerte.",
+  "Vérifiez la configuration du scénario et les valeurs saisies.","Check the scenario settings and entered values.");
+ return (Number.isInteger(phase)?tr("Fase","Phase","Phase","Phase")+" "+(phase+1)+" · ":"")+(reasons[reason]??invalid);
+}
+
+function live(regia,tr,openManual){
+ const copy=labels(tr), panel=node("section",undefined,"cc-scenario-live");
+ panel.id="ccScenarioRun";
+ const authority=node("strong",undefined,"cc-scenario-authority");
+ authority.setAttribute("role","status");
+ const hint=node("p",undefined,"note");
+ const actions=node("div",undefined,"cc-scenario-buttons");
+ const status=node("p",undefined,"note"), effect=node("p",undefined,"note");
+ status.setAttribute("role","status");
+ const choices={
+  pause:tr("Pausa","Pause","Pause","Pause"),resume:tr("Riprendi fisiologia","Physiologie fortsetzen","Reprendre la physiologie","Resume physiology"),
+  manual:tr("Passa al manuale","Manuell steuern","Passer en manuel","Take manual control"),
+  repeat:tr("Ripeti fase","Phase wiederholen","Répéter la phase","Repeat phase"),
+  restart:tr("Riavvia caso","Fall neu starten","Redémarrer le cas","Restart case"),
+  end:tr("Concludi caso","Fall beenden","Terminer le cas","End case")
+ };
+ let pending=null,confirmation=null;
+ const buttons=Object.fromEntries(Object.entries(choices).map(([key,title])=>{
+  const item=node("button",title,"btn");
+  item.type="button";item.dataset.scenarioAction=key;
+  item.onclick=()=>{
+   if(key==="restart"&&confirmation!==regia.s.scenario?.generation){
+    confirmation=regia.s.scenario?.generation;
+    status.textContent=tr("Tocca di nuovo per ricominciare con il paziente iniziale, le terapie e gli esami del caso.",
+     "Erneut antippen, um den Fall mit Ausgangspatient, Ausgangstherapien und Befunden neu zu starten.",
+     "Touchez de nouveau pour repartir du patient initial, de ses thérapies et des examens du cas.",
+     "Tap again to restart with the initial patient, therapies and tests.");
+    return;
+   }
+   execute(key,{},key==="manual"?openManual:undefined);
+  };
+  actions.append(item);
+  return [key,item];
+ }));
+ panel.append(authority,hint,actions,effect,status);
+ function inform(value){
+  status.textContent=value;
+  if(!regia.s.scenario&&value)regia.toast(value);
+ }
+ function execute(type,fields={},after){
+  if(pending)return false;
+  confirmation=null;
+  const current=regia.s.scenario, id=root.crypto?.randomUUID?.();
+  const expectation=current?{generation:current.generation,phaseRevision:current.phaseRevision}:{};
+  const audience=["phase","repeat","restart","start"].includes(type)?{audience:regia.mTarget??"tutti"}:{};
+  if(!id||!Sync.command("scenario",{type,id,...expectation,...audience,...fields})){
+   inform(feedback(tr,"offline"));
+   return false;
+  }
+  pending={id,ws:Sync.ws,after};
+  status.textContent="";
+  sync();
+  return true;
+ }
+ Sync.onScenarioResult=(reply,accepted)=>{
+  if(!pending||pending.id!==reply?.id)return;
+  const {after}=pending;
+  pending=null;
+  if(!accepted)inform(feedback(tr,reply.reason,reply.phase));
+  else{status.textContent="";after?.();}
+  sync();
+ };
+ function sync(){
+  const state=regia.s, current=state.scenario;
+  if(pending&&(!Sync.wsOk||Sync.ws!==pending.ws))pending=null;
+  const stage=(current?.status==="running"&&current.override?"override":current?.status)??(state.caseId?"legacy":"free");
+  const name={
+   running:copy.modes[current?.mode]+" · "+tr("Fisiologia attiva","Physiologie aktiv","Physiologie active","Physiology active"),
+   paused:tr("Fisiologia in pausa","Physiologie pausiert","Physiologie en pause","Physiology paused"),
+   manual:tr("Controllo manuale","Manuelle Steuerung","Contrôle manuel","Manual control"),
+   override:tr("Vitali manuali temporanei","Vorübergehend manuelle Vitalwerte","Constantes manuelles temporaires","Temporary manual vitals"),
+   legacy:tr("Fase tradizionale","Traditionelle Phase","Phase traditionnelle","Traditional phase"),
+   free:state.hemoRun?tr("Fisiologia attiva","Physiologie aktiv","Physiologie active","Physiology active"):tr("Controllo manuale","Manuelle Steuerung","Contrôle manuel","Manual control")
+  }[stage];
+  if(authority.textContent!==name)authority.textContent=name??"";
+  const explanations={
+   paused:tr("Il tempo simulato è fermo. Riprendi per continuare.","Die Simulationszeit steht. Setze sie fort, um weiterzumachen.",
+    "Le temps simulé est arrêté. Reprenez pour continuer.","Simulated time is stopped. Resume to continue."),
+   manual:tr("I comandi manuali hanno la precedenza finché riprendi la fisiologia.",
+    "Manuelle Eingaben gelten, bis du die Physiologie fortsetzt.",
+    "Les commandes manuelles priment jusqu’à la reprise de la physiologie.","Manual controls take priority until physiology resumes.")
+  };
+  const explanation=explanations[stage]??"";
+  if(hint.textContent!==explanation)hint.textContent=explanation;
+  const last=current?.lastAction;
+  const label=last?copy.actions[last.type]??"":null;
+  const result=!label?"":last.result==="applied"
+   ?tr("Azione applicata","Aktion angewendet","Action appliquée","Action applied")
+   :tr("Azione non disponibile","Aktion nicht verfügbar","Action indisponible","Action unavailable");
+  const effectText=result?result+" · "+label:"";
+  if(effect.textContent!==effectText)effect.textContent=effectText;
+  actions.hidden=!current;
+  for(const item of Object.values(buttons))item.disabled=!!pending||!Sync.wsOk;
+  buttons.pause.hidden=stage==="paused"||stage==="manual";
+  buttons.resume.hidden=stage!=="paused"&&stage!=="manual";
+  buttons.manual.hidden=stage==="manual";
+ }
+ return {el:panel,execute,sync};
+}
+
+root.SimtactScenarioPanel=Object.freeze({prepareEditor,phaseEditor,feedback,live});
+})(globalThis);

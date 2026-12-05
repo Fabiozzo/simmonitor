@@ -104,7 +104,7 @@ function airwayPanel(tr){
   pending.textContent=accepted?"":rejected;
  };
  function sync(patient,canConfigure){
-  section.hidden=patient?.pz!=="ADULTO"||!!patient.caseId;
+  section.hidden=patient?.pz!=="ADULTO"||!!patient.caseId&&!patient.scenario;
   settings=patient?.airwaySettings??{};
   if(!Sync.wsOk)submitting=null;
   oxygen.disabled=bag.disabled=!canConfigure;
@@ -173,6 +173,9 @@ function create(regia,tr,openPhysiology) {
   unavailable:tr("Disponibile per il paziente adulto libero.","Für den freien erwachsenen Patienten verfügbar.","Disponible pour un patient adulte hors scénario.","Available for an adult patient outside a scenario."),
   offline:tr("Connessione necessaria per modificare le terapie.","Zum Ändern der Therapien ist eine Verbindung erforderlich.","Connexion requise pour modifier les thérapies.","A connection is needed to change therapies."),
   paused:tr("Tempo simulato in pausa","Simulationszeit pausiert","Temps simulé suspendu","Simulated time paused"),
+  resumeScenario:tr("Riprendi la fisiologia dal pannello Scenario per somministrare terapie.",
+   "Setze im Szenario die Physiologie fort, um Therapien zu verabreichen.",
+   "Reprenez la physiologie dans le scénario pour administrer un traitement.","Resume physiology from the scenario panel to give therapy."),
   busy:tr("Attendo conferma della sessione…","Warte auf Bestätigung der Sitzung…","En attente de confirmation de la session…","Waiting for session confirmation…"),
   saved:tr("Comando registrato.","Befehl registriert.","Commande enregistrée.","Command recorded."),
   invalid:tr("Dati rifiutati. Verifica valore, unità e via.","Eingaben abgelehnt. Wert, Einheit und Verabreichungsweg prüfen.","Saisie refusée. Vérifiez la valeur, l’unité et la voie.","Entry rejected. Check the value, unit and route."),
@@ -243,8 +246,9 @@ function create(regia,tr,openPhysiology) {
  const liveEffects=node("ul","cc-therapy-list cc-therapy-effects");
  const noEffects=node("p","note",labels.noEffects);
  const fluids=node("p","note cc-therapy-fluids");
+ const preload=node("p","note");
  const effectsPanel=node("details","cc-therapy-details");
- effectsPanel.append(node("summary","",tr("Intensità residua simulata","Simulierte Restwirkung","Effet résiduel simulé","Simulated residual intensity")),liveEffects,noEffects);
+ effectsPanel.append(node("summary","",tr("Intensità residua simulata","Simulierte Restwirkung","Effet résiduel simulé","Simulated residual intensity")),liveEffects,noEffects,preload);
  doses.append(infusions,noInfusions,fluids,effectsPanel);
  panel.append(doses);
 
@@ -392,18 +396,18 @@ function create(regia,tr,openPhysiology) {
 
  function sync() {
   const patient=regia.s;
-  const freeAdult=patient?.pz==="ADULTO"&&!patient.caseId;
+  const freeAdult=patient?.pz==="ADULTO"&&(!patient.caseId||patient.scenario?.status==="running");
   const hasClock=!!patient?.hemo?.autonomic||!!patient?.resus&&!patient.resus.paused;
   canConfigure=!!(Sync.wsOk&&freeAdult);
   airway.sync(patient,canConfigure);
-  const canStart=!patient?.resus&&canIntegratePhysiology(patient);
+  const canStart=!patient?.resus&&!patient.scenario&&canIntegratePhysiology(patient);
   canAdminister=canConfigure&&(hasClock?!!patient.hemoRun:canStart);
   const state=summaryFor(patient?.therapy,{rhythm:patient?.rhythm,intrinsicRate:patient?.hr,paceElectrical:!!patient?.resusPacing?.electrical});
   if(pending&&Sync.wsOk&&pending.ws!==Sync.ws){
    acknowledge(pending,state.journal.some(entry=>entry.id===pending.id)?"saved":"uncertain");
    return;
   }
-  const reason=!Sync.wsOk?labels.offline:!freeAdult?labels.unavailable:hasClock?"":
+  const reason=!Sync.wsOk?labels.offline:patient.scenario&&!hasClock?labels.resumeScenario:!freeAdult?labels.unavailable:hasClock?"":
    patient.resus?labels.resumeResus:canStart?labels.autoStart:labels.unsupported;
   if(condition.textContent!==reason)condition.textContent=reason;
   condition.hidden=!reason;
@@ -427,11 +431,11 @@ function create(regia,tr,openPhysiology) {
    }));
   }
   noEffects.hidden=entries.length>0;
-  fluids.hidden=!(state.fluidDelivered>0||state.effectiveVolume>0);
-  if(!fluids.hidden){
-   fluids.textContent=labels.fluid+" "+measure(state.fluidDelivered,"mL")+" · "+labels.preload+" "+
-    measure(state.effectiveVolume,tr("p.p.","Pp.","pp","pp"));
-  }
+  fluids.hidden=!(state.fluidDelivered>0);
+  if(!fluids.hidden)fluids.textContent=labels.fluid+" "+measure(state.fluidDelivered,"mL");
+  preload.hidden=!(state.effectiveVolume>0);
+  if(!preload.hidden)preload.textContent=labels.preload+" "+
+   measure(Math.round(state.effectiveVolume*100)/100,tr("p.p.","Pp.","pp","pp"));
   const lastEntry=state.last;
   last.hidden=!hasClock&&!state.journal.length;
   last.textContent=(hasClock?labels.time:labels.paused)+" · "+simTime(state.elapsed)+

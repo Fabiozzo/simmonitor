@@ -45,6 +45,8 @@ In 2.24.1-dev Therapies keeps the same drug form and places quick oxygen and man
 
 In 2.25-dev Diseases offers profile, severity and evolution in a free adult session. Quick actions address an active cause, such as bleeding control or relief of obstruction. Prior duration, compensatory reserve and specialist settings sit in closed details. Manual remains available from Live. The Diagnostics templates retain the same result layout and show a sample-time note when modeled flow is low or absent. [Sprint 2.25](SPRINT-2.25.md)
 
+In 2.26-dev Live distinguishes authored phase control, active physiology, pause and manual control. Keep the monitor preview and the current phase close to the visible vitals. The scenario editor groups mode, pathology, severity and evolution before the closed patient settings. Preserve direct access to respiratory support, therapies, resuscitation, diagnostics and relevant causal actions. Repeat presents the current phase again. Restart creates a new run from the authored initial patient. The Diagnostics view distinguishes case findings and blood gas samples drawn during the exercise. [Instructor workflows](INSTRUCTOR-WORKFLOWS.md)
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

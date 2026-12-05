@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.26-dev — 2026-12-05
+
+- Added the scenario editor and authoritative runtime for traditional, dynamic and hybrid adult cases. Authored phases preserve the shared clock, therapy and compartments while applying bounded effects once per run.
+- Added six localized synthetic cases and a guided initial patient setup with optional metabolic and respiratory parameters and initial therapies. The instructor can advance, repeat, pause, resume, take manual control and restart explicitly.
+- Enabled dynamic arterial blood gas sampling inside physiological scenarios alongside case findings and existing SIMTACT and POCT templates. [Sprint](docs/SPRINT-2.26.md) · [Scenario engine](docs/SCENARIO-ENGINE.md) · [Instructor workflows](docs/INSTRUCTOR-WORKFLOWS.md)
+
 ## 2.25-dev — 2026-12-05
 
 - Added experimental shock substrates with severity, compensatory reserve, prior duration and progression. Haemorrhage, vasoplegia, left and right ventricular dysfunction, pulmonary embolism and tension pneumothorax feed the shared physiological engines. Causal controls and supportive interventions remain distinct.

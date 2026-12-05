@@ -233,6 +233,27 @@
 #regia .cc-disease-state{margin:0 0 12px;font-weight:600;overflow-wrap:anywhere}
 #regia .cc-disease-feedback:empty{display:none}
 
+#regia .cc-scenario-live{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--ui-card)}
+#regia .cc-scenario-authority{display:block;color:#b1f1e7;font-size:13px;overflow-wrap:anywhere}
+#regia .cc-scenario-live .note{margin:8px 0 0;overflow-wrap:anywhere}
+#regia .cc-scenario-live .note:empty,#regia .cc-scenario-phase:empty{display:none}
+#regia .cc-scenario-buttons{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#regia .cc-scenario-buttons[hidden]{display:none}
+#regia .cc-scenario-buttons .btn{min-height:44px;padding:8px;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+#regia .cc-scenario-editor,#regia .cc-scenario-phase{display:grid;min-width:0;gap:8px;padding:10px;border:1px solid var(--line);border-radius:8px}
+#regia .cc-scenario-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:8px;align-items:end}
+#regia .cc-scenario-fields label{min-width:0;overflow-wrap:anywhere}
+#regia .cc-scenario-fields label[hidden]{display:none}
+#regia :is(.cc-scenario-editor,.cc-scenario-phase) :is(input:not([type="checkbox"]),select){width:100%;min-width:0;min-height:44px;font-size:16px}
+#regia .cc-scenario-editor summary{cursor:pointer;min-height:44px;padding-block:10px}
+#regia .cc-scenario-editor h4{margin:12px 0 6px}
+#regia .cc-scenario-editor .note{margin:0}
+#regia .cc-scenario-therapy{grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px}
+@media(max-width:1049px){
+ #regia .cc-workspace-running .cc-case{order:0}
+ #regia .cc-workspace-running .cc-preview{order:-1}
+}
+
 /* Device telemetry lives inside the instructor preview, including its dialog. */
 .cc-monitor-source{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}
 .cc-device-select{min-width:0;max-width:100%;flex:1 1 11rem;min-height:44px;padding:8px;border:1px solid #536a7c;border-radius:8px;background:#233747;color:#eef4f8;font:inherit}

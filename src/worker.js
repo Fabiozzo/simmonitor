@@ -13,8 +13,11 @@ import {issueBloodGas} from "./session-blood-gas.js";
 import {issueMetabolicSettings} from "./session-metabolism.js";
 import {issueAirwaySettings} from "./session-airway.js";
 import {validCaseDisease} from "./session-disease.js";
+import {managedScenario} from "./session-eligibility.js";
+import {issueScenario,scenarioReplay,scenarioVitals,validScenarioCommand} from "./session-scenario.js";
 import {isNeuroRespiratoryAdministration} from "./session-therapy.js";
 import "../public/device-telemetry.js";
+import "../public/scenario-examples.js";
 
 const telemetry = globalThis.SimtactDeviceTelemetry;
 const telemetryEncoder = new TextEncoder();
@@ -262,7 +265,7 @@ async function multi(request, env, url) {
   if (!a && (m = p.match(/^\/ws\/(\d{4})$/)) && url.searchParams.get("demo") === "1") {
     const invalid = invalidSocketUpgrade(request,url);
     if (invalid) return invalid;
-    return env.SESSION.get(env.SESSION.idFromName("demo-" + m[1])).fetch(request);
+    return env.SESSION.get(env.SESSION.idFromName("demo-" + m[1])).fetch(scopedSocketRequest(request,"demo"));
   }
   if (!a) return p.startsWith("/ws/") ? new Response("Accesso richiesto", { status: 401 }) : err("auth", 401);
 
@@ -273,7 +276,7 @@ async function multi(request, env, url) {
     if (a.role === "super") return new Response("Usa un account della struttura", { status: 403 });
     const role = url.searchParams.get("role");
     if ((role === "regia" || !["monitor", "vent", "screen"].includes(role)) && !isTrainer(a)) return new Response("Ruolo non permesso", { status: 403 });
-    return env.SESSION.get(env.SESSION.idFromName("t-" + a.tenant.id + "-" + m[1])).fetch(request);
+    return env.SESSION.get(env.SESSION.idFromName("t-" + a.tenant.id + "-" + m[1])).fetch(scopedSocketRequest(request,a.tenant.id));
   }
 
   if (p === "/api/password" && method === "POST") {
@@ -737,9 +740,19 @@ const MAX_STATE = 8 * 1024;
 const MAX_DOMAIN_COMMAND = 1024;
 const WS_ROLES = ["monitor", "vent", "screen"];
 
-function instructorState(state) {
+const scenarioTenantHeader="x-simtact-session-tenant";
+function scopedSocketRequest(request,tenant) {
+  const headers=new Headers(request.headers);
+  headers.set(scenarioTenantHeader,tenant);
+  return new Request(request,{headers});
+}
+
+function instructorState(state,withDefinition=false) {
   if (!state) return state;
-  const {diseaseResus,...visible}=state;
+  const {diseaseResus,scenarioPlan,scenarioReceipts,...visible}=scenarioVitals(state);
+  if (withDefinition && scenarioPlan?.definition && managedScenario(state)) {
+    visible.scenario={...visible.scenario,definition:scenarioPlan.definition};
+  }
   if (!state.egaSamples?.length) return visible;
   return {...visible,egaSamples:state.egaSamples.map(({snapshot,results,manual,...sample})=>{
     return sample.issuedDate===null ? sample : {...sample,results,manual};
@@ -749,9 +762,9 @@ function instructorState(state) {
 function participantState(state,role) {
   if (!state) return state;
   const {therapy,therapyElectrical,metabolism,metabolismSettings,egaSamples,airwaySettings,neurology,
-    disease,diseaseStatus,diseaseResus,...physiology} = state;
+    disease,diseaseStatus,diseaseResus,scenario,scenarioPlan,scenarioReceipts,...physiology} = scenarioVitals(state);
   const {show} = physiology;
-  if (!show?.report) return physiology;
+  if (!show?.report && show?.source!=="scenario") return physiology;
   const audience = role==="monitor" ? "monitor" : role==="screen" ? "schermo" : null;
   const inAudience = audience && (show.to===audience || show.to==="tutti");
   return inAudience ? physiology : {...physiology,show:null};
@@ -772,16 +785,36 @@ export class Session extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     await this.ctx.blockConcurrencyWhile(async () => {
+      if (this.env.DB) {
+        const scope=request.headers.get(scenarioTenantHeader);
+        const saved=await this.ctx.storage.get("scenarioTenant");
+        if (scope && !saved) await this.ctx.storage.put("scenarioTenant",scope);
+      }
       const current = await this.loadLive();
       const attachment = role === "monitor" ? this.monitorAttachment(params.get("device")) : crypto.randomUUID();
       this.ctx.acceptWebSocket(server, [role]);
       server.serializeAttachment(attachment);
-      server.send(JSON.stringify({t:"init", data:role === "regia" ? instructorState(current.state) : participantState(current.state,role),
+      server.send(JSON.stringify({t:"init", data:role === "regia" ? instructorState(current.state,true) : participantState(current.state,role),
         ...(role === "monitor" ? {deviceId:attachment.id} : {}),
         ...(role === "regia" ? {serverNow:Date.now(), editAcks:true} : {})}));
       this.broadcastPeers();
     });
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async loadScenarioCase(id) {
+    const example=globalThis.SimtactScenarioExamples.cases("it").find(candidate=>candidate.id===id);
+    if (example) return example;
+    if (this.env.DB) {
+      const tenant=await this.ctx.storage.get("scenarioTenant");
+      if (!tenant || tenant==="demo") return null;
+      const result=await this.env.DB.prepare("SELECT doc FROM cases WHERE tenant_id=? AND id=?").bind(tenant,id).first();
+      return result ? JSON.parse(result.doc) : null;
+    }
+    if (!this.env.LIBRARY) return null;
+    const library=this.env.LIBRARY.get(this.env.LIBRARY.idFromName("library"));
+    const result=await library.fetch(new Request("https://library/api/casi/"+id));
+    return result.ok ? result.json() : null;
   }
 
   monitorAttachment(requested) {
@@ -834,11 +867,12 @@ export class Session extends DurableObject {
     const state = {...next.state, rev:Math.max(now, (Number(previous?.rev) || 0) + 1)};
     const storage = {state,clock:next.clock};
     if (Object.hasOwn(next,"ventInput")) storage.ventInput = next.ventInput;
-    if (state.caseId) storage.ventHold = false;
+    if (state.caseId && !managedScenario(state)) storage.ventHold = false;
     else if (hasCardiopulmonaryState(previous) && !hasCardiopulmonaryState(state)) storage.ventHold = true;
     await this.ctx.storage.put(storage);
     await this.ctx.storage.setAlarm(next.clock ? next.clock.at + clockTimeout : now + 7 * 24 * 3600 * 1000);
-    const packet = {t:"state",data:instructorState(state)};
+    const withDefinition=previous?.scenario?.generation!==state.scenario?.generation;
+    const packet = {t:"state",data:instructorState(state,withDefinition)};
     const out = JSON.stringify(packet);
     const publicOutputs = new Map();
     for (const peer of this.ctx.getWebSockets()) {
@@ -869,6 +903,10 @@ export class Session extends DurableObject {
       const observed = {source,vent};
       const unchanged = ventInput?.source===source && JSON.stringify(ventInput.vent)===JSON.stringify(vent);
       const sameSettings = JSON.stringify(ventInput?.vent ?? state?.vent)===JSON.stringify(vent);
+      if (managedScenario(state) && !integrated) {
+        if (!unchanged) await this.ctx.storage.put({ventInput:observed});
+        return null;
+      }
       if (ventHold && !integrated) {
         // A periodic announcement or reconnect cannot overwrite a manual vital edit.
         // Retain the device settings for explicit reactivation of integrated physiology.
@@ -918,16 +956,36 @@ export class Session extends DurableObject {
       for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
       return;
     }
-    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus","therapy","metabolism","airway","ega","disease"].includes(m.t) ||
+    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus","therapy","metabolism","airway","ega","disease","scenario"].includes(m.t) ||
         !this.ctx.getTags(ws).includes("regia")) return;
     if (m.t !== "hemo-tick" && (!m.data || typeof m.data !== "object" || Array.isArray(m.data))) return;
-    if (["therapy","metabolism","airway","ega","disease"].includes(m.t) && message.length > MAX_DOMAIN_COMMAND) return;
+    if (["therapy","metabolism","airway","ega","disease","scenario"].includes(m.t) && message.length > MAX_DOMAIN_COMMAND) return;
     await this.ctx.blockConcurrencyWhile(async () => {
       const live = await this.loadLive();
       const {state,clock} = live;
       const owner = ws.deserializeAttachment();
       let next;
-      if (m.t === "disease") {
+      if (m.t === "scenario") {
+        if (!validScenarioCommand(m.data)) {
+          const supplied=m.data?.id;
+          const id=typeof supplied==="string" && /^[A-Za-z0-9_-]{1,64}$/.test(supplied) ? supplied : null;
+          ws.send(JSON.stringify({t:"scenario-rejected",data:{id,reason:"invalid"}}));
+          return;
+        }
+        const {id,caseId,type}=m.data;
+        const patient=["start","restart","resume"].includes(type) ? withObservedVentilator(live) : state;
+        const document=type==="start" && !managedScenario(state) && !scenarioReplay(state,id)
+          ? await this.loadScenarioCase(caseId) : null;
+        const result=issueScenario(patient,clock,m.data,owner,Date.now(),crypto.randomUUID(),document);
+        if (result.reason) {
+          ws.send(JSON.stringify({t:"scenario-rejected",data:{id,reason:result.reason}}));
+        } else {
+          if (!result.duplicate) await this.saveLive(state,result);
+          if (result.acquired) ws.send(JSON.stringify({t:"hemo-owner",data:result.clock.run}));
+          ws.send(JSON.stringify({t:"scenario-ack",data:{id}}));
+        }
+        return;
+      } else if (m.t === "disease") {
         const patient=m.data.type==="start" ? withObservedVentilator(live) : state;
         const result=issueDisease(patient,clock,m.data,owner,Date.now(),crypto.randomUUID());
         if (result.reason) {
@@ -970,14 +1028,16 @@ export class Session extends DurableObject {
         return;
       } else if (m.t === "resus") {
         const patient = m.data.type==="arrest" && !state?.resus ? withObservedVentilator(live) : state;
-        next = issueResuscitation(patient,clock,m.data,owner,Date.now(),crypto.randomUUID());
+        next = managedScenario(state) && m.data.type==="resume" ? {reason:"unavailable"}
+          : issueResuscitation(patient,clock,m.data,owner,Date.now(),crypto.randomUUID());
         if (next.reason) {
           ws.send(JSON.stringify({t:"resus-rejected",data:next.reason}));
           return;
         }
       } else if (m.t === "hemo-start") {
         const patient = m.data.cardiopulmonary===true || m.data.metabolism===true ? withObservedVentilator(live) : state;
-        next = requestCompensation(patient,m.data,clock,owner,Date.now(),crypto.randomUUID());
+        next = managedScenario(state) && state.scenario.status!=="running" ? {reason:"unavailable"}
+          : requestCompensation(patient,m.data,clock,owner,Date.now(),crypto.randomUUID());
         if (next.reason) {
           ws.send(JSON.stringify({t:"hemo-rejected",data:next.reason}));
           return;
@@ -1005,7 +1065,7 @@ export class Session extends DurableObject {
       } else if (m.t === "hemo-edit") {
         ws.send(JSON.stringify({t:"hemo-rejected",data:state?.hemo?.autonomic?"active":"unavailable"}));
       } else if (m.t === "seed" && state) {
-        ws.send(JSON.stringify({t:"state",data:instructorState(state)}));
+        ws.send(JSON.stringify({t:"state",data:instructorState(state,true)}));
       }
     });
   }
@@ -1082,6 +1142,10 @@ export class Library extends DurableObject {
       return json({ casi: [...map.values()] });
     }
     if (!ID_RE.test(id)) return json({ error: "bad_id" }, 400);
+    if (request.method === "GET") {
+      const doc=await this.ctx.storage.get("case:"+id);
+      return doc ? json(doc) : json({error:"not_found"},404);
+    }
     const pin = this.env.EDIT_PIN;
     if (pin && request.headers.get("x-pin") !== pin) return json({ error: "pin" }, 401);
     if (request.method === "PUT") {

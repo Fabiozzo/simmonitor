@@ -200,7 +200,8 @@ function makeResuscitation(regia,manual){
   sync();
  };
  function sync(){
-  const s=regia.s,r=s?.resus,online=!!Sync.wsOk,eligible=s?.pz==="ADULTO"&&!s.caseId;
+  const s=regia.s,r=s?.resus,online=!!Sync.wsOk,eligible=s?.pz==="ADULTO"&&
+   (!s.caseId||s.scenario?.status==="running");
   const anotherOwner=!r&&!!s?.hemo?.autonomic&&Sync.hemoOwner!==s.hemoRun;
   const editable=online&&eligible&&!anotherOwner&&!r?.paused;
   const focused=document.activeElement;
@@ -232,7 +233,7 @@ function makeResuscitation(regia,manual){
   roscHint.hidden=rosc.hidden||!editable||canConfirm;
   const roscMessage=!recoveryTarget?messages.noBaseline:electricalCaptureOnly?messages.pacing:messages.rhythm;
   if(roscHint.textContent!==roscMessage)roscHint.textContent=roscMessage;
-  resume.hidden=!r?.paused;resume.disabled=!online||!eligible;
+  resume.hidden=!r?.paused||!!s.scenario;resume.disabled=!online||!eligible;
   rearrest.hidden=!r||r.paused||r.phase!=="rosc";rearrest.disabled=!editable;
   electrical.disabled=!editable;
   start.hidden=!!r;rhythmApply.hidden=!r;
@@ -329,12 +330,7 @@ function mount(regia){
  const scenario=node("div","cc-case");
  const free=node("section","cc-panel cc-free");free.append(node("h3","",tr("Scenario","Szenario","Scénario","Scenario")),node("strong","",tr("Paziente libero","Freier Patient","Patient libre","Free patient")));
  const load=node("button","btn",tr("Carica scenario","Szenario laden","Charger un scénario","Load scenario"));load.type="button";load.onclick=()=>regia.showTab("casi");free.append(load);
- const scriptedDiseaseNote=node("p","note",tr("Questo scenario segue i parametri delle fasi. Il profilo patologico salvato è riservato a una versione futura.",
-  "Dieses Szenario nutzt die Werte der Phasen. Das gespeicherte Krankheitsprofil ist für eine spätere Version vorgesehen.",
-  "Ce scénario suit les paramètres de ses phases. Le profil pathologique enregistré est prévu pour une version ultérieure.",
-  "This scenario follows its phase parameters. The saved disease profile is reserved for a future version."));
- scriptedDiseaseNote.hidden=true;
- scenario.append(free,by("rCase"),scriptedDiseaseNote);scenario.id="ccScenario";
+ scenario.append(free,by("rCase"));scenario.id="ccScenario";
  left.append(scenario);
  const devices=node("section","cc-panel cc-devices");devices.append(node("h3","",tr("Dispositivi","Geräte","Appareils","Devices")));
  const devStatus=node("p","cc-device-status","—");devices.append(devStatus);left.append(devices);
@@ -343,6 +339,13 @@ function mount(regia){
  vitals.classList.add("cc-vitals");rhythms.classList.add("cc-rhythms");actions.classList.add("cc-actions");
  vitals.id="ccManual";rhythms.id="ccRhythms";actions.id="ccActions";
  const manual=node("details","cc-manual cc-panel");manual.append(node("summary","",tr("Controllo manuale dei parametri","Manuelle Parametersteuerung","Contrôle manuel des paramètres","Manual vital controls")),vitals,rhythms);
+ const manualHint=node("p","note",tr("Modificare un vitale mette in pausa la fisiologia e attiva il controllo manuale.",
+  "Eine Änderung der Vitalwerte pausiert die Physiologie und aktiviert die manuelle Steuerung.",
+  "Modifier une constante met la physiologie en pause et active le contrôle manuel.",
+  "Editing a vital sign pauses physiology and activates manual control."));
+ manualHint.hidden=true;manual.insertBefore(manualHint,vitals);
+ const scenarioControls=root.SimtactScenarioPanel?.live(regia,tr,()=>focusSection(manual));
+ if(scenarioControls){scenario.append(scenarioControls.el);regia.ccScenario=scenarioControls;}
  const preview=root.SimtactMonitorPreview.create(regia,tr);
  const resuscitation=makeResuscitation(regia,manual);
  center.append(preview.el,resuscitation.el);
@@ -359,7 +362,7 @@ function mount(regia){
  tech.append(details);left.append(tech);
  const hemo=node("details","cc-hemo");hemo.open=true;hemo.id="ccPhysiology";
  hemo.append(node("summary","",tr("Fisiologia cardiopolmonare","Herz-Lungen-Physiologie","Physiologie cardiopulmonaire","Cardiopulmonary physiology")));
- const note=node("p","note",tr("Modello didattico per il paziente adulto libero in ritmo sinusale.","Lehrmodell für freie Erwachsene im Sinusrhythmus.","Modèle pédagogique pour un adulte libre en rythme sinusal.","Teaching model for an adult patient in sinus rhythm outside a case."));
+ const note=node("p","note",tr("Modello didattico per il paziente adulto. L’avvio richiede un ritmo sinusale.","Lehrmodell für Erwachsene. Der Start erfordert einen Sinusrhythmus.","Modèle pédagogique pour adultes. Le démarrage requiert un rythme sinusal.","Teaching model for adult patients. Starting requires sinus rhythm."));
  hemo.append(note);
  const mode=node("div","cc-hemo-mode");
  const manualMode=node("button","btn",tr("Manuale","Manuell","Manuel","Manual"));manualMode.type="button";
@@ -500,7 +503,7 @@ function mount(regia){
   apply.disabled=!!resus||!valid||!regia.s||!hasPulse(regia.s)||regia.s.rhythm!=="sinus"||!!active?.linked;
   linkedMode.disabled=!!resus||!valid||!engine.canLink(patient)||!!active?.linked;
   linkedMode.hidden=!!resus;
-  apply.hidden=!!resus||!!active?.linked;
+  apply.hidden=!!resus||!!active?.linked||!!patient.scenario;
   const nextReflexLabel=resus?handoffLabel:reflexLabel;
   if(reflex.textContent!==nextReflexLabel)reflex.textContent=nextReflexLabel;
   const canHandOff=resus?.phase==="rosc"&&!resus.paused&&resus.perfusion.spontaneous>0&&!!active?.paused&&
@@ -546,6 +549,11 @@ function mount(regia){
  transition.onchange=()=>change("transition");
  linkedMode.onclick=()=>{const h=read();if(h){h.linked=true;send(h,false);}};
  function takeover(){
+  if(regia.s?.scenario){
+   if(regia.s.scenario.status==="manual")focusSection(manual);
+   else scenarioControls?.execute("manual",{},()=>focusSection(manual));
+   return;
+  }
   if(regia.s?.resus){resuscitation.manualTakeover();return;}
   const h=regia.s?.hemo;
   if(h?.linked||h?.paused)send({...h,linked:false,autonomic:null,paused:null},false);
@@ -553,6 +561,11 @@ function mount(regia){
  }
  manualMode.onclick=takeover;
  reflex.onclick=()=>{
+  if(regia.s?.scenario&&!regia.s.resus){
+   if(regia.s.scenario.status==="running")takeover();
+   else scenarioControls?.execute("resume");
+   return;
+  }
   if(regia.s?.resus)feedback.textContent=Sync.command("hemo-start",{cardiopulmonary:true,metabolism:true})?"":unavailable;
   else if(regia.s?.hemo?.autonomic)takeover();
   else if(read())feedback.textContent=Sync.command("hemo-start",{cardiopulmonary:true,metabolism:true})?"":unavailable;
@@ -583,27 +596,42 @@ function mount(regia){
  const therapy=root.SimtactPharmacology&&root.SimtactTherapyPanel?.create(regia,tr,()=>
   focusSection(regia.s?.resus?resuscitation.el:hemo));
  if(therapy)center.append(therapy.el);
+ regia.ccOpenTherapy=()=>therapy&&focusSection(therapy.el);
+ regia.ccOpenResuscitation=()=>focusSection(resuscitation.el);
  const disease=root.SimtactDiseasePanel?.create(regia,tr,takeover,()=>
-  Sync.command("hemo-start",{cardiopulmonary:true,metabolism:true}));
+  regia.s.scenario?scenarioControls?.execute("resume"):
+   Sync.command("hemo-start",{cardiopulmonary:true,metabolism:true}));
  if(disease)center.append(disease.el);
  center.append(hemo,manual);work.append(left,center,right);tab.append(work);
  // Navigation on narrow screens avoids hunting through a long control page.
  const destinations=[[preview.el,tr("Monitor","Monitor","Moniteur","Monitor")],
+  [scenario,tr("Scenario","Szenario","Scénario","Scenario"),tr("Caso","Fall","Cas","Case")],
   [resuscitation.el,tr("RCP","CPR","RCP","CPR")],[actions,tr("Interventi","Interventionen","Interventions","Actions"),tr("Azioni","Aktionen","Actes","Actions")]];
  if(therapy)destinations.push([therapy.el,therapy.label]);
- destinations.push([scenario,tr("Scenario","Szenario","Scénario","Scenario"),tr("Casi","Fälle","Cas","Cases")],
-  [hemo,tr("Fisiologia","Physiologie","Physiologie","Physiology"),tr("Fisio","Physio","Physio","Physio")],
+ destinations.push([by("rTabs").querySelector('[data-t="vent"]'),tr("Ventilazione","Beatmung","Ventilation","Ventilation"),
+  tr("Respiro","Atmung","Resp.","Breath")],
   [manual,tr("Manuale","Manuell","Manuel","Manual")]);
  shortcuts.classList.toggle("cc-shortcuts-therapy",!!therapy);
  for(const [target,label,compact] of destinations){
   const b=node("button","",compact||label);b.type="button";
   if(compact)b.setAttribute("aria-label",label);
-  b.onclick=()=>focusSection(target);shortcuts.append(b);
+  b.onclick=()=>{
+   if(target?.dataset.t==="vent")regia.showTab("vent");
+   else if(target===manual&&regia.s.scenario)takeover();
+   else focusSection(target);
+  };
+  shortcuts.append(b);
  }
+ let shownGeneration;
  regia.ccRefresh=()=>{
   syncHemodynamics();resuscitation.sync();therapy?.sync();disease?.sync();preview.sync();free.hidden=!by("rCase").hidden;
   const s=regia.s,pressure=s.resus?.perfusion||s;
-  scriptedDiseaseNote.hidden=!regia.findCase(s.caseId)?.diseaseScenario;
+  const generation=s.scenario?.generation;
+  if(generation&&generation!==shownGeneration)hemo.open=false;
+  shownGeneration=generation;
+  manualHint.hidden=!s.scenario||s.scenario.status==="manual";
+  work.classList.toggle("cc-workspace-running",!!s.caseId);
+  scenarioControls?.sync();
   mapTile.lastElementChild.textContent=s.resus||hasPulse(s)?Math.round(pressure.dia+(pressure.sys-pressure.dia)/3):"—";
   refreshDevices();
  };

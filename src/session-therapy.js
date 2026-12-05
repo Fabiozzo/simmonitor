@@ -1,4 +1,5 @@
 import '../public/pharmacology-core.js';
+import {physiologyPatient} from './session-eligibility.js';
 
 const engine = globalThis.SimtactPharmacology;
 const allowedFields = {
@@ -23,7 +24,7 @@ export function issueTherapy(state,clock,action,activate) {
       (action.cardiopulmonary!==undefined && typeof action.cardiopulmonary!=='boolean') ||
       (action.metabolism!==undefined && typeof action.metabolism!=='boolean') ||
       (action.run!==undefined && !validId(action.run))) return {reason:'invalid'};
-  if (state?.pz!=='ADULTO' || state.caseId) return {reason:'unavailable'};
+  if (!physiologyPatient(state)) return {reason:'unavailable'};
   if (action.run!==undefined && action.run!==clock?.run) return {reason:'stale'};
 
   const {run,cardiopulmonary,metabolism,...command} = action;
