@@ -11,7 +11,7 @@ Progressive Disclosure applies to every new feature. Standard scenarios must be 
 
 Physiology development continues in roadmap order. Introduce Progressive Disclosure as features are added. The future **Physiology Lab** will provide access to coefficients, equations and model validation tools as a separate planned capability.
 
-## Current development build — 2.27-dev
+## Current development build — 2.28-dev
 - Existing simulated monitor/defibrillator, ICU/spot monitor, ventilators, scenario library and branched phases, diagnostic-media features in multi-tenant environment.
 - Instructor Live Command Center with desktop three-column layout, mobile shortcuts, persistent mobile vitals, selectable monitor telemetry with a local target projection fallback, device counts and recent events.
 - Experimental algebraic haemodynamics, session-persisted inputs, explicit linkage to HR and BP targets and existing monitor interpolation. The legacy static workflow serves the free adult sinus-rhythm patient without active/applied ventilation. Existing scenarios remain manual/scripted.
@@ -26,6 +26,7 @@ Physiology development continues in roadmap order. Introduce Progressive Disclos
 - Integrated shock substrates for free adult sessions with causal controls, opt-in metabolic V2 and shunt, dead space, perfusion and oxygen utilization inputs. The case library preserves the opt-in data contract. [Sprint 2.25](SPRINT-2.25.md) · [Disease models](DISEASE-MODELS.md)
 - Scenario editor and runtime for traditional, dynamic and hybrid exercises. Six localized examples demonstrate initial patient setup, phase actions and dynamic diagnostics on the shared clock. [Sprint 2.26](SPRINT-2.26.md) · [Instructor workflows](INSTRUCTOR-WORKFLOWS.md)
 - Versioned exercise history, bounded trends, instructor-only CRM observations, resuscitation counters and debrief exports. Live keeps the recent feed and quick notes. [Sprint 2.27](SPRINT-2.27.md) · [Debriefing](DEBRIEFING.md)
+- Reliability and security consolidation, with retention tiers, private DEV instructor invitations, role-specific participant views, a local multi-tenant staging configuration and a guided instructor pilot. [Sprint 2.28](SPRINT-2.28.md) · [Release gates](PRODUCTION-READINESS.md)
 - DEV deployment isolated from production, no production D1/R2. Production feature parity cannot be inferred from DEV.
 
 ## Ordered work

@@ -5,9 +5,7 @@ import {captureSessionEvents,historyScenario,monitorValues,physiologyValues,proj
 const events=globalThis.SimtactEvents;
 const indexKey='history:index';
 const runKey=generation=>'history:run:'+generation;
-const canonicalInterval=5000;
-const deviceInterval=10000;
-const maxDevices=3;
+const {canonical:canonicalInterval,projection:projectionInterval,device:deviceInterval}=events.nativeIntervalsMs;
 const idPattern=/^[A-Za-z0-9_-]{1,64}$/;
 const validId=value=>typeof value==='string'&&idPattern.test(value);
 const failure=reason=>({reason});
@@ -15,10 +13,6 @@ const failure=reason=>({reason});
 function lifecycle(type,state,reason) {
   return {category:'scenario',type,kind:'accepted',role:'regia',source:'session',
     data:{...historyScenario(state),phase:state?.phaseIdx??0,...(reason&&{reason})}};
-}
-
-function lastAt(run,stream,deviceId) {
-  return run.trends.findLast(point=>point.stream===stream&&point.deviceId===deviceId)?.at??null;
 }
 
 function due(previous,now,interval) {
@@ -119,15 +113,18 @@ export class SessionHistory {
     const captured=captureSessionEvents(before,after,cause,run);
     for (const event of captured) run=this.append(run,event,after,now);
     const elapsed=simulatedTime(after);
-    const significant=captured.some(event=>['resuscitation','vitals','scenario','therapy','diagnostics'].includes(event.category));
-    const canonical=due(lastAt(run,'canonical'),now,canonicalInterval);
+    const significant=captured.some(event=>['resuscitation','vitals','scenario','therapy','diagnostics','disease'].includes(event.category));
+    const canonical=due(events.lastTrendAt(run,'canonical'),now,canonicalInterval);
     if (canonical||significant||newCase) {
       const values=physiologyValues(after);
       if (Object.keys(values).length) run=events.appendTrend(run,{at:now,simulatedAt:elapsed,stream:'canonical',values});
     }
     const projected=projectionValues(after);
-    if (projected&&(significant||due(lastAt(run,'projection'),now,canonicalInterval))) {
+    if (projected&&(significant||due(events.lastTrendAt(run,'projection'),now,projectionInterval))) {
       run=events.appendTrend(run,{at:now,simulatedAt:elapsed,stream:'projection',values:projected});
+    } else if (!projected&&before?.scenario?.override) {
+      const values=Object.fromEntries(Object.keys(projectionValues(before)??{}).map(key=>[key,null]));
+      run=events.appendTrend(run,{at:now,simulatedAt:elapsed,stream:'projection',values,boundary:true});
     }
     if ((before?.resus||after.resus)&&(canonical||significant||cause.type==='resus'||cause.type==='disconnect')) {
       run=events.setResuscitation(run,after.resus,{registeredAt:now,simulatedAt:elapsed});
@@ -149,15 +146,14 @@ export class SessionHistory {
       const appended=this.append(run,captured,state,now);
       const id=captured.data.deviceId;
       if (appended!==run && captured.type==='disconnected' && captured.role==='monitor' &&
-          id && lastAt(run,'device',id)!==null) {
-        run=events.appendTrend(appended,{at:now,simulatedAt:simulatedTime(state),stream:'device',deviceId:id,values:monitorValues(null)});
+          id && events.lastTrendAt(run,'device',id)!==null) {
+        run=events.appendTrend(appended,{at:now,simulatedAt:simulatedTime(state),stream:'device',deviceId:id,
+          values:monitorValues(null),boundary:true});
       } else run=appended;
     }
     if (device) {
       const {id,snapshot}=device;
-      const devices=new Set(run.trends.filter(point=>point.stream==='device').map(point=>point.deviceId));
-      const allowed=devices.has(id)||devices.size<maxDevices;
-      if (allowed&&due(lastAt(run,'device',id),now,deviceInterval)) {
+      if (due(events.lastTrendAt(run,'device',id),now,deviceInterval)) {
         run=events.appendTrend(run,{at:now,simulatedAt:simulatedTime(state),stream:'device',deviceId:id,values:monitorValues(snapshot)});
       }
     }

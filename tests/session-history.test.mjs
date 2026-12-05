@@ -105,37 +105,58 @@ test('accepted operation receipts persist and identical EGA publication or airwa
   assert.equal(run.events.filter(event=>event.type==='airway').length,1);
 });
 
-test('30 simulated minutes retain bounded trends, with native pressures, temporary projections and missing device values distinct',async()=>{
+test('30, 60 and 120 simulated minutes retain early interventions, extremes and gaps with three monitors',async()=>{
   const {history,disk}=controller();
   let before=scenario(1);
   await save(history,null,before,initial,'scenario',{type:'start',id:'start'});
-  let persisted;
-  for(let tick=1;tick<=3600;tick++){
+  const activeSegments=[1800,3600,7200];
+  for(let tick=1;tick<=14_400;tick++){
     const elapsed=tick/2, now=initial+elapsed*1000;
     const override=elapsed>=1600&&elapsed<1620?{values:{sys:72,spo2:79},expiresAt:1620}:null;
-    const after={...before,scenario:{...before.scenario,elapsed,override}};
-    await save(history,before,after,now);
-    if(tick%2===0)await history.commit(await history.observation(after,null,now,{id:'monitor-1',snapshot:monitor}));
+    const after={...before,spo2:elapsed===50?48:97,scenario:{...before.scenario,elapsed,override},
+      cardioPulmonary:{gas:{pao2:90,paco2:42},perfusion:3.7},
+      metabolism:{lactate:{arterial:4.7},acidBase:{ph:7.25}}};
+    if(elapsed===60){
+      after.therapy={journal:[{id:'early-dose',type:'dose',drug:'crystalloid',dose:250,unit:'mL',route:'iv'}]};
+      await save(history,before,after,now,'therapy',{id:'early-dose'});
+    }else await save(history,before,after,now);
+    if(tick%20===0){
+      for(let index=1;index<=3;index++){
+        const hr=elapsed===90&&index===1?null:elapsed===80&&index===2?140:70+index;
+        const snapshot={...monitor,values:{...monitor.values,hr}};
+        await history.commit(await history.observation(after,null,now,{id:'monitor-'+index,snapshot}));
+      }
+    }
     before=after;
+    if(activeSegments.includes(elapsed)){
+      const persisted=disk.get('history:run:run-1');
+      assert.ok(persisted.trends.length<=core.limits.maxTrends);
+      assert.ok(persisted.trendBuckets.length<=core.limits.maxBuckets);
+      assert.equal(persisted.dropped.trends,0);
+      assert.equal(persisted.dropped.priorityEvents,0);
+      assert.ok(new TextEncoder().encode(JSON.stringify(persisted)).length<=core.limits.maxBytes);
+      assert.ok(persisted.events.some(event=>event.data.drug==='crystalloid'));
+      assert.ok(persisted.trends.some(point=>point.stream==='canonical'&&point.anchor&&point.at===initial+60_000));
+      assert.ok(persisted.trendBuckets.some(bucket=>bucket.stream==='canonical'&&bucket.ranges.spo2?.[0]===48));
+      assert.ok(persisted.trendBuckets.some(bucket=>bucket.deviceId==='monitor-2'&&bucket.ranges.hr?.[2]===140));
+      assert.ok(persisted.trends.some(point=>point.deviceId==='monitor-1'&&point.values.hr===null&&point.boundary));
+      assert.ok(persisted.trends.some(point=>point.stream==='projection'&&point.boundary&&point.values.sys===null));
+      const aggregation=core.report(persisted).retention;
+      assert.deepEqual(aggregation.trendResolutionsMs,elapsed===1800?[60_000]:[60_000,300_000]);
+      assert.ok(aggregation.compactedTrendPoints>0);
+    }
   }
-  persisted=disk.get('history:run:run-1');
-  assert.equal(persisted.trends.length,core.limits.maxTrends);
-  assert.ok(persisted.dropped.trends>0);
-  assert.ok(new TextEncoder().encode(JSON.stringify(persisted)).length<=core.limits.maxBytes);
-  assert.ok(persisted.events.length<=3);
-  assert.ok(persisted.trends.some(point=>point.stream==='projection'&&point.values.sys===72));
+  const persisted=disk.get('history:run:run-1');
   assert.ok(persisted.trends.some(point=>point.stream==='canonical'&&point.values.sys===117&&point.simulatedAt>=1600));
-  const device=persisted.trends.filter(point=>point.stream==='device');
-  assert.ok(device.length>0&&device.length<240);
-  assert.ok(device.every(point=>point.values.sys===null));
+  assert.ok(persisted.trends.filter(point=>point.stream==='device').every(point=>point.values.sys===null));
   assert.equal(monitorValues(monitor).etco2,5.2*7.50062);
   assert.deepEqual(monitorValues({...monitor,art:{s:null,d:null,m:83,zeroing:false}}),
     {...monitorValues(monitor),map:83});
   const disconnect=connectionEvent('monitor','disconnected','connection-1','monitor-1');
-  await history.commit(await history.observation(before,disconnect,initial+1800100));
-  await history.commit(await history.observation(before,disconnect,initial+1800200));
+  await history.commit(await history.observation(before,disconnect,initial+7_200_100));
+  await history.commit(await history.observation(before,disconnect,initial+7_200_200));
   const afterDisconnect=disk.get('history:run:run-1');
   assert.ok(Object.values(afterDisconnect.trends.at(-1).values).every(value=>value===null));
-  assert.equal(afterDisconnect.trends.at(-1).at,initial+1800100);
+  assert.equal(afterDisconnect.trends.at(-1).at,initial+7_200_100);
   assert.equal(projectionValues(before),null);
 });

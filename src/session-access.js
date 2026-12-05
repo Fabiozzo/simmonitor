@@ -1,0 +1,109 @@
+// Only fields required for the participant instruments cross the role boundary.
+const monitorFields = [
+  "isch","skin","dlay","pz","bed","rhythm","hr","spo2","sys","dia","rr","etco2","co2u","temp10",
+  "co2On","artOn","spo2Bad","nibpFail","pacerSpikes","fxK","fxN","vtPulse","leadsOff","probeOff",
+  "alarmAudio","trend","nibpReq","silenceReq","pulseOxUsable","rev",
+];
+const ventilatorFields = ["pz","bed","rhythm","vtPulse","hr","spo2","sys","dia","rr","etco2",
+  "lung","lC","lR","lShunt","lRecl","lVd","lVq","drive","hypo","vevt","vlink","rev"];
+const settingFields = ["on","mode","ped","sex","h","fio2","f","peep","dpc","dps","vt","ie","pHi","plim","trig",
+  "pmv","ph","th","tl","hf","ets","ramp","apnea","o2","man"];
+const limits = {hrLo:[0,300],hrHi:[0,300],spo2Lo:[50,100],sysLo:[30,250],sysHi:[30,280],
+  rrLo:[0,150],rrHi:[0,150]};
+const trendFields = ["hr","spo2","rr","etco2","sys","dia"];
+const editableFields=[...new Set([...monitorFields,...ventilatorFields,"caseId","phaseIdx","paceAuto","paceThr"])]
+  .filter(key=>key!=="rev"&&key!=="pulseOxUsable");
+const mediaId = /^m[0-9a-f]{24}$/;
+const eventId = /^[A-Za-z0-9_.:-]{1,100}$/;
+export const demoCredential = /^[0-9a-f]{64}$/;
+export const roomCode = /^\d{4}$/;
+
+const flags = (object,keys) => Object.fromEntries(keys.flatMap(key =>
+  ["number","boolean","string"].includes(typeof object?.[key]) ? [[key,object[key]]] : []));
+
+export function publishedFor(show, role) {
+  const audience = role==="monitor" ? "monitor" : role==="screen" ? "schermo" : null;
+  return audience && (show?.to===audience || show?.to==="tutti") ? show : null;
+}
+
+export function liveEdit(input) {
+  const patch=flags(input,editableFields);
+  if (typeof patch.bed==="string") patch.bed=patch.bed.slice(0,16);
+  if (typeof patch.caseId==="string"&&patch.caseId!==""&&!/^[A-Za-z0-9_-]{1,40}$/.test(patch.caseId)) delete patch.caseId;
+  for (const [key,fields] of [["lim",Object.keys(limits)],["trk",trendFields],["vent",settingFields],
+    ["vAppl",["act","dHr","dSys"]]]) {
+    const value=input[key];
+    if (value===null&&key==="vent") patch[key]=null;
+    else if (value&&typeof value==="object"&&!Array.isArray(value)) {
+      patch[key]=flags(value,fields);
+      if (key==="trk") for (const field of fields) if (value[field]===null) patch[key][field]=null;
+    }
+  }
+  if (input.hemo===null||input.hemo&&typeof input.hemo==="object"&&!Array.isArray(input.hemo)) patch.hemo=input.hemo;
+  if (input.show===null) patch.show=null;
+  else if (mediaId.test(input.show?.id??"")&&["monitor","schermo","tutti"].includes(input.show?.to)&&
+      Number.isSafeInteger(input.show?.n)&&input.show.n>=0&&!Object.hasOwn(input.show,"report")) {
+    patch.show=flags(input.show,["id","to","n"]);
+  }
+  return patch;
+}
+
+export function deviceState(state,role) {
+  if (!state) return state;
+  const publication=publishedFor(state.show,role);
+  const show=publication?.report ? publication : mediaId.test(publication?.id??"")
+    ? flags(publication,["id","to","n","source"]) : null;
+  if (role==="screen") return {rev:state.rev,show};
+  if (role!=="monitor"&&role!=="vent") return null;
+  const view=flags(state,role==="monitor" ? monitorFields : ventilatorFields);
+  const resus=state.resus;
+  if (resus) {
+    const source=resus.perfusion.compressions>0 ? "compressions"
+      : resus.perfusion.spontaneous>0 ? (resus.phase==="rosc" ? "spontaneous" : "residual") : "none";
+    view.circulation={source,rate:source==="compressions" ? resus.rate : 0};
+  } else if (state.hemoHandoff) view.circulation={source:"spontaneous",rate:0};
+  if (role==="monitor") {
+    view.show=show;
+    view.lim=flags(state.lim,Object.keys(limits));
+    view.trk=flags(state.trk,trendFields);
+    view.modeledBreathing=Boolean(resus||state.hemoHandoff||state.cardioPulmonary);
+  } else {
+    view.vent=state.vent ? flags(state.vent,settingFields) : null;
+    const lung=state.cardioPulmonary;
+    if (lung) {
+      view.deviceVentilation={
+        effectiveDrive:resus&&resus.phase!=="rosc" ? 0 : lung.mechanics?.effectiveDrive,
+        lungInputs:flags(lung.mechanics?.lungInputs,ventilatorFields),
+        tidalTransmission:lung.mechanics?.tidalTransmission,
+        oxygenBoost:lung.oxygenBoostRemaining>0,
+      };
+    }
+  }
+  return view;
+}
+
+// Keep the legacy instructor notices while rejecting arbitrary messages and fields.
+export function monitorNotice(raw,now) {
+  if (!raw || typeof raw.id!=="string" || !eventId.test(raw.id)) return null;
+  const {id,k}=raw;
+  const base={id,k,at:now};
+  const msg=typeof raw.msg==="string" ? raw.msg.slice(0,300) : "";
+  switch (k) {
+    case "shock": return Number.isInteger(raw.j)&&raw.j>0&&raw.j<=400&&typeof raw.sync==="boolean"
+      ? {...base,j:raw.j,sync:raw.sync} : null;
+    case "analisi": return ["shock","noshock"].includes(raw.esito) ? {...base,esito:raw.esito} : null;
+    case "pace": return ["start","update","stop"].includes(raw.kind)&&["fix","dom"].includes(raw.mode)&&
+      Number.isInteger(raw.rate)&&raw.rate>=0&&raw.rate<=300&&Number.isInteger(raw.ma)&&raw.ma>=0&&raw.ma<=250
+      ? {...base,kind:raw.kind,mode:raw.mode,rate:raw.rate,ma:raw.ma} : null;
+    case "co2": return typeof raw.on==="boolean" ? {...base,on:raw.on,msg} : null;
+    case "spot":
+    case "ecg12": return {...base,msg};
+    case "lim": {
+      if (!raw.lim||typeof raw.lim!=="object"||Array.isArray(raw.lim)) return null;
+      const bounded=Object.entries(limits).filter(([key,[min,max]])=>
+        Number.isFinite(raw.lim[key])&&raw.lim[key]>=min&&raw.lim[key]<=max).map(([key])=>[key,raw.lim[key]]);
+      return {...base,lim:Object.fromEntries(bounded),msg};
+    }
+    default: return null;
+  }
+}

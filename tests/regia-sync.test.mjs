@@ -240,9 +240,11 @@ test('the Worker acknowledges committed edits only to their source socket',async
   assert.ok(committed.data.rev>1000);
   assert.deepEqual(persisted.get('state'),committed.data);
   assert.equal('ack' in committed.data,false);
-  for(const peer of [observer,monitor]) {
-    assert.deepEqual(peer.received.filter(packet=>packet.t==='state'),[{t:'state',data:committed.data}]);
-  }
+  assert.deepEqual(observer.received.filter(packet=>packet.t==='state'),[{t:'state',data:committed.data}]);
+  const monitorState=monitor.received.find(packet=>packet.t==='state');
+  assert.equal(monitorState.data.hr,committed.data.hr);
+  assert.equal(monitorState.data.rev,committed.data.rev);
+  assert.equal(Object.hasOwn(monitorState,'ack'),false);
   assert.equal(observer.received.some(packet=>packet.t==='history-recent'),true);
   assert.equal(monitor.received.some(packet=>packet.t.startsWith('history-')),false);
   await session.webSocketMessage(observer,JSON.stringify({t:'edit',data:{spo2:90}}));

@@ -32,9 +32,11 @@ Quando il Worker ha il database D1 `DB`, il sito diventa multi-cliente:
 - **Demo** (dalla 2.2): dal login "Apri la demo" usa regia, monitor e ventilatore con i casi di esempio, senza accesso; le sessioni demo sono separate (`demo-NNNN`), niente salvataggi né esami.
 - **Limiti di allarme sul defibrillatore/monitor** (dalla 2.3): toccando un parametro (FC, NIBP, ART, EtCO2/FR, SpO2, Temp) si apre la finestra dei limiti con Allarmi attivati/disattivati, superiore e inferiore con le frecce, OK/Annulla. Toccando la campanella in alto si vede la tabella di tutti i limiti. I limiti di FC, SpO2 inf., NIBP e FR vanno anche alla regia; ogni modifica compare nel registro della regia.
 
-Senza `DB` il sito funziona come prima (archivio comune, PIN facoltativo).
+Da 2.28 le sessioni demo assegnano un invito privato alla regia. Il codice a quattro cifre collega i dispositivi partecipanti. Sul Worker DEV senza `DB` l'archivio precedente è in sola lettura e le copie private appartengono alla stanza che le ha create. Usa esclusivamente dati sintetici. [Uso e limiti del DEV](docs/SECURITY-REVIEW.md#superficie-dev-pubblica)
 
 ## Pubblicazione su Cloudflare
+
+La configurazione del ramo di sviluppo è `wrangler.dev.jsonc`. Solo dopo il collaudo, il rilascio DEV usa `npx wrangler deploy --config wrangler.dev.jsonc`. `wrangler.staging-multi.jsonc` serve al collaudo locale sintetico. La configurazione predefinita riguarda la produzione, con gate e autorizzazioni separati. [Stato dei rilasci](docs/PRODUCTION-READINESS.md)
 
 Workers & Pages → Create → Import a repository → questo repository. Comando di build vuoto, comando di deploy `npx wrangler deploy`. Ogni push su `main` ripubblica.
 

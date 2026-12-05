@@ -283,7 +283,7 @@ $('fForgot').onsubmit=async e=>{ e.preventDefault();
   catch(err){ err==='locked'?toast(T('Troppi tentativi. Riprova tra 15 minuti.')):fail(err); } };
 $('fReset').onsubmit=async e=>{ e.preventDefault();
   if($('rsPw').value!==$('rsPw2').value){ toast(T('Le due password non coincidono.')); return; }
-  try{ const r=await api('/api/reset',{method:'POST',body:JSON.stringify({token:QS.get('reset'),password:$('rsPw').value})}); $('fReset').hidden=true; $('rsDone').hidden=false; if(r.slug) $('rsGo').href='/?c='+encodeURIComponent(r.slug); }
+  try{ const r=await api('/api/reset',{method:'POST',body:JSON.stringify({token:resetToken,password:$('rsPw').value})}); resetToken=null; $('fReset').hidden=true; $('rsDone').hidden=false; if(r.slug) $('rsGo').href='/?c='+encodeURIComponent(r.slug); }
   catch(err){ fail(err); } };
 $('fLogin').onsubmit=async e=>{ e.preventDefault(); $('lErr').textContent='';
   try{ await api('/api/login',{method:'POST',body:JSON.stringify({super:true,username:$('lUser').value,password:$('lPw').value})}); location.reload(); }
@@ -291,11 +291,17 @@ $('fLogin').onsubmit=async e=>{ e.preventDefault(); $('lErr').textContent='';
 $('hOut').onclick=async()=>{ try{ await api('/api/logout',{method:'POST'}); }catch(e){} location.reload(); };
 
 const QS=new URLSearchParams(location.search);
+let resetToken=new URLSearchParams(location.hash.slice(1)).get('reset')??QS.get('reset');
+if(resetToken){
+  const clean=new URL(location.href);
+  clean.searchParams.delete('reset'); clean.hash='';
+  history.replaceState(null,'',clean);
+}
 (async()=>{
   i18n();
-  if(QS.get('reset')){
+  if(resetToken){
     $('vReset').hidden=false; $('hTitle').textContent=T('Nuova password');
-    try{ const r=await api('/api/reset',{method:'POST',body:JSON.stringify({token:QS.get('reset'),check:true})}); $('rsWho').textContent=T('Per ')+r.username+' · '+r.tenant; }
+    try{ const r=await api('/api/reset',{method:'POST',body:JSON.stringify({token:resetToken,check:true})}); $('rsWho').textContent=T('Per ')+r.username+' · '+r.tenant; }
     catch(e){ $('fReset').hidden=true; $('rsWho').textContent=T('Il link non è valido o è scaduto.'); }
     return;
   }

@@ -1312,6 +1312,11 @@ details.card[open] summary{margin-bottom:10px}
     <div style="color:var(--co2)"><small>EtCO2</small><span id="mmCo2">36</span></div>
   </div>
   <div id="rWarn" class="warnbox" hidden></div>
+  <details id="rInviteBox" class="share" hidden>
+    <summary id="rInviteLabel"></summary><div class="row"><input id="rInviteUrl" type="url" readonly>
+      <button id="rInviteCopy" type="button" class="btn"></button></div>
+    <p id="rInviteHelp" class="note" role="status"></p>
+  </details>
   <div class="evlog" id="rEvLog" hidden></div>
   <div class="tabs" id="rTabs" role="tablist">
     <button type="button" data-t="comandi" class="on">Comandi</button>
@@ -1910,7 +1915,13 @@ function clean(o){
   cleanLung(s,o);
   s.hemo = SimtactPhysiology.cleanHemodynamicState(o.hemo);
   s.resus = globalThis.SimtactResuscitation?.cleanResuscitation(o.resus)??null;
-  s.cardioPulmonary=o.cardioPulmonary?.version===1 ? o.cardioPulmonary : null;
+  const support=o.deviceVentilation;
+  s.cardioPulmonary=o.cardioPulmonary?.version===1 ? o.cardioPulmonary : support ? {version:1,
+    mechanics:{effectiveDrive:support.effectiveDrive,lungInputs:support.lungInputs,tidalTransmission:support.tidalTransmission},
+    oxygenBoostRemaining:support.oxygenBoost?1:0} : null;
+  s.circulation=['spontaneous','residual','none','compressions'].includes(o.circulation?.source)
+    ? {source:o.circulation.source,rate:num(o.circulation.rate,0,180,0)} : null;
+  s.modeledBreathing=o.modeledBreathing===true;
   s.airwaySettings=o.airwaySettings??null;
   s.neurology=o.neurology??null;
   s.metabolism=o.metabolism?.version===1 ? o.metabolism : null;
@@ -1994,7 +2005,7 @@ function monitorCirculation(s){
 }
 function capnographyStatus(state,rr=state.rr){
   if(!state.co2On) return 'no-signal';
-  return (state.resus||state.hemoHandoff||state.cardioPulmonary)&&rr<=0?'apnea':'measured';
+  return (state.modeledBreathing||state.resus||state.hemoHandoff||state.cardioPulmonary)&&rr<=0?'apnea':'measured';
 }
 function canIntegratePhysiology(s){
   return !!s&&s.rhythm==='sinus'&&s.hr>0&&s.pz==='ADULTO'&&(!s.caseId||!!s.scenario);
@@ -2018,14 +2029,14 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.27-dev';
+const APP_VERSION = '2.28-dev';
 const APP_DATE = '05/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
   dbOk:false, roomOk:false, writing:false, pending:null, lastEmit:0, emitTimer:null, latest:null,
   async start(code, role, onState, onPeers){
     this.code=code; this.role=role; this.onState=onState; this.onPeers=onPeers;
-    try{ this.bc=new BroadcastChannel('simmonitor-'+code); this.bc.onmessage=e=>{ if(TRANSPORT==='ws' && this.wsOk) return; const d=e.data; if(d?.hemo?.autonomic||d?.resus) return; if(d&&d.__evt){ if(this.onEvent) this.onEvent(d.__evt); return; } this.onState(d,'bc'); }; }catch(e){}
+    if(TRANSPORT!=='ws'||(!Account.multi&&!Account.privateDemo)) try{ this.bc=new BroadcastChannel('simmonitor-'+code); this.bc.onmessage=e=>{ if(TRANSPORT==='ws'&&this.wsOk) return; const d=e.data; if(d?.hemo?.autonomic||d?.resus) return; if(d&&d.__evt){ if(this.onEvent) this.onEvent(d.__evt); return; } this.onState(d,'bc'); }; }catch(e){}
     if(TRANSPORT==='ws'){ this.startWs(); return; }
     const c = window.claude;
     if(!c || typeof c.use!=='function'){ this.changed(); return; }
@@ -2071,13 +2082,16 @@ const Sync = {
       const params=new URLSearchParams({role:this.role});
       if(demo) params.set('demo','1');
       if(deviceId) params.set('device',deviceId);
-      let ws; try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+this.code+'?'+params); }catch(e){ return; }
+      const key=this.role==='regia'&&Account.privateDemo ? demoKey(this.code) : null;
+      const protocols=key ? ['simtact.v1','simtact.key.'+key] : [];
+      let ws; try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+this.code+'?'+params,protocols); }catch(e){ return; }
       this.ws=ws;
       ws.onopen=()=>{ delay=500; };
       ws.onmessage=e=>{
         if(this.ws!==ws) return;
         let m; try{ m=JSON.parse(e.data); }catch(_){ return; }
         if(!m||typeof m!=='object') return;
+        if(m.t==='access-revoked'){ this.wsOk=false; this.hemoOwner=null; this.changed(); location.reload(); return; }
         if(m.t==='init'){
           if(this.wsOk) return;
           this.wsOk=true;
@@ -2276,18 +2290,23 @@ const Store = {
     if(TRANSPORT==='ws'){ this.cb=cb; this.refresh(); return; }
     Sync.onDb = db=>{ try{ db.collection('casi').onSnapshot(q=>cb(q.docs.map(d=>[d.id,d.data()])), ()=>{}); }catch(e){} };
   },
-  async refresh(){ try{ const r=await fetch('/api/casi',{credentials:'same-origin'}); if(r.ok){ const j=await r.json(); this.cb && this.cb((j.casi||[]).map(c=>[c.id,c])); } }catch(e){} },
+  scope(){
+    const code=Regia.code;
+    const key=Account.privateDemo&&code ? demoKey(code) : null;
+    return key ? {'x-simtact-room':code,'x-simtact-key':key} : {};
+  },
+  async refresh(){ try{ const r=await fetch('/api/casi',{credentials:'same-origin',headers:this.scope()}); if(r.ok){ const j=await r.json(); this.cb && this.cb((j.casi||[]).map(c=>[c.id,c])); } }catch(e){} },
   pin(){ return safeGet('simmon-pin')||''; },
   async save(id,doc){
     if(TRANSPORT==='ws'){
-      const r=await fetch('/api/casi/'+encodeURIComponent(id),{method:'PUT',headers:{'content-type':'application/json','x-pin':this.pin(),'x-sm':'1'},body:JSON.stringify(doc)});
+      const r=await fetch('/api/casi/'+encodeURIComponent(id),{method:'PUT',headers:{...this.scope(),'content-type':'application/json','x-pin':this.pin(),'x-sm':'1'},body:JSON.stringify(doc)});
       if(r.status===401 && !Account.multi) throw {code:'pin'}; if(r.status===401||r.status===403) throw {code:'invalid_argument'}; if(!r.ok) throw {code:'unavailable'}; this.refresh(); return;
     }
     if(!Sync.db) throw {code:'unavailable'}; await Sync.db.doc('casi/'+id).set(doc);
   },
   async remove(id){
     if(TRANSPORT==='ws'){
-      const r=await fetch('/api/casi/'+encodeURIComponent(id),{method:'DELETE',headers:{'x-pin':this.pin(),'x-sm':'1'}});
+      const r=await fetch('/api/casi/'+encodeURIComponent(id),{method:'DELETE',headers:{...this.scope(),'x-pin':this.pin(),'x-sm':'1'}});
       if(r.status===401 && !Account.multi) throw {code:'pin'}; if(r.status===401||r.status===403) throw {code:'invalid_argument'}; if(!r.ok) throw {code:'unavailable'}; this.refresh(); return;
     }
     if(!Sync.db) throw {code:'unavailable'}; await Sync.db.doc('casi/'+id).delete();
@@ -2296,12 +2315,78 @@ const Store = {
 
 /* ================= Router ================= */
 const views = {home:document.getElementById('home'), monitor:document.getElementById('monitor'), regia:document.getElementById('regia'), vent:document.getElementById('vent'), schermo:document.getElementById('schermo')};
+const demoKeys=new Map();
+function demoKey(code){ return demoKeys.get(code)||safeGet('simtact-private-regia:'+code); }
+function rememberDemoKey(code,key){
+  demoKeys.set(code,key);
+  safeSet('simtact-private-regia:'+code,key);
+}
+function roomMessage(text){
+  let note=document.getElementById('demoRoomStatus');
+  if(!note){
+    note=document.createElement('p'); note.id='demoRoomStatus'; note.className='note'; note.setAttribute('role','status');
+    document.getElementById('regChoice').append(note);
+  }
+  note.textContent=text;
+}
+function privateDemoLink(code){
+  const url=new URL(location.href);
+  url.hash='regia-'+code+'-'+demoKey(code);
+  return url.href;
+}
+function setUpRegiaInvite(code){
+  if(!Account.privateDemo||!demoKey(code)) return;
+  const invite=document.getElementById('rInviteBox'), field=document.getElementById('rInviteUrl');
+  const help=document.getElementById('rInviteHelp'), copy=document.getElementById('rInviteCopy');
+  const label=scenarioText('Link privato per un’altra regia','Privater Link für eine weitere Regie',
+    'Lien privé pour une autre régie','Private link for another instructor');
+  document.getElementById('rInviteLabel').textContent=label;
+  field.setAttribute('aria-label',label);
+  help.textContent=scenarioText('Condividilo solo con chi può condurre la sessione. Ai dispositivi basta il codice.',
+    'Nur mit Personen teilen, die die Sitzung leiten dürfen. Für Geräte reicht der Code.',
+    'Partagez-le uniquement avec les formateurs autorisés. Le code suffit aux appareils.',
+    'Share only with instructors who may control the session. Devices use the session code.');
+  copy.textContent=scenarioText('Copia','Kopieren','Copier','Copy');
+  invite.ontoggle=()=>{ field.value=invite.open ? privateDemoLink(code) : ''; };
+  copy.onclick=async()=>{
+    field.value=privateDemoLink(code);
+    try{
+      await navigator.clipboard.writeText(field.value);
+      copy.textContent=scenarioText('Copiato','Kopiert','Copié','Copied');
+    }catch{ field.focus(); field.select(); }
+  };
+  invite.hidden=false;
+}
 let started=false;
 function route(){
   const h=(location.hash||'').slice(1);
   let m;
   if((m=/^monitor-(\d{4})(?:-(defib|icu|spot))?$/.exec(h))){ Monitor.skinOv=m[2]||''; return show('monitor',m[1]); }
-  if((m=/^regia-(\d{4})$/.exec(h))) return show('regia',m[1]);
+  if((m=/^regia-(\d{4})(?:-([0-9a-f]{64}))?$/.exec(h))){
+    const [,code,key]=m;
+    if(key){
+      history.replaceState(null,'','#regia-'+code);
+      if(!Account.privateDemo){
+        history.replaceState(null,'',location.pathname+location.search);
+        show('home');
+        roomMessage(scenarioText('Apri l’invito della demo in un browser senza accesso istituzionale.',
+          'Öffne den Demo-Link in einem Browser ohne institutionelle Anmeldung.',
+          'Ouvrez le lien de démonstration dans un navigateur sans connexion institutionnelle.',
+          'Open the demo invitation in a browser without an institutional sign-in.'));
+        return;
+      }
+      rememberDemoKey(code,key);
+    }
+    if(Account.privateDemo&&!demoKey(code)){
+      show('home');
+      roomMessage(scenarioText('Per riprendere la regia apri il suo link privato. Il codice serve ai dispositivi.',
+        'Öffne den privaten Link zur Regie. Der Code ist für die Geräte bestimmt.',
+        'Ouvrez le lien privé de la régie. Le code est destiné aux appareils.',
+        'Open the private instructor link to resume. The code is for devices.'));
+      return;
+    }
+    return show('regia',code);
+  }
   if((m=/^vent-(\d{4})$/.exec(h))) return show('vent',m[1]);
   if((m=/^ventem-(\d{4})$/.exec(h))) return show('ventem',m[1]);
   if((m=/^schermo-(\d{4})$/.exec(h))) return show('schermo',m[1]);
@@ -2319,7 +2404,24 @@ function show(v,code){
 function go(h){ location.hash=h; }
 window.addEventListener('hashchange', ()=>{ if(started) location.reload(); else route(); });
 
-document.getElementById('btnNew').onclick=()=>{ const c=String(Math.floor(1000+Math.random()*9000)); go('regia-'+c); };
+document.getElementById('btnNew').onclick=async e=>{
+  if(!Account.privateDemo){ go('regia-'+String(Math.floor(1000+Math.random()*9000))); return; }
+  const button=e.currentTarget;
+  button.disabled=true;
+  roomMessage(scenarioText('Apertura sessione…','Sitzung wird geöffnet…','Ouverture de la session…','Opening session…'));
+  try{
+    const response=await Account.api('/api/demo-room',{method:'POST'});
+    if(!response.ok) throw new Error('room');
+    const {code,key}=await response.json();
+    if(!/^\d{4}$/.test(code)||!(/^[0-9a-f]{64}$/.test(key))) throw new Error('room');
+    rememberDemoKey(code,key);
+    go('regia-'+code);
+  }catch{
+    roomMessage(scenarioText('Sessione non disponibile. Riprova tra poco.',
+      'Sitzung nicht verfügbar. Versuche es gleich nochmals.','Session indisponible. Réessayez dans un instant.',
+      'Session unavailable. Try again shortly.'));
+  }finally{button.disabled=false;}
+};
 document.getElementById('btnResume').onclick=()=>{ const c=document.getElementById('codeRegia').value.trim(); if(/^\d{4}$/.test(c)) go('regia-'+c); };
 /* monitor layout for this screen: as chosen in the regia, or fixed (e.g. bedside monitor + defibrillator on two screens of the same session) */
 let monSkin = ['defib','icu','spot'].includes(safeGet('simmon-mon-skin')) ? safeGet('simmon-mon-skin') : '';
@@ -3338,6 +3440,7 @@ const Regia = {
   ],
   start(code){
     this.code=code; safeSet('simmon-last-regia',code);
+    setUpRegiaInvite(code);
     this.s=clean(DEF); this.s.rev=Date.now(); if(safeGet('simmon-co2u')==='kPa') this.s.co2u='kPa'; { const dl=safeGet('simmon-dlay'); if(DEFIB_LAYOUTS[dl]) this.s.dlay=dl; }
     document.getElementById('rCode').textContent=code; document.getElementById('rCode2').textContent=code;
     this.build();
@@ -3345,7 +3448,7 @@ const Regia = {
     this.buildTabs(); this.buildMonitorTab(); this.buildIntv(); this.buildVent(); this.renderLib();
     if(typeof SimtactCommandCenter!=='undefined') SimtactCommandCenter.mount(this);
     document.getElementById('rNewCase').onclick=()=>this.openEditor(null,false);
-    if(TRANSPORT==='ws'){ const pi=document.getElementById('rPin'); document.getElementById('rPinSec').hidden=false; pi.value=safeGet('simmon-pin')||''; pi.onchange=()=>safeSet('simmon-pin',pi.value.trim()); }
+    if(TRANSPORT==='ws'&&!Account.privateDemo){ const pi=document.getElementById('rPin'); document.getElementById('rPinSec').hidden=false; pi.value=safeGet('simmon-pin')||''; pi.onchange=()=>safeSet('simmon-pin',pi.value.trim()); }
     Store.subscribe(list=>{
       this.myCases=list.map(([id,d])=>cleanCase(d,id)).filter(Boolean).sort((a,b)=>a.titolo.localeCompare(b.titolo,'it'));
       this.renderLib(); this.sync();
@@ -5269,7 +5372,7 @@ function cleanShow(o){
     ...(o.source==='scenario'?{source:'scenario'}:{})};
 }
 const Account = {
-  multi:false, me:null, user:null, tenant:null,
+  multi:false, privateDemo:safeGet('simtact-private-demo')==='1', me:null, user:null, tenant:null,
   api(path,opt){ opt=Object.assign({credentials:'same-origin'},opt||{}); opt.headers=Object.assign({'x-sm':'1'},opt.headers||{}); return fetch(path,opt); },
   trainer(){ return !this.multi || this.demo || (this.user && (this.user.role==='admin'||this.user.role==='formatore')); },
   async boot(){
@@ -5279,9 +5382,15 @@ const Account = {
     const want=safeGet('simmon-tenant')||'';
     let j=null;
     try{ const r=await fetch('/api/me'+(want?'?c='+encodeURIComponent(want):''),{credentials:'same-origin',cache:'no-store'}); j=await r.json(); }catch(e){ return; } // offline: open as before
-    if(!j || !j.multi) return;
+    if(!j) return;
+    this.privateDemo=j.privateDemo===true&&!j.auth;
+    safeSet('simtact-private-demo', this.privateDemo||j.multi ? '1' : '0');
+    if(!j.multi) return;
     this.multi=true; this.me=j;
-    if(!j.auth && safeGet('simmon-demo')==='1'){ this.demo=true; this.demoBar(); return; }
+    const invited=/^#regia-\d{4}-[0-9a-f]{64}$/.test(location.hash);
+    if(!j.auth&&(invited||safeGet('simmon-demo')==='1')){
+      this.demo=true; safeSet('simmon-demo','1'); this.demoBar(); return;
+    }
     if(!j.auth){ this.showLogin(j); return new Promise(()=>{}); }
     if(j.auth) try{ localStorage.removeItem('simmon-demo'); }catch(e){}
     if(j.super){ location.replace('/admin.html'); return new Promise(()=>{}); }
@@ -5425,15 +5534,16 @@ const MediaView = {
     }
     document.getElementById('mvKind').textContent=''; document.getElementById('mvName').textContent=T('Caricamento…');
     let m=null;
-    try{ const r=await Account.api('/api/media/'+id); if(r.ok) m=await r.json(); }catch(e){}
+    const scope=new URLSearchParams({room:Sync.code,role:this.role});
+    try{ const r=await Account.api('/api/media/'+id+'?'+scope); if(r.ok) m=await r.json(); }catch(e){}
     if(k!==this.key) return;
     if(!m){ document.getElementById('mvName').textContent=T('Esame non disponibile'); return; }
     document.getElementById('mvKind').textContent=MEDIA_KINDS[m.kind]||'';
     document.getElementById('mvName').textContent=m.name;
-    body.append(MediaView.node(m));
+    body.append(MediaView.node(m,scope));
   },
-  node(m){
-    const url=MediaLib.fileUrl(m.id);
+  node(m,scope){
+    const url=MediaLib.fileUrl(m.id)+(scope?'?'+scope:'');
     if(m.kind==='lab') return this.labTable(m);
     if(/^video\//.test(m.mime)){ const v=document.createElement('video'); v.src=url; v.autoplay=true; v.loop=true; v.muted=true; v.playsInline=true; v.setAttribute('playsinline',''); v.controls=true; return v; }
     if(m.mime==='application/pdf'){ const f=document.createElement('iframe'); f.src=url; f.title=m.name; return f; }

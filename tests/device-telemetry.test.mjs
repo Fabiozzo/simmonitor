@@ -189,6 +189,7 @@ function upgrade(code,role,opts={}){
   const origin='https://simtact.local';
   const headers={Upgrade:'websocket',Origin:opts.origin||origin};
   if(opts.auth!==false) headers.Cookie='sm_sess='+'0'.repeat(64);
+  if(opts.demo&&role==='regia'&&opts.key) headers['Sec-WebSocket-Protocol']='simtact.v1, simtact.key.'+opts.key;
   return new Request(origin+'/ws/'+code+'?role='+role+(opts.demo?'&demo=1':''),{headers});
 }
 
@@ -196,13 +197,14 @@ test('existing WebSocket route authorizes instructor roles and namespaces each t
   const a=tenantEnv('formatore','alpha'), b=tenantEnv('admin','beta'), monitor=tenantEnv('dispositivo','alpha');
   for(const [fixture,request] of [
     [a,upgrade('1234','regia')], [a,upgrade('1235','regia')], [b,upgrade('1234','regia')],
-    [monitor,upgrade('1234','monitor')], [b,upgrade('1234','regia',{auth:false,demo:true})],
+    [monitor,upgrade('1234','monitor')], [b,upgrade('1234','regia',{auth:false,demo:true,key:'a'.repeat(64)})],
   ]) assert.equal((await worker.fetch(request,fixture.env)).status,200);
   assert.deepEqual(a.names,['t-alpha-1234','t-alpha-1235']);
   assert.deepEqual(b.names,['t-beta-1234','demo-1234']);
   assert.deepEqual(monitor.names,['t-alpha-1234']);
   assert.equal((await worker.fetch(upgrade('1234','regia'),monitor.env)).status,403);
   assert.equal((await worker.fetch(upgrade('1234','regia',{auth:false}),a.env)).status,401);
+  assert.equal((await worker.fetch(upgrade('1234','regia',{auth:false,demo:true}),a.env)).status,403);
   assert.equal((await worker.fetch(upgrade('1234','regia',{origin:'https://other.invalid'}),a.env)).status,403);
   assert.deepEqual(a.names,['t-alpha-1234','t-alpha-1235']);
   assert.deepEqual(monitor.names,['t-alpha-1234']);

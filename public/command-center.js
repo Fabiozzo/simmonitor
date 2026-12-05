@@ -313,7 +313,18 @@ function mount(regia){
  host.insertBefore(top,head);
  const brand=node("div","cc-brand","SIMTACT / MEDICAL");
  head.firstElementChild.prepend(brand);
- top.append(head,mini);
+ const runStatus=node("div","cc-run-status");
+ runStatus.id="ccRunStatus";
+ runStatus.setAttribute("role","status");
+ top.append(head,runStatus,mini);
+ const runLabels={
+  offline:tr("Stato della simulazione non verificabile","Simulationsstatus nicht überprüfbar","État de la simulation indisponible","Simulation status unavailable"),
+  paused:tr("Fisiologia in pausa","Physiologie pausiert","Physiologie en pause","Physiology paused"),
+  running:tr("Fisiologia in evoluzione","Physiologie läuft","Physiologie en cours","Physiology running"),
+  manual:tr("Controllo manuale","Manuelle Steuerung","Contrôle manuel","Manual control"),
+  linked:tr("Vitali collegati al modello","Vitalwerte mit Modell gekoppelt","Constantes liées au modèle","Vitals linked to model"),
+  legacy:tr("Scenario tradizionale","Traditionelles Szenario","Scénario traditionnel","Traditional scenario")
+ };
  const meta=node("div","cc-meta",tr("Valori target del paziente · il monitor può essere in transizione","Patienten-Zielwerte · Monitor kann im Übergang sein","Valeurs cibles · le moniteur peut être en transition","Patient target values · monitor may be transitioning"));
  top.append(meta,warning,tabs);
  const tabLabels={comandi:"Live",casi:tr("Scenari","Szenarien","Scénarios","Scenarios"),monitor:tr("Monitor","Monitor","Moniteur","Monitor"),vent:tr("Ventilazione","Beatmung","Ventilation","Ventilation"),media:tr("Esami","Befunde","Examens","Tests")};
@@ -382,6 +393,7 @@ function mount(regia){
  const status=node("p","cc-hemo-state");status.setAttribute("role","status");hemo.append(status);
  const ventilationStatus=node("p","note");hemo.append(ventilationStatus);
  const reflexLabel=tr("Fisiologia integrata","Integrierte Physiologie","Physiologie intégrée","Integrated physiology");
+ const resumeReflexLabel=tr("Riprendi fisiologia","Physiologie fortsetzen","Reprendre la physiologie","Resume physiology");
  const handoffLabel=tr("Passa alla fisiologia integrata","Zur integrierten Physiologie wechseln","Passer à la physiologie intégrée","Switch to integrated physiology");
  const reflex=node("button","btn cc-reflex",reflexLabel);
  reflex.type="button";mode.append(reflex);
@@ -515,7 +527,7 @@ function mount(regia){
   linkedMode.disabled=!!resus||!valid||!engine.canLink(patient)||!!active?.linked;
   linkedMode.hidden=!!resus;
   apply.hidden=!!resus||!!active?.linked||!!patient.scenario;
-  const nextReflexLabel=resus?handoffLabel:reflexLabel;
+  const nextReflexLabel=resus?handoffLabel:active?.paused?resumeReflexLabel:reflexLabel;
   if(reflex.textContent!==nextReflexLabel)reflex.textContent=nextReflexLabel;
   const canHandOff=resus?.phase==="rosc"&&!resus.paused&&resus.perfusion.spontaneous>0&&!!active?.paused&&
    Sync.hemoOwner===regia.s.hemoRun&&eligible;
@@ -524,12 +536,14 @@ function mount(regia){
   reflex.disabled=!Sync.wsOk||(resus?!canHandOff:!dynamic&&(!h||!eligible));
   transition.disabled=dynamic||!!resus;
   const reason=regia.s?.hemoReason;
-  const message=resus?tr("Baroriflesso sospeso durante la rianimazione","Baroreflex während der Reanimation ausgesetzt","Baroréflexe suspendu pendant la réanimation","Baroreflex suspended during resuscitation"):
+  const message=!Sync.wsOk?runLabels.offline:
+   resus?.paused||active?.paused&&!dynamic&&!resus?runLabels.paused:
+   resus?tr("Baroriflesso sospeso durante la rianimazione","Baroreflex während der Reanimation ausgesetzt","Baroréflexe suspendu pendant la réanimation","Baroreflex suspended during resuscitation"):
    dynamic?tr("COMPENSAZIONE ATTIVA","KOMPENSATION AKTIV","COMPENSATION ACTIVE","COMPENSATION ACTIVE"):
    active?.linked?tr("COLLEGATO · transizione del monitor","GEKOPPELT · Monitorübergang","LIÉ · transition du moniteur","LINKED · monitor transition"):
    tr("MANUALE","MANUELL","MANUEL","MANUAL");
-  const detail=resus?"":reason==="connection"||reason==="range"?reasons[reason]:!eligible?reasons.unsupported:
-   !dynamic&&h&&!valid?reasons.range:!Sync.wsOk?unavailable:reasons[reason]||"";
+  const detail=resus||!Sync.wsOk?"":reason==="connection"||reason==="range"?reasons[reason]:!eligible?reasons.unsupported:
+   !dynamic&&h&&!valid?reasons.range:reasons[reason]||"";
   const label=message+(detail?" · "+detail:"");
   if(status.textContent!==label)status.textContent=label;
   status.classList.toggle("linked",!!active?.linked);
@@ -637,6 +651,15 @@ function mount(regia){
  regia.ccRefresh=()=>{
   syncHemodynamics();resuscitation.sync();therapy?.sync();disease?.sync();preview.sync();free.hidden=!by("rCase").hidden;
   const s=regia.s,pressure=s.resus?.perfusion||s;
+  const runState=!Sync.wsOk?"offline":
+   s.scenario?.status==="manual"?"manual":
+   s.scenario?.status==="paused"||s.resus?.paused?"paused":
+   s.scenario?.status==="running"||s.resus||s.hemo?.autonomic?"running":
+   s.caseId?"legacy":s.hemo?.paused?"paused":s.hemo?.linked?"linked":"manual";
+  if(runStatus.dataset.state!==runState){
+   runStatus.dataset.state=runState;
+   runStatus.textContent=runLabels[runState];
+  }
   const generation=s.scenario?.generation;
   if(generation&&generation!==shownGeneration)hemo.open=false;
   shownGeneration=generation;

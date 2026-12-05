@@ -1,30 +1,58 @@
-# Revisione 2.21 · compatibilità multi-tenant e piano di staging
+# Staging multi-tenant · SIMTACT Medical 2.28
 
-## Esito della revisione locale
+## Configurazione locale
 
-La telemetria continua a usare il WebSocket della pagina. Il Worker confronta l’header `Origin` del browser con l’origine dell’URL richiesto, includendo schema, hostname e porta. In modalità multi-tenant, verifica il cookie e il ruolo all’upgrade. Su un sottodominio riconosciuto da `BASE_DOMAIN`, il tenant del cookie deve coincidere con il tenant del sottodominio. Il Durable Object è individuato dal tenant autenticato e dal codice di sessione. Il Worker conserva un namespace distinto per la demo.
+`wrangler.staging-multi.jsonc` punta solo all'emulazione locale del Worker `simtact-staging-multi-local`. Il profilo usa un account fittizio, un UUID D1 a zero e un nome R2 specifico per fixture. Entrambi i binding hanno `remote: false`. Non sono configurati route, Workers.dev, preview URL o credenziali remote. Il listener resta su loopback. Durables SQLite `Session` e `Library` usano la migrazione `v1` e uno spazio di persistenza distinto dal DEV. [Configurazione](../wrangler.staging-multi.jsonc) · [Sviluppo locale Cloudflare](https://developers.cloudflare.com/workers/local-development/)
 
-| Percorso verificato | Risultato atteso e osservato |
+```sh
+npx wrangler dev --config wrangler.staging-multi.jsonc --persist-to .wrangler/staging-multi
+node --test --test-isolation=none tests/staging-multi.integration.mjs
+```
+
+Il test usa istanze Miniflare indipendenti e caratteristiche ricavate dalla configurazione locale. Genera due tenant, utenti admin, formatore e dispositivo, password casuali in memoria, un caso con lo stesso ID in entrambe le strutture, un codice sessione comune e due allegati PNG sintetici. Usa `alpha.clients.simtact.test` e `beta.clients.simtact.test` per i sottodomini e `formation.simtact.test` per il percorso con codice struttura. Le chiamate di test sono indirizzate dalla stessa runtime locale, senza DNS esterno. TLS della rete Cloudflare e cookie di un Safari fisico richiedono un collaudo distinto.
+
+Lo schema D1 è inizializzato dal Worker. La prova copre l'avvio da D1 vuoto e il passaggio dalla tabella `users` storica alla colonna `email` con sei richieste concorrenti sullo stesso avvio. Il valore esistente rimane intatto. Sulla baseline 2.27 si è riprodotto il conflitto `duplicate column name: email` con cinque HTTP 500 su sei richieste. [Test locale](../tests/staging-multi.integration.mjs)
+
+Il dry run di Wrangler ha risolto esclusivamente i binding del profilo locale. Anche il processo avviato con `wrangler dev` ha riportato `SESSION`, `LIBRARY`, `DB`, `MEDIA` e `ASSETS` locali. `GET /api/me` su loopback ha risposto 200 in modalità multi-tenant.
+
+La suite locale ha superato **3 test su 3** in 54 s. Dopo il logout, la prova con socket TCP ha verificato il rifiuto di un nuovo upgrade, l'assenza di aggiornamenti inviati al dispositivo revocato e lo scarto del suo evento residuo. [Suite ripetibile](../tests/staging-multi.integration.mjs)
+
+## Matrice di isolamento locale
+
+| Percorso | Esito atteso |
 | --- | --- |
-| Host personalizzato indipendente dalla base dei sottodomini | Login con codice struttura, cookie locale all’host, WebSocket con la stessa origine |
-| Sottodominio del cliente | Login sul tenant del sottodominio anche se il client indica un altro tenant nel corpo della richiesta |
-| Stesso tenant e stesso codice da due host ammessi | Regie autenticate ricevono il medesimo campione dal monitor |
-| Origine del sottodominio fratello, schema o porta diversi | Upgrade rifiutato con 403 anche in presenza di un cookie valido per l’host richiesto |
-| Cookie valido di un altro tenant, anche con Origin corretto | Upgrade rifiutato con 401 |
-| Tenant diverso con lo stesso codice, altro codice nello stesso tenant, demo con lo stesso codice | Nessun campione ricevuto dal monitor del tenant di prova |
-| Ruolo dispositivo che richiede Regia | Upgrade rifiutato con 403 |
-| Regia o ventilatore che tenta di pubblicare un campione | Il campione viene rifiutato. Monitor e ventilatore non ricevono il flusso della Regia |
+| Sottodominio del cliente | Login legato al tenant del sottodominio. Il tag tenant fornito nel corpo della richiesta non prevale sull'host. Cookie host-only con `HttpOnly`, `SameSite=Lax` e `Secure` nelle verifiche con URL HTTPS. |
+| Alias indipendente | Login con codice struttura. L'alias non assegna automaticamente un tenant. |
+| Cookie di un tenant sull'host dell'altro | API o WebSocket negati. |
+| Origin di un altro sottodominio | Upgrade negato anche per un cliente con cookie valido. La suite WebSocket copre anche schema e porta diversi. |
+| Admin e formatore | L'admin gestisce gli utenti della propria struttura. Il formatore gestisce i propri casi e allegati. Due tenant possono riusare i medesimi identificativi di caso e sessione. |
+| Dispositivo | La regia e l'elenco della libreria non sono disponibili. Un allegato diretto richiede codice sessione, destinatario compatibile e pubblicazione corrente. Si controllano anche la revoca, il codice diverso e il riuso dell'indirizzo da un altro tenant. |
+| DO della sessione | Vitali, cronologia e proiezioni rispettano sessione, tenant e ruolo. L'integrazione WebSocket verifica separatamente il namespace demo, la telemetria, i diagnostici dinamici e il clock. |
+| D1 e R2 | Ogni tenant elenca e scarica il proprio allegato. Conoscere l'ID dell'altro tenant non permette di accedervi. |
+| Logout su socket esistente | Il client TCP di prova riceve la revoca senza inviare un nuovo frame. Un nuovo upgrade con lo stesso cookie viene negato. Il percorso di chiusura del browser usa anche la notifica applicativa, poiché l'emulatore può trattenere il frame Close. |
+| Reset password concorrente | Di due richieste concorrenti sullo stesso token sintetico una sola riesce. Funziona solo la nuova password accettata e il cookie precedente perde autenticazione. |
 
-Il test `node --test --test-isolation=none tests/device-telemetry.integration.mjs` usa il Worker effettivo in Miniflare con D1 sintetico in memoria e host sotto `.test`. Il login effettivo restituisce cookie `HttpOnly`, `SameSite=Lax`, `Secure` su HTTPS e senza attributo `Domain`. Il test riusa ciascun cookie sull’host di emissione per verificare l’upgrade. La protezione originaria rimane invariata. I client WebSocket senza `Origin`, usati anche per integrazioni, passano comunque per l’autorizzazione del Worker. Il test locale non verifica il comportamento dei cookie nel browser attraverso DNS, TLS e routing Cloudflare reali.
+[Integrazione locale del profilo](../tests/staging-multi.integration.mjs) · [Integrazione WebSocket](../tests/device-telemetry.integration.mjs) · [Revisione sicurezza](SECURITY-REVIEW.md)
 
-Il codice riconosce direttamente `<slug>.<BASE_DOMAIN>`. Un alias esterno a quel dominio può servire la stessa applicazione e selezionare la struttura tramite login. L’associazione automatica di un hostname esterno arbitrario a un tenant richiederebbe una mappatura dedicata. L’isolamento applicativo verificato non implica che tali alias siano già configurati su Cloudflare.
+## Backup e ripristino
 
-## Piano di staging prima del merge
+In locale, fermare Wrangler e copiare la directory completa passata a `--persist-to` verso una nuova directory. Avviare la stessa versione di Wrangler/Miniflare, con gli stessi binding e la nuova directory. Il test esegue il ciclo dopo la chiusura della runtime e controlla caso D1, blob R2 identico, segregazione, stato del DO e annotazione CRM restaurata. È una copia coerente dello storage emulato, specifica della versione dello strumento.
 
-1. **Risorse separate.** Approvare una configurazione dedicata, ad esempio `wrangler.staging-multi.jsonc`, per un Worker `simtact-staging-multi`. Collegare esclusivamente un nuovo D1 al binding `DB`, un nuovo bucket R2 al binding `MEDIA` e Durable Object `SESSION` e `LIBRARY` nel namespace del Worker di staging. Riprendere lo schema e le migrazioni del codice. Conservare separatamente il DEV attuale e il suo file `wrangler.dev.jsonc`. [Riferimento Cloudflare per configurazione e binding](https://developers.cloudflare.com/workers/wrangler/configuration/)
-2. **Indirizzi.** Scegliere una zona destinata allo staging, impostare `BASE_DOMAIN` sulla base approvata e configurare due sottodomini sintetici più un alias indipendente per il percorso con codice struttura. Usare Custom Domains espliciti nello staging. Verificare che ogni hostname risolva verso il Worker di staging e che il browser apra `wss://` sullo stesso host della pagina. [Riferimento Cloudflare per Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
-3. **Fixture.** Creare due tenant sintetici e utenti distinti per admin, formatore e dispositivo. Riutilizzare intenzionalmente uno stesso codice sessione nei due tenant. Preparare casi, risultati e asset creati per il test. Usare credenziali dedicate allo staging attraverso i secret del Worker e disabilitare integrazioni non necessarie come l’invio di email. Il primo passaggio usa solo binding locali. [Riferimento Cloudflare per sviluppo locale e binding](https://developers.cloudflare.com/workers/local-development/)
-4. **Gate di verifica.** Registrare nome e binding risolti dal dry-run della sola configurazione di staging. Verificare nella pagina l’autenticazione, i cookie host-only, il rifiuto cross-origin tra host apparentati, le prove positive per i tre host, la segregazione tra tenant, ruoli e sessioni e la separazione demo. Su R2, caricare un file sintetico per tenant e verificare che l’altro tenant non lo elenchi né lo scarichi. Coprire riconnessione, pulsante Manuale, clock e passaggio a proiezione locale durante un’interruzione di telemetria.
-5. **Evidenza e chiusura.** Allegare alla revisione il commit servito, i nomi dei binding di staging e gli esiti della matrice. Il merge su `main` resta subordinato a un collaudo positivo con routing TLS e binding D1/R2 realmente isolati, verificato dal responsabile del progetto.
+Prima di un collaudo remoto approvato, fissare un checkpoint e il commit, sospendere le scritture, esportare logicamente il solo D1 sintetico e registrare il bookmark Time Travel. D1 Time Travel conserva fino a sette giorni su Free e trenta su Paid. Preparare una copia del solo bucket sintetico con credenziali R2 dedicate. Verificare chiave, dimensione, SHA-256 e tipo MIME degli oggetti. Conservare il manifesto D1/R2 nella stessa revisione. Eseguire il ripristino dapprima su destinazioni di recupero isolate, ripetere la matrice, invalidare le sessioni ripristinate e registrare RPO e RTO osservati. Lo stato delle esercitazioni attive resta effimero secondo la policy. Esportare i rapporti di revisione necessari prima di un ripristino. Verificare l'eventuale ripristino di DO SQLite separatamente prima di promettere continuità del clock o ripristino puntuale per una sessione ospitata. [Time Travel D1](https://developers.cloudflare.com/d1/reference/time-travel/) · [Import/export D1](https://developers.cloudflare.com/d1/best-practices/import-export-data/) · [R2 S3 API](https://developers.cloudflare.com/r2/api/s3/api/)
 
-Questa revisione non ha creato risorse pubbliche, collegato D1/R2 remoti, pubblicato Worker o modificato infrastruttura di produzione.
+## Piano remoto da approvare
+
+| Risorsa | Proposta |
+| --- | --- |
+| Worker | `simtact-staging-multi`, configurazione remota dedicata da creare solo dopo approvazione, con account e ID effettivi esplicitamente separati. Tenere DEV su `wrangler.dev.jsonc`. |
+| D1 | Un database staging nuovo, binding `DB`. Applicare schema e migrazione a dati sintetici e collaudare un ripristino indipendente. |
+| R2 | Un bucket Standard dedicato e privato, binding `MEDIA`, e una destinazione di backup separata. Identità e token limitati al perimetro di staging. |
+| Durable Objects | Binding `SESSION` e `LIBRARY` nella nuova applicazione, SQLite `v1`, con identificativi da registrare al collaudo. |
+| Domini | Due Custom Domains sintetici nella zona approvata, ad esempio `alpha.<base-staging>` e `beta.<base-staging>`, più un alias indipendente per la prova con codice struttura. Impostare `BASE_DOMAIN` su `<base-staging>`. Verificare TLS, host, porta e `wss://` a parità di origine. |
+| Identità e osservabilità | Due tenant con credenziali distinte per ruoli di prova, separati da DEV e produzione. Usare secret del Worker e token operativi dedicati. Tenere email disabilitata finché il percorso di test non è autorizzato. Registrare contatori e risultato dei gate con dati sintetici. |
+
+Un alias indipendente consente la selezione della struttura tramite login. Per legare automaticamente un hostname personalizzato al tenant servirebbe una mappa esplicita, fuori dal collaudo corrente. [Custom Domains Cloudflare](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+
+Per una prima finestra di test ipotizziamo due tenant sintetici e un margine di 1 GB-mese R2 Standard, 10.000 operazioni classe A e 100.000 classe B. Queste ipotesi sono inferiori alle franchigie R2 pubblicate. Con D1 di 0,1 GB e un database aggiuntivo, anche lo storage e il numero di database rientrano nella franchigia Paid ipotizzata. Ipotizzando un conto Workers Paid dedicato, la base mensile è 5 USD mentre il costo incrementale può essere nullo entro le quote effettivamente residue. CPU, durata attiva DO, traffico e operazioni storage delle esercitazioni vanno proiettati dalle misure dello sprint e confrontati con le quote effettive prima dell'approvazione. Dominio, eventuali prodotti di accesso, tasse e condivisione delle quote con altre applicazioni restano fuori dalla stima. [Misure e stima](PERFORMANCE-REVIEW.md) · [Prezzi Workers](https://developers.cloudflare.com/workers/platform/pricing/) · [Prezzi Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Prezzi D1](https://developers.cloudflare.com/d1/platform/pricing/) · [Prezzi R2](https://developers.cloudflare.com/r2/pricing/)
+
+**Gate staging remoto — NO-GO.** Servono approvazione delle risorse e dei domini, dry run della configurazione remota distinta, verifica degli identificativi, collaudo TLS con binding realmente isolati, prova di recupero e accettazione del progetto. Le prove dello sprint usano solo risorse locali e dati sintetici. [Gate di produzione](PRODUCTION-READINESS.md)

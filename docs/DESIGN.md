@@ -49,6 +49,8 @@ In 2.26-dev Live distinguishes authored phase control, active physiology, pause 
 
 In 2.27-dev Live shows recent confirmed events and a compact CRM action alongside the existing workspace. Debriefing gives instructors a shared cursor for the event timeline, sampled trends and nearby context, with the original time of each sample visible. The interface distinguishes canonical physiology, temporary overrides and values displayed on connected monitors. Source labels separate accepted interventions, simulated changes, device observations and instructor notes. Diagnostics, resuscitation counters, conclusions and report exports belong to the Debriefing tab. [Debriefing guide](DEBRIEFING.md)
 
+In 2.28-dev the instructor header distinguishes manual state, active physiology, confirmed pause and an unverified state during a connection interruption. Keep resume close to the pause indication. DEV separates the session code for participant devices from the private instructor invitation, which is available in an expandable section. Older debriefing trends display their effective resolution and visibly mark gaps and retention loss. [Instructor pilot](PILOT-INSTRUCTORS.md) · [Retention rules](EVENT-ENGINE.md)
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

@@ -1,0 +1,398 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
+
+// This optional browser suite uses a locally installed Playwright and a loopback Worker.
+const origin=new URL(process.env.SIMTACT_TEST_ORIGIN??'http://localhost:8787');
+assert.ok(origin.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(origin.hostname));
+const playwright=process.env.SIMTACT_PLAYWRIGHT_MODULE;
+const {chromium,firefox,webkit}=await import(playwright?pathToFileURL(playwright):'playwright');
+const target=process.env.SIMTACT_BROWSER??'chromium';
+const engines={chromium,chrome:chromium,edge:chromium,firefox,webkit};
+const engine=engines[target];
+assert.ok(engine);
+const executablePath=process.env.SIMTACT_BROWSER_BINARY;
+const browser=await engine.launch({
+  ...(executablePath?{executablePath}:target==='chrome'?{channel:'chrome'}:target==='edge'?{channel:'msedge'}:{}),
+  headless:process.env.SIMTACT_HEADED!=='1',
+});
+const errors=[];
+const frames=new WeakMap();
+const expectedOutages=new WeakSet();
+const copy=[
+  ['it',360,'Controllo manuale','Esecuzione'],
+  ['de',390,'Manuelle Steuerung','Durchlauf'],
+  ['fr',768,'Contrôle manuel','Exercice'],
+  ['en',1440,'Manual control','Run'],
+];
+const tab=(page,type)=>page.locator(`[data-t="${type}"]`).click();
+const action=(page,type)=>page.locator(`[data-scenario-action="${type}"]`);
+const status=(page,state)=>page.waitForFunction(value=>document.getElementById('ccRunStatus')?.dataset.state===value,state);
+const elapsed=page=>page.evaluate(()=>Regia.s.scenario?.elapsed??0);
+const safeError=error=>String(error?.stack??error).replace(/[0-9a-f]{64}/gi,'[redacted]');
+
+async function newPage(locale,width,{height=868,serviceWorkers='block',touch=width<800}={}){
+  const context=await browser.newContext({
+    viewport:{width,height},hasTouch:touch,serviceWorkers,acceptDownloads:true,
+    ...(target!=='firefox'&&touch?{isMobile:true}:{}),
+  });
+  const page=await context.newPage();
+  page.setDefaultTimeout(13_000);
+  // The local verification uses the CSS fallback fonts and avoids external font requests.
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//,route=>route.fulfill({contentType:'text/css',body:''}));
+  const received=[];
+  frames.set(page,received);
+  page.on('pageerror',error=>errors.push(safeError(error)));
+  page.on('console',message=>{
+    if(message.type()==='error'&&!expectedOutages.has(page)&&
+      !/^Failed to preconnect to https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(message.text())){
+      errors.push(safeError(message.text()));
+    }
+  });
+  page.on('response',response=>{
+    if(response.status()>=400&&!expectedOutages.has(page))errors.push(safeError(`${response.status()} ${response.url()}`));
+  });
+  page.on('websocket',socket=>socket.on('framereceived',frame=>{
+    if(typeof frame.payload==='string')received.push(JSON.parse(frame.payload));
+  }));
+  await page.addInitScript(lang=>{
+    localStorage.setItem('simmon-lang',lang);
+    localStorage.setItem('simmon-vent-dev','t1');
+  },locale);
+  return page;
+}
+
+async function open(page,path){
+  await page.goto(new URL(path,origin).href);
+  await page.waitForFunction(()=>Sync.wsOk);
+  return page;
+}
+
+async function createOwner(page){
+  await page.goto(origin.href);
+  const response=page.waitForResponse(item=>new URL(item.url()).pathname==='/api/demo-room');
+  await page.locator('#btnNew').click();
+  const reservation=await response;
+  assert.equal(reservation.status(),201);
+  const {code,key}=await reservation.json();
+  assert.match(code,/^\d{4}$/);
+  assert.ok(/^[a-f0-9]{64}$/.test(key),'the reservation has a private instructor credential');
+  await page.waitForFunction(()=>Sync.wsOk&&Regia.code);
+  const invite=page.locator('#rInviteBox');
+  await invite.locator('summary').click();
+  await page.waitForFunction(()=>Boolean(document.getElementById('rInviteUrl')?.value));
+  const link=await invite.locator('#rInviteUrl').inputValue();
+  assert.ok(new URL(link).hash===`#regia-${code}-${key}`,'the displayed invite addresses this instructor room');
+  await fits(page);
+  await invite.locator('summary').click();
+  return {code,link};
+}
+
+async function checkPrivateJoin(code){
+  const page=await newPage('it',360);
+  await page.goto(new URL(`/#regia-${code}`,origin).href);
+  await page.waitForFunction(()=>document.getElementById('demoRoomStatus')?.textContent?.includes('link privato'));
+  assert.ok(await page.locator('#regia').isHidden());
+  assert.ok(!await page.evaluate(()=>Sync.wsOk));
+  await page.context().close();
+}
+
+async function fits(page){
+  try { await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth+1,null,{timeout:2500}); }
+  catch(error) {
+    const sizes=await page.evaluate(()=>({
+      viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,
+      overflow:[...document.querySelectorAll('#regia *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1)
+        .slice(0,10).map(el=>el.id||el.className),
+    }));
+    throw new Error(`Horizontal page overflow ${JSON.stringify(sizes)}`,{cause:error});
+  }
+}
+
+async function checkDebriefTab(page,locale){
+  const control=page.locator('#rTabDebrief');
+  const fit=await control.evaluate(el=>({
+    label:el.textContent.trim(),width:el.clientWidth,scroll:el.scrollWidth,height:el.getBoundingClientRect().height,
+  }));
+  assert.equal(fit.label,locale==='fr'?'Débriefing':'Debriefing');
+  assert.ok(fit.scroll<=fit.width+1&&fit.width>=44&&fit.height>=44,'the entire label fits its touch target');
+}
+
+async function checkControls(page,locale,manual,pickerLabel,width){
+  await page.bringToFront();
+  await status(page,'manual');
+  assert.equal(await page.locator('#ccRunStatus').innerText(),manual);
+  if(width<=430)await checkDebriefTab(page,locale);
+  await tab(page,'casi');
+  await page.locator('#rNewCase').click();
+  const mode=page.locator('#edScenarioMode');
+  assert.equal(await mode.inputValue(),'legacy');
+  await mode.selectOption('hybrid');
+  await page.locator('#edScenarioProfile').waitFor();
+  assert.equal(await page.locator('#rEditor details[open]').count(),0);
+  await fits(page);
+  await page.locator('#rEditor .cc-scenario-editor').waitFor();
+  await tab(page,'comandi');
+  const preview=page.locator('.cc-preview .cc-expand');
+  if(width<800)await preview.tap();
+  else{await preview.focus();await page.keyboard.press('Enter');}
+  await page.locator('dialog.cc-preview-dialog[open]').waitFor();
+  // WebKit GTK's mobile emulation can keep the previous visualViewport after resize.
+  // Its separately opened short landscape viewport still exercises touch and layout.
+  const canResize=target!=='webkit'||width>=800;
+  if(canResize)await page.setViewportSize({width:width<800?860:1024,height:width<800?390:770});
+  await fits(page);
+  if(canResize)await page.keyboard.press('Escape');
+  else await preview.tap();
+  await page.locator('dialog.cc-preview-dialog[open]').waitFor({state:'hidden'});
+  if(canResize)await page.waitForFunction(()=>document.activeElement?.classList.contains('cc-expand'));
+  if(canResize)await page.setViewportSize({width,height:868});
+  await tab(page,'debrief');
+  const run=page.locator('.tab[data-tab=debrief] #debRun');
+  await run.waitFor();
+  assert.equal(await run.evaluate(el=>el.labels[0]?.firstChild.textContent.trim()),pickerLabel);
+  await fits(page);
+  console.log(`${target} ${locale.toUpperCase()} ${width}px, ${canResize?'resize and keyboard focus, ':''}editor, preview and debrief.`);
+}
+
+async function checkLandscape(link){
+  const page=await open(await newPage('it',860,{height:390,touch:true}),link);
+  await page.bringToFront();
+  const preview=page.locator('.cc-preview .cc-expand');
+  await preview.tap();
+  await page.locator('dialog.cc-preview-dialog[open]').waitFor();
+  await preview.tap();
+  await page.locator('dialog.cc-preview-dialog[open]').waitFor({state:'hidden'});
+  await fits(page);
+  await page.context().close();
+  console.log(`${target}: short landscape with touch preview open/close.`);
+}
+
+async function checkNarrowTabs(link){
+  for(const [locale] of copy){
+    for(const width of [360,390]){
+      const page=await open(await newPage(locale,width),link);
+      await checkDebriefTab(page,locale);
+      await fits(page);
+      await page.context().close();
+    }
+  }
+  console.log(`${target}: complete IT/DE/FR/EN tab labels with 44 px touch height at 360 and 390 px.`);
+}
+
+async function startScenario(page,{duplicate=false}={}){
+  await tab(page,'casi');
+  const title=await page.evaluate(()=>Regia.allCases().find(item=>item.id==='sim-ex-hemorrhage').titolo);
+  const card=page.locator('#rBuiltin .ccard').filter({has:page.getByRole('heading',{name:title,exact:true})});
+  if(duplicate){
+    await card.getByRole('button',{name:'Duplica e modifica'}).click();
+    const copyTitle='Caso fittizio — pilot 2.28';
+    await page.locator('#edTitle').fill(copyTitle);
+    await page.locator('#edF1n').fill('Rivalutazione fittizia');
+    assert.equal(await page.locator('#rEditor details[open]').count(),0);
+    await page.getByRole('button',{name:'Salva caso',exact:true}).click();
+    const saved=page.locator('#rMyCases .ccard').filter({has:page.getByRole('heading',{name:copyTitle,exact:true})});
+    await saved.getByRole('button',{name:'Modifica',exact:true}).click();
+    assert.equal(await page.locator('#edF1n').inputValue(),'Rivalutazione fittizia');
+    await page.getByRole('button',{name:'Annulla',exact:true}).click();
+    await saved.locator('button.primary').click();
+  }else await card.locator('button.primary').click();
+  await status(page,'running');
+  await page.waitForFunction(()=>Regia.s.scenario?.elapsed>0&&Sync.hemoOwner);
+}
+
+async function watchConnection(page) {
+  const gate={interrupted:false,socket:null};
+  await page.routeWebSocket(/\/ws\/\d{4}(?:\?|$)/,socket=>{
+    if(gate.interrupted)return socket.close({code:1001,reason:'synthetic outage'});
+    socket.connectToServer();
+    gate.socket=socket;
+  });
+  return gate;
+}
+
+async function loseFollower(follower,owner,gate){
+  const before=await elapsed(owner);
+  expectedOutages.add(follower);
+  gate.interrupted=true;
+  await gate.socket.close({code:1001,reason:'synthetic outage'});
+  await status(follower,'offline');
+  await follower.locator('#ccScenarioRun button[data-scenario-action=pause]').waitFor({state:'hidden'});
+  await owner.waitForFunction(value=>Regia.s.scenario?.elapsed>value,before);
+  await status(owner,'running');
+  gate.interrupted=false;
+  await status(follower,'running');
+  expectedOutages.delete(follower);
+}
+
+async function pauseWithoutOwnerTicks(owner,follower){
+  const before=await elapsed(follower);
+  await owner.evaluate(()=>{
+    window.originalInstructorCommand=Sync.command;
+    Sync.command=function(type,data){
+      return type==='hemo-tick'?false:window.originalInstructorCommand.call(this,type,data);
+    };
+  });
+  try{
+    try { await status(follower,'paused'); }
+    catch(error) {
+      console.error('Observation during owner silence',await follower.evaluate(()=>({
+        status:Regia.s.scenario?.status,elapsed:Regia.s.scenario?.elapsed,connected:Sync.wsOk,display:document.getElementById('ccRunStatus')?.dataset.state,
+      })));
+      throw error;
+    }
+    const pausedAt=await elapsed(follower);
+    assert.ok(pausedAt>=before&&pausedAt-before<4.2,'no uncontrolled catch-up before timeout');
+    await delay(800);
+    assert.equal(await elapsed(follower),pausedAt);
+    await action(follower,'resume').click();
+    await status(follower,'running');
+    await follower.waitForFunction(()=>Sync.hemoOwner);
+  } finally{
+    await owner.evaluate(()=>{Sync.command=window.originalInstructorCommand;});
+  }
+  await owner.waitForFunction(()=>Sync.wsOk&&!Sync.hemoOwner&&Regia.s.scenario?.status==='running');
+}
+
+async function checkReconnection(owner,follower,gate){
+  await loseFollower(follower,owner,gate);
+  await pauseWithoutOwnerTicks(owner,follower);
+  const generation=await follower.evaluate(()=>Regia.s.scenario.generation);
+  await Promise.all([
+    follower.waitForNavigation(),
+    follower.evaluate(()=>{void AppShell.update();}),
+  ]);
+  await status(follower,'paused');
+  await status(owner,'paused');
+  assert.equal(await follower.evaluate(()=>Regia.s.scenario.generation),generation);
+  await action(owner,'resume').click();
+  await status(follower,'running');
+  await action(owner,'pause').click();
+  await status(follower,'paused');
+  await action(owner,'manual').click();
+  await status(follower,'manual');
+  const formerRate=await follower.evaluate(()=>Regia.s.hr);
+  const rate=owner.locator('#rg-hr');
+  await rate.focus();
+  await rate.press('ArrowUp');
+  await follower.waitForFunction(value=>Regia.s.hr>value,formerRate);
+  await action(owner,'resume').click();
+  await status(follower,'running');
+  await action(owner,'restart').click();
+  assert.equal(await owner.evaluate(()=>Regia.s.scenario.generation),generation);
+  await action(owner,'restart').click();
+  await follower.waitForFunction(value=>Regia.s.scenario?.generation!==value,generation);
+  console.log(`${target}: follower offline while owner progresses, owner tick interruption, timeout, handoff, app update action, pause, manual, resume, restart.`);
+}
+
+async function checkDevices(owner,code){
+  const monitor=await open(await newPage('en',1024),`/#monitor-${code}-icu`);
+  const vent=await open(await newPage('fr',1440),`/#vent-${code}`);
+  if(await vent.locator('#vStartBtn').isVisible())await vent.locator('#vStartBtn').click();
+  await vent.locator('#vGo').click();
+  await owner.bringToFront();
+  await owner.waitForFunction(()=>Regia.s.cardioPulmonary?.mechanics?.source==='mechanical');
+  await owner.waitForFunction(()=>document.getElementById('ccPreviewDevice')?.options.length>1);
+  const device=owner.locator('#ccPreviewDevice');
+  await device.selectOption({index:1});
+  await owner.waitForFunction(()=>/live/i.test(document.querySelector('.cc-telemetry-status')?.textContent));
+  return monitor;
+}
+
+async function checkResuscitation(owner,monitor){
+  await tab(owner,'comandi');
+  const section=owner.locator('#ccResuscitation');
+  if(!await section.evaluate(el=>el.open))await section.locator(':scope > summary').click();
+  const command=type=>section.locator(`[data-resus-action="${type}"]`);
+  const phase=value=>owner.waitForFunction(current=>Regia.s.resus?.phase===current,value);
+  await command('arrest').click();
+  await phase('arrest');
+  await command('cpr').click();
+  await phase('cpr');
+  await section.locator('[data-resus-quality="100"]').click();
+  await monitor.waitForFunction(()=>monitorCirculation(Monitor.s)?.source==='compressions');
+  await command('stop-cpr').click();
+  await phase('arrest');
+  await owner.locator('#ccResusRhythm').selectOption('sinus');
+  await command('rhythm').click();
+  await owner.waitForFunction(()=>Regia.s.rhythm==='sinus');
+  assert.equal(await owner.evaluate(()=>Regia.s.resus.phase),'arrest');
+  await command('rosc').click();
+  await phase('rosc');
+  await monitor.waitForFunction(()=>monitorCirculation(Monitor.s)?.source==='spontaneous');
+  assert.ok(!frames.get(monitor).some(frame=>frame.data?.resus));
+  console.log(`${target}: CPR controls and circulation on monitor, rhythm application followed by separate ROSC.`);
+}
+
+async function checkEducationalWorkflow(owner,monitor){
+  await owner.locator('#rNext').click();
+  await owner.waitForFunction(()=>Regia.s.phaseIdx===1&&Regia.s.disease?.source===0);
+  const quick=owner.locator('#ccCrmQuick');
+  if(await quick.evaluate(el=>el.tagName==='DETAILS'&&!el.open))await quick.locator('summary').click();
+  await owner.locator('#debQuickCategory').selectOption('leadership');
+  await owner.locator('#debQuickText').fill('Osservazione CRM fittizia 2.28');
+  await owner.locator('#debQuickSave').click();
+  await owner.waitForFunction(()=>!document.getElementById('debQuickText')?.value);
+  if(!await owner.locator('#ccTherapies').evaluate(el=>el.open))await owner.locator('#ccTherapies>summary').click();
+  await owner.locator('#ccTherapyDrug').selectOption('crystalloid');
+  await owner.locator('#ccTherapyAmount').fill('250');
+  await owner.locator('#ccTherapyUnit').selectOption('mL');
+  await owner.locator('#ccTherapies form button[type=submit]').first().click();
+  await owner.waitForFunction(()=>Regia.s.therapy?.journal?.some(item=>item.drug==='crystalloid'));
+  await tab(owner,'media');
+  await owner.locator('#rmDrawEga').click();
+  await owner.waitForFunction(()=>Regia.s.egaSamples?.some(sample=>sample.issuedDate!==null),null,{timeout:35000});
+  await owner.locator('#rmPublishEga').click();
+  await monitor.waitForFunction(()=>Monitor.s.show?.report?.results?.ph);
+  assert.ok(!frames.get(monitor).some(frame=>frame.t.startsWith('history')||frame.data?.therapy||frame.data?.disease));
+  await tab(owner,'comandi');
+  await action(owner,'end').click();
+  await status(owner,'manual');
+  await tab(owner,'debrief');
+  await owner.locator('#debTimeline').getByText('Osservazione CRM fittizia 2.28',{exact:false}).first().waitFor();
+  for(const id of ['debJson','debCsv']){
+    const [download]=await Promise.all([owner.waitForEvent('download'),owner.locator('#'+id).click()]);
+    assert.equal(await download.failure(),null);
+    const contents=await readFile(await download.path(),'utf8');
+    assert.match(contents,/Osservazione CRM fittizia 2\.28/);
+  }
+  console.log(`${target}: synthetic case edit, two linked devices, phase, CRM, therapy, published EGA, archives, JSON/CSV and participant privacy.`);
+}
+
+async function checkWorkflow(owner,reservation) {
+  for(const [locale,width,manual,picker] of copy){
+    const page=await open(await newPage(locale,width),reservation.link);
+    assert.ok(!new URL(page.url()).hash.includes('-'+reservation.link.slice(-64)),'the invite is removed from the location after use');
+    await checkControls(page,locale,manual,picker,width);
+    await page.context().close();
+  }
+  await checkLandscape(reservation.link);
+  const follower=await newPage('en',1440,{serviceWorkers:target==='chrome'?'allow':'block'});
+  const gate=await watchConnection(follower);
+  await open(follower,reservation.link);
+  const full=process.env.SIMTACT_BROWSER_PILOT==='1';
+  await startScenario(owner,{duplicate:full});
+  await checkReconnection(owner,follower,gate);
+  const monitor=await checkDevices(owner,reservation.code);
+  if(full){
+    await checkEducationalWorkflow(owner,monitor);
+    await checkResuscitation(owner,monitor);
+  }
+}
+
+try{
+  const owner=await newPage('it',360);
+  const reservation=await createOwner(owner);
+  await checkPrivateJoin(reservation.code);
+  const tabsOnly=process.env.SIMTACT_BROWSER_TABS_ONLY==='1';
+  if(tabsOnly||process.env.SIMTACT_BROWSER_NARROW_MATRIX==='1')await checkNarrowTabs(reservation.link);
+  if(!tabsOnly)await checkWorkflow(owner,reservation);
+  assert.deepEqual(errors,[]);
+  console.log(`${target} ${browser.version()} PASS.`);
+}catch(error){
+  console.error(safeError(error),...errors);
+  process.exitCode=1;
+}finally{
+  await browser.close();
+}

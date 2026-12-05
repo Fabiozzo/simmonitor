@@ -66,9 +66,10 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
     const trainer = await fixture(db,'alpha','formatore',password);
     const device = await fixture(db,'alpha','dispositivo');
     const otherTenant = await fixture(db,'beta','formatore');
-    async function open(query,token,{status=101,code='5812',host=origin,requestOrigin=host}={}) {
+    async function open(query,token,{status=101,code='5812',host=origin,requestOrigin=host,key}={}) {
       const headers = {Upgrade:'websocket',Origin:requestOrigin};
       if (token) headers.Cookie = 'sm_sess='+token;
+      if (key) headers['Sec-WebSocket-Protocol']='simtact.v1, simtact.key.'+key;
       const response = await mf.dispatchFetch(host+'/ws/'+code+'?'+query,{headers});
       assert.equal(response.status,status,query);
       if (status!==101) return;
@@ -131,7 +132,13 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
     const subdomainRegia=await open('role=regia',subdomainTrainer,{host:alphaOrigin});
     const other=await open('role=regia',otherTenant,{host:betaOrigin});
     const secondCode=await open('role=regia',trainer,{host:alphaOrigin,code:'5813'});
-    const demo=await open('role=regia&demo=1',null,{host:alphaOrigin});
+    const reservation=await mf.dispatchFetch(alphaOrigin+'/api/demo-room',{
+      method:'POST',headers:{'x-sm':'1',Origin:alphaOrigin},
+    });
+    assert.equal(reservation.status,201);
+    const {code:demoCode,key}=await reservation.json();
+    await open('role=regia&demo=1',null,{host:alphaOrigin,code:demoCode,status:403});
+    const demo=await open('role=regia&demo=1',null,{host:alphaOrigin,code:demoCode,key});
     const legacy=await open('role=monitor',device);
     const vent=await open('role=vent',device);
     const screen=await open('role=screen',device,{host:alphaOrigin});
@@ -240,20 +247,25 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
     instructor.send('seed',{...patient,sys:4,dia:1,rr:14,etco2:35});
     const beforeArrest = await until(instructor.messages,x=>x.t==='state');
     resusMonitor.send('resus',{type:'arrest'});
-    resusMonitor.send('evt',{kind:'role-barrier'});
-    await until(instructor.messages,x=>x.t==='evt'&&x.data.kind==='role-barrier');
+    resusMonitor.send('ping','role-barrier');
+    await until(resusMonitor.messages,x=>x.t==='pong'&&x.data==='role-barrier');
     assert.equal(instructor.messages.filter(x=>x.t==='state').length,1);
     assert.equal(resusMonitor.messages.some(x=>x.t==='resus-rejected'),false);
 
     instructor.send('resus',{type:'arrest',rhythm:'sinus',hr:78});
     const resusRun = await until(instructor.messages,x=>x.t==='hemo-owner');
-    const arrest = await until(resusMonitor.messages,x=>x.t==='state'&&x.data.resus?.phase==='arrest');
+    const arrest = await until(instructor.messages,x=>x.t==='state'&&x.data.resus?.phase==='arrest');
     assert.ok(arrest.data.rev>beforeArrest.data.rev);
     assert.equal(arrest.data.hemoRun,resusRun.data);
     assert.equal(arrest.data.rhythm,'sinus');
     assert.equal(arrest.data.sys,0);
     assert.equal(arrest.data.resus.perfusion.spontaneous,0);
     assert.equal(arrest.data.resus.perfusion.compressions,0);
+    const arrestView=await until(resusMonitor.messages,x=>x.t==='state'&&x.data.rev===arrest.data.rev);
+    assert.deepEqual(arrestView.data.circulation,{source:'none',rate:0});
+    for (const field of ['hemo','hemoRun','resus','resusPacing','cardioPulmonary','therapy','disease','scenario','metabolism']) {
+      assert.equal(Object.hasOwn(arrestView.data,field),false,field);
+    }
 
     follower.send('resus',{type:'cpr',run:'stale'});
     assert.equal((await until(follower.messages,x=>x.t==='resus-rejected')).data,'stale');
@@ -264,7 +276,7 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
     const shockOperation=randomUUID();
     const shockOptions={rhythm:'vf',artifact:false};
     command(follower,'shock',shockOptions,shockOperation);
-    const shocked = await until(resusMonitor.messages,x=>x.t==='state'&&x.data.resus&&x.data.rhythm==='vf');
+    const shocked = await until(instructor.messages,x=>x.t==='state'&&x.data.resus&&x.data.rhythm==='vf');
     assert.deepEqual(shocked.data.resus,arrest.data.resus);
     command(instructor,'shock',shockOptions,shockOperation);
     await history(instructor,'list');
@@ -273,7 +285,7 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
     resusMonitor.send('evt',observedShock);
     resusMonitor.send('evt',observedShock);
     command(follower,'pace',{electrical:true,rate:70});
-    const paced = await until(resusMonitor.messages,x=>x.t==='state'&&x.data.resusPacing?.electrical);
+    const paced = await until(instructor.messages,x=>x.t==='state'&&x.data.resusPacing?.electrical);
     assert.equal(paced.data.rhythm,'paced');
     assert.equal(paced.data.resusPacing.mechanical,false);
     assert.equal(paced.data.resus.perfusion.spontaneous,0);
@@ -290,11 +302,13 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
     const settings = await until(instructor.messages,x=>x.t==='state'&&x.data.resus?.quality===65);
     assert.equal(settings.data.resus.elapsed,0);
     instructor.send('hemo-tick',resusRun.data);
-    const compressed = await until(resusMonitor.messages,x=>x.t==='state'&&x.data.resus?.perfusion.compressions>0);
+    const compressed = await until(follower.messages,x=>x.t==='state'&&x.data.resus?.perfusion.compressions>0);
     assert.equal(compressed.data.resus.perfusion.spontaneous,0);
     assert.equal(compressed.data.resus.myocardial,0);
     assert.ok(compressed.data.resus.time.compressions>0);
     assert.ok(compressed.data.resus.time.noFlow+compressed.data.resus.time.lowFlow<=0.50001);
+    const measuredCpr=await until(resusMonitor.messages,x=>x.t==='state'&&x.data.rev===compressed.data.rev);
+    assert.deepEqual(measuredCpr.data.circulation,{source:'compressions',rate:compressed.data.resus.rate});
 
     instructor.ws.close();
     const resusPaused = await until(follower.messages,x=>x.t==='state'&&x.data.resus?.paused);
@@ -313,19 +327,19 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
     command(newRegia,'rosc');
     assert.equal((await until(newRegia.messages,x=>x.t==='resus-rejected')).data,'stale');
     command(newRegia,'rosc',{run:resumedRun.data});
-    const rosc = await until(resusMonitor.messages,x=>x.t==='state'&&x.data.resus?.phase==='rosc');
+    const rosc = await until(newRegia.messages,x=>x.t==='state'&&x.data.resus?.phase==='rosc');
     assert.ok(rosc.data.resus.perfusion.spontaneous>0);
     assert.ok(rosc.data.resus.myocardial>0);
     assert.equal(rosc.data.resus.perfusion.compressions,0);
     assert.deepEqual([rosc.data.sys,rosc.data.dia],[1,0]);
     newRegia.send('edit',{vent:{on:true},vAppl:{act:true}});
-    const attachedVent = await until(resusMonitor.messages,x=>x.t==='state'&&x.data.vent?.on);
+    const attachedVent = await until(newRegia.messages,x=>x.t==='state'&&x.data.vent?.on);
     assert.deepEqual(attachedVent.data.resus,rosc.data.resus);
 
     newRegia.send('edit',{sys:82,dia:40});
     const manual = await until(resusMonitor.messages,x=>x.t==='state'&&x.data.sys===82);
-    assert.equal(manual.data.resus,null);
-    assert.equal(manual.data.hemoRun,'');
+    assert.equal(Object.hasOwn(manual.data,'resus'),false);
+    assert.equal(Object.hasOwn(manual.data,'hemoRun'),false);
     assert.equal(manual.data.dia,40);
     const {active:arrestGeneration}=await history(newRegia,'list');
     const {run:arrestHistory}=await history(newRegia,'get',{generation:arrestGeneration});
@@ -352,18 +366,21 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
     conventional.send('hemo-start',{inputs:{volume:70,obstruction:20,svr:60}});
     const conventionalRun = await until(conventional.messages,x=>x.t==='hemo-owner');
     conventional.send('resus',{type:'arrest',run:conventionalRun.data,rhythm:'sinus',hr:87});
-    const captured = await until(conventionalMonitor.messages,x=>x.t==='state'&&x.data.resus?.phase==='arrest');
+    const captured = await until(conventional.messages,x=>x.t==='state'&&x.data.resus?.phase==='arrest');
     assert.deepEqual(captured.data.resus.substrate,{volume:70,obstruction:20,svr:60,contractility:100});
     conventional.send('resus',{type:'rosc',run:conventionalRun.data,ventilation:65,roscFunction:45});
-    const postArrest = await until(conventionalMonitor.messages,x=>x.t==='state'&&x.data.resus?.phase==='rosc');
+    const postArrest = await until(conventional.messages,x=>x.t==='state'&&x.data.resus?.phase==='rosc');
     assert.equal(postArrest.data.resus.roscFunction,45);
     conventional.send('hemo-start',{});
-    const bridged = await until(conventionalMonitor.messages,x=>x.t==='state'&&x.data.hemoHandoff);
+    const bridged = await until(conventional.messages,x=>x.t==='state'&&x.data.hemoHandoff);
     assert.equal(bridged.data.hemoHandoff.co,postArrest.data.resus.perfusion.spontaneous);
     for (const key of ['hr','sys','dia','etco2','rr']) assert.equal(bridged.data[key],postArrest.data[key]);
     assert.equal(bridged.data.resus,null);
     assert.equal(bridged.data.hemo.inputs.volume,70);
     assert.notEqual(bridged.data.hemoRun,conventionalRun.data);
+    const deviceBridged=await until(conventionalMonitor.messages,x=>x.t==='state'&&x.data.rev===bridged.data.rev);
+    assert.deepEqual(deviceBridged.data.circulation,{source:'spontaneous',rate:0});
+    assert.equal(Object.hasOwn(deviceBridged.data,'hemoHandoff'),false);
 
     const therapyCode = '5816';
     const therapist = await open('role=regia',trainer,{code:therapyCode});
@@ -482,7 +499,11 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       assert.equal(coupled.data.therapy.elapsed,0);
       const publicCoupled = await until(mixedDevice.messages,x=>x.t==='state'&&x.data.rev===coupled.data.rev);
       assert.equal(Object.hasOwn(publicCoupled.data,'therapy'),false);
-      assert.equal(publicCoupled.data.cardioPulmonary.version,1);
+      assert.equal(Object.hasOwn(publicCoupled.data,'cardioPulmonary'),false);
+      assert.equal(publicCoupled.data.modeledBreathing,true);
+      const ventilationView=await until(primaryVent.messages,x=>x.t==='state'&&x.data.rev===coupled.data.rev);
+      assert.equal(ventilationView.data.deviceVentilation.effectiveDrive,coupled.data.cardioPulmonary.mechanics?.effectiveDrive);
+      assert.equal(Object.hasOwn(ventilationView.data,'cardioPulmonary'),false);
       sendSettings(integratedObserver,'forged-settings',{...settings,f:50},'invalid role');
       sendSettings(primaryVent,'invalid-settings',{...settings,mode:'invalid'},'invalid mode');
       sendSettings(primaryVent,'malformed-settings',{...settings,f:{valueOf:0,toString:0}},'invalid type');
@@ -657,9 +678,8 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       assert.deepEqual(published.show.report.manual,{na:137});
       assert.deepEqual([published.show.report.template,published.show.report.units],['poct','si']);
       assert.equal(Object.hasOwn(published.show.report,'snapshot'),false);
-      for (const peer of [receivingMonitor,otherDevice]) {
-        assert.equal((await stateAfter(peer,supplemented.rev)).show,null);
-      }
+      assert.equal((await stateAfter(receivingMonitor,supplemented.rev)).show,null);
+      assert.equal(Object.hasOwn(await stateAfter(otherDevice,supplemented.rev),'show'),false);
       const lateMonitor = await open('role=monitor',device,{code});
       const lateScreen = await open('role=screen',device,{code});
       assert.equal(lateMonitor.init.data.show,null);
@@ -1001,7 +1021,7 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       const displayed=await stateAfter(monitor,sampled.rev,state=>state.show?.id===examId);
       for (const key of ['scenario','scenarioPlan','scenarioReceipts','egaSamples','therapy'])
         assert.equal(Object.hasOwn(displayed,key),false);
-      const media=await mf.dispatchFetch(origin+'/api/media/'+examId,{headers:caseHeaders(device)});
+      const media=await mf.dispatchFetch(origin+'/api/media/'+examId+'?room='+code+'&role=monitor',{headers:caseHeaders(device)});
       assert.equal(media.status,200);
       assert.equal((await media.json()).data.rows[0].value,'7.31');
       await reject(observer,'phase',controlled,{...compareAndSet,index:0});
@@ -1086,8 +1106,8 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       assert.ok(continued.therapy.journal.some(entry=>entry.id===liveDose.id));
 
       monitor.send('history',{type:'get',id:randomUUID(),generation:loaded.scenario.generation});
-      monitor.send('evt',{kind:'history-privacy-barrier'});
-      await until(observer.messages,frame=>frame.t==='evt'&&frame.data.kind==='history-privacy-barrier');
+      monitor.send('ping','history-privacy-barrier');
+      await until(monitor.messages,frame=>frame.t==='pong'&&frame.data==='history-privacy-barrier');
       monitor.ws.close();
       await until(observer.messages,frame=>frame.t==='history-recent'&&frame.data.events.some(event=>
         event.category==='devices'&&event.type==='disconnected'&&event.data.deviceId===monitor.init.deviceId));

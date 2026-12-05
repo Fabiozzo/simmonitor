@@ -69,7 +69,18 @@
   remove:["Elimina esecuzione","Durchlauf löschen","Supprimer l’exercice","Delete run"],
   finish:["Concludi esecuzione","Durchlauf abschliessen","Terminer l’exercice","Finish run"],
   removeConfirm:["Eliminare definitivamente la cronologia di questa esecuzione?","Den Verlauf dieses Durchlaufs endgültig löschen?","Supprimer définitivement l’historique de cet exercice ?","Permanently delete this run’s history?"],
-  dropped:["Per il limite di conservazione sono stati rimossi elementi meno recenti.","Ältere Einträge wurden gemäss Aufbewahrungsgrenze entfernt.","Les éléments les plus anciens ont été supprimés selon la limite de conservation.","Older records were removed under the retention limit."],
+  droppedEvents:["Eventi rimossi","Entfernte Ereignisse","Événements supprimés","Events removed"],
+  droppedPriority:["Eventi prioritari rimossi","Entfernte prioritäre Ereignisse","Événements prioritaires supprimés","Priority events removed"],
+  droppedTrend:["Campioni rimossi","Entfernte Messpunkte","Échantillons supprimés","Samples removed"],
+  foldedAnchors:["Campioni d’intervento compattati","Zusammengefasste Messpunkte bei Interventionen","Échantillons autour des interventions condensés","Intervention samples compacted"],
+  foldedBoundaries:["Cambi di disponibilità compattati","Zusammengefasste Signalwechsel","Changements de disponibilité condensés","Availability transitions compacted"],
+  legacyLoss:["La versione precedente non classificava le perdite.","Die Vorversion hat Verluste nicht klassifiziert.","La version précédente ne classait pas les pertes.","The earlier version did not classify losses."],
+  repeated:["Ripetizioni raggruppate","Gruppierte Wiederholungen","Répétitions regroupées","Grouped repeats"],
+  firstOccurrence:["Prima occorrenza","Erstes Auftreten","Première occurrence","First occurrence"],
+  sampleCadence:["Campioni originali ogni 5 s dal modello e ogni 10 s dai monitor, quando disponibili.","Originalmesspunkte alle 5 s vom Modell und alle 10 s vom Monitor, soweit verfügbar.","Échantillons d’origine toutes les 5 s pour le modèle et 10 s pour les moniteurs, si disponibles.","Original samples every 5 s from the model and every 10 s from monitors, when available."],
+  archivedRanges:["I cerchi vuoti indicano gli estremi registrati in finestre di","Leere Kreise markieren erfasste Extremwerte in Fenstern von","Les cercles vides indiquent les extrêmes relevés par fenêtres de","Hollow circles mark recorded extrema in windows of"],
+  archivedWindow:["Finestra storica","Historisches Zeitfenster","Fenêtre historique","Historical window"],
+  unavailableSamples:["Misure mancanti registrate","Erfasste fehlende Messwerte","Mesures manquantes enregistrées","Unavailable readings recorded"],
   modelled:["Contatori del modello di simulazione","Zähler aus dem Simulationsmodell","Compteurs du modèle de simulation","Simulation model counters"],
   intervention:["Intervento","Massnahme","Intervention","Intervention"],
   explanations:["Provenienza e dettagli","Herkunft und Details","Provenance et détails","Source and details"],
@@ -329,7 +340,8 @@
   const cursor=node("input");cursor.type="range";cursor.id="debTime";cursor.min=0;cursor.max=0;cursor.step=1;
   const atOutput=node("output","deb-cursor-time");atOutput.setAttribute("for",cursor.id);
   const cursorControls=node("div","deb-cursor");cursorControls.append(field(t("cursor"),cursor),atOutput);
-  graph.append(trendControls,legend,canvas,noTrend,cursorControls,node("p","note",t("chartNote")));
+  const resolution=node("p","note");resolution.id="debResolution";
+  graph.append(trendControls,legend,canvas,noTrend,cursorControls,node("p","note",t("chartNote")),resolution);
 
   const timeline=box(t("timeline"));
   const filters=node("div","deb-controls");
@@ -531,14 +543,22 @@
    listEntry(overviewList,t("duration"),seconds(summary.durationSeconds));
    if(Number.isFinite(summary.simulatedSeconds))listEntry(overviewList,t("sim"),seconds(summary.simulatedSeconds));
    listEntry(overviewList,t("events"),number.format(summary.eventCount));
-   dropped.textContent=t("dropped");dropped.hidden=!(summary.dropped?.events||summary.dropped?.trends);
+   const retention=core.retention(run),loss=retention.losses;
+   const warnings=[
+    ["droppedEvents",loss.events],["droppedPriority",loss.priorityEvents],["droppedTrend",loss.trends],
+    ["foldedAnchors",loss.foldedAnchors],["foldedBoundaries",loss.foldedBoundaries]
+   ].filter(([,count])=>count).map(([label,count])=>t(label)+" "+number.format(count));
+   if(loss.legacyEvents||loss.legacyTrends)warnings.push(t("legacyLoss"));
+   dropped.textContent=warnings.join(" · ");dropped.hidden=!warnings.length;
+   if(retention.aggregatedEvents)listEntry(overviewList,t("repeated"),number.format(retention.aggregatedEvents));
    const known=[...new Set(run.events.map(event=>event.category))];
    const previous=category.value;
    category.replaceChildren(...[["",t("all")],...known.map(key=>[key,categoryLabel(key)])].map(([key,title])=>{
     const option=node("option","",title);option.value=key;return option;
    }));
    category.value=known.includes(previous)?previous:"";
-   const devices=[...new Set(run.trends.filter(item=>item.stream==="device"&&item.deviceId).map(item=>item.deviceId))];
+   const devices=[...new Set([...run.trends,...(run.trendBuckets??[])]
+    .filter(item=>item.stream==="device"&&item.deviceId).map(item=>item.deviceId))];
    if(!devices.includes(selectedDevice))selectedDevice=devices[0]??null;
    series.replaceChildren(...(devices.length?devices:[""]).map(device=>{
     const option=node("option","",device?t("monitor")+" "+device.slice(-6):t("noDevice"));option.value=device||"";return option;
@@ -569,6 +589,7 @@
     if(event.data?.drug)entry.append(node("small","deb-event-note",drugName(event.data.drug)+
      (Number.isFinite(event.data.dose)&&event.data.unit?(" · "+number.format(event.data.dose)+" "+event.data.unit):"")));
     if(event.note)entry.append(node("small","deb-event-note",event.note.text));
+    if(event.aggregate)entry.append(node("small","","×"+number.format(event.aggregate.count)));
     entry.onclick=()=>selectEvent(event);
     item.append(entry);return item;
    }));
@@ -618,17 +639,34 @@
      if(date(event.note.observedAt))listEntry(info,t("observedAt"),calendar.format(event.note.observedAt));
      if(t(event.note.tone))listEntry(info,t("tone"),t(event.note.tone));
     }
+    if(event.aggregate){
+     listEntry(info,t("repeated"),number.format(event.aggregate.count));
+     listEntry(info,t("firstOccurrence"),calendar.format(event.aggregate.firstAt));
+    }
     details.append(info);
     if(event.note?.text)details.append(node("p","deb-note-text",event.note.text));
    }
    const samples=contextSamples(cursorAt);
-   if(!samples.size){details.append(node("p","note",t("noContext")));return;}
+   const bins=selectedBuckets(metric.value).filter(bucket=>!samples.has(bucket.stream)&&
+    cursorAt>=bucket.at&&cursorAt<bucket.at+bucket.resolutionMs);
+   if(!samples.size&&!bins.length){details.append(node("p","note",t("noContext")));return;}
    for(const [kind,item] of samples){
     const group=node("section","deb-sample-summary");
     group.append(node("h4","",t(kind)+" · "+seconds((item.at-run.startedAt)/1000)));
     const values=node("dl","deb-data");
     for(const [key,value] of Object.entries(item.values??{}))if(metrics[key]&&Number.isFinite(value))listEntry(values,metricLabel(key),number.format(value));
     group.append(values.childElementCount?values:node("p","note",t("missingValues")));details.append(group);
+   }
+   for(const bucket of bins){
+    const [min,minAt,max,maxAt,missing]=bucket.ranges[metric.value];
+    const group=node("section","deb-sample-summary");
+    const rangeAt=stamp=>seconds((stamp-run.startedAt)/1000);
+    group.append(node("h4","",t(bucket.stream)+" · "+t("archivedWindow")+" "+
+     rangeAt(bucket.at)+"–"+rangeAt(bucket.at+bucket.resolutionMs)));
+    if(Number.isFinite(min))group.append(node("p","note",metricLabel(metric.value)+" · "+
+     number.format(min)+" ("+rangeAt(minAt)+") – "+number.format(max)+" ("+rangeAt(maxAt)+")"));
+    if(missing)group.append(node("p","note",t("unavailableSamples")+" "+number.format(missing)));
+    details.append(group);
    }
   }
   function renderEventData(list,{data:raw,category:kind}){
@@ -762,6 +800,10 @@
   }
 
   const chartBounds={left:46,right:15,top:15,bottom:29};
+  function selectedBuckets(key){
+   return (run.trendBuckets??[]).filter(bucket=>bucket.ranges[key]&&
+    (bucket.stream!=="device"||bucket.deviceId===selectedDevice));
+  }
   function draw(){
    if(!run||!visible||!body.isConnected)return;
    const width=Math.floor(canvas.clientWidth),height=Math.floor(canvas.clientHeight);
@@ -771,9 +813,22 @@
    const context=canvas.getContext("2d");if(!context)return;
    context.setTransform(ratio,0,0,ratio,0,0);context.clearRect(0,0,width,height);
    const key=metric.value;
-   const dots=Object.fromEntries(Object.keys(palette).map(kind=>[kind,run.trends.filter(item=>item.stream===kind&&
-    (kind!=="device"||item.deviceId===selectedDevice)&&Number.isFinite(item.values?.[key]))]));
-   const values=Object.values(dots).flat().map(item=>item.values[key]);
+   const raw=run.trends.filter(item=>item.stream!=="device"||item.deviceId===selectedDevice);
+   const dots=raw.filter(item=>Number.isFinite(item.values[key]));
+   const gaps=raw.filter(item=>item.values[key]===null);
+   const bins=selectedBuckets(key);
+   const extremes=bins.flatMap(({stream,ranges})=>{
+    const [min,minAt,max,maxAt]=ranges[key];
+    if(min===null)return [];
+    const points=[{stream,at:minAt,value:min}];
+    if(minAt!==maxAt)points.push({stream,at:maxAt,value:max});
+    return points;
+   });
+   const periods=[...new Set(bins.map(bucket=>bucket.resolutionMs/60000))].sort((a,b)=>a-b);
+   const missing=gaps.length+bins.reduce((sum,bucket)=>sum+bucket.ranges[key][4],0);
+   resolution.textContent=[t("sampleCadence"),periods.length?t("archivedRanges")+" "+periods.join(" / ")+" min.":"",
+    missing?t("unavailableSamples")+" "+number.format(missing)+".":""].filter(Boolean).join(" ");
+   const values=[...dots.map(item=>item.values[key]),...extremes.map(item=>item.value)];
    noTrend.hidden=!!values.length;
    canvas.setAttribute("aria-label",t("trends")+" · "+metricLabel(key));
    const lowest=values.length?Math.min(...values):0, highest=values.length?Math.max(...values):1;
@@ -796,15 +851,17 @@
     context.fillStyle="#9eabc733";context.fillRect(x,top,1,h);
     context.fillStyle="#e4edf5";context.beginPath();context.moveTo(x-3,top);context.lineTo(x+3,top);context.lineTo(x,top+6);context.fill();
    }
-   for(const [kind,items] of Object.entries(dots)){
-    context.fillStyle=palette[kind];
-    for(const item of items){
-     const x=px(item.at),y=py(item.values[key]);
-     if(kind==="projection")context.fillRect(x-2,y-2,4,4);
-     else if(kind==="device"){
-      context.beginPath();context.moveTo(x,y-3);context.lineTo(x+3,y+3);context.lineTo(x-3,y+3);context.fill();
-     }else{context.beginPath();context.arc(x,y,2.4,0,2*Math.PI);context.fill();}
-    }
+   for(const item of dots){
+    context.fillStyle=palette[item.stream];
+    const x=px(item.at),y=py(item.values[key]);
+    if(item.stream==="projection")context.fillRect(x-2,y-2,4,4);
+    else if(item.stream==="device"){
+     context.beginPath();context.moveTo(x,y-3);context.lineTo(x+3,y+3);context.lineTo(x-3,y+3);context.fill();
+    }else{context.beginPath();context.arc(x,y,2.4,0,2*Math.PI);context.fill();}
+   }
+   for(const item of extremes){
+    context.strokeStyle=palette[item.stream];
+    context.beginPath();context.arc(px(item.at),py(item.value),2.8,0,2*Math.PI);context.stroke();
    }
    context.strokeStyle="#f3f9ff";context.lineWidth=1.5;context.beginPath();
    context.moveTo(px(cursorAt),top);context.lineTo(px(cursorAt),top+h);context.stroke();
@@ -819,7 +876,7 @@
    const near=filteredEvents().find(item=>Math.abs(latestEvent(item)-at)<=duration*0.012);
    if(near)selectEvent(near);else setCursor(at);
   };
-  metric.onchange=draw;
+  metric.onchange=renderCursor;
   series.onchange=()=>{selectedDevice=series.value;renderCursor();};
   search.oninput=renderTimeline;category.onchange=renderTimeline;
   if(typeof ResizeObserver!=="undefined")new ResizeObserver(draw).observe(canvas);

@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.28-dev — 2026-12-05
+
+- Added independent budgets for prioritized debriefing events and progressively compressed trends. Context, resolution and retention loss are visible in the debriefing and its exports.
+- Protected DEV instructor access with a private invitation and restricted participant state and diagnostic attachments to their role and publication scope. Added session revocation checks, bounded message intake and concurrent D1 migration and password reset safeguards.
+- Made clock and connection state visible in the instructor header and versioned the offline shell. Added isolated local multi-tenant staging, a device asset inventory and the instructor pilot protocol. [Sprint and verification](docs/SPRINT-2.28.md) · [Release gates](docs/PRODUCTION-READINESS.md)
+
 ## 2.27-dev — 2026-12-05
 
 - Added a server-ordered history for free sessions and traditional, dynamic and hybrid exercises. Accepted interventions, device observations, simulated transitions and instructor CRM notes carry distinct provenance.

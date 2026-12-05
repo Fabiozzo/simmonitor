@@ -355,14 +355,15 @@ function live(regia,tr,openManual){
  function sync(){
   const state=regia.s, current=state.scenario;
   if(pending&&(!Sync.wsOk||Sync.ws!==pending.ws))pending=null;
-  const stage=(current?.status==="running"&&current.override?"override":current?.status)??(state.caseId?"legacy":"free");
+  panel.hidden=!current;
+  if(!current)return;
+  const stage=!Sync.wsOk?"offline":current.status==="running"&&current.override?"override":current.status;
   const name={
-   running:copy.modes[current?.mode]+" · "+tr("Fisiologia attiva","Physiologie aktiv","Physiologie active","Physiology active"),
+   offline:tr("Riconnetti la regia per usare i comandi del caso.","Verbinde die Regie erneut, um den Fall zu steuern.","Reconnectez la régie pour piloter le scénario.","Reconnect the instructor console to control the scenario."),
+   running:copy.modes[current.mode]+" · "+tr("Fisiologia attiva","Physiologie aktiv","Physiologie active","Physiology active"),
    paused:tr("Fisiologia in pausa","Physiologie pausiert","Physiologie en pause","Physiology paused"),
    manual:tr("Controllo manuale","Manuelle Steuerung","Contrôle manuel","Manual control"),
-   override:tr("Vitali manuali temporanei","Vorübergehend manuelle Vitalwerte","Constantes manuelles temporaires","Temporary manual vitals"),
-   legacy:tr("Fase tradizionale","Traditionelle Phase","Phase traditionnelle","Traditional phase"),
-   free:state.hemoRun?tr("Fisiologia attiva","Physiologie aktiv","Physiologie active","Physiology active"):tr("Controllo manuale","Manuelle Steuerung","Contrôle manuel","Manual control")
+   override:tr("Vitali manuali temporanei","Vorübergehend manuelle Vitalwerte","Constantes manuelles temporaires","Temporary manual vitals")
   }[stage];
   if(authority.textContent!==name)authority.textContent=name??"";
   const explanations={
@@ -381,7 +382,7 @@ function live(regia,tr,openManual){
    :tr("Azione non disponibile","Aktion nicht verfügbar","Action indisponible","Action unavailable");
   const effectText=result?result+" · "+label:"";
   if(effect.textContent!==effectText)effect.textContent=effectText;
-  actions.hidden=!current;
+  actions.hidden=stage==="offline";
   for(const item of Object.values(buttons))item.disabled=!!pending||!Sync.wsOk;
   buttons.pause.hidden=stage==="paused"||stage==="manual";
   buttons.resume.hidden=stage!=="paused"&&stage!=="manual";

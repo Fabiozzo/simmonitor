@@ -134,13 +134,95 @@ test('long synthetic exercises stay within count and encoded byte budgets with s
   assert.equal(run.events.at(-1).sequence,650);
   assert.equal(run.trends.at(-1).at,start+649_000);
   assert.equal(run.events.length+run.dropped.events,650);
-  assert.equal(run.trends.length+run.dropped.trends,650);
+  assert.equal(run.trends.length+run.trendBuckets.reduce((sum,bucket)=>sum+bucket.count,0)+run.dropped.trends,650);
+  assert.equal(run.dropped.events,run.dropped.priorityEvents);
   assert.ok(run.events.length<=engine.limits.maxEvents);
   assert.ok(run.trends.length<=engine.limits.maxTrends);
+  assert.ok(run.trendBuckets.length<=engine.limits.maxBuckets);
+  assert.ok(run.accounting.eventBytes<=engine.limits.maxEventBytes);
+  assert.ok(run.accounting.rawBytes+run.accounting.bucketBytes<=engine.limits.maxTrendBytes);
   assert.ok(run.receipts.length<=engine.limits.maxReceipts);
   assert.ok(Buffer.byteLength(JSON.stringify(run))<=engine.limits.maxBytes);
   assert.equal(engine.hasEventKey(run,'649'),true);
   assert.equal(engine.hasEventKey(run,'0'),false);
+});
+
+test('repetitive observations are counted while early important events and their trend context survive',()=>{
+  let run=fresh();
+  const alarm={category:'alarms',type:'transition',kind:'observed',source:'device',role:'monitor',
+    data:{deviceId:'T1',entered:[{code:'spo2',priority:'hi'}],cleared:[]}};
+  run=record(run,{eventKey:'dose-early',registeredAt:start+500});
+  for(let i=0;i<12;i++)run=record(run,{...alarm,registeredAt:start+1000+i*1000,eventKey:'alarm:'+i});
+  const aggregated=run.events.at(-1);
+  assert.deepEqual(aggregated.aggregate,{count:12,firstAt:start+1000,firstSequence:2});
+  assert.equal(aggregated.registeredAt,start+12000);
+  assert.equal(aggregated.sequence,13);
+  assert.equal(record(run,{...alarm,registeredAt:start+15000,eventKey:'alarm:11'}),run);
+  for(let i=0;i<420;i++){
+    run=record(run,{...alarm,registeredAt:start+16_000+i*60_000,eventKey:'next-alarm:'+i});
+  }
+  assert.ok(run.dropped.events>0);
+  assert.equal(run.dropped.priorityEvents,0);
+  assert.equal(run.events[0].data.drug,'synthetic');
+  assert.equal(run.trends.length,0);
+  assert.match(engine.eventsCsv(run),/aggregate_count,aggregate_first_at_utc,aggregate_first_sequence/);
+  assert.match(engine.eventsCsv(run),/"retention","coverage","report"/);
+  const report=engine.report(run);
+  assert.equal(report.retention.losses.events,run.dropped.events);
+  assert.equal(report.retention.losses.priorityEvents,0);
+});
+
+test('legacy serialized runs preserve known losses without assigning an invented priority',()=>{
+  const prior=record(fresh(),{eventKey:'before-2.28'});
+  const {accounting,trendBuckets,dropped,...v1}=prior;
+  const old=JSON.parse(JSON.stringify({...v1,dropped:{events:11,trends:23}}));
+  const view=engine.viewRun(old);
+  assert.equal(Object.hasOwn(view,'accounting'),false);
+  assert.equal(view.dropped.legacyEvents,11);
+  assert.equal(view.dropped.priorityEvents,0);
+  const written=record(old,{eventKey:'after-2.28',registeredAt:start+2000});
+  assert.equal(written.nextSequence,3);
+  assert.deepEqual(written.events[0],prior.events[0]);
+  assert.equal(engine.hasEventKey(written,'before-2.28'),true);
+  assert.equal(engine.report(written).retention.losses.legacyTrends,23);
+});
+
+test('budget pressure coarsens old windows to 15 minutes while preserving extrema and explicit gaps',()=>{
+  let run=fresh();
+  let total=0;
+  for(let second=0;second<=10_800;second+=5){
+    const at=start+second*1000;
+    const variation=Number((second/1234567).toPrecision(16));
+    const clinical={hr:80+variation,sys:121+variation,dia:78+variation,map:92+variation,spo2:99-variation,
+      rr:14+variation,etco2:35+variation,temp:37+variation,co:5.25+variation,perfusion:5.25+variation,
+      paco2:42+variation,pao2:92+variation,lactate:1.9+variation,ph:7.35+variation};
+    run=engine.appendTrend(run,{at,stream:'canonical',values:{...clinical,
+      hr:second===40?190:clinical.hr,spo2:second===35?35:clinical.spo2}});
+    run=engine.appendTrend(run,{at,stream:'projection',values:{hr:60+variation,sys:130+variation,dia:80+variation,
+      map:90+variation,spo2:80-variation,rr:35+variation,etco2:50+variation}});
+    total+=2;
+    if(second%10===0){
+      for(let index=0;index<3;index++){
+        run=engine.appendTrend(run,{at,stream:'device',deviceId:'T'+index,values:{
+          hr:second===20?null:67+index+variation,sys:110+index+variation,dia:80+variation,map:95+variation,
+          spo2:98-variation,rr:12+variation,etco2:30+variation,temp:37.5+variation}});
+        total++;
+      }
+    }
+    if(second%25===0)run=record(run,{registeredAt:at,eventKey:'dense-'+second});
+  }
+  const {trendBuckets,retention}=engine.report(run);
+  assert.ok(retention.trendResolutionsMs.includes(900_000));
+  assert.ok(trendBuckets.some(bucket=>bucket.resolutionMs===900_000&&bucket.ranges.hr?.[2]===190&&
+    bucket.ranges.hr?.[3]===start+40_000));
+  assert.ok(trendBuckets.some(bucket=>bucket.resolutionMs===900_000&&bucket.ranges.spo2?.[0]===35&&
+    bucket.ranges.spo2?.[1]===start+35_000));
+  for(const deviceId of ['T0','T1','T2']){
+    assert.ok(run.trends.some(point=>point.deviceId===deviceId&&point.at===start+20_000&&point.values.hr===null)||
+      trendBuckets.some(bucket=>bucket.deviceId===deviceId&&bucket.ranges.hr?.[4]>0));
+  }
+  assert.ok(run.accounting.rawBytes+run.accounting.bucketBytes<=engine.limits.maxTrendBytes);
+  assert.equal(retention.rawTrendPoints+retention.compactedTrendPoints+retention.losses.trends,total);
 });
 
 test('structured report is simulation-marked and CSV protects quotes, newlines and formulas',()=>{
