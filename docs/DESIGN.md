@@ -9,6 +9,10 @@ A standard simulation must be operable by an instructor without advanced knowled
 
 Keep advanced variables hidden by default and make specialist settings available in expandable sections. Reserve coefficients, equations and validation tools for the future Physiology Lab. Apply these rules incrementally to new features while physiology development continues.
 
+## UX-first development
+
+Design the normal instructor workflow and validate responsive mockups before implementation. An instructor unfamiliar with SIMTACT must be able to start a case, change a vital, request an EGA, pause and reconnect, and finish and export the debrief using the visible controls. Record where facilitators had to intervene, critical mistakes and the corresponding retests. Demonstrated usability on desktop, tablet and smartphone is a blocking 3.0 gate. [2.29 design and mockups](UX-2.29.md)
+
 ## Live workspace
 Desktop (approximately 1050 px and above): scenario, phase and device connectivity on the left; passive monitor preview and patient engine in the middle; rapid interventions and recent events on the right. Technical settings are collapsed by default. Manual control remains one obvious action away. Hide the duplicate header vitals on desktop Live when preview is present; retain them on other tabs. Keep session code and connection status accessible. MAP is included in preview.
 

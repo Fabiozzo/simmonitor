@@ -34,3 +34,7 @@ Le prove di serializzazione verificano la cronologia in una nuova istanza di ada
 - **Corretto localmente** — I blocchi della cronologia si aggiornano insieme a stato e clock. La prova usa la 2.28 pubblicata prima dell'aggiornamento, interrompe la runtime dopo migrazione, recupera i dati aggiornati e avvia la baseline su una copia precedente. Il ritorno in-place a binari precedenti resta bloccato. [Contratto](EVENT-ENGINE.md)
 - **Ridotto** — Il volume JSON scritto è diminuito con blocchi separati. Più chiavi possono essere necessarie per un singolo commit. Solo lo schermo salta tick privi di cambiamenti di pubblicazione sul socket già aggiornato. [Misure](PERFORMANCE-REVIEW.md)
 - **Aperto** — Recupero remoto, player e parser di file non attendibili, costi e limiti di storage effettivi, MFA e isolamento dietro TLS. [Gate](PRODUCTION-READINESS.md)
+
+## Revisione indipendente di d71eaf2
+
+La revisione ha confermato i quattro bloccanti già corretti nella 2.28 e ha identificato difetti su rollback reale alla 2.15, deriva temporale, capacità della regia, retention delle esercitazioni e idempotenza delle scariche. Quota e persistenza incrementale risultavano già parzialmente coperte dal primo candidato 2.28.1. La risposta distingue le correzioni provate, i limiti residui e le decisioni rinviate. [Matrice R1–R14](INDEPENDENT-AUDIT-2.28.1.md)

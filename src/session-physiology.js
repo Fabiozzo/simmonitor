@@ -181,14 +181,8 @@ function project(state, hemo, seconds=0) {
   return projected;
 }
 
-export function tickCompensation(state, clock, sender, now) {
-  if (!clock || clock.owner !== sender || !state.hemo?.autonomic) return null;
-  const elapsed = now - clock.at;
-  if (elapsed >= clockTimeout) return {state:stopCompensation(state,'connection'), clock:null};
-  if (elapsed < 450) return null;
-  if (!linkedAllowed(state)) return {state:stopCompensation(state,'unsupported'), clock:null};
+function advanceCompensation(state,seconds) {
   const hemo = engine.cleanHemodynamicState(state.hemo);
-  const seconds = Math.min(elapsed/1000,0.5);
   const perfusion = state.therapy ? state.hemoHandoff?.co ?? state.cardioPulmonary?.perfusion ??
     engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,conventionalTherapyEffects(state,hemo),
       state.cardioPulmonary?.circulation).co : undefined;
@@ -202,15 +196,56 @@ export function tickCompensation(state, clock, sender, now) {
   const circulation = cardiorespiration?.circulation;
   const targets=diseaseDrivers(hemo.inputs,modifiers);
   const reserve=modifiers ? (hemo.reserve??100)*modifiers.reserve/100 : hemo.reserve;
-  hemo.autonomic = engine.stepAutonomicState(hemo.autonomic,elapsed/1000,targets,
+  hemo.autonomic = engine.stepAutonomicState(hemo.autonomic,seconds,targets,
     reserve,hemo.reserves,effects,circulation);
   let next = hemo.autonomic && project(integrated ? {...current,cardioPulmonary:cardiorespiration} : current,hemo,seconds);
   if (next && integrated) {
     const flow = next.hemoHandoff?.co ?? engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects,circulation).co;
     next = applyGasExchange(next,cardiorespiration,flow,seconds);
   }
-  return next ? {state:next, clock:{...clock, at:now}} :
-    {state:stopCompensation(state,'range'), clock:null};
+  return next;
+}
+
+function advanceClock(state,clock,sender,now,managed) {
+  if (!clock || clock.owner!==sender || (state.resus ? state.resus.paused : !state.hemo?.autonomic)) return null;
+  const elapsed=now-clock.at;
+  if (elapsed>=clockTimeout) return {state:pausePhysiology(state),clock:null};
+  if (elapsed<450) return null;
+  if (!state.resus && !linkedAllowed(state)) {
+    return {state:scenarioControl(stopCompensation(state,'unsupported'),'paused'),clock:null};
+  }
+  let patient=state;
+  let lease=clock;
+  // A resuscitation command may have divided the interval before the next tick.
+  // Its pending accounting belongs to the first step, which must reach that phase boundary.
+  let at=lease.at;
+  while (at<now) {
+    const boundary=Math.min(now,Math.max(at,lease.phaseAt??at)+500);
+    if (patient.resus) {
+      const next=advanceResuscitation(patient,lease,boundary-at);
+      if (!next) return {state:pausePhysiology(patient),clock:null};
+      patient=next.state;
+      lease=next.clock;
+    } else {
+      const next=advanceCompensation(patient,(boundary-at)/1000);
+      if (!next) return {state:scenarioControl(stopCompensation(patient,'range'),'paused'),clock:null};
+      patient=next;
+      lease={...lease,at:boundary};
+    }
+    if (managed && managedScenario(patient)) {
+      const {scenario}=patient;
+      const elapsed=scenario.elapsed+(boundary-at)/1000;
+      const override=scenario.override?.expiresAt>elapsed ? scenario.override : null;
+      patient={...patient,scenario:{...scenario,elapsed,override}};
+    }
+    at=boundary;
+  }
+  return {state:managed ? completeBloodGasResults(patient,now) : patient,clock:lease};
+}
+
+export function tickCompensation(state,clock,sender,now) {
+  if (state.resus) return null;
+  return advanceClock(state,clock,sender,now,false);
 }
 
 export function pausePhysiology(state) {
@@ -219,23 +254,7 @@ export function pausePhysiology(state) {
 }
 
 export function tickPhysiology(state,clock,sender,now) {
-  let next;
-  if (state.resus) {
-    if (!clock || clock.owner!==sender || state.resus.paused) return null;
-    const elapsed = now-clock.at;
-    if (elapsed>=clockTimeout) return {state:pausePhysiology(state),clock:null};
-    if (elapsed<450) return null;
-    next = advanceResuscitation(state,clock,elapsed);
-  } else next = tickCompensation(state,clock,sender,now);
-  if (!next?.clock) return next && {...next,state:scenarioControl(next.state,'paused')};
-  let patient = completeBloodGasResults(next.state,now);
-  if (managedScenario(patient)) {
-    const {scenario}=patient;
-    const elapsed=scenario.elapsed+Math.min((now-clock.at)/1000,0.5);
-    const override=scenario.override?.expiresAt>elapsed ? scenario.override : null;
-    patient={...patient,scenario:{...scenario,elapsed,override}};
-  }
-  return {...next,state:patient};
+  return advanceClock(state,clock,sender,now,true);
 }
 
 export function applySessionEdit(state, changes, clock, dynamicEdit = false, legacy = false) {

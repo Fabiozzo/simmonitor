@@ -2134,6 +2134,7 @@ const Sync = {
         else if(this.role==='regia'&&this.wsOk&&(m.t==='airway-ack'||m.t==='airway-rejected')) this.onAirwayResult?.(m.t==='airway-ack');
         else if(this.role==='regia'&&this.wsOk&&(m.t==='disease-ack'||m.t==='disease-rejected')) this.onDiseaseResult?.(m.data,m.t==='disease-ack');
         else if(this.role==='regia'&&this.wsOk&&(m.t==='scenario-ack'||m.t==='scenario-rejected')) this.onScenarioResult?.(m.data,m.t==='scenario-ack');
+        else if(this.role==='regia'&&this.wsOk&&m.t==='history-capacity') this.onHistory?.(m.t,{});
         else if(this.role==='regia'&&this.wsOk&&['history-list','history-run','history-ack','history-rejected','history-recent'].includes(m.t)) this.onHistory?.(m.t,m.data);
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
@@ -2216,7 +2217,16 @@ const Sync = {
   },
   command(t,data){
     if(TRANSPORT==='ws' && this.wsOk && this.ws?.readyState===1 && (t!=='hemo-tick'||this.ws.bufferedAmount<16384)){
-      const opId=(t==='resus'||t==='ega') ? globalThis.crypto?.randomUUID?.() : undefined;
+      let opId;
+      if(t==='resus'||t==='ega'){
+        opId=globalThis.crypto?.randomUUID?.();
+        if(t==='resus'&&data.type==='shock'){
+          const signature=JSON.stringify(data), now=performance.now();
+          if(this.lastShock?.socket===this.ws&&this.lastShock.signature===signature&&now-this.lastShock.at<450) {
+            opId=this.lastShock.opId;
+          } else this.lastShock={socket:this.ws,signature,at:now,opId};
+        }
+      }
       this.ws.send(JSON.stringify({t,data,opId})); return true;
     }
     return false;

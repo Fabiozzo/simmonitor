@@ -69,6 +69,12 @@ test('public DEV separates a device code from instructor and library authorizati
     assert.equal((await request('/api/casi/private-demo',{headers:privateHeaders})).status,200);
     const foreignHeaders={...privateHeaders,'x-simtact-room':secondRoom.code,'x-simtact-key':secondRoom.key};
     assert.equal((await request('/api/casi/private-demo',{headers:foreignHeaders})).status,404);
+
+    for (let index=1;index<20;index++) await open('monitor');
+    await open('monitor',null,429);
+    await open('regia',room.key);
+    await open('regia',room.key);
+    await open('regia',room.key,429);
   } finally {
     for (const ws of sockets) ws.close();
     await mf.dispose();

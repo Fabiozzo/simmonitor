@@ -100,3 +100,84 @@ test('published baseline updates in place and the untouched checkpoint can boot 
     await rm(directory,{force:true,recursive:true});
   }
 });
+
+const rollbackWorker=process.env.SIMTACT_ROLLBACK_WORKER;
+
+test('guarded 2.15.1 refuses newer rooms and preserves a live exercise through its pending alarm',
+  {skip:!rollbackWorker&&'Pass the worker prepared by scripts/rollback/prepare-2.15.1.mjs'},async()=>{
+  const [current,rollback]=await Promise.all([bundle('src/worker.js'),bundle(rollbackWorker)]);
+  const directory=await mkdtemp(join(tmpdir(),'simtact-guarded-rollback-'));
+  let mf;
+  try {
+    mf=runtime(current,directory);
+    const reserved=await mf.dispatchFetch(origin+'/api/demo-room',{method:'POST',headers:{Origin:origin,'x-sm':'1'}});
+    assert.equal(reserved.status,201);
+    const room=await reserved.json();
+    const instructor=await connect(mf,room);
+    instructor.ws.send(JSON.stringify({t:'seed',data:{hr:78,sys:125,dia:78,rhythm:'sinus',pz:'ADULTO'}}));
+    await instructor.capture(frame=>frame.t==='state'&&frame.data?.hr===78);
+    instructor.ws.send(JSON.stringify({t:'scenario',data:{type:'start',id:'start-live',caseId:'sim-ex-hemorrhage'}}));
+    await instructor.capture(frame=>frame.t==='scenario-ack'&&frame.data?.id==='start-live');
+    const before=await instructor.capture(frame=>frame.t==='state'&&frame.data?.scenario?.status==='running');
+    const generation=before.scenario.generation;
+    await instructor.history('note','persisted-note',{generation,category:'safety',text:'Exercise before rollback'});
+    await mf.dispose();
+
+    mf=runtime(rollback,directory);
+    const refused=await mf.dispatchFetch(origin+'/ws/'+room.code+'?role=regia',{headers:{Origin:origin,Upgrade:'websocket'}});
+    assert.equal(refused.status,409);
+    assert.deepEqual(await refused.json(),{error:'requires_newer_worker'});
+    await delay(4300);
+    const stillRefused=await mf.dispatchFetch(origin+'/ws/'+room.code+'?role=monitor',{headers:{Origin:origin,Upgrade:'websocket'}});
+    assert.equal(stillRefused.status,409);
+    await mf.dispose();
+
+    mf=runtime(current,directory);
+    const restored=await connect(mf,room);
+    assert.equal(restored.init.scenario.status,'paused');
+    assert.equal(restored.init.scenario.generation,generation);
+    const {run}=await restored.history('get','retained',{generation});
+    assert.ok(run.events.some(event=>event.note?.text==='Exercise before rollback'));
+    const {phaseRevision}=restored.init.scenario;
+    restored.ws.send(JSON.stringify({t:'scenario',data:{type:'resume',id:'resume-live',generation,phaseRevision}}));
+    await restored.capture(frame=>frame.t==='scenario-ack'&&frame.data?.id==='resume-live');
+    assert.equal((await restored.capture(frame=>frame.t==='state'&&frame.data?.scenario?.status==='running')).scenario.elapsed,
+      before.scenario.elapsed);
+    restored.ws.close(1000);
+  } finally {
+    await mf?.dispose();
+    await rm(directory,{force:true,recursive:true});
+  }
+});
+
+test('history capacity rejects an extra exercise over WebSocket without losing the live room',async()=>{
+  const mf=runtime(await bundle('src/worker.js'));
+  try {
+    const reserved=await mf.dispatchFetch(origin+'/api/demo-room',{method:'POST',headers:{Origin:origin,'x-sm':'1'}});
+    assert.equal(reserved.status,201);
+    const room=await reserved.json();
+    const instructor=await connect(mf,room);
+    const send=(t,data)=>instructor.ws.send(JSON.stringify({t,data}));
+    send('seed',{hr:78,sys:125,dia:78,rhythm:'sinus',pz:'ADULTO'});
+    await instructor.capture(frame=>frame.t==='state'&&frame.data?.hr===78);
+    const {active:oldest}=await instructor.history('list','initial-run');
+    const start=id=>send('scenario',{type:'start',id,caseId:'sim-ex-hemorrhage'});
+    for(let index=0;index<14;index++){
+      start('start-'+index);
+      const {scenario}=await instructor.capture(frame=>frame.t==='state'&&frame.data?.scenario?.status==='running');
+      send('scenario',{type:'end',id:'end-'+index,generation:scenario.generation,phaseRevision:scenario.phaseRevision});
+      await instructor.capture(frame=>frame.t==='scenario-ack'&&frame.data?.id==='end-'+index);
+    }
+    const full=await instructor.history('list','at-capacity');
+    assert.equal(full.runs.length,15);
+    assert.ok(full.runs.some(run=>run.generation===oldest));
+    start('over-capacity');
+    assert.equal((await instructor.capture(frame=>frame.t==='scenario-rejected'&&frame.data?.id==='over-capacity')).reason,'history-capacity');
+    const snapshot=await instructor.history('get','export-oldest',{generation:oldest});
+    assert.equal(snapshot.run.generation,oldest);
+    await instructor.history('delete','remove-oldest',{generation:oldest});
+    start('after-removal');
+    await instructor.capture(frame=>frame.t==='scenario-ack'&&frame.data?.id==='after-removal');
+    instructor.ws.close(1000);
+  } finally { await mf.dispose(); }
+});

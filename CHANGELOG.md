@@ -9,6 +9,13 @@ The original SimMonitor history remains in Git. This file records SIMTACT DEV mi
 - Riduce i frame dello schermo durante i tick senza variazioni di pubblicazione. Rafforza CSP e log, e aggiorna la toolchain dopo la scansione delle dipendenze.
 - Le evidenze e lo stato del candidato sono riportati nel [resoconto 2.28.1](docs/SPRINT-2.28.1.md).
 
+### Follow-up audit indipendente, candidato locale
+
+- Clock server con sottopassi per jitter e ritardi recuperabili. Pausa esplicita dopo perdita di autorità.
+- Riserva dei posti regia, scadenza prenotazioni inutilizzate, debriefing con capacità esplicita e ricevute separate per le connessioni.
+- Protezioni di doppio tocco, feedback sul registro terapie pieno, rivalidazione socket in batch e revoca delle sessioni superadmin alla rotazione.
+- Candidato 2.15.1 di recupero, verifica del lattato sui tre casi riportati e progetto UX 2.29 per approvazione. [Matrice ed evidenze](docs/INDEPENDENT-AUDIT-2.28.1.md)
+
 ## 2.28-dev — 2026-12-05
 
 - Added independent budgets for prioritized debriefing events and progressively compressed trends. Context, resolution and retention loss are visible in the debriefing and its exports.

@@ -261,6 +261,8 @@ function phaseEditor(doc,index,tr){
 
 function feedback(tr,reason,phase){
  const reasons={
+  "history-capacity":tr("Registro pieno. Esporta e rimuovi una prova conclusa in Debriefing.","Verlauf voll. Exportiere und entferne eine abgeschlossene Übung im Debriefing.",
+   "Historique plein. Exportez puis retirez un exercice terminé dans le débriefing.","History is full. Export and remove a completed exercise in Debriefing."),
   unrepresentable:tr("Modifica i vitali iniziali. Prova con ritmo sinusale, FC 75 e PA 117/75.",
    "Passe die Ausgangsvitalwerte an. Versuche Sinusrhythmus, HF 75 und Blutdruck 117/75.",
    "Modifiez les constantes initiales. Essayez un rythme sinusal, une FC de 75 et une PA de 117/75.",

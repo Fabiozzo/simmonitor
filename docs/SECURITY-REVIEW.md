@@ -38,3 +38,9 @@ Le vecchie stanze DEV hanno conservato il loro stato durante il passaggio, ma l'
 | Accesso, revoca e limitazione | Ripetuti isolamento, Origin, cookie, annullamento password, disconnessione alla revoca e protezioni dei socket in locale. Revisione di MFA, sessioni superadmin, rate limiting distribuito e secret nel piano separato. [Proposta](ADMIN-SECURITY-PROPOSAL.md) |
 
 [Staging](STAGING-MULTI-TENANT.md) · [Sprint 2.28.1](SPRINT-2.28.1.md)
+
+## Follow-up indipendente
+
+La finestra di verifica delle sessioni live resta 30 s. Le verifiche dovute sono raggruppate per sessione e tenant in una batch. Solo socket già verificati con scadenza nota possono tollerare fino a 10 s di errore D1 oltre la verifica prevista. Una risposta negativa revoca subito al controllo, con rilascio del clock e del ventilatore. I socket legacy senza scadenza conosciuta falliscono chiusi in caso di errore D1.
+
+Una sessione superadmin dura otto ore e richiede una prova legata al segreto corrente e al token del cookie. Al cambio del segreto o dell'epoca `SUPERADMIN_SESSION_EPOCH`, le sessioni precedenti perdono validità. Durante la rotazione usare un'epoca nuova e non ripristinare coppie di credenziali precedenti. Una sessione priva della prova richiede un nuovo login. MFA, protezioni di zona e provisioning remoto sono decisioni separate. [Risposta R7 e R12](INDEPENDENT-AUDIT-2.28.1.md)

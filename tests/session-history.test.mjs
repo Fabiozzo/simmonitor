@@ -47,7 +47,8 @@ test('manual runs preserve role and wall time, notes survive reload and deletion
   const record=await get(history,generation,patient,initial+700);
   assert.ok(record.run.events.every(event=>event.simulatedAt===null));
   assert.ok(record.run.events.some(event=>event.category==='vitals'));
-  assert.equal(record.run.events[0].kind,'observed');
+  assert.equal(record.run.events[0].kind,'accepted');
+  assert.ok(!record.run.events.some(event=>event.type==='connected'));
   assert.equal((await history.request({type:'delete',id:'early',generation},patient,null,initial+701)).reason,'active');
   await history.request({type:'finish',id:'finish',generation},patient,null,initial+800);
   const resumed=new SessionHistory(storage,'synthetic-room');
@@ -67,25 +68,51 @@ test('manual runs preserve role and wall time, notes survive reload and deletion
   assert.ok(!disk.has('history:run:'+generation));
 });
 
-test('a restart archives the preceding generation and storage evicts old runs and expired data',async()=>{
+test('a training day retains fifteen runs and requires explicitly deleting one before restarting',async()=>{
   const {history,disk}=controller();
   let before=null;
-  for(let index=0;index<7;index++){
+  for(let index=0;index<15;index++){
     const now=initial+index*100;
     const after=scenario(index);
     await save(history,before,after,now,'scenario',{type:index?'restart':'start',id:'command-'+index});
     before=after;
   }
-  const listings=await list(history,initial+800);
-  assert.deepEqual(listings.runs.map(run=>run.generation),['run-6','run-5','run-4','run-3','run-2']);
-  const archived=(await get(history,'run-5',before,initial+801)).run;
-  assert.deepEqual(archived.events.map(event=>event.type),['restart','end']);
-  assert.equal(archived.events[1].data.reason,'restart');
-  await save(history,before,patient,initial+900,'scenario',{type:'end',id:'end'});
-  const expiry=initial+700+core.limits.maxAgeMs;
-  assert.deepEqual((await list(history,expiry)).runs.map(run=>run.generation),['run-6']);
+  const listings=await list(history,initial+1600);
+  assert.equal(listings.capacity,15);
+  assert.equal(listings.runs.length,15);
+  assert.equal(listings.active,'run-14');
+  const older=(await get(history,'run-0',before,initial+1601)).run;
+  assert.deepEqual(older.events.map(event=>event.type),['start','end']);
+  await assert.rejects(save(history,before,scenario(15),initial+1602,'scenario',{type:'restart',id:'at-capacity'}),/history-capacity/);
+  assert.equal(disk.get('state').scenario.generation,'run-14');
+  assert.equal((await list(history,initial+1603)).runs.length,15);
+  assert.equal((await history.request({type:'delete',id:'delete-first',generation:'run-0'},before,null,initial+1604)).type,'ack');
+  await save(history,before,scenario(15),initial+1605,'scenario',{type:'restart',id:'restart-after-export'});
+  assert.equal((await list(history,initial+1606)).runs.length,15);
+  const expiry=initial+1605+core.limits.maxAgeMs;
+  assert.deepEqual((await list(history,expiry)).runs.map(run=>run.generation),['run-15']);
   assert.equal([...disk.keys()].filter(key=>key.startsWith('history:run:')).length,1);
-  assert.equal((await list(history,initial+900+core.limits.maxAgeMs)).runs.length,0);
+});
+
+test('connection churn creates no exercise and cannot evict intervention receipts',async()=>{
+  const {history,storage,disk}=controller();
+  for(let index=0;index<350;index++){
+    await history.commit(await history.observation(undefined,connectionEvent('monitor','connected','cold-'+index),initial+index));
+  }
+  assert.equal((await list(history,initial+400)).runs.length,0);
+  const state=scenario(1);
+  await save(history,null,state,initial+500,'scenario',{type:'start',id:'start'});
+  await save(history,state,state,initial+501,'resus',{type:'shock'},'resus:preserved');
+  for(let index=0;index<350;index++){
+    await history.commit(await history.observation(state,connectionEvent('monitor','connected','warm-'+index),initial+600+index));
+  }
+  const cold=new SessionHistory(storage,'synthetic-room');
+  assert.equal(await cold.hasOperation('resus:preserved'),true);
+  const {run} = await get(cold,'run-1',state,initial+1000);
+  assert.ok(run.events.filter(event=>event.source==='connection').length<=32);
+  assert.ok(run.events.some(event=>event.operationId==='resus:preserved'));
+  assert.ok(run.dropped.events>0);
+  assert.equal(disk.get('history:index').runs.length,1);
 });
 
 test('accepted operation receipts persist and identical EGA publication or airway settings do not duplicate events',async()=>{

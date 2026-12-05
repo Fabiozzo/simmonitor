@@ -36,3 +36,11 @@ Il test con Miniflare parte dal Worker archiviato, annota, esporta, trasferisce 
 - `npm audit --json` con zero vulnerabilità note dopo l'aggiornamento. Dry run Wrangler con `wrangler.dev.jsonc` e `wrangler.staging-multi.jsonc`. Solo il profilo locale multi-tenant risolve i binding sintetici `DB` e `MEDIA`.
 
 **Rilascio pubblico sospeso alla verifica del checkpoint delle stanze DEV da conservare.** Il dry run verifica il bundle e l'isolamento della configurazione. Il collaudo di recupero ha riguardato copie locali. Il rollback da console Cloudflare sullo stesso storage resta incompatibile. Produzione e staging remoto rimangono NO-GO. [Gate](PRODUCTION-READINESS.md)
+
+## Integrazione della revisione indipendente
+
+Il candidato di remediation aggiunge clock server con sottopassi, rollback protetto verso il comportamento legacy 2.15, riserva di capacità regia, retention esplicita, protezioni delle ricevute e correzioni per le sessioni amministrative e i DO registrati. I test originali di Claude sono stati recuperati e ripetuti su copie locali. L'analisi del lattato conferma il rilievo senza modificare i coefficienti. Il piano 2.29 si ferma a workflow e mockup. [Risposta ed evidenze](INDEPENDENT-AUDIT-2.28.1.md) · [Mockup 2.29](UX-2.29.md)
+
+## Chiusura del candidato
+
+Il checkpoint Git include la remediation indipendente. Per i dati, l'inventario DEV in sola lettura ha rilevato 35 oggetti `SESSION` con dati persistiti. Il ripristino sintetico è stato verificato separatamente. La verifica del backup dello stato remoto resta aperta, quindi il deploy DEV è sospeso. [Procedura e blocco verificato](DEV-STATE-CHECKPOINT.md)

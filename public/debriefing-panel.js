@@ -277,12 +277,13 @@
   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
  }
 
- function mount({host,tab,quickHost,language,session,send,canSend,getSocket,getState,getMedia,renderMedia,loadMedia}){
+ function mount({host,tab,quickHost,language,session,send,canSend,getSocket,getState,getMedia,renderMedia,loadMedia,notify}){
   const core=root.SimtactEvents;
   if(!host||!quickHost||!core)return null;
   const locale={it:"it-CH",de:"de-CH",fr:"fr-CH",en:"en-GB"}[language]??"it-CH";
   const index=languageIndex[language]??0;
   const t=key=>words[key]?.[index];
+  const tr=(...labels)=>labels[index];
   if(tab)tab.textContent=t("debrief");
   const number=Intl.NumberFormat(locale,{maximumFractionDigits:2});
   const calendar=Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"short"});
@@ -475,8 +476,16 @@
    }
    request("get",selected);
   }
+  let historyWarning="";
   function receive(type,data){
    if(!data)return;
+   if(type==="history-capacity"){
+    notify?.(tr("Registro pieno. Esporta e rimuovi una prova conclusa in Debriefing.",
+     "Verlauf voll. Exportiere und entferne eine abgeschlossene Übung im Debriefing.",
+     "Historique plein. Exportez puis retirez un exercice terminé dans le débriefing.",
+     "History is full. Export and remove a completed exercise in Debriefing."));
+    return;
+   }
    if(type==="history-recent"){
     if(typeof data.active==="string"||data.active===null)active=data.active;
     const entries=Array.isArray(data.events)?data.events.slice(-8):[];
@@ -505,6 +514,13 @@
    if(!requests.delete(data.id))return;
    if(type==="history-list"){
     runs=Array.isArray(data.runs)?data.runs:[];active=data.active??null;
+    historyWarning=Number.isSafeInteger(data.capacity)&&data.capacity-runs.length<=3
+     ? tr(`Registro ${runs.length}/${data.capacity}. Esporta le prove concluse prima di rimuoverle.`,
+      `Verlauf ${runs.length}/${data.capacity}. Exportiere abgeschlossene Übungen vor dem Entfernen.`,
+      `Historique ${runs.length}/${data.capacity}. Exportez les exercices terminés avant leur retrait.`,
+      `History ${runs.length}/${data.capacity}. Export completed exercises before removing them.`)
+     : "";
+    changedNotice=false;
     const previous=selected;
     if(followLatest||!runs.some(item=>item.generation===selected))selected=active??runs[0]?.generation??null;
     runSelect.replaceChildren(...runs.map(item=>{
@@ -523,7 +539,10 @@
    run=data.run;
    runSelect.value=selected;
    body.hidden=false;
-   if(!changedNotice){message.textContent="";changedNotice=true;}
+   if(!changedNotice){
+    message.textContent=historyWarning;
+    changedNotice=true;
+   }
    if(followCursor)cursorAt=latestTime();
    render();
   }

@@ -29,7 +29,6 @@ const commandFields = {
   shock:[...ecg,'artifact'], pace:['electrical','mechanical','rate'],
 };
 const intervalKeys = ['noFlow','lowFlow','compressions'];
-const maxStepMillis = 500;
 
 const bounded = (value,min,max,fallback) =>
   Number.isFinite(value) ? Math.min(max,Math.max(min,value)) : fallback;
@@ -164,13 +163,13 @@ function pacingChange(state,action) {
     rhythm:'paced',hr:action.rate,vtPulse:false,pacerSpikes:false,resusPacing};
 }
 
-function nextInterval(clock,before,after,now,restart,beforeEffects,afterEffects,metabolic) {
+function nextInterval(clock,before,after,now,restart,beforeEffects,afterEffects) {
   const from = engine.measureResuscitationInterval(before,0.5,beforeEffects);
   const to = engine.measureResuscitationInterval(after,0.5,afterEffects);
   if (!restart && intervalKeys.every(key=>from[key]===to[key])) return clock;
 
   // Commit elapsed accounting at the next owner tick. Commands leave the lease watchdog alone.
-  const seconds = Math.max(0,Math.min(now,clock.at+maxStepMillis) - (clock.phaseAt ?? clock.at))/1000;
+  const seconds = Math.max(0,now - (clock.phaseAt ?? clock.at))/1000;
   const increment = engine.measureResuscitationInterval(before,seconds,beforeEffects);
   const pendingTime = Object.fromEntries(intervalKeys.map(key=>
     [key,(clock.pendingTime?.[key]??0)+increment[key]]));
@@ -183,7 +182,7 @@ function nextInterval(clock,before,after,now,restart,beforeEffects,afterEffects,
       flowSeconds:(clock.pendingTherapy?.flowSeconds??0)+before.perfusion.pulmonary*seconds,
     };
   }
-  if (metabolic && seconds>0) {
+  if (seconds>0) {
     const {phase,ventilation,baseline:{rr},perfusion:{pulmonary}} = before;
     updated.pendingMetabolism = [...clock.pendingMetabolism??[],{seconds,phase,ventilation,baseline:{rr},pulmonary}];
   }
@@ -265,13 +264,13 @@ export function issueResuscitation(state,clock,action,owner,now,newRun) {
   if (!resus) return reject('unavailable');
   const startsPhase = resus.phase!==current.phase || action.type==='arrest';
   return {state:project(updated,resus,clock.run),
-    clock:nextInterval(clock,current,resus,now,startsPhase,therapyEffects(state),therapyEffects(updated),hasMetabolism(state))};
+    clock:nextInterval(clock,current,resus,now,startsPhase,therapyEffects(state),therapyEffects(updated))};
 }
 
 export function advanceResuscitation(state,clock,elapsed) {
   const now = clock.at+elapsed;
   const phaseStart = clock.phaseAt ?? clock.at;
-  const seconds = Math.max(0,Math.min(now,clock.at+maxStepMillis) - phaseStart)/1000;
+  const seconds = Math.max(0,now - phaseStart)/1000;
   const current = engine.cleanResuscitation(state.resus);
   if (!current) return null;
   const time = clock.pendingTime ? Object.fromEntries(intervalKeys.map(key=>
@@ -295,16 +294,19 @@ export function advanceResuscitation(state,clock,elapsed) {
   const resus = engine.stepResuscitation(adjusted,seconds,therapyEffects(medicated),mechanics);
   if (!resus || resus.paused) return null;
   let next = project(medicated,resus,clock.run,false);
-  if (metabolic) {
+  if (metabolic || supported && (seconds>0 || previousMetabolicSeconds>0)) {
     for (const segment of clock.pendingMetabolism??[]) {
-      const breathing = resuscitationRespiration(next,segment.seconds,segment);
-      next = applyGasExchange(next,breathing,segment.pulmonary,segment.seconds);
+      for (let elapsed=0;elapsed<segment.seconds;elapsed+=0.5) {
+        const step=Math.min(0.5,segment.seconds-elapsed);
+        const breathing=resuscitationRespiration(next,step,segment);
+        next=applyGasExchange(next,breathing,segment.pulmonary,step);
+      }
     }
-    const breathing = resuscitationRespiration(next,seconds,resus);
-    next = applyGasExchange(next,breathing,resus.perfusion.pulmonary,seconds);
-    next.resus = {...resus,perfusion:{...resus.perfusion,etco2:next.etco2}};
-  } else if (supported && seconds>0) {
-    next = applyGasExchange(next,respiration,resus.perfusion.pulmonary,seconds);
+    if (seconds>0 || metabolic) {
+      const breathing=metabolic||previousMetabolicSeconds>0
+        ? resuscitationRespiration(next,seconds,resus) : respiration;
+      next=applyGasExchange(next,breathing,resus.perfusion.pulmonary,seconds);
+    }
     next.resus = {...resus,perfusion:{...resus.perfusion,etco2:next.etco2}};
   } else if (integrated && !supported) {
     // Keep lung gas stores for the next mechanical breath. Until then the

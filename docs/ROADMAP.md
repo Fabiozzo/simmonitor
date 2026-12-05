@@ -11,6 +11,10 @@ Progressive Disclosure applies to every new feature. Standard scenarios must be 
 
 Physiology development continues in roadmap order. Introduce Progressive Disclosure as features are added. The future **Physiology Lab** will provide access to coefficients, equations and model validation tools as a separate planned capability.
 
+## UX-first development
+
+The instructor workflow takes priority over new physiological capabilities. Validate real tasks with an instructor new to SIMTACT, approve responsive mockups with Fabio and keep the 2.29 design work separate from technical fixes. Completion by a non-expert instructor is a blocking gate for 3.0. [Design and approval](UX-2.29.md)
+
 ## Current development build — 2.28-dev
 - Existing simulated monitor/defibrillator, ICU/spot monitor, ventilators, scenario library and branched phases, diagnostic-media features in multi-tenant environment.
 - Instructor Live Command Center with desktop three-column layout, mobile shortcuts, persistent mobile vitals, selectable monitor telemetry with a local target projection fallback, device counts and recent events.

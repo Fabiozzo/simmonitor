@@ -3,7 +3,7 @@
   "use strict";
 
   const limits=Object.freeze({
-    maxRuns:5,maxAgeMs:7*24*60*60*1000,maxEvents:384,maxTrends:600,maxBuckets:360,maxDevices:3,
+    maxRuns:15,maxAgeMs:7*24*60*60*1000,maxEvents:384,maxTrends:600,maxBuckets:360,maxDevices:3,
     maxEventBytes:112*1024,maxTrendBytes:192*1024,maxBytes:384*1024,maxReceipts:256,
     maxEventDataBytes:1200,maxEpisodes:12,maxNoteLength:280,maxConclusionLength:600
   });
@@ -131,8 +131,14 @@
     events.push(event);
     eventBytes+=recordSize(event);
     const dropped={...run.dropped};
+    if (event.source==='connection'&&events.filter(item=>item.source==='connection').length>32) {
+      const [removed]=events.splice(events.findIndex(item=>item.source==='connection'),1);
+      eventBytes-=recordSize(removed);
+      dropped.events+=removed.aggregate?.count??1;
+    }
     while(events.length>limits.maxEvents||eventBytes>limits.maxEventBytes){
-      let candidate=0;
+      const connection=events.findIndex(item=>item.source==='connection');
+      let candidate=connection<0?0:connection;
       for(let index=1;index<events.length&&eventPriority(events[candidate])>0;index++){
         if(eventPriority(events[index])<eventPriority(events[candidate]))candidate=index;
       }
@@ -300,7 +306,7 @@
   }
 
   function hasEventKey(run,eventKey){
-    return id(eventKey)&&(run?.receipts??[]).includes(eventKey);
+    return id(eventKey)&&((run?.receipts??[]).includes(eventKey)||(run?.connectionReceipts??[]).includes(eventKey));
   }
 
   function appendEvent(run,raw){
@@ -317,15 +323,18 @@
     run=prepare(run);
     const {session,generation,nextSequence:sequence}=run;
     const event={id:generation+':'+sequence,session,generation,sequence,
-      registeredAt,simulatedAt,category,type,kind,source,role,data:cleanData(raw.data),...(note?{note}:{})};
+      registeredAt,simulatedAt,category,type,kind,source,role,data:cleanData(raw.data),
+      ...(eventKey&&kind==='accepted'&&{operationId:eventKey}),...(note?{note}:{})};
     const shock=type==='shock'||type==='defibrillation';
     const totals={
       acceptedShocks:run.totals.acceptedShocks+Number(shock&&kind==='accepted'&&category==='resuscitation'),
       observedShocks:run.totals.observedShocks+Number(shock&&kind==='observed'&&(category==='devices'||category==='resuscitation'))
     };
-    const receipts=eventKey?[...run.receipts.slice(1-limits.maxReceipts),eventKey]:run.receipts;
+    const connectionKey=eventKey&&source==='connection';
+    const receipts=eventKey&&!connectionKey?[...run.receipts.slice(1-limits.maxReceipts),eventKey]:run.receipts;
+    const connectionReceipts=connectionKey?[...(run.connectionReceipts??[]).slice(-31),eventKey]:run.connectionReceipts;
     return retainEvent({...run,updatedAt:Math.max(run.updatedAt,registeredAt),nextSequence:sequence+1,
-      simulatedSeconds:laterSimTime(run.simulatedSeconds,simulatedAt),receipts,totals},event);
+      simulatedSeconds:laterSimTime(run.simulatedSeconds,simulatedAt),receipts,...(connectionReceipts&&{connectionReceipts}),totals},event);
   }
 
   function appendTrend(run,raw){
@@ -485,7 +494,7 @@
 
   function viewRun(run){
     if(!isRun(run))return null;
-    const {receipts,accounting,resuscitation:{cursor,...resuscitation},...visible}=run;
+    const {receipts,connectionReceipts,accounting,resuscitation:{cursor,...resuscitation},...visible}=run;
     return {...visible,resuscitation,dropped:losses(run),trendBuckets:run.trendBuckets??[]};
   }
 

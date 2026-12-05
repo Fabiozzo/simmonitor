@@ -174,3 +174,40 @@ test('resuscitation, interventions and EGA remain valid while a scenario is auth
   assert.equal(rosc.state.egaSamples[0].results.lactate,drawn.state.egaSamples[0].results.lactate);
   assert.notEqual(rosc.state.egaSamples[0].issuedDate,null);
 });
+
+test('recoverable jitter advances both the scenario and metabolic and therapy clocks by server elapsed time',()=>{
+  let session=begin();
+  const first=session.state;
+  const start=session.clock.at;
+  for(const delta of [470,760,1750,520]){
+    session=tickPhysiology(session.state,session.clock,owner,session.clock.at+delta);
+    assert.ok(session.clock);
+  }
+  const {state,clock}=session;
+  const seconds=(clock.at-start)/1000;
+  assert.equal(seconds,3.5);
+  for(const [a,b] of [[state.scenario.elapsed,first.scenario.elapsed],
+    [state.metabolism.elapsed,first.metabolism.elapsed],[state.therapy.elapsed,first.therapy.elapsed]]){
+    assert.ok(Math.abs(a-b-seconds)<1e-8);
+  }
+  const interrupted=tickPhysiology(state,clock,owner,clock.at+4000);
+  assert.equal(interrupted.clock,null);
+  assert.equal(interrupted.state.scenario.elapsed,state.scenario.elapsed);
+  assert.equal(interrupted.state.metabolism.elapsed,state.metabolism.elapsed);
+  assert.equal(interrupted.state.scenario.status,'paused');
+});
+
+test('delayed CPR tick accounts for phase boundaries and does not age during interruption',()=>{
+  let session=begin();
+  session=resuscitate(session,'arrest');
+  const started=session.clock.at;
+  session=issueResuscitation(session.state,session.clock,{type:'cpr',run:session.clock.run},owner,started+730,'unused');
+  assert.ok(session.clock,session.reason);
+  const tick=tickPhysiology(session.state,session.clock,owner,started+1600);
+  assert.ok(tick.clock);
+  const time=tick.state.resus.time;
+  assert.ok(Math.abs(time.noFlow+time.lowFlow-1.6)<1e-8);
+  assert.ok(Math.abs(time.compressions-0.87)<1e-8);
+  assert.ok(Math.abs(tick.state.metabolism.elapsed-session.state.metabolism.elapsed-1.6)<1e-8);
+  assert.ok(Math.abs(tick.state.therapy.elapsed-session.state.therapy.elapsed-1.6)<1e-8);
+});

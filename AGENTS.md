@@ -33,6 +33,12 @@ SIMTACT Medical (formerly SimMonitor) is a browser-based clinical simulation and
 - Hide advanced variables by default and put specialist settings in expandable sections. Reserve model coefficients, equations and validation tools for the future Physiology Lab.
 - Apply this requirement incrementally to new features as physiology development continues. Keep the general interface redesign and the Physiology Lab outside the scope of this rollout. See [DESIGN.md](docs/DESIGN.md#progressive-disclosure) and [ROADMAP.md](docs/ROADMAP.md#permanent-design-requirement).
 
+## Permanent design requirement — UX-first development
+
+- Design and test the instructor workflow before increasing physiological scope. Validate standard actions with an instructor unfamiliar with SIMTACT, using realistic teaching scenarios and desktop, tablet and phone.
+- Obtain product approval on workflow and responsive mockups before implementation of major UI changes. Keep technical remediation separate from the 2.29 design phase.
+- A non-expert instructor completing the core workflow is a blocking release gate for 3.0. Record observed completion, help needed, critical errors and retest evidence.
+
 ## Engineering rules
 - Preserve existing manual and scripted scenarios; opt-in physiological automation; manual override wins.
 - Keep patient state, device measurement, interventions, and instructor presentation separate. Distinguish actual simulated state from targets and device-observed state. Avoid duplicate interpolation and multiple writers.

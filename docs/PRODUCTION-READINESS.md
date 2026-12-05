@@ -29,3 +29,10 @@
 | Produzione | NO-GO | Oltre alle condizioni preesistenti, servono staging remoto, revisione indipendente, pilot fisico e approvazioni. |
 
 [Sprint 2.28.1](SPRINT-2.28.1.md) · [Piano staging](STAGING-MULTI-TENANT.md)
+
+## Gate dopo la revisione indipendente
+
+- **DEV condiviso** — Restano obbligatori export e checkpoint recuperabile dei debrief prima della migrazione. I limiti dei dispositivi, lo spazio regia e il clock sono verificati localmente.
+- **Pilot accompagnato** — Usare soltanto dati sintetici e una build verificata. Segnalare il limite del lattato nei tre casi R9 e concordare quali scenari usare. Confermare in prova che un formatore sa leggere la pausa, esportare il debrief e gestire l'esito incerto di un intervento.
+- **Staging remoto e produzione** — NO-GO. Servono verifica remota autorizzata del rollback protetto e roll-forward, guasti e revoca D1 reali, recupero dei DO storici, revisione clinica del lattato e comunicazione sui link. Il downgrade binario diretto a 2.15 è incompatibile.
+- **3.0** — L'usabilità del percorso standard da parte di un formatore non esperto è un gate bloccante. La 2.29 prepara workflow e mockup per approvazione. [Matrice indipendente](INDEPENDENT-AUDIT-2.28.1.md) · [Criteri UX](UX-2.29.md)

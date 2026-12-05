@@ -18,6 +18,30 @@ const eventId = /^[A-Za-z0-9_.:-]{1,100}$/;
 export const demoCredential = /^[0-9a-f]{64}$/;
 export const roomCode = /^\d{4}$/;
 
+export function demoAddressBucket(address) {
+  if (typeof address!=='string') return 'local';
+  const ip=address.trim().toLowerCase();
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) && ip.split('.').every(part=>Number(part)<=255)) {
+    return ip.split('.').map(Number).join('.');
+  }
+  if (!ip.includes(':')||!/^[a-f0-9:.]+$/.test(ip)) return 'local';
+  try {
+    const canonical=new URL('http://['+ip+']/').hostname.slice(1,-1);
+    const [left,right]=canonical.split('::');
+    const before=left?left.split(':'):[];
+    const after=right?right.split(':'):[];
+    const blocks=right===undefined?before:[...before,...Array(8-before.length-after.length).fill('0'),...after];
+    if (blocks.slice(0,5).every(block=>block==='0')&&blocks[5]==='ffff') {
+      const first=parseInt(blocks[6],16),second=parseInt(blocks[7],16);
+      return [first>>>8,first&255,second>>>8,second&255].join('.');
+    }
+    return blocks.slice(0,4).join(':')+'::/64';
+  } catch {
+    return 'local';
+  }
+}
+
+
 const flags = (object,keys) => Object.fromEntries(keys.flatMap(key =>
   ["number","boolean","string"].includes(typeof object?.[key]) ? [[key,object[key]]] : []));
 

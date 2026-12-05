@@ -18,7 +18,7 @@ import {issueScenario,scenarioReplay,scenarioVitals,validScenarioCommand} from "
 import {checkedMediaBody,deleteMedia,mediaOperationSchema,uploadMedia} from "./media-storage.js";
 import {SessionHistory} from "./session-history.js";
 import {alarmEvent,connectionEvent,observedDeviceEvent,ventilatorEvent} from "./history-capture.js";
-import {demoCredential,deviceState,liveEdit,monitorNotice,publishedFor,roomCode} from "./session-access.js";
+import {demoAddressBucket,demoCredential,deviceState,liveEdit,monitorNotice,publishedFor,roomCode} from "./session-access.js";
 import {isNeuroRespiratoryAdministration} from "./session-therapy.js";
 import "../public/device-telemetry.js";
 import "../public/scenario-examples.js";
@@ -98,6 +98,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, username TEXT NOT NULL, name TEXT, role TEXT NOT NULL,
      pw TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, last_login INTEGER, UNIQUE(tenant_id, username))`,
   `CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, user_id TEXT, tenant_id TEXT, role TEXT NOT NULL, expires INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS tenant_rooms (tenant_id TEXT NOT NULL, code TEXT NOT NULL,
+     PRIMARY KEY(tenant_id,code))`,
+  `CREATE TABLE IF NOT EXISTS super_sessions (id TEXT PRIMARY KEY, credential_proof TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS cases (tenant_id TEXT NOT NULL, id TEXT NOT NULL, doc TEXT NOT NULL, updated INTEGER NOT NULL, updated_by TEXT,
      PRIMARY KEY (tenant_id, id))`,
   `CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, note TEXT,
@@ -145,7 +148,7 @@ const sameOrigin=(request,url)=>!request.headers.has("origin")||request.headers.
 async function reserveDemoRoom(request,env,url,prefix) {
   if (request.method!=="POST") return err("method",405);
   if (request.headers.get("x-sm")!=="1"||!sameOrigin(request,url)) return err("csrf",403);
-  const ip=request.headers.get("cf-connecting-ip")??"local";
+  const ip=demoAddressBucket(request.headers.get("cf-connecting-ip"));
   const rate=await sessionStub(env,"demo-alloc-"+await sha256hex(ip)).fetch(demoNamespace+"/allocation", {method:"POST"});
   if (!rate.ok) return err("locked",429);
   for (let attempt=0;attempt<8;attempt++) {
@@ -262,9 +265,11 @@ async function getAuth(request, env, url) {
   const sid = await sha256hex(tok);
   const s = await env.DB.prepare("SELECT * FROM sessions WHERE id=?").bind(sid).first();
   if (!s || s.expires < Date.now()) return null;
-  const a = { sid, role: s.role, userId: s.user_id, tenantId: s.tenant_id, user: null, tenant: null };
+  const a = { sid, expires:s.expires, role: s.role, userId: s.user_id, tenantId: s.tenant_id, user: null, tenant: null };
   if (s.role === "super") {
     if (!env.SUPERADMIN_PASSWORD) return null;
+    const proof=await env.DB.prepare("SELECT credential_proof FROM super_sessions WHERE id=?").bind(sid).first();
+    if (!proof||!sameStr(proof.credential_proof,await superCredentialProof(env,tok))) return null;
     return a;
   }
   const row = await env.DB.prepare(
@@ -279,12 +284,23 @@ async function getAuth(request, env, url) {
   return a;
 }
 
+const superCredentialProof=(env,token)=>sha256hex(JSON.stringify([token,env.SUPERADMIN_PASSWORD,env.SUPERADMIN_SESSION_EPOCH??null]));
+
 async function newSession(env, url, role, userId, tenantId) {
   const tok = rid(32);
-  await env.DB.prepare("INSERT INTO sessions (id,user_id,tenant_id,role,expires) VALUES (?,?,?,?,?)")
-    .bind(await sha256hex(tok), userId, tenantId, role, Date.now() + SESSION_DAYS * 864e5).run();
-  if (Math.random() < 0.05) await env.DB.prepare("DELETE FROM sessions WHERE expires<?").bind(Date.now()).run();
-  return cookieSet(url, tok, SESSION_DAYS * 86400);
+  const sid=await sha256hex(tok);
+  const maxAge=role==="super" ? 8*3600 : SESSION_DAYS*86400;
+  const session=env.DB.prepare("INSERT INTO sessions (id,user_id,tenant_id,role,expires) VALUES (?,?,?,?,?)")
+    .bind(sid, userId, tenantId, role, Date.now() + maxAge*1000);
+  if (role==="super") await env.DB.batch([session,env.DB.prepare(
+    "INSERT INTO super_sessions (id,credential_proof) VALUES (?,?)"
+  ).bind(sid,await superCredentialProof(env,tok))]);
+  else await session.run();
+  if (Math.random() < 0.05) await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions WHERE expires<?").bind(Date.now()),
+    env.DB.prepare("DELETE FROM super_sessions WHERE id NOT IN (SELECT id FROM sessions)")
+  ]);
+  return cookieSet(url,tok,maxAge);
 }
 
 /* brute-force brake: 10 wrong passwords per address and account in 15 minutes */
@@ -383,7 +399,7 @@ async function multi(request, env, url) {
     if (a.role === "super") return new Response("Usa un account della struttura", { status: 403 });
     const role = url.searchParams.get("role");
     if ((role === "regia" || !["monitor", "vent", "screen"].includes(role)) && !isTrainer(a)) return new Response("Ruolo non permesso", { status: 403 });
-    return sessionStub(env,"t-"+a.tenant.id+"-"+m[1]).fetch(scopedSocketRequest(request,a.tenant.id,a.sid));
+    return sessionStub(env,"t-"+a.tenant.id+"-"+m[1]).fetch(scopedSocketRequest(request,a.tenant.id,a.sid,a.expires));
   }
 
   if (p === "/api/password" && method === "POST") {
@@ -849,6 +865,14 @@ async function superApi(request, env, url, rest) {
         if (await env.DB.prepare("SELECT 1 FROM media_operations WHERE tenant_id=? AND state='uploading' LIMIT 1").bind(t.id).first()) {
           return err("media_pending",409);
         }
+        const rooms=(await env.DB.prepare("SELECT code FROM tenant_rooms WHERE tenant_id=? ORDER BY code").bind(t.id).all()).results;
+        for (const {code} of rooms) {
+          const removed=await sessionStub(env,"t-"+t.id+"-"+code).fetch(demoNamespace+"/purge-tenant",{
+            method:"POST",headers:{[scenarioTenantHeader]:t.id},
+          });
+          if (!removed.ok) return err("room_cleanup",503);
+          await env.DB.prepare("DELETE FROM tenant_rooms WHERE tenant_id=? AND code=?").bind(t.id,code).run();
+        }
         const media=(await env.DB.prepare(`SELECT id FROM media WHERE tenant_id=?
           UNION SELECT id FROM media_operations WHERE tenant_id=? AND state='deleting'`).bind(t.id,t.id).all()).results;
         for (const {id} of media) {
@@ -892,19 +916,23 @@ const MAX_STATE = 8 * 1024;
 const MAX_DOMAIN_COMMAND = 1024;
 const MAX_HISTORY_COMMAND = 4096;
 const WS_ROLES = ["monitor", "vent", "screen"];
+const UNUSED_DEMO_MS=15*60*1000;
 const ROOM_RETENTION_MS=7*24*3600*1000;
 const LIVE_AUTH_MS=30*1000;
 
 const scenarioTenantHeader="x-simtact-session-tenant";
 const demoAccessHeader="x-simtact-demo-access";
 const liveAuthHeader="x-simtact-session-auth";
-function scopedSocketRequest(request,tenant,sid) {
+const liveExpiryHeader="x-simtact-session-expiry";
+function scopedSocketRequest(request,tenant,sid,expires) {
   const headers=new Headers(request.headers);
   headers.set(scenarioTenantHeader,tenant);
   headers.delete(demoAccessHeader);
   headers.delete("x-simtact-digest");
   if (sid) headers.set(liveAuthHeader,sid);
-  else headers.delete(liveAuthHeader);
+  if (expires) headers.set(liveExpiryHeader,String(expires));
+  else headers.delete(liveExpiryHeader);
+  if (!sid) headers.delete(liveAuthHeader);
   return new Request(request,{headers});
 }
 
@@ -962,18 +990,31 @@ export class Session extends DurableObject {
   }
 
   async checkLiveAccess(now) {
-    const peers=this.ctx.getWebSockets();
-    for (const peer of peers) {
+    const due=new Map();
+    for (const peer of this.ctx.getWebSockets()) {
       let attachment;
       try { attachment=peer.deserializeAttachment(); } catch { continue; }
       const auth=attachment?.auth;
       if (!auth||auth.next>now) continue;
-      let access;
-      try {
-        access=await this.env.DB.prepare(
-          "SELECT s.expires,u.role FROM sessions s JOIN users u ON u.id=s.user_id JOIN tenants t ON t.id=u.tenant_id WHERE s.id=? AND s.tenant_id=? AND t.id=? AND u.active=1 AND t.active=1"
-        ).bind(auth.sid,auth.tenant,auth.tenant).first();
-      } catch { /* a failed check grants no continued access */ }
+      const key=auth.tenant+":"+auth.sid;
+      if (!due.has(key)) due.set(key,[]);
+      due.get(key).push({peer,attachment,auth});
+    }
+    if (!due.size) return;
+    const groups=[...due.values()];
+    let verification;
+    try {
+      verification=await this.env.DB.batch(groups.map(([{auth}])=>this.env.DB.prepare(
+        "SELECT s.expires,u.role FROM sessions s JOIN users u ON u.id=s.user_id JOIN tenants t ON t.id=u.tenant_id WHERE s.id=? AND s.tenant_id=? AND t.id=? AND u.active=1 AND t.active=1"
+      ).bind(auth.sid,auth.tenant,auth.tenant)));
+    } catch { /* brief grace is available only for recently verified, unexpired sessions */ }
+    for (const [index,group] of groups.entries()) for (const {peer,attachment,auth} of group) {
+      if (!verification&&auth.expires>now&&auth.verifiedAt+LIVE_AUTH_MS+10000>now) {
+        const next=Math.min(now+2000,auth.expires,auth.verifiedAt+LIVE_AUTH_MS+10000);
+        try { peer.serializeAttachment({...attachment,auth:{...auth,next}}); } catch {}
+        continue;
+      }
+      const access=verification?.[index]?.results?.[0];
       const [role]=this.ctx.getTags(peer);
       if (!access||access.expires<=now||!ROLES.includes(access.role)||(role==="regia"&&!isTrainer(access))) {
         // Revoke protocol access before notifying the peer. The network may
@@ -985,7 +1026,7 @@ export class Session extends DurableObject {
         try { peer.close(1008,"access"); } catch {}
         await this.releaseOwnedInputs(socketConnection(attachment));
       } else {
-        try { peer.serializeAttachment({...attachment,auth:{...auth,next:Math.min(now+LIVE_AUTH_MS,access.expires)}}); } catch {}
+        try { peer.serializeAttachment({...attachment,auth:{...auth,verifiedAt:now,expires:access.expires,next:Math.min(now+LIVE_AUTH_MS,access.expires)}}); } catch {}
       }
     }
   }
@@ -994,6 +1035,23 @@ export class Session extends DurableObject {
     return this.ctx.blockConcurrencyWhile(async () => {
       const now=Date.now();
       const storage=this.ctx.storage;
+      if (url.pathname==="/purge-tenant"&&request.method==="POST") {
+        const scope=request.headers.get(scenarioTenantHeader);
+        const stored=await storage.get("scenarioTenant");
+        if (!scope||stored&&scope!==stored) return err("forbidden",403);
+        for (const peer of this.ctx.getWebSockets()) {
+          try {
+            peer.serializeAttachment({...peer.deserializeAttachment(),revoked:true});
+            peer.send(JSON.stringify({t:"access-revoked"}));
+            peer.close(1008,"tenant deleted");
+          } catch {}
+        }
+        await storage.deleteAlarm();
+        await storage.deleteAll();
+        this.scheduledAt=null;
+        this.audit=null;
+        return new Response(null,{status:204});
+      }
       if (url.pathname==="/allocation"&&request.method==="POST") {
         const current=await storage.get("allocation");
         const bucket=current?.until>now ? current : {count:0,until:now+15*60*1000};
@@ -1014,7 +1072,7 @@ export class Session extends DurableObject {
         if (saved||this.ctx.getWebSockets().some(peer=>peer.readyState===1)||
             await storage.get("state")||await storage.get("history:index")) return err("occupied",409);
         await storage.put("demoRoom",{digest,createdAt:now});
-        await this.scheduleAlarm(now+ROOM_RETENTION_MS);
+        await this.scheduleAlarm(now+UNUSED_DEMO_MS);
         return new Response(null,{status:204});
       }
       if (url.pathname==="/library"&&request.method==="GET"&&sameStr(saved?.digest,digest)) {
@@ -1035,13 +1093,17 @@ export class Session extends DurableObject {
       const scope=request.headers.get(scenarioTenantHeader);
       const demo=request.headers.get(demoAccessHeader)==="1";
       const sid=request.headers.get(liveAuthHeader);
+      let demoRoom;
       if (demo) {
-        const room=await storage.get("demoRoom");
-        if (role==="regia"&&!sameStr(room?.digest,request.headers.get("x-simtact-digest"))) return err("forbidden",403);
-        if (!room&&!await storage.get("state")) return err("not_found",404);
+        demoRoom=await storage.get("demoRoom");
+        if (role==="regia"&&!sameStr(demoRoom?.digest,request.headers.get("x-simtact-digest"))) return err("forbidden",403);
+        if ((!demoRoom||demoRoom.createdAt+UNUSED_DEMO_MS<=Date.now())&&!await storage.get("state")) {
+          return err("not_found",404);
+        }
       } else if (this.env.DB&&!sid) return err("forbidden",403);
-      if (this.ctx.getWebSockets().filter(peer=>peer.readyState===1).length>=24||
-          (role==="regia"&&this.ctx.getWebSockets(role).filter(peer=>peer.readyState===1).length>=4)) {
+      const peers=this.ctx.getWebSockets().filter(mayReceive);
+      const instructors=peers.filter(peer=>this.ctx.getTags(peer).includes("regia")).length;
+      if (role==="regia" ? instructors>=4 : peers.length-instructors>=20) {
         return err("room_full",429);
       }
       try { await this.history().checkStorage(); }
@@ -1049,14 +1111,29 @@ export class Session extends DurableObject {
         if (error.status===503) return err(error.message,503);
         throw error;
       }
-      if (this.env.DB&&scope) {
+      if (this.env.DB&&scope&&!demo) {
         const saved=await this.ctx.storage.get("scenarioTenant");
         if (saved&&scope!==saved) return err("forbidden",403);
+        const code=url.pathname.slice(4);
+        if (!roomCode.test(code)) return err("not_found",404);
+        const tracked=await this.env.DB.prepare(`INSERT INTO tenant_rooms (tenant_id,code)
+          SELECT id,? FROM tenants WHERE id=? AND active=1
+          ON CONFLICT(tenant_id,code) DO UPDATE SET code=excluded.code`).bind(code,scope).run();
+        if (!tracked.meta.changes) return err("forbidden",403);
         if (!saved) await storage.put("scenarioTenant",scope);
       }
-      const current = await this.loadLive();
       const now=Date.now();
-      const auth=sid&&scope ? {sid,tenant:scope,next:now+LIVE_AUTH_MS} : null;
+      if (demo&&role!=="regia") {
+        const saved=await storage.get("demoJoins");
+        const window=saved?.until>now?saved:{until:now+60000,total:0,counts:{}};
+        const bucket=await sha256hex(demoAddressBucket(request.headers.get("cf-connecting-ip")));
+        const count=window.counts[bucket]??0;
+        if (count>=64||window.total>=120) return err("locked",429);
+        await storage.put("demoJoins",{...window,total:window.total+1,counts:{...window.counts,[bucket]:count+1}});
+      }
+      const current = await this.loadLive();
+      const expires=Number(request.headers.get(liveExpiryHeader));
+      const auth=sid&&scope ? {sid,tenant:scope,expires,verifiedAt:now,next:Math.min(expires||Infinity,now+LIVE_AUTH_MS)} : null;
       const attachment=role==="monitor" ? {...this.monitorAttachment(params.get("device")),auth}
         : {connection:crypto.randomUUID(),auth};
       const pair = new WebSocketPair();
@@ -1069,7 +1146,8 @@ export class Session extends DurableObject {
       const audit=this.history();
       const joined=connectionEvent(role,"connected",attachment.connection,attachment.id);
       this.historyRecent(await audit.commit(await audit.observation(current.state,joined,now)));
-      const roomUntil=current.state ? current.state.rev+ROOM_RETENTION_MS : now+ROOM_RETENTION_MS;
+      const roomUntil=current.state ? current.state.rev+ROOM_RETENTION_MS
+        : demoRoom ? demoRoom.createdAt+UNUSED_DEMO_MS : now+ROOM_RETENTION_MS;
       if (!current.state) await storage.put("emptyRoomUntil",roomUntil);
       await this.scheduleAlarm(current.clock ? current.clock.at+clockTimeout : roomUntil);
       this.broadcastPeers();
@@ -1314,7 +1392,7 @@ export class Session extends DurableObject {
     if (m.t !== "hemo-tick" && (!m.data || typeof m.data !== "object" || Array.isArray(m.data))) return;
     if (["therapy","metabolism","airway","ega","disease","scenario"].includes(m.t) && message.length > MAX_DOMAIN_COMMAND) return;
     if (["seed","state","edit"].includes(m.t)) m.data=liveEdit(m.data);
-    await this.ctx.blockConcurrencyWhile(async () => {
+    const mutate=async () => {
       const live = await this.loadLive();
       const {state,clock} = live;
       const owner=socketConnection(ws.deserializeAttachment());
@@ -1429,6 +1507,15 @@ export class Session extends DurableObject {
       } else if (m.t === "seed" && state) {
         ws.send(JSON.stringify({t:"state",data:instructorState(state,true)}));
       }
+    };
+    await this.ctx.blockConcurrencyWhile(async () => {
+      try { await mutate(); }
+      catch (error) {
+        if (error.code!=="history-capacity") throw error;
+        ws.send(JSON.stringify(m.t==="scenario"
+          ? {t:"scenario-rejected",data:{id:m.data.id,reason:"history-capacity"}}
+          : {t:"history-capacity"}));
+      }
     });
   }
 
@@ -1438,6 +1525,7 @@ export class Session extends DurableObject {
     let source,role;
     try { source = ws.deserializeAttachment(); } catch {}
     try { [role]=this.ctx.getTags(ws); } catch {}
+    if (source?.revoked) return;
     if (telemetry.isDeviceId(source?.id)) {
       if (telemetry.isDeviceId(source?.id) && !source.offline) {
         const {id,connection,startedAt} = source;
@@ -1516,9 +1604,13 @@ export class Session extends DurableObject {
       const stored=await this.ctx.storage.get(["demoRoom","emptyRoomUntil","allocation"]);
       const reservedAt=stored.get("demoRoom")?.createdAt;
       const expires=state ? Number(state.rev)+ROOM_RETENTION_MS : Math.max(stored.get("emptyRoomUntil")??0,
-        reservedAt===undefined ? 0 : reservedAt+ROOM_RETENTION_MS,stored.get("allocation")?.until??0);
+        reservedAt===undefined ? 0 : reservedAt+UNUSED_DEMO_MS,stored.get("allocation")?.until??0);
       if (expires>now) await this.scheduleAlarm(clock ? clock.at+clockTimeout : expires);
       else {
+        // Expiration releases the code and its previously attached devices.
+        for (const peer of this.ctx.getWebSockets()) {
+          try { peer.close(1008,"expired"); } catch {}
+        }
         await this.ctx.storage.deleteAll();
         this.audit=null;
       }

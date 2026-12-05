@@ -198,7 +198,7 @@
     if(!state||state.paused||state.phase==='rosc'||!Number.isFinite(seconds)||seconds<=0)return interval(false,false,0);
     const effects=cleanEffects(rawEffects);
     const cpr=compressionTargets(state,effects);
-    return interval(cpr.compressionFlowFactor>0||myocardialTarget(state,effects)>0,cpr.isCompressing,Math.min(seconds,maxStep));
+    return interval(cpr.compressionFlowFactor>0||myocardialTarget(state,effects)>0,cpr.isCompressing,seconds);
   }
   function recoveryPressure(baseline,fraction,toneFactor){
     const dia=baseline.dia*fraction*toneFactor;

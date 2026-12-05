@@ -162,3 +162,18 @@ test('concomitant exposure survives a manual override and the next automatic adm
   assert.equal(tickPhysiology(next.state,next.clock,'owner',150500),null);
   assert.ok(ticks(next,1).state.therapy.infusions[0].delivered>treated.state.therapy.infusions[0].delivered);
 });
+
+test('full therapy journal reports capacity and preserves the reserved infusion stop',()=>{
+  let session=baseline();
+  session=submit(session,{id:'infusion',type:'start',drug:'norepinephrine',unit:'mcg/min',dose:4,route:'iv'});
+  assert.ok(session.state);
+  for(let index=0;index<189;index++){
+    session=submit(session,{id:'control-'+index,type:'controls',automaticConduction:index%2===0});
+    assert.ok(session.state,session.reason);
+  }
+  assert.equal(submit(session,dose('epinephrine',300,'mcg','new-dose')).reason,'capacity');
+  assert.equal(submit(session,{id:'control-0',type:'controls',automaticConduction:true}).duplicate,true);
+  const stopped=submit(session,{id:'stop-at-capacity',type:'stop',infusionId:'infusion'});
+  assert.equal(stopped.state.therapy.infusions.length,0);
+  assert.equal(stopped.state.therapy.journal.at(-1).type,'stop');
+});

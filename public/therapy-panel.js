@@ -320,7 +320,10 @@ function create(regia,tr,openPhysiology) {
    if(type==="rate"&&infusionRows.has(infusionId))infusionRows.get(infusionId).submitted=true;
    if(type==="weight")weightDraft=false;
   }
-  report(labels[status]||labels.invalid);
+  report(status==="capacity" ? tr("Registro terapie pieno. Concludi e archivia l’esercitazione.",
+    "Therapieverlauf voll. Beende und archiviere die Übung.",
+    "Registre thérapeutique plein. Terminez et archivez l’exercice.",
+    "Therapy log is full. End and archive the exercise.") : labels[status]||labels.invalid);
   sync();
  }
  Sync.onTherapyRejected=message=>acknowledge(message,message?.reason);

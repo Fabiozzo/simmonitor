@@ -68,11 +68,6 @@ export class SessionHistory {
     const index=change.index.runs.findIndex(item=>item.generation===run.generation);
     if (index<0) change.index.runs.unshift(metadata);
     else change.index.runs[index]=metadata;
-    while (change.index.runs.length>events.limits.maxRuns) {
-      const old=change.index.runs.pop();
-      change.writes.delete(old.generation);
-      change.removed.push(old.generation);
-    }
     change.changed=true;
   }
 
@@ -90,7 +85,7 @@ export class SessionHistory {
     const generation=state.scenario?.generation??crypto.randomUUID();
     let run=events.createRun({session:this.session,generation,scenario:historyScenario(state),startedAt:now});
     const start=lifecycle(type,state);
-    if (observed) Object.assign(start,{kind:'observed',role:'system',source:'connection'});
+    if (observed) Object.assign(start,{kind:'observed',role:'system',source:'telemetry'});
     run=this.append(run,start,state,now);
     change.index.active=generation;
     this.updateRun(change,run,null);
@@ -115,6 +110,10 @@ export class SessionHistory {
     const explicitEnd=cause.type==='scenario'&&cause.command.type==='end';
     const legacyEnd=!!before?.caseId&&!after.caseId;
     const end=explicitEnd||legacyEnd;
+    if (!end && (newCase || !run && !['hemo-tick','timeout','disconnect','ventilator'].includes(cause.type)) &&
+        change.index.runs.length>=events.limits.maxRuns) {
+      throw Object.assign(new Error('history-capacity'),{code:'history-capacity'});
+    }
     if (run&&(newCase||end)) {
       this.close(change,run,before,now,newCase ? cause.command?.type==='restart'?'restart':'switch' : 'completed');
       run=null;
@@ -151,12 +150,13 @@ export class SessionHistory {
   async observation(state,event,now,device) {
     const change=await this.changes(now);
     let run=await this.loadRun(change.index.active);
-    if (!run && change.index.runs.length===0 && (state||event?.type==='connected')) {
-      run=this.create(change,state??{},now,'start',true);
+    const observations=Array.isArray(event)?event:[event];
+    if (!run&&state&&change.index.runs.length===0&&(device||observations.some(item=>item&&item.source!=='connection'))) {
+      run=this.create(change,state,now,'start',true);
     }
     if (!run) return change;
     const previous=run;
-    for (const captured of Array.isArray(event)?event:[event]) {
+    for (const captured of observations) {
       if (!captured) continue;
       const appended=this.append(run,captured,state,now);
       const id=captured.data.deviceId;
@@ -236,7 +236,7 @@ export class SessionHistory {
     const change=await this.changes(now);
     if (type==='list') {
       await this.commit(change);
-      return {id,type:'list',active:change.index.active,runs:change.index.runs};
+      return {id,type:'list',active:change.index.active,runs:change.index.runs,capacity:events.limits.maxRuns};
     }
     const mutating=type!=='get';
     if (mutating&&!id) return {id,...failure('invalid')};

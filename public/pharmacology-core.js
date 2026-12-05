@@ -348,6 +348,6 @@
   }
 
   root.SimtactPharmacology=Object.freeze({catalog,limits,convertAmount,initializeTherapy,cleanTherapy,
-    hasTherapyActivity,isNeuroRespiratoryDrug,applyTherapy,stepTherapy,deriveTherapy,deriveConventionalTherapy,
+    hasTherapyActivity,isNeuroRespiratoryDrug,canAppend,applyTherapy,stepTherapy,deriveTherapy,deriveConventionalTherapy,
     deriveNeuroRespiratory,therapySummary});
 })(globalThis);

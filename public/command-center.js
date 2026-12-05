@@ -365,7 +365,7 @@ function mount(regia){
  const emptyLog=node("p","note",tr("Nessun evento ricevuto.","Noch keine Ereignisse.","Aucun événement reçu.","No events received yet."));
  timeline.append(emptyLog,log);
  const debrief=root.SimtactDebriefingPanel?.mount({
-  host:by("rDebrief"),tab:by("rTabDebrief"),quickHost:timeline,language:LANG,session:regia.code,
+  host:by("rDebrief"),tab:by("rTabDebrief"),quickHost:timeline,language:LANG,session:regia.code,notify:text=>regia.toast(text),
   send:(type,data)=>Sync.command(type,data),canSend:()=>Sync.wsOk,getSocket:()=>Sync.ws,getState:()=>regia.s,
   getMedia:id=>MediaLib.get(id),renderMedia:item=>MediaView.node(item),
   loadMedia:async id=>{

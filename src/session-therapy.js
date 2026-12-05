@@ -29,6 +29,9 @@ export function issueTherapy(state,clock,action,activate) {
 
   const {run,cardiopulmonary,metabolism,...command} = action;
   const current = state.therapy ?? engine.initializeTherapy();
+  if (!current.journal.some(entry=>entry.id===action.id) && !engine.canAppend(current,action.type)) {
+    return {reason:'capacity'};
+  }
   const therapy = engine.applyTherapy(current,command);
   if (!therapy) return {reason:'invalid'};
   // A replay of the first command can arrive without a run after it already acquired the clock.
@@ -44,7 +47,10 @@ export function issueTherapy(state,clock,action,activate) {
 
 export function advanceTherapy(state,seconds,perfusion) {
   if (!state.therapy || seconds<=0) return state;
-  const therapy = engine.stepTherapy(state.therapy,seconds,{perfusion});
+  let therapy=state.therapy;
+  for (let elapsed=0;elapsed<seconds;elapsed+=0.5) {
+    therapy=engine.stepTherapy(therapy,Math.min(0.5,seconds-elapsed),{perfusion});
+  }
   return therapy ? {...state,therapy} : state;
 }
 

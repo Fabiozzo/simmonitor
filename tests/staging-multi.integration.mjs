@@ -33,14 +33,14 @@ function assertLocalConfig() {
   assert.ok(Object.keys(config.vars).every(key => key === 'BASE_DOMAIN'));
 }
 
-function runtime(script, persist) {
+function runtime(script, persist, localBindings={}) {
   const d1 = config.d1_databases[0];
   const r2 = config.r2_buckets[0];
   return new Miniflare(convertV4MiniflareOptions({
     name:config.name,
     modules:[{type:'ESModule', path:'worker.js', contents:script}],
     compatibilityDate:config.compatibility_date,
-    bindings:config.vars,
+    bindings:{...config.vars,...localBindings},
     durableObjects:Object.fromEntries(config.durable_objects.bindings.map(({name,class_name}) =>
       [name,{className:class_name,useSQLite:true}])),
     d1Databases:{[d1.binding]:d1.database_id},
@@ -351,4 +351,53 @@ test('one of two concurrent resets consumes a synthetic token and revokes the pr
     const previous=await api(mf,origin,'/api/me',{cookie:old}).then(response=>response.json());
     assert.equal(previous.auth,false);
   } finally { await mf.dispose(); }
+});
+
+test('rotating a synthetic superadmin secret invalidates prior sessions and tenant deletion purges tracked rooms',async()=>{
+  const {outputFiles}=await build({entryPoints:[config.main],bundle:true,format:'esm',
+    external:['cloudflare:workers'],write:false});
+  const script=outputFiles[0].text;
+  const temp=await mkdtemp(join(tmpdir(),'simtact-tenant-purge-'));
+  const password=randomBytes(24).toString('base64url');
+  const nextPassword=randomBytes(24).toString('base64url');
+  const trainerPassword=randomBytes(24).toString('base64url');
+  const account=async (mf,secret)=>{
+    const response=await api(mf,alias,'/api/login',{method:'POST',json:{super:true,username:'admin',password:secret}});
+    assert.equal(response.status,200);
+    return response.headers.get('set-cookie').split(';',1)[0];
+  };
+  let mf;
+  try {
+    mf=runtime(script,temp,{SUPERADMIN_PASSWORD:password});
+    const old=await account(mf,password);
+    assert.equal((await api(mf,alias,'/api/super/tenants',{cookie:old})).status,200);
+    await mf.dispose();
+    mf=runtime(script,temp,{SUPERADMIN_PASSWORD:nextPassword,SUPERADMIN_SESSION_EPOCH:'rotation-2'});
+    assert.equal((await api(mf,alias,'/api/super/tenants',{cookie:old})).status,401);
+    const admin=await account(mf,nextPassword);
+    const created=await api(mf,alias,'/api/super/tenants',{method:'POST',cookie:admin,json:{
+      name:'Synthetic purge',slug:'purge',adminUser:'admin',adminPassword:trainerPassword,
+    }});
+    assert.equal(created.status,200);
+    const {id}=await created.json();
+    const trainer=await login(mf,host('purge'),'purge','admin',trainerPassword);
+    const instructor=await open(mf,host('purge'),trainer,'regia');
+    instructor.send('seed',{hr:78,sys:125,dia:78,rhythm:'sinus',pz:'ADULTO'});
+    await received(instructor,frame=>frame.t==='state'&&frame.data?.hr===78);
+    const media='m000000000000000000000001';
+    instructor.send('edit',{show:{id:media,to:'monitor',n:1}},19);
+    await received(instructor,frame=>frame.t==='state'&&frame.ack===19);
+    const ns=await mf.getDurableObjectNamespace('SESSION');
+    const stub=ns.get(ns.idFromName('t-'+id+'-'+room));
+    const publication='https://session.internal/published?role=monitor&id='+media;
+    assert.equal((await stub.fetch(publication)).status,204);
+    const purged=await api(mf,alias,'/api/super/tenants/'+id,{method:'DELETE',cookie:admin,json:{confirm:'purge'}});
+    assert.equal(purged.status,200);
+    assert.equal((await stub.fetch(publication)).status,404);
+    assert.equal((await api(mf,host('purge'),'/api/casi',{cookie:trainer})).status,401);
+    instructor.socket.close();
+  } finally {
+    await mf?.dispose();
+    await rm(temp,{recursive:true,force:true});
+  }
 });

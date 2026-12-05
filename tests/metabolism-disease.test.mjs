@@ -115,3 +115,27 @@ test('stagnant arterial samples retain their gas and buffer while tissue stores 
   assert.ok(recovered.acidBase.baseExcess>lateWashout.acidBase.baseExcess);
   assert.ok(recovered.lactate.arterial<lateWashout.lactate.arterial);
 });
+
+test('initial arterial lactate can fall while total lactate rises in three low-flow controls',()=>{
+  const controls=[
+    {perfusion:1.8,effects:{tissuePerfusion:0.7,clearanceMultiplier:0.7}},
+    {perfusion:2.2,effects:{oxygenUtilization:0.48,clearanceMultiplier:1}},
+    {perfusion:1.4,effects:{tissuePerfusion:0.65,clearanceMultiplier:0.7}},
+  ];
+  for(const control of controls){
+    const inputs={...context,...control,settings:{lactate:6},modelVersion:2};
+    const initial=model.initializeMetabolism(inputs);
+    let state=initial;
+    for(let i=0;i<120;i++){
+      const before=state;
+      state=model.stepMetabolism(state,0.5,inputs);
+      const {lactateProduction,lactateWashout,lactateClearance}=state.rates;
+      near(state.stores.tissueLactate-before.stores.tissueLactate,(lactateProduction-lactateWashout)/120);
+      near(state.stores.arterialLactate-before.stores.arterialLactate,(lactateWashout-lactateClearance)/120);
+    }
+    assert.ok(state.lactate.arterial<initial.lactate.arterial);
+    assert.ok(state.stores.tissueLactate+state.stores.arterialLactate>
+      initial.stores.tissueLactate+initial.stores.arterialLactate);
+    assert.ok(state.oxygen.vo2<state.oxygen.demand);
+  }
+});
