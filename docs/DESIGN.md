@@ -41,6 +41,8 @@ In 2.23-dev a single Integrated physiology action starts the model for a compati
 
 In 2.24-dev Diagnostics offers a single action to collect an arterial sample. Pending samples show when results will be ready on the simulated clock. A short chronological history and an explicit publish action remain accessible on mobile. Template, units, manual supplements and metabolic settings use closed sections. The participant reads the released report in the existing diagnostics overlay. [Sprint 2.24](SPRINT-2.24.md)
 
+In 2.24.1-dev Therapies keeps the same drug form and places quick oxygen and manual ventilation next to the respiratory summary. The instructor can prepare oxygen before induction and see awareness, analgesia, muscle function, airway patency and ventilation source independently. Pain, respiratory reserve and airway obstruction sit in a closed group alongside the existing specialist therapy settings. The participant sees the device readings and the instructor can switch to manual vital control from the existing shortcuts. [Sprint 2.24.1](SPRINT-2.24.1.md)
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

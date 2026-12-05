@@ -64,3 +64,7 @@ Il template usa il risultato strutturato. Il formato SIMTACT è predefinito. Il 
 ## Ambito
 
 Comparti efficaci su scala dell'intero paziente. L'ostruzione completa impostata in regia blocca la ventilazione efficace e l'apporto apneico. Il ventilatore partecipante mantiene i comandi e il modello grafico 2.23. Un tracciato specifico per l'occlusione del tubo rimane da sviluppare. Gli effetti di elettroliti, compensazione renale dinamica, SID, metabolismo del glucosio, metabolismo regionale e somministrazione di emoderivati richiedono modelli dedicati. I campioni venosi e venosi misti richiedono un profilo di scambio e prelievo distinto. Emodiluizione, modificatori di Hb e tampone hanno ingressi separati predisposti per il futuro. I valori di riferimento nel referto servono alla lettura del caso simulato. [Dossier e protocollo riproducibile](REVIEW-METABOLISM-2.24.md)
+
+## Verifica supplementare 2.24.1-dev
+
+Le traiettorie prolungate verificano bilancio del lattato, trasferimento dal tessuto al sangue, produzione, clearance e accoppiamento acido-base fino a 30 minuti. Il dossier quantifica la risposta contenuta di lattato e BE negli shock sintetici. Verifica inoltre la preparazione di un paziente adulto libero con iperlattatemia e acidosi preesistenti. La 2.24.1 conserva le equazioni e i coefficienti metabolici della 2.24. Durante l'RSI cambia la ventilazione efficace in ingresso degli stessi compartimenti. [Verifica supplementare](REVIEW-METABOLISM-2.24.1.md) · [Traiettorie RSI](REVIEW-RSI-2.24.1.md)

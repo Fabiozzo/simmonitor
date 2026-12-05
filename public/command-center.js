@@ -238,10 +238,14 @@ function makeResuscitation(regia,manual){
   start.hidden=!!r;rhythmApply.hidden=!r;
   presets.hidden=!r||r.phase==="rosc";
   presets.disabled=!editable;
-  const mechanical=!!(s?.cardioPulmonary&&s.vent?.on&&s.vlink!==false&&s.vent.mode!=="HiFlowO2");
-  settings.hidden=!r;perfusion.hidden=!r;ventilationLabel.hidden=!r||mechanical;
-  usingVentilator.hidden=!r||!mechanical;
+  const bagActive=s?.airwaySettings?.bagging===true;
+  const mechanical=!!(s?.cardioPulmonary&&s.vent?.on&&s.vlink!==false&&s.vent.mode!=="HiFlowO2"&&
+   (s.vevt!=="disconnessione"||!bagActive));
+  const manualSupport=bagActive&&!mechanical;
+  settings.hidden=!r;perfusion.hidden=!r;ventilationLabel.hidden=!r||mechanical||manualSupport;
+  usingVentilator.hidden=!r||!(mechanical||manualSupport);
   if(mechanical)usingVentilator.textContent=s.cardioPulmonary.mechanics?.source==="apnea"?ventilatorApnea:ventilatorControl;
+  else if(manualSupport)usingVentilator.textContent=tr("Ventilazione manuale dalle Terapie","Maskenbeatmung aus den Therapien","Ventilation manuelle depuis les Thérapies","Manual ventilation from Therapies");
   const validPseudoECG=readyForPseudo(s?.rhythm,s?.hr);
   const selectedPreset=r?root.SimtactResuscitation.compressionPreset(r):null;
   for(const button of quickPresets){
@@ -250,11 +254,11 @@ function makeResuscitation(regia,manual){
   for(const input of numericSettings){
    const key=input.dataset.resusSetting;
    input.disabled=!editable||((key==="rate"||key==="depth"||key==="recoil")&&r?.phase==="rosc")||
-    (key==="pseudoPea"&&(!validPseudoECG||r?.phase==="rosc"))||(key==="ventilation"&&mechanical);
+    (key==="pseudoPea"&&(!validPseudoECG||r?.phase==="rosc"))||(key==="ventilation"&&(mechanical||manualSupport));
    if(r&&!settingDrafts.has(input)&&input.value!==String(r[key]))input.value=r[key];
   }
   pseudoHint.hidden=!r||validPseudoECG||r.phase==="rosc";
-  ventilation.disabled=!editable||mechanical;
+  ventilation.disabled=!editable||mechanical||manualSupport;
   for(const option of rhythm.options)option.disabled=r?.phase==="rosc"&&!organized.has(option.value);
   const ecg=r?s.rhythm+":"+s.hr:"ready";
   if(ecg!==committedECG&&!electricalDraft){
@@ -462,7 +466,8 @@ function mount(regia){
   volumeActions.hidden=!!resus;
   reserveHelp.hidden=legacy;legacyReserveHelp.hidden=!legacy;
   const h=resus?engine.cleanHemodynamicState(active||{}):read();
-  const effects=dynamic?root.SimtactPharmacology?.deriveConventionalTherapy?.(patient.therapy,active.autonomic.drivers.hr):null;
+  const effects=dynamic?root.SimtactPharmacology?.deriveConventionalTherapy?.(patient.therapy,active.autonomic.drivers.hr,
+   {sympatheticReserve:patient.neurology?.sympatheticReserve}):null;
   const coupled=patient?.cardioPulmonary;
   const result=dynamic?engine.deriveHemodynamics(active.inputs,active.autonomic,effects,coupled?.circulation):h&&engine.hemodynamics(h.inputs);
   const valid=h&&engine.targetPatch(h), eligible=canIntegratePhysiology(patient);
@@ -470,6 +475,7 @@ function mount(regia){
   ventilationStatus.hidden=!source;
   if(source)ventilationStatus.textContent=source==="mechanical"?
    tr("Ventilazione dal dispositivo","Beatmung durch das Gerät","Ventilation par le dispositif","Ventilator support"):
+   source==="manual"?tr("Ventilazione manuale","Maskenbeatmung","Ventilation manuelle","Manual ventilation"):
    source==="spontaneous"?tr("Respiro spontaneo","Spontanatmung","Respiration spontanée","Spontaneous breathing"):
    tr("Ventilazione assente","Keine Beatmung","Ventilation absente","No ventilation");
   const hr=tr("FC intrinseca → effettiva","HF intrinsisch → effektiv","FC intrinsèque → effective","Intrinsic → effective HR");

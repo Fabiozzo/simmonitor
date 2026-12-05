@@ -28,7 +28,7 @@
     return {C,R,shunt,recl,vdA,vq:s.lVq};
   }
 
-  function ventilatedBreaths(s,v,oxygenBoost){
+  function ventilatedBreaths(s,v,oxygenBoost,tidalTransmission=1){
     const SimtactPhysiology=root.SimtactPhysiology;
     const M=modeFlags(v.mode), kg=Math.max(3,pbw(v.sex,v.h)), ev=s.vevt||'';
     const {C,R,shunt,recl,vdA,vq}=lungProperties(s);
@@ -37,7 +37,7 @@
     const tau = R*C/1000;                                  // s
     const drive = Math.max(0, s.drive|0);                  // patient's own breathing rate (0 = sedated / apnoeic)
     // the patient's own tidal volume (shallower when tachypnoeic, stiff or obstructed lungs)
-    const own = drive>0 ? kg*(drive>28?5:drive>20?6:7)*Math.max(0.45,Math.min(1,Math.sqrt(C/50)))*(R>25?0.8:1) : 0;
+    const own = drive>0 ? kg*(drive>28?5:drive>20?6:7)*Math.max(0.45,Math.min(1,Math.sqrt(C/50)))*(R>25?0.8:1)*tidalTransmission : 0;
     const pmus = drive>0 ? own/C*1.15 : 0;                 // inspiratory muscle pressure for the waveform, cmH2O
     let fio2 = (oxygenBoost ? 100 : v.fio2)/100, peep=v.peep;
     let asv;
@@ -87,7 +87,7 @@
       vtM = fM>0 ? Math.max(0, C*(dPm-autoP)*fill(ti) + addM) : 0;
       dS = dPs==null ? Math.min(dPmax, Math.max(5, (target-own)/(C*fill(tiS)) + autoP*0.5)) : dPs;
       vtS = fS>0 ? Math.max(0, own*Math.max(0.3,1-dS/20) + C*Math.max(0,dS-autoP*0.5)*fill(tiS)) : 0;   // more support, less own effort
-      if(v.mode==='HiFlowO2') vtS = fS>0 ? Math.max(4*kg, own) : 0;
+      if(v.mode==='HiFlowO2') vtS = fS>0 ? Math.max(4*kg*tidalTransmission, own) : 0;
       const vtAvg = fTot>0 ? (fM*vtM+fS*vtS)/fTot : 0;
       const teAvg = bilevel ? bilevel.te : Math.max(0.15, Ttot-(fM>=fS?ti:tiS));
       const x = Math.exp(-teAvg/Math.max(0.02,tau));
@@ -123,11 +123,12 @@
       autoP,vtM,vtS,dPm,dSup,limited,vti,vte,mvE,ppeak,pplat,pmean,VA,VDan};
   }
 
-  function legacyPhysio(s,v=s.vent,{now=0,pulse=true,translate=value=>value}={}){
+  function legacyPhysio(s,v=s.vent,{now=0,pulse=true,translate=value=>value,tidalTransmission}={}){
     if(!v?.on)return null;
     const {M,kg,ev,C,R,shunt,recl,vdA,vq,disc,leak,tau,pmus,fio2,peep,peepTot,
       bilevel,pressureCeiling,adaptive,apnea,assist,asv,mvTarget,fTot,fM,fS,ti,tiS,Ttot,
-      autoP,vtM,vtS,dPm,dSup,limited,vti,vte,mvE,ppeak,pplat,pmean,VA}=ventilatedBreaths(s,v,now<v.o2);
+      autoP,vtM,vtS,dPm,dSup,limited,vti,vte,mvE,ppeak,pplat,pmean,VA}=ventilatedBreaths(s,v,now<v.o2,
+        bounded(tidalTransmission,0,1,1));
     const A=[];
     const al=(p,m)=>A.push({p,m});
     const temp=(s.temp10||370)/10, vco2 = 3.0*kg*(1+0.1*(temp-37));
@@ -209,6 +210,12 @@
     return {minuteVentilation,alveolarVentilation,tidal,autoP,pmus:unimpeded/C*1.15};
   }
 
+  function manualVentilation(vent,fio2){
+    // The operator's bag uses the existing pressure-control equations with a
+    // fixed simulated squeeze. Attachment to a powered ventilator takes priority.
+    return cleanVentilator({sex:vent?.sex,h:vent?.h,on:true,mode:'PCV+',f:10,dpc:12,peep:0,ie:2,fio2:fio2*100});
+  }
+
   function mechanics(patient={},rawVent=patient.vent,options={}){
     const vent=cleanVentilator(rawVent);
     const input={lC:bounded(patient.lC,5,150,50),lR:bounded(patient.lR,2,80,10),
@@ -218,14 +225,23 @@
     const effects=cleanRespiratoryEffects(options.respiratoryEffects);
     const ownRate=bounded(options.drive??patient.drive,0,60,bounded(patient.rr,0,60,14));
     const painDrive=bounded(options.painDrive,0,25,0)*(1-effects.analgesia);
-    const drive=bounded((ownRate+painDrive)*(1-effects.respiratoryDepression)*(1-effects.sedation),0,60,0);
-    const muscle=1-effects.neuromuscularBlock;
-    const effectiveDrive=Math.round(drive*muscle);
+    const reserve=bounded(options.respiratoryReserve,0,1,1);
+    const centralActivity=(1-effects.respiratoryDepression)*(1-effects.sedation);
+    const ventilatoryEffort=Math.max(0,1-(1-centralActivity)*(1+0.7*(1-reserve)));
+    const drive=bounded((ownRate+painDrive)*ventilatoryEffort,0,60,0);
+    const muscleStrength=1-effects.neuromuscularBlock;
+    const tidalTransmission=muscleStrength*Math.sqrt(ventilatoryEffort);
+    const effectiveDrive=muscleStrength>=0.12?Math.round(drive):0;
     const disconnected=!!vent?.on&&patient.vevt==='disconnessione';
-    const mechanical=!!vent?.on&&!disconnected;
+    const powered=!!vent?.on&&!disconnected;
+    const mechanical=powered&&vent.mode!=='HiFlowO2';
+    const oxygen=bounded(options.fio2,0.21,1,0.21);
+    const manual=options.bagging===true&&!mechanical;
     const kg=Math.max(3,pbw(vent?.sex??'m',vent?.h??174));
-    const supported=mechanical?ventilatedBreaths({...input,drive:effectiveDrive},vent,options.oxygenBoost===true):null;
-    const spontaneous=mechanical?null:spontaneousBreaths(lung,kg,effectiveDrive,muscle);
+    const support=manual?manualVentilation(vent,oxygen):powered?vent:null;
+    const supported=support?ventilatedBreaths({...input,drive:manual?0:effectiveDrive,
+      vevt:manual&&input.vevt==='disconnessione'?'':input.vevt},support,!manual&&options.oxygenBoost===true,tidalTransmission):null;
+    const spontaneous=spontaneousBreaths(lung,kg,effectiveDrive,tidalTransmission);
     const minuteVentilation=supported?.mvE??spontaneous.minuteVentilation;
     const alveolarVentilation=supported?supported.VA*(1-supported.leak):spontaneous.alveolarVentilation;
     const rr=supported?.fTot??effectiveDrive;
@@ -251,11 +267,13 @@
       0.03*Math.max(0,5-peep-autoPeep)/5+0.06*overdistension,0,0.8,0.05);
     const deadSpace=minuteVentilation>0?bounded(1-alveolarVentilation/minuteVentilation,0,1,0):1;
     const temp=bounded(patient.temp10,250,450,370)/10;
-    const source=mechanical&&vent.mode!=='HiFlowO2'?'mechanical':rr>0?'spontaneous':'apnea';
-    return {source,rr,drive,effectiveDrive,
+    const effectiveSpontaneous=rr>0&&alveolarVentilation>0.05;
+    const source=manual?'manual':mechanical?'mechanical':effectiveSpontaneous?'spontaneous':'apnea';
+    return {source,rr,drive,effectiveDrive,...(tidalTransmission<1?{tidalTransmission}:{}),
+      ...(options.describeSpontaneous===true?{spontaneousVentilation:spontaneous.minuteVentilation}:{}),
       tidalVolume:supported?.vte??spontaneous.tidal,
       minuteVentilation,alveolarVentilation,deadSpace,alveolarDeadSpace:lung.vdA,shunt,lowVq:lung.vq,
-      fio2:supported?.fio2??0.21,meanAirwayPressure,peakAirwayPressure:supported?.ppeak??0,
+      fio2:supported?.fio2??oxygen,meanAirwayPressure,peakAirwayPressure:supported?.ppeak??0,
       plateauAirwayPressure:supported?.pplat??0,alveolarPressure,peep,autoPeep,pleuralPressure,
       transpulmonaryPressure,recruitment,overdistension,disconnected,
       compliance:lung.C,resistance:lung.R,pbw:kg,vco2:3*kg*bounded(1+0.1*(temp-37),0.4,1.8,1)};

@@ -50,6 +50,89 @@ function setOptions(element, options, selected=element.value) {
 const unitText=unit=>unit.replace("mcg","µg");
 const unitOptions=units=>units.map(unit=>[unit,unitText(unit)]);
 
+function airwayPanel(tr){
+ const section=node("section","cc-therapy-airway");
+ section.append(node("h3","",tr("Stato e supporto respiratorio","Zustand und Atemunterstützung","État et assistance respiratoire","Patient state and breathing support")));
+ const summary=node("p","cc-therapy-patient-status");
+ summary.id="ccTherapyPatientState";
+ const oxygen=button(tr("O₂ supplementare","Zusätzlicher Sauerstoff","O₂ supplémentaire","Supplemental O₂"),"oxygen");
+ const bag=button(tr("Ventilazione manuale","Maskenbeatmung","Ventilation manuelle","Manual ventilation"),"bag");
+ const row=node("div","cc-therapy-grid");row.append(oxygen,bag);
+ const pending=node("p","note");pending.setAttribute("role","status");
+ const setup=node("details","cc-therapy-details");
+ const advanced=node("form","cc-therapy-grid");
+ const pain=numberField("ccTherapyPain"),reserve=numberField("ccTherapyRespiratoryReserve");
+ for(const field of [pain,reserve]){field.min=0;field.max=100;field.step=1;}
+ const obstructed=node("input");obstructed.type="checkbox";obstructed.id="ccTherapyAirwayObstructed";
+ const airway=node("label","cc-therapy-check");airway.append(obstructed,document.createTextNode(tr("Via aerea ostruita","Atemweg verlegt","Voies aériennes obstruées","Airway obstructed")));
+ const apply=button(tr("Applica","Übernehmen","Appliquer","Apply"),"airway-settings");apply.type="submit";
+ advanced.append(field(tr("Stimolo doloroso (%)","Schmerzreiz (%)","Stimulus douloureux (%)","Pain stimulus (%)"),pain),
+  field(tr("Riserva respiratoria (%)","Atemreserve (%)","Réserve respiratoire (%)","Respiratory reserve (%)"),reserve),airway,apply);
+ const readings=node("p","note");
+ setup.append(node("summary","",tr("Dettagli respiratori","Details zur Atmung","Détails respiratoires","Breathing details")),advanced,readings);
+ section.append(summary,row,pending,setup);
+
+ const consciousness={awake:tr("Vigile","Wach","Éveillé","Awake"),reduced:tr("Sedato","Sediert","Sédaté","Sedated"),
+  unresponsive:tr("Non responsivo","Reaktionslos","Non réactif","Unresponsive"),arrest:tr("In arresto","Im Kreislaufstillstand","En arrêt","In cardiac arrest")};
+ const sources={spontaneous:tr("Respiro spontaneo","Spontanatmung","Respiration spontanée","Spontaneous breathing"),
+  apnea:tr("Apnea","Apnoe","Apnée","Apnoea"),manual:bag.textContent,
+  mechanical:tr("Ventilazione da dispositivo","Beatmung durch das Gerät","Ventilation par le dispositif","Ventilator support")};
+ const ineffectiveBreaths=tr("Respiri inefficaci","Unwirksame Atemzüge","Respiration inefficace","Ineffective breaths");
+ const muscle={preserved:tr("Forza conservata","Kraft erhalten","Force conservée","Muscle strength preserved"),
+  reduced:tr("Forza ridotta","Kraft vermindert","Force réduite","Reduced muscle strength"),
+  blocked:tr("Paralisi neuromuscolare","Neuromuskuläre Lähmung","Paralysie neuromusculaire","Neuromuscular paralysis")};
+ const analgesia=tr("Analgesia presente","Analgesie wirksam","Analgésie présente","Analgesia present");
+ const blocked=tr("Via aerea ostruita","Atemweg verlegt","Voies aériennes obstruées","Airway obstructed");
+ const inactive=tr("Avvia la fisiologia integrata per far evolvere il paziente.","Integrierte Physiologie starten, damit sich der Zustand entwickelt.","Activez la physiologie intégrée pour faire évoluer le patient.","Start integrated physiology to advance the patient state.");
+ const rejected=tr("Impostazione respiratoria rifiutata.","Atemeinstellung abgelehnt.","Réglage respiratoire refusé.","Breathing setting declined.");
+ const number=new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1});
+ let settings={},draft=false,submitting=null;
+ function send(changes,kind="quick"){
+  if(submitting)return;
+  if(Sync.command("airway",{settings:changes})){submitting=kind;pending.textContent="";}
+ }
+ oxygen.onclick=()=>send({fio2:settings.fio2>0.21?0.21:1});
+ bag.onclick=()=>send({bagging:!settings.bagging});
+ advanced.oninput=()=>{draft=true;};
+ advanced.onsubmit=event=>{
+  event.preventDefault();
+  if(advanced.reportValidity())send({pain:pain.valueAsNumber/100,respiratoryReserve:reserve.valueAsNumber/100,airwayObstructed:obstructed.checked},"advanced");
+ };
+ Sync.onAirwayResult=accepted=>{
+  if(accepted&&submitting==="advanced")draft=false;
+  submitting=null;
+  pending.textContent=accepted?"":rejected;
+ };
+ function sync(patient,canConfigure){
+  section.hidden=patient?.pz!=="ADULTO"||!!patient.caseId;
+  settings=patient?.airwaySettings??{};
+  if(!Sync.wsOk)submitting=null;
+  oxygen.disabled=bag.disabled=!canConfigure;
+  oxygen.setAttribute("aria-pressed",String(settings.fio2>0.21));
+  bag.setAttribute("aria-pressed",String(settings.bagging===true));
+  for(const field of [pain,reserve,obstructed,apply])field.disabled=!canConfigure;
+  if(!draft){
+   pain.value=Math.round((settings.pain??0)*100);
+   reserve.value=Math.round((settings.respiratoryReserve??1)*100);
+   obstructed.checked=patient?.metabolismSettings?.airwayObstructed===true;
+  }
+  const state=patient?.neurology;
+  const breathing=state?.ventilationSource==="apnea"&&state.spontaneousVentilation>0?
+   ineffectiveBreaths:sources[state?.ventilationSource];
+  const status=state?[consciousness[state.consciousness],state.analgesia>=0.15?analgesia:"",
+   muscle[state.muscleStrength<=0.08?"blocked":state.muscleStrength<0.75?"reduced":"preserved"],
+   state.airwayPatent===false?blocked:"",breathing].filter(Boolean).join(" · "):inactive;
+  if(summary.textContent!==status)summary.textContent=status;
+  readings.hidden=!state;
+  if(state){
+   const drive=tr("Drive centrale","Zentraler Atemantrieb","Commande centrale","Central drive");
+   const capacity=tr("Ventilazione spontanea potenziale","Mögliche Spontanventilation","Ventilation spontanée potentielle","Potential spontaneous ventilation");
+   readings.textContent=drive+" "+number.format(state.centralDrive)+" /min · "+capacity+" "+number.format(state.spontaneousVentilation)+" L/min";
+  }
+ }
+ return {el:section,sync};
+}
+
 function create(regia,tr,openPhysiology) {
  const core=root.SimtactPharmacology;
  const catalog=core.catalog;
@@ -61,7 +144,11 @@ function create(regia,tr,openPhysiology) {
   atropine:tr("Atropina","Atropin","Atropine","Atropine"),
   amiodarone:tr("Amiodarone","Amiodaron","Amiodarone","Amiodarone"),
   adenosine:tr("Adenosina","Adenosin","Adénosine","Adenosine"),
-  crystalloid:tr("Cristalloidi","Kristalloide","Cristalloïdes","Crystalloids")
+  crystalloid:tr("Cristalloidi","Kristalloide","Cristalloïdes","Crystalloids"),
+  propofol:"Propofol",midazolam:"Midazolam",ketamine:tr("Ketamina","Ketamin","Kétamine","Ketamine"),etomidate:tr("Etomidato","Etomidat","Étomidate","Etomidate"),
+  fentanyl:tr("Fentanil","Fentanyl","Fentanyl","Fentanyl"),rocuronium:tr("Rocuronio","Rocuronium","Rocuronium","Rocuronium"),
+  succinylcholine:tr("Succinilcolina","Succinylcholin","Succinylcholine","Succinylcholine"),
+  naloxone:tr("Naloxone","Naloxon","Naloxone","Naloxone"),sugammadex:"Sugammadex"
  };
  const labels={
   therapy:tr("Terapie","Therapien","Thérapies","Therapies"),
@@ -128,7 +215,7 @@ function create(regia,tr,openPhysiology) {
 
  const form=node("form","cc-therapy-form");
  const drug=select("ccTherapyDrug");
- setOptions(drug,[["",labels.choose],...Object.keys(catalog).map(key=>[key,drugs[key]])]);
+ setOptions(drug,[["",labels.choose],...Object.keys(catalog).map(key=>[key,drugs[key]??key])]);
  const mode=select("ccTherapyMode");
  setOptions(mode,[["dose",labels.bolus],["start",labels.infusion]]);
  const route=select("ccTherapyRoute");
@@ -146,16 +233,19 @@ function create(regia,tr,openPhysiology) {
  form.append(field(tr("Farmaco o fluido","Medikament oder Flüssigkeit","Médicament ou soluté","Drug or fluid"),drug),
   doseFields,weightContext,submit);
  panel.append(form);
+ const airway=airwayPanel(tr);
+ panel.append(airway.el);
 
  const doses=node("section","cc-therapy-results");
  doses.append(node("h3","",tr("Terapie attive","Aktive Therapien","Thérapies actives","Active therapies")));
  const infusions=node("ul","cc-therapy-list cc-therapy-infusions");
  const noInfusions=node("p","note",labels.noInfusions);
- const effectsHeading=node("h4","",tr("Intensità residua simulata","Simulierte Restwirkung","Effet résiduel simulé","Simulated residual intensity"));
  const liveEffects=node("ul","cc-therapy-list cc-therapy-effects");
  const noEffects=node("p","note",labels.noEffects);
  const fluids=node("p","note cc-therapy-fluids");
- doses.append(infusions,noInfusions,effectsHeading,liveEffects,noEffects,fluids);
+ const effectsPanel=node("details","cc-therapy-details");
+ effectsPanel.append(node("summary","",tr("Intensità residua simulata","Simulierte Restwirkung","Effet résiduel simulé","Simulated residual intensity")),liveEffects,noEffects);
+ doses.append(infusions,noInfusions,fluids,effectsPanel);
  panel.append(doses);
 
  const last=node("p","note cc-therapy-last");
@@ -187,10 +277,13 @@ function create(regia,tr,openPhysiology) {
  const infusionRows=new Map();
  function reviseOptions() {
   const selected=catalog[drug.value];
+  const modes=[["dose",labels.bolus],["start",labels.infusion]];
+  setOptions(mode,selected&&!selected.rateUnits.length?modes.slice(0,1):modes);
   const infusion=mode.value==="start";
   const useDefaultUnit=unit.value.startsWith("mL")!==Boolean(drug.value==="crystalloid");
+  const bolusUnit=!infusion&&core.isNeuroRespiratoryDrug(drug.value)?(drug.value==="fentanyl"?"mcg":"mg"):null;
   setOptions(route,(selected?.routes||[]).map(value=>[value,value.toUpperCase()]));
-  setOptions(unit,unitOptions((infusion?selected?.rateUnits:selected?.bolusUnits)||[]),useDefaultUnit?"":unit.value);
+  setOptions(unit,unitOptions((infusion?selected?.rateUnits:selected?.bolusUnits)||[]),bolusUnit??(useDefaultUnit?"":unit.value));
   doseNumber.firstChild.textContent=infusion?labels.rate:labels.dose;
   submit.textContent=infusion?labels.start:labels.submitDose;
   submit.dataset.therapyAction=mode.value;
@@ -302,6 +395,7 @@ function create(regia,tr,openPhysiology) {
   const freeAdult=patient?.pz==="ADULTO"&&!patient.caseId;
   const hasClock=!!patient?.hemo?.autonomic||!!patient?.resus&&!patient.resus.paused;
   canConfigure=!!(Sync.wsOk&&freeAdult);
+  airway.sync(patient,canConfigure);
   const canStart=!patient?.resus&&canIntegratePhysiology(patient);
   canAdminister=canConfigure&&(hasClock?!!patient.hemoRun:canStart);
   const state=summaryFor(patient?.therapy,{rhythm:patient?.rhythm,intrinsicRate:patient?.hr,paceElectrical:!!patient?.resusPacing?.electrical});

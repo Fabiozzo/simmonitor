@@ -64,6 +64,12 @@ Oxygen uses a simplified alveolar gas equation, `PIO₂ − PaCO₂/0.8`, with `
 
 Therapy keeps the existing drug profiles, administration ledger and simulated time through ventilation, CPR and ROSC. Respiratory interfaces accept bounded depression, sedation, analgesia and neuromuscular block effects. The current drug catalog supplies neutral values to these interfaces. [Pharmacology](PHARMACOLOGY.md)
 
+## Respiratory support and RSI (2.24.1-dev)
+
+The session combines intrinsic drive with a pain stimulus of up to 12 breaths/min. Analgesia scales the pain component. The depression index from PK/PD reduces the combined drive. Low respiratory reserve increases this depression by up to a factor of 1.7. The session applies the PK/PD depression once. Sedation and muscle weakness remain separate outputs. The amplitude of a spontaneous breath is scaled by available muscle strength times the square root of residual ventilatory effort. Muscle strength below 0.12 suppresses spontaneous breaths. These parameters are experimental. A breath can move less gas than its effective dead space.
+
+The existing pressure-control calculation also handles the instructor's manual bag command. The experimental bag delivers 10 breaths/min with an inspiratory pressure of 12 cmH₂O above zero PEEP and an I:E of 1:2. The connected active ventilator takes precedence and supplies its own settings. The oxygen control supplies room air or supplemental oxygen to unsupported breathing and to the bag. Complete airway obstruction still gates gas exchange. Spontaneous, manual and mechanical support supply the same alveolar ventilation input to the 2.24 compartments. During resuscitation the integrated model uses the appropriate existing perfusion source on the same clock. [RSI dossier](REVIEW-RSI-2.24.1.md)
+
 ## Scope and next work
 
 - Cycle means and one effective circulation leave separate RV/LV stroke volumes, pulmonary blood storage, transit time and beat-level or breath-phase interactions for later work. Dedicated RV and LV function inputs exist in the pure module for review. The session exposes the existing contractility and obstruction inputs.

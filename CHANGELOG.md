@@ -2,6 +2,13 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.24.1-dev — 2026-12-05
+
+- Added nine educational PK/PD profiles for sedation, analgesia, neuromuscular blockade and selective reversal. Central respiratory drive, muscle function and awareness are separate. Existing drug profiles retain their coefficients.
+- Added quick oxygen and manual ventilation controls in Therapies. Spontaneous, manual and mechanical support share the integrated mechanics, gas stores and clock through induction, apnea, CPR and ROSC. The instructor keeps priority over the vital controls.
+- Fixed a WebSocket cleanup race when the runtime detached a socket during asynchronous session storage access.
+- Extended the metabolic audit through 30 simulated minutes and verified initialization with existing hyperlactatemia and acid–base disturbance. The review retains the 2.24 coefficients and records the limited lactate and base excess response in prolonged shock. [Sprint and verification](docs/SPRINT-2.24.1.md) · [RSI dossier](docs/REVIEW-RSI-2.24.1.md) · [Metabolic audit](docs/REVIEW-METABOLISM-2.24.1.md)
+
 ## 2.24-dev — 2026-12-04
 
 - Added oxygen transport, effective oxygen and CO₂ stores, lactate production and clearance, and acid–base balance on the existing integrated clock. Apnea now evolves through gas mass balances, with distinct room air, preoxygenation, apneic oxygen and complete obstruction cases.

@@ -10,7 +10,8 @@ import {
   activateResuscitationMetabolism, advanceResuscitation, editDuringResuscitation,
   mayHandOffResuscitation, pauseSessionResuscitation
 } from './session-resuscitation.js';
-import {advanceTherapy, conventionalTherapyEffects, issueTherapy as applyTherapyCommand} from './session-therapy.js';
+import {advanceTherapy, conventionalTherapyEffects, isNeuroRespiratoryAdministration,
+  issueTherapy as applyTherapyCommand} from './session-therapy.js';
 export {issueResuscitation} from './session-resuscitation.js';
 export {hasCardiopulmonaryState, resuscitationVentilator, setIntegratedVentilator,
   startCardiopulmonary, validatedVentilator} from './session-cardiopulmonary.js';
@@ -95,7 +96,7 @@ export function startCompensation(state, profile, owner, now, run = owner) {
     // Reconstruct from the last committed sample for v2. Retain the saved v1 model on resume.
     if (previous.paused.version===1) return null;
   }
-  const effectsAt = state.therapy ? hr=>conventionalTherapyEffects(state,{inputs:{hr}}) : undefined;
+  const effectsAt = state.therapy ? hr=>conventionalTherapyEffects(state,{...settings,inputs:{...settings.inputs,hr}}) : undefined;
   const hemo = engine.fitHemodynamicState(state,settings,{effectsAt});
   const next = hemo && project(resetCirculation(starting),hemo);
   return sameVitals(next) ? finish(next) : null;
@@ -123,13 +124,18 @@ export function requestCompensation(state,profile,clock,owner,now,run = owner) {
 }
 
 export function issueTherapy(state,clock,action,owner,now,run = owner) {
+  const neuroRespiratory = isNeuroRespiratoryAdministration(action);
+  const metabolic = action?.metabolism===true || neuroRespiratory;
   const next = applyTherapyCommand(state,clock,action,()=>state.resus
     ? {reason:'unavailable'}
-    : requestCompensation(state,{cardiopulmonary:action?.cardiopulmonary===true,metabolism:action?.metabolism===true},
+    : requestCompensation(state,{cardiopulmonary:action?.cardiopulmonary===true,metabolism:metabolic},
       clock,owner,now,run));
-  if (clock && action?.metabolism===true && hasCardiopulmonaryState(next.state) && !hasMetabolism(next.state)) {
-    if (next.state.resus) return {...next,state:activateResuscitationMetabolism(next.state)};
-    if (next.state.hemo?.autonomic) return {...next,state:initializeMetabolicProjection(next.state)};
+  if (clock && metabolic && next.state && !hasMetabolism(next.state)) {
+    const patient = neuroRespiratory ? startCardiopulmonary(next.state) : next.state;
+    if (hasCardiopulmonaryState(patient)) {
+      if (patient.resus) return {...next,state:activateResuscitationMetabolism(patient)};
+      if (patient.hemo?.autonomic) return {...next,state:initializeMetabolicProjection(patient)};
+    }
   }
   return next;
 }
@@ -215,6 +221,8 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   delete patch.metabolismSettings;
   delete patch.pulseOxUsable;
   delete patch.egaSamples;
+  delete patch.airwaySettings;
+  delete patch.neurology;
   if (Object.hasOwn(patch.show??{},'report') || state.egaSamples?.some(sample=>sample.id===patch.show?.id)) delete patch.show;
   const integrated = hasCardiopulmonaryState(state);
   if (integrated) delete patch.vent;

@@ -11,6 +11,8 @@ import {
 } from "./session-physiology.js";
 import {issueBloodGas} from "./session-blood-gas.js";
 import {issueMetabolicSettings} from "./session-metabolism.js";
+import {issueAirwaySettings} from "./session-airway.js";
+import {isNeuroRespiratoryAdministration} from "./session-therapy.js";
 import "../public/device-telemetry.js";
 
 const telemetry = globalThis.SimtactDeviceTelemetry;
@@ -742,7 +744,7 @@ function instructorState(state) {
 
 function participantState(state,role) {
   if (!state) return state;
-  const {therapy,therapyElectrical,metabolism,metabolismSettings,egaSamples,...physiology} = state;
+  const {therapy,therapyElectrical,metabolism,metabolismSettings,egaSamples,airwaySettings,neurology,...physiology} = state;
   const {show} = physiology;
   if (!show?.report) return physiology;
   const audience = role==="monitor" ? "monitor" : role==="screen" ? "schermo" : null;
@@ -911,21 +913,21 @@ export class Session extends DurableObject {
       for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
       return;
     }
-    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus","therapy","metabolism","ega"].includes(m.t) ||
+    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus","therapy","metabolism","airway","ega"].includes(m.t) ||
         !this.ctx.getTags(ws).includes("regia")) return;
     if (m.t !== "hemo-tick" && (!m.data || typeof m.data !== "object" || Array.isArray(m.data))) return;
-    if (["therapy","metabolism","ega"].includes(m.t) && message.length > MAX_DOMAIN_COMMAND) return;
+    if (["therapy","metabolism","airway","ega"].includes(m.t) && message.length > MAX_DOMAIN_COMMAND) return;
     await this.ctx.blockConcurrencyWhile(async () => {
       const live = await this.loadLive();
       const {state,clock} = live;
       const owner = ws.deserializeAttachment();
       let next;
-      if (m.t === "metabolism" || m.t === "ega") {
+      if (m.t === "metabolism" || m.t === "airway" || m.t === "ega") {
         const {id,type} = m.data;
         const correlation = m.t === "ega" ? {id:typeof id==="string" && id.length<=36 ? id : null,
           type:typeof type==="string" && type.length<=16 ? type : null} : {};
         const result = m.t === "ega" ? issueBloodGas(state,clock,m.data,Date.now())
-          : issueMetabolicSettings(state,clock,m.data);
+          : m.t === "airway" ? issueAirwaySettings(state,clock,m.data) : issueMetabolicSettings(state,clock,m.data);
         if (result.reason) {
           ws.send(JSON.stringify({t:m.t+"-rejected",data:{...correlation,reason:result.reason}}));
         } else {
@@ -934,7 +936,9 @@ export class Session extends DurableObject {
         }
         return;
       } else if (m.t === "therapy") {
-        const patient = !clock && (m.data.cardiopulmonary===true || m.data.metabolism===true) ? withObservedVentilator(live) : state;
+        const integrates = isNeuroRespiratoryAdministration(m.data) ||
+          !clock && (m.data.cardiopulmonary===true || m.data.metabolism===true);
+        const patient = integrates ? withObservedVentilator(live) : state;
         const therapy = owner ? issueTherapy(patient,clock,m.data,owner,Date.now(),clock?undefined:crypto.randomUUID())
           : {reason:"unavailable"};
         const id = typeof m.data.id === "string" && m.data.id.length<=64 ? m.data.id : null;
@@ -991,12 +995,15 @@ export class Session extends DurableObject {
   }
 
   async endConnection(ws) {
-    if (this.ctx.getTags(ws).includes("monitor")) {
-      const attachment = ws.deserializeAttachment();
-      if (telemetry.isDeviceId(attachment?.id) && !attachment.offline) {
-        const {id,connection,startedAt} = attachment;
+    // The runtime can remove socket tags while a close or error handler awaits storage.
+    // Capture the server-issued identity before waiting or acknowledging the close.
+    let source;
+    try { source = ws.deserializeAttachment(); } catch {}
+    if (typeof source !== "string") {
+      if (telemetry.isDeviceId(source?.id) && !source.offline) {
+        const {id,connection,startedAt} = source;
         // The socket might have already closed. Duplicate offline notices are harmless.
-        try { ws.serializeAttachment({...attachment,offline:true}); } catch {}
+        try { ws.serializeAttachment({...source,offline:true}); } catch {}
         this.relayTelemetry({t:"telemetry-offline",data:{id,connection,startedAt}});
       }
       this.broadcastPeers(ws);
@@ -1004,8 +1011,7 @@ export class Session extends DurableObject {
     }
     await this.ctx.blockConcurrencyWhile(async () => {
       const {state,clock,ventInput} = await this.loadLive();
-      const source = ws.deserializeAttachment();
-      if (this.ctx.getTags(ws).includes("vent") && ventInput?.source===source) {
+      if (ventInput?.source===source) {
         if (hasCardiopulmonaryState(state)) {
           const patient = setIntegratedVentilator(state,{...ventInput.vent,on:false,o2:0});
           await this.saveLive(state,{state:patient,clock,ventInput:null});
@@ -1019,8 +1025,9 @@ export class Session extends DurableObject {
   }
 
   async webSocketClose(ws, code) {
+    const cleanup = this.endConnection(ws);
     try { ws.close(code, "bye"); } catch {}
-    await this.endConnection(ws);
+    await cleanup;
   }
   async webSocketError(ws) { await this.endConnection(ws); }
 

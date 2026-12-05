@@ -92,6 +92,12 @@ Integrated conventional physiology accepts a running ventilator. It also models 
 
 The current integrated workflow takes alveolar ventilation and the authoritative flow on each existing session tick. Effective oxygen and CO₂ stores, oxygen transport, bounded extraction, lactate and acid–base determine one arterial gas projection. Apnea preserves a depleting alveolar oxygen reserve and accumulates CO₂ according to input and exchange. During no-flow, tissue stores can change independently of arterial gas, and arterial oxygen remaining in the blood contributes zero systemic delivery. Device SpO₂ is conditional on pulsatile signal and instrumentation. Arterial samples retain their sample-time values; readiness follows simulated time. Prior manual, authored and older-client paths retain their existing gas behavior. [Model and coefficients](METABOLISM.md) · [Trajectory dossier](REVIEW-METABOLISM-2.24.md)
 
+## Sedation, analgesia and RSI (2.24.1-dev)
+
+The therapy state supplies separate effects on awareness, analgesia, central respiratory drive and neuromuscular strength. Residual respiratory drive can coexist with paralysis and absent spontaneous ventilation. The existing mechanical and gas models consume effective ventilation from spontaneous breathing, manual support or the connected ventilator. Airway obstruction limits exchange regardless of the support selected. One clock advances the drug compartments, physiological state and EGA readiness through arrest, compressions and ROSC. [Pharmacology](PHARMACOLOGY.md#sedazione-analgesia-e-blocco-neuromuscolare-2241-dev) · [RSI dossier](REVIEW-RSI-2.24.1.md)
+
+The prolonged metabolic audit checks tissue and blood lactate, production, transfer, clearance, the acid–base balance and post-ROSC washout. The detected amplitude limits in these synthetic cases remain documented for review. [Extended metabolic dossier](REVIEW-METABOLISM-2.24.1.md)
+
 ## Future validation examples
 - Normovolemic steady state, graded hemorrhage with initially maintained pressure then decompensation; volume restoration and recovery.
 - Distributive shock with low SVR and varying cardiac reserve; cardiogenic shock with impaired contractility; obstructive shock with impaired filling.

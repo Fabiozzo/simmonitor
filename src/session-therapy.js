@@ -13,6 +13,10 @@ const allowedFields = {
 const administration = new Set(['dose','start']);
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 
+export function isNeuroRespiratoryAdministration(action) {
+  return administration.has(action?.type) && engine.isNeuroRespiratoryDrug(action.drug);
+}
+
 export function issueTherapy(state,clock,action,activate) {
   if (!action || !validId(action.id) || typeof action.type!=='string' || !Object.hasOwn(allowedFields,action.type) ||
       !Object.keys(action).every(key=>key==='type' || key==='id' || key==='run' || allowedFields[action.type].includes(key)) ||
@@ -43,15 +47,24 @@ export function advanceTherapy(state,seconds,perfusion) {
   return therapy ? {...state,therapy} : state;
 }
 
+export function sympatheticReserve(state,hemo=state.hemo) {
+  const substrate = state.resus?.substrate ?? hemo?.autonomic?.drivers ?? hemo?.paused?.drivers ?? hemo?.inputs;
+  const {volume=100,contractility=100} = substrate ?? {};
+  // Both hypovolaemia and ventricular dysfunction limit catecholamine support.
+  const substrateReserve = Math.max(0,Math.min(1,(volume-30)/70,(contractility-20)/80));
+  return substrateReserve*(hemo?.reserve??100)/100;
+}
+
 export function therapyEffects(state,intrinsicRate=state.therapyElectrical?.hr ?? state.hr) {
   if (!state.therapy) return undefined;
   return engine.deriveTherapy(state.therapy,{rhythm:state.rhythm,intrinsicRate,
-    paceElectrical:state.rhythm==='paced' || !!state.resusPacing?.electrical});
+    paceElectrical:state.rhythm==='paced' || !!state.resusPacing?.electrical,
+    sympatheticReserve:sympatheticReserve(state)});
 }
 
 export function conventionalTherapyEffects(state,hemo) {
   const rate = hemo.autonomic?.drivers.hr ?? hemo.inputs.hr;
-  return engine.deriveConventionalTherapy(state.therapy,rate);
+  return engine.deriveConventionalTherapy(state.therapy,rate,{sympatheticReserve:sympatheticReserve(state,hemo)});
 }
 
 export function resuscitationElectricalProjection(state,effects) {

@@ -16,6 +16,22 @@
   const weightRange=Object.freeze([2,350]);
   const routes=Object.freeze(['iv','io']);
   const phases=['iv','io','central','effect'];
+  const neuroDrugs={
+    propofol:{scale:34000,arrival:4,effect:5,halfLife:130,
+      sedation:1.45,respiratoryDepression:1.30,chronotropy:-10,inotropy:-25,arterialTone:-46},
+    midazolam:{scale:2700,arrival:7,effect:14,halfLife:720,
+      sedation:1.13,respiratoryDepression:0.56,inotropy:-8,arterialTone:-18},
+    ketamine:{scale:40000,arrival:5,effect:7,halfLife:310,
+      sedation:1.32,analgesia:1.13,respiratoryDepression:0.28},
+    etomidate:{scale:6500,arrival:4,effect:6,halfLife:100,bolusOnly:true,
+      sedation:1.47,respiratoryDepression:0.86,inotropy:-5,arterialTone:-7},
+    fentanyl:{scale:55,arrival:6,effect:12,halfLife:620,
+      sedation:0.26,analgesia:1.18,respiratoryDepression:0.93,chronotropy:-15,arterialTone:-8},
+    rocuronium:{scale:11000,arrival:8,effect:12,halfLife:1200,neuromuscularBlock:1.45},
+    succinylcholine:{scale:11000,arrival:4,effect:6,halfLife:95,bolusOnly:true,neuromuscularBlock:1.48},
+    naloxone:{scale:100,arrival:3,effect:3,halfLife:245},
+    sugammadex:{scale:55000,arrival:3,effect:5,halfLife:1600,bolusOnly:true}
+  };
   const drugs={
     epinephrine:{scale:350, arrival:5, effect:9, halfLife:65,
       chronotropy:38,inotropy:34,arterialTone:70,coronaryPerfusion:20,conduction:0.12},
@@ -29,12 +45,15 @@
       inotropy:-9,arterialTone:-11,conduction:-0.36},
     adenosine:{scale:2200, arrival:1, effect:1.2, halfLife:4, depotHalfLife:14,
       arterialTone:-14,coronaryPerfusion:16,conduction:-0.82},
-    crystalloid:{arrival:12, effect:18, halfLife:900}
+    crystalloid:{arrival:12, effect:18, halfLife:900},
+    ...neuroDrugs
   };
   const ids=Object.keys(drugs);
   const neutral=Object.freeze({
     chronotropy:0,inotropy:0,arterialTone:0,coronaryPerfusion:0,conduction:0,volume:0
   });
+  const neuroNeutral=Object.freeze({sedation:0,analgesia:0,respiratoryDepression:0,neuromuscularBlock:0});
+  const hypnotics=['propofol','midazolam','ketamine','etomidate'];
   const sinusRhythms=new Set(['sinus','bav1','bav2a']);
   const avDependent=new Set([...sinusRhythms,'af','svt']);
   const effectBounds={
@@ -49,7 +68,7 @@
 
   function makeCatalog(drug){
     const bolusUnits=Object.freeze(drug==='crystalloid'?['mL','mL/kg']:['mcg','mg','mcg/kg','mg/kg']);
-    const rateUnits=Object.freeze(bolusUnits.flatMap(unit=>[unit+'/min',unit+'/h']));
+    const rateUnits=Object.freeze(drugs[drug].bolusOnly?[]:bolusUnits.flatMap(unit=>[unit+'/min',unit+'/h']));
     return Object.freeze({bolusUnits,rateUnits,routes});
   }
   const catalog=Object.freeze(Object.fromEntries(ids.map(drug=>[drug,makeCatalog(drug)])));
@@ -60,6 +79,7 @@
   const validId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(value);
   const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
   const hasDrug=value=>typeof value==='string'&&Object.hasOwn(drugs,value);
+  const isNeuroRespiratoryDrug=value=>typeof value==='string'&&Object.hasOwn(neuroDrugs,value);
   const hasCommand=value=>typeof value==='string'&&Object.hasOwn(commands,value);
 
   function convertAmount(drug,dose,unit,weight,infusion=false){
@@ -72,8 +92,8 @@
     return Number.isFinite(amount)&&amount>0&&amount<=maxAmount?amount:null;
   }
 
-  function emptyCompartments(){
-    return Object.fromEntries(ids.map(drug=>[drug,{iv:0,io:0,central:0,effect:0}]));
+  function emptyCompartments(selected=ids){
+    return Object.fromEntries(selected.map(drug=>[drug,{iv:0,io:0,central:0,effect:0}]));
   }
   function initializeTherapy(weight=nominalWeight){
     return {version:1,elapsed:0,weight:range(weight,...weightRange)?weight:nominalWeight,automaticConduction:true,
@@ -102,17 +122,22 @@
       typeof raw.automaticConduction!=='boolean'||!range(raw.fluidDelivered,0,maxPool)||
       !Array.isArray(raw.infusions)||raw.infusions.length>maxInfusions||
       !Array.isArray(raw.journal)||raw.journal.length>maxJournal||
-      !object(raw.compartments)||!ids.every(drug=>object(raw.compartments[drug])&&
+      !object(raw.compartments))return null;
+    const missing=ids.filter(drug=>!Object.hasOwn(raw.compartments,drug));
+    if(missing.some(drug=>!isNeuroRespiratoryDrug(drug)||raw.infusions.some(entry=>entry?.drug===drug)||
+        raw.journal.some(entry=>entry?.drug===drug)))return null;
+    if(!ids.every(drug=>missing.includes(drug)||object(raw.compartments[drug])&&
         phases.every(key=>range(raw.compartments[drug][key],0,maxPool))))return null;
     if(!raw.infusions.every(entry=>validInfusion(entry,raw))||
       new Set(raw.infusions.map(entry=>entry.id)).size!==raw.infusions.length)return null;
     if(!raw.journal.every((entry,index)=>validJournal(entry,raw)&&(!index||entry.at>=raw.journal[index-1].at))||
       new Set(raw.journal.map(entry=>entry.id)).size!==raw.journal.length)return null;
-    return raw;
+    // Older persisted rows contain the seven original agents only.
+    return missing.length?{...raw,compartments:{...raw.compartments,...emptyCompartments(missing)}}:raw;
   }
 
   function hasTherapyActivity(state){
-    return !!state&&(state.infusions.length>0||ids.some(drug=>phases.some(key=>state.compartments[drug][key]>0)));
+    return !!state&&(state.infusions.length>0||ids.some(drug=>phases.some(key=>state.compartments[drug]?.[key]>0)));
   }
   function validAction(action){
     return object(action)&&validId(action.id)&&hasCommand(action.type)&&
@@ -234,17 +259,61 @@
     const pending=(pool.iv+pool.io)/scale;
     return {drug,exposure,pending,intensity:exposure/(1+exposure)};
   }
-  function deriveTherapy(raw,{rhythm='sinus',intrinsicRate=75,paceElectrical=false}={}){
+
+  function opioidAction(state){
+    const agonist=normalized(state,'fentanyl').exposure;
+    const antagonist=normalized(state,'naloxone').exposure;
+    // Competition modifies the current response. The fentanyl pool persists.
+    return agonist/(1+agonist+6*antagonist);
+  }
+
+  function rocuroniumAction(state){
+    const blocker=normalized(state,'rocuronium').exposure;
+    const bindingCapacity=normalized(state,'sugammadex').exposure;
+    const unbound=Math.max(0,blocker-bindingCapacity);
+    return unbound/(1+unbound);
+  }
+
+  function deriveNeuroRespiratory(raw){
+    const state=cleanTherapy(raw);
+    if(!state)return {...neuroNeutral};
+    const independent=(first,second)=>1-(1-first)*(1-second);
+    const hypnoticExposures=hypnotics.map(drug=>[drugs[drug],normalized(state,drug).intensity]);
+    const hypnoticAction=field=>hypnoticExposures.reduce((total,[profile,intensity])=>
+      independent(total,clamp((profile[field]??0)*intensity,0,1)),0);
+    const fentanyl=opioidAction(state);
+    const hypnoticDepression=hypnoticAction('respiratoryDepression');
+    const opioidDepression=fentanyl*drugs.fentanyl.respiratoryDepression;
+    const opioidSedation=fentanyl*drugs.fentanyl.sedation;
+    const opioidAnalgesia=clamp(fentanyl*drugs.fentanyl.analgesia,0,1);
+    const rocuronium=clamp(rocuroniumAction(state)*drugs.rocuronium.neuromuscularBlock,0,1);
+    const succinylcholine=clamp(normalized(state,'succinylcholine').intensity*drugs.succinylcholine.neuromuscularBlock,0,1);
+    return {sedation:independent(hypnoticAction('sedation'),opioidSedation),
+      analgesia:independent(hypnoticAction('analgesia'),opioidAnalgesia),
+      respiratoryDepression:clamp(independent(hypnoticDepression,opioidDepression)+
+        1.15*hypnoticDepression*opioidDepression,0,1),
+      neuromuscularBlock:independent(rocuronium,succinylcholine)};
+  }
+
+  function deriveTherapy(raw,{rhythm='sinus',intrinsicRate=75,paceElectrical=false,sympatheticReserve=1}={}){
     const state=cleanTherapy(raw);
     if(!state||!hasTherapyActivity(state))return {...neutral};
     const sinus=!paceElectrical&&sinusRhythms.has(rhythm);
     const av=state.automaticConduction&&!paceElectrical&&avDependent.has(rhythm);
     const rate=Number.isFinite(intrinsicRate)?intrinsicRate:75;
+    const sympathetic=Number.isFinite(sympatheticReserve)?clamp(sympatheticReserve,0,1):1;
     const effects={...neutral};
     for(const drug of ids){
-      const {intensity}=normalized(state,drug);
+      const intensity=drug==='fentanyl'?opioidAction(state):normalized(state,drug).intensity;
       if(drug==='crystalloid'){
         effects.volume=45*intensity;
+        continue;
+      }
+      if(drug==='ketamine'){
+        // Sympathetic excitation can outweigh direct myocardial depression.
+        effects.inotropy+=(-30+40*sympathetic)*intensity;
+        effects.arterialTone+=(-14+36*sympathetic)*intensity;
+        if(sinus)effects.chronotropy+=(-6+30*sympathetic)*intensity;
         continue;
       }
       const profile=drugs[drug];
@@ -259,10 +328,10 @@
     return effects;
   }
 
-  function deriveConventionalTherapy(state,intrinsicRate){
+  function deriveConventionalTherapy(state,intrinsicRate,{sympatheticReserve}={}){
     if(!state)return undefined;
     const rate=Number.isFinite(intrinsicRate)?clamp(intrinsicRate,0,300):75;
-    const effects=deriveTherapy(state,{rhythm:'sinus',intrinsicRate:rate});
+    const effects=deriveTherapy(state,{rhythm:'sinus',intrinsicRate:rate,sympatheticReserve});
     // The conventional model has a ventricular rate input and no AV state.
     // Use a reversible rate projection only for impaired conduction.
     return {...effects,chronotropy:effects.chronotropy+rate*Math.min(0,effects.conduction)};
@@ -279,5 +348,6 @@
   }
 
   root.SimtactPharmacology=Object.freeze({catalog,limits,convertAmount,initializeTherapy,cleanTherapy,
-    hasTherapyActivity,applyTherapy,stepTherapy,deriveTherapy,deriveConventionalTherapy,therapySummary});
+    hasTherapyActivity,isNeuroRespiratoryDrug,applyTherapy,stepTherapy,deriveTherapy,deriveConventionalTherapy,
+    deriveNeuroRespiratory,therapySummary});
 })(globalThis);

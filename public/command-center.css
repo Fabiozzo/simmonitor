@@ -195,6 +195,10 @@
 #regia .cc-therapy .btn{min-height:44px;padding:8px;white-space:normal;overflow-wrap:anywhere}
 #regia .cc-therapy :is(input,select,.btn):disabled{opacity:.55}
 #regia .cc-therapy [data-therapy-action="clock"]{margin-bottom:8px}
+#regia .cc-therapy-airway{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+#regia .cc-therapy-airway p:empty{display:none}
+#regia .cc-therapy-patient-status{font-size:13px;margin:6px 0 8px;line-height:1.4}
+#regia .cc-therapy-airway .btn[aria-pressed="true"]{border-color:var(--ui-accent);background:#19413b;color:#b1f1e7}
 #regia .cc-therapy .note{margin:8px 0;overflow-wrap:anywhere}
 #regia .cc-therapy-feedback:empty,#regia .cc-therapy-list:empty,#regia .cc-therapy-effect small:empty{display:none}
 #regia .cc-therapy-results{margin-top:12px}

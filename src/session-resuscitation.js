@@ -5,7 +5,8 @@ import {
   prepareRespiration, resetCirculation, resuscitationVentilator, startCardiopulmonary, stopCardiopulmonary
 } from './session-cardiopulmonary.js';
 import {effectiveMetabolicMechanics,hasMetabolism} from './session-metabolism.js';
-import {advanceTherapy, conventionalTherapyEffects, resuscitationElectricalProjection, therapyEffects} from './session-therapy.js';
+import {advanceTherapy, conventionalTherapyEffects, resuscitationElectricalProjection, sympatheticReserve,
+  therapyEffects} from './session-therapy.js';
 
 const hemodynamics = globalThis.SimtactPhysiology;
 const engine = globalThis.SimtactResuscitation;
@@ -85,8 +86,8 @@ function holdHemodynamics(raw) {
 function resuscitationRespiration(state,seconds,{phase,ventilation,baseline}) {
   const arrest = phase!=='rosc';
   const respiration = prepareRespiration(state,seconds,{arrest});
-  if (resuscitationVentilator(state) || ventilation<=0) return respiration;
   const {mechanics} = respiration;
+  if (usesIntegratedRespiration(state) || ventilation<=0) return respiration;
   // The existing hand-ventilation control becomes an explicit input to the
   // same gas stores. The reference volume scales with predicted body weight.
   const alveolarVentilation = 4.2*mechanics.pbw/70*ventilation/100;
@@ -94,6 +95,10 @@ function resuscitationRespiration(state,seconds,{phase,ventilation,baseline}) {
   const effective = effectiveMetabolicMechanics(state,{...mechanics,source:'manual',rr,alveolarVentilation,
     minuteVentilation:alveolarVentilation/0.65,tidalVolume:alveolarVentilation/0.65/rr*1000});
   return {...respiration,mechanics:effective};
+}
+
+function usesIntegratedRespiration(state) {
+  return !!(resuscitationVentilator(state) || state.airwaySettings?.bagging || state.metabolismSettings?.airwayObstructed);
 }
 
 export function activateResuscitationMetabolism(state,resus=state.resus) {
@@ -107,7 +112,7 @@ function project(state, resus, run, observe=true) {
   const {sys,dia,etco2} = resus.perfusion;
   const rr = resus.ventilation>0 ? (resus.baseline.rr || 10) : 0;
   const metabolic = hasMetabolism(state);
-  const gas = (metabolic || resuscitationVentilator(state)) && state.cardioPulmonary?.gas;
+  const gas = (metabolic || usesIntegratedRespiration(state)) && state.cardioPulmonary?.gas;
   const sampling = gas && resus.perfusion.pulmonary>0;
   const trk = {...state.trk};
   for (const key of outputs) trk[key] = 0;
@@ -269,10 +274,10 @@ export function advanceResuscitation(state,clock,elapsed) {
   const medicated = advanceTherapy(state,therapySeconds,perfusion);
   const integrated = hasCardiopulmonaryState(medicated);
   const metabolic = hasMetabolism(medicated);
-  const ventilated = integrated && resuscitationVentilator(medicated);
+  const supported = integrated && usesIntegratedRespiration(medicated);
   const respiration = integrated ? prepareRespiration(medicated,seconds,{arrest:current.phase!=='rosc'}) : null;
   const resus = engine.stepResuscitation({...current,time},seconds,therapyEffects(medicated),
-    ventilated ? respiration.mechanics : metabolic ? {} : undefined);
+    supported ? respiration.mechanics : metabolic ? {} : undefined);
   if (!resus || resus.paused) return null;
   let next = project(medicated,resus,clock.run,false);
   if (metabolic) {
@@ -283,14 +288,17 @@ export function advanceResuscitation(state,clock,elapsed) {
     const breathing = resuscitationRespiration(next,seconds,resus);
     next = applyGasExchange(next,breathing,resus.perfusion.pulmonary,seconds);
     next.resus = {...resus,perfusion:{...resus.perfusion,etco2:next.etco2}};
-  } else if (ventilated && seconds>0) {
+  } else if (supported && seconds>0) {
     next = applyGasExchange(next,respiration,resus.perfusion.pulmonary,seconds);
     next.resus = {...resus,perfusion:{...resus.perfusion,etco2:next.etco2}};
-  } else if (integrated && !ventilated) {
+  } else if (integrated && !supported) {
     // Keep lung gas stores for the next mechanical breath. Until then the
     // instructor's existing ventilation control supplies the live CPR values.
-    next.cardioPulmonary = {...respiration,mechanics:null,perfusion:resus.perfusion.pulmonary,
-      gas:{...respiration.gas,rr:next.rr,etco2:next.etco2}};
+    const {neurology,...cardioPulmonary} = respiration;
+    next.neurology = {...neurology,ventilationSource:current.ventilation>0?'manual':'apnea',
+      sympatheticReserve:sympatheticReserve(next)};
+    next.cardioPulmonary = {...cardioPulmonary,mechanics:null,perfusion:resus.perfusion.pulmonary,
+      gas:{...cardioPulmonary.gas,rr:next.rr,etco2:next.etco2}};
   }
   return {state:next,clock:{owner:clock.owner,run:clock.run,at:now}};
 }

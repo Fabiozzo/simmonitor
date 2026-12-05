@@ -623,6 +623,96 @@ test('telemetry, physiology and diagnostics respect tenants, sessions, roles and
       observer.send('edit',{show:legacyShow});
       assert.deepEqual((await stateAfter(receivingMonitor,hidden.rev,state=>state.show?.id===legacyShow.id)).show,legacyShow);
     }
+    {
+      const code='5821';
+      const controller=await open('role=regia',trainer,{code});
+      const observer=await open('role=regia',subdomainTrainer,{code,host:alphaOrigin});
+      const monitor=await open('role=monitor',device,{code});
+      const machine=await open('role=vent',device,{code});
+      const otherTenantPeer=await open('role=regia',otherTenant,{code,host:betaOrigin});
+      const otherSessionPeer=await open('role=regia',trainer,{code:'5822'});
+      const latest=peer=>peer.messages.filter(frame=>frame.t==='state').at(-1)?.data ?? peer.init.data;
+      const stateAfter=(peer,rev,predicate=()=>true)=>until(peer.messages,frame=>frame.t==='state'&&
+        frame.data.rev>rev&&predicate(frame.data)).then(frame=>frame.data);
+      const dose={type:'dose',id:'rsi-test',drug:'rocuronium',dose:70,unit:'mg',route:'iv'};
+
+      controller.send('seed',{...patient,drive:14,rr:14,spo2:97,etco2:36,vlink:true,neurology:{sedation:1},
+        airwaySettings:{bagging:true}});
+      const cleanSeed=await stateAfter(observer,0);
+      assert.equal(Object.hasOwn(cleanSeed,'airwaySettings'),false);
+      assert.equal(Object.hasOwn(cleanSeed,'neurology'),false);
+      const isolated=[otherTenantPeer,otherSessionPeer];
+      const initialRevisions=await Promise.all(isolated.map(async peer=>{
+        peer.send('seed',patient);
+        return (await stateAfter(peer,0)).rev;
+      }));
+
+      const vent={on:true,mode:'PCV+',f:18,fio2:45,peep:5,dpc:12,pHi:40,plim:40};
+      machine.send('evt',{k:'vent',id:'paired-rsi',v:vent,msg:'Integrazione sintetica'});
+      await until(observer.messages,frame=>frame.t==='evt'&&frame.data.id==='paired-rsi');
+      monitor.send('airway',{settings:{fio2:1,bagging:true}});
+      machine.send('therapy',{...dose,id:'unauthorized'});
+      observer.send('airway',{settings:{fio2:45}});
+      const bad=await until(observer.messages,frame=>frame.t==='airway-rejected');
+      assert.deepEqual(bad.data,{reason:'invalid'});
+      observer.send('airway',{settings:{fio2:1,oversized:'x'.repeat(2048)}});
+      observer.send('airway',{settings:{fio2:0.6,bagging:true}});
+      const staged=await stateAfter(observer,cleanSeed.rev,state=>state.airwaySettings?.bagging===true);
+      assert.deepEqual(staged.airwaySettings,{fio2:0.6,bagging:true});
+      assert.equal(staged.hemoRun??'','');
+      await until(observer.messages,frame=>frame.t==='airway-ack');
+      assert.equal(observer.messages.filter(frame=>frame.t==='airway-rejected').length,1);
+
+      controller.send('therapy',dose);
+      const run=(await until(controller.messages,frame=>frame.t==='hemo-owner')).data;
+      const start=await stateAfter(observer,staged.rev,state=>state.metabolism?.version===1);
+      assert.equal(start.vent.f,vent.f);
+      assert.equal(start.vent.fio2,vent.fio2);
+      assert.deepEqual(start.therapy.journal.map(entry=>entry.id),[dose.id]);
+      assert.equal(start.metabolism.elapsed,0);
+      assert.deepEqual([start.hr,start.sys,start.dia,start.rr,start.spo2,start.etco2],[78,125,78,14,97,36]);
+      observer.send('therapy',{...dose,id:'old-rsi-command',run:'stale'});
+      assert.equal((await until(observer.messages,frame=>frame.t==='therapy-rejected')).data.reason,'stale');
+      observer.send('therapy',{...dose,drug:'midazolam',dose:3,id:'observer-dose',run});
+      const concurrent=await stateAfter(observer,start.rev,state=>state.therapy.journal.length===2);
+      assert.equal(concurrent.hemoRun,run);
+      await delay(515);
+      observer.send('hemo-tick',run);
+      await delay(50);
+      assert.equal(latest(observer).metabolism.elapsed,0);
+      controller.send('hemo-tick',run);
+      const ticked=await stateAfter(observer,concurrent.rev,state=>state.metabolism.elapsed>0);
+      assert.equal(ticked.neurology.ventilationSource,'mechanical');
+      assert.equal(ticked.neurology.airwayPatent,true);
+      assert.equal(ticked.neurology.consciousness,'awake');
+      assert.ok(ticked.neurology.sympatheticReserve>0);
+      for(const peer of [monitor,machine]){
+        const view=await stateAfter(peer,concurrent.rev);
+        for(const field of ['airwaySettings','neurology','therapy','metabolism']) assert.equal(Object.hasOwn(view,field),false);
+        assert.equal(view.rr,ticked.rr);
+        assert.equal(peer.messages.some(frame=>frame.t==='therapy-ack'||frame.t==='airway-ack'),false);
+      }
+      for(const [index,peer] of isolated.entries()){
+        assert.equal(latest(peer).rev,initialRevisions[index]);
+        assert.equal(Object.hasOwn(latest(peer),'airwaySettings'),false);
+      }
+
+      controller.ws.close();
+      const paused=await stateAfter(observer,ticked.rev,state=>state.hemoReason==='connection');
+      const replacement=await open('role=regia',trainer,{code});
+      assert.deepEqual(replacement.init.data.therapy,paused.therapy);
+      assert.deepEqual(replacement.init.data.metabolism.stores,paused.metabolism.stores);
+      assert.deepEqual(replacement.init.data.airwaySettings,staged.airwaySettings);
+      replacement.send('hemo-start',{cardiopulmonary:true,metabolism:true});
+      const restarted=(await until(replacement.messages,frame=>frame.t==='hemo-owner')).data;
+      assert.notEqual(restarted,run);
+      await stateAfter(observer,paused.rev,state=>state.hemoRun===restarted);
+      observer.send('edit',{spo2:89,airwaySettings:{fio2:0.21},neurology:{airwayPatent:false}});
+      const override=await stateAfter(observer,paused.rev,state=>state.spo2===89);
+      assert.deepEqual([override.hemoRun,override.neurology,override.cardioPulmonary],['',null,null]);
+      assert.deepEqual(override.airwaySettings,staged.airwaySettings);
+      assert.deepEqual(override.therapy,paused.therapy);
+    }
   } finally {
     for(const ws of sockets) if(ws.readyState===1) ws.close();
     await mf.dispose();

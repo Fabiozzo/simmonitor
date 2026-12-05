@@ -1850,10 +1850,14 @@ function physio(s, vIn){
   if(!v?.on) return null;
   const coupled=s.cardioPulmonary;
   const now=coupled?(coupled.oxygenBoostRemaining>0?0:v.o2):Date.now();
-  const patient=coupled ? {...s,drive:s.resus&&s.resus.phase!=='rosc'?0:coupled.mechanics?.effectiveDrive??s.drive} : s;
-  const {asv,...metrics}=SimtactRespiratory.legacyPhysio(patient,v,{now,pulse:hasPulse(s),translate:T});
+  const patient=coupled ? {...s,drive:ventilatorDrive(s)} : s;
+  const {asv,...metrics}=SimtactRespiratory.legacyPhysio(patient,v,{now,pulse:hasPulse(s),translate:T,
+    tidalTransmission:coupled?.mechanics?.tidalTransmission});
   if(asv) v._asv=asv;
   return metrics;
+}
+function ventilatorDrive(s){
+  return s.cardioPulmonary&&s.resus&&s.resus.phase!=='rosc'?0:s.cardioPulmonary?.mechanics?.effectiveDrive??s.drive;
 }
 /* lung + patient keys the regia controls (saved in case phases when present) */
 const VKEYS = ['lung','lC','lR','lShunt','lRecl','lVd','lVq','drive','hypo','vevt'];
@@ -1897,6 +1901,8 @@ function clean(o){
   s.hemo = SimtactPhysiology.cleanHemodynamicState(o.hemo);
   s.resus = globalThis.SimtactResuscitation?.cleanResuscitation(o.resus)??null;
   s.cardioPulmonary=o.cardioPulmonary?.version===1 ? o.cardioPulmonary : null;
+  s.airwaySettings=o.airwaySettings??null;
+  s.neurology=o.neurology??null;
   s.metabolism=o.metabolism?.version===1 ? o.metabolism : null;
   s.metabolismSettings=o.metabolismSettings??null;
   s.egaSamples=Array.isArray(o.egaSamples)?o.egaSamples:[];
@@ -1979,8 +1985,8 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.24-dev';
-const APP_DATE = '04/12/2026';
+const APP_VERSION = '2.24.1-dev';
+const APP_DATE = '05/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
   dbOk:false, roomOk:false, writing:false, pending:null, lastEmit:0, emitTimer:null, latest:null,
@@ -2078,6 +2084,7 @@ const Sync = {
         else if(m.t==='therapy-ack'&&this.role==='regia'&&this.wsOk) this.onTherapyAck?.(m.data);
         else if(this.role==='regia'&&this.wsOk&&(m.t==='ega-ack'||m.t==='ega-rejected')) this.onEgaResult?.(m.data,m.t);
         else if(this.role==='regia'&&this.wsOk&&(m.t==='metabolism-ack'||m.t==='metabolism-rejected')) this.onMetabolismResult?.(m.data,m.t);
+        else if(this.role==='regia'&&this.wsOk&&(m.t==='airway-ack'||m.t==='airway-rejected')) this.onAirwayResult?.(m.t==='airway-ack');
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
       ws.onclose=()=>{
@@ -2171,7 +2178,7 @@ const Sync = {
     return {db:this.dbOk, room:this.roomOk && !!this.nroom && this.nroom.connected(), monitors, vents};
   },
   editableState(state){
-    const {therapy,therapyElectrical,cardioPulmonary,metabolism,metabolismSettings,egaSamples,pulseOxUsable,show,...editable}=state;
+    const {therapy,therapyElectrical,cardioPulmonary,metabolism,metabolismSettings,egaSamples,pulseOxUsable,airwaySettings,neurology,show,...editable}=state;
     if(Object.hasOwn(state,'show')&&!show?.report)editable.show=show;
     return editable;
   },
@@ -4356,7 +4363,7 @@ const Vent = {
   step(dt){
     const S=this.sim, v=this.v, P=this.P, s=this.s; S.t+=dt; const t=S.t;
     if(!v.on || !P) return null;
-    const C=Math.max(3,P.C), R=Math.max(1,P.R), peep=P.peep, drive=s.drive|0, m=v.mode;
+    const C=Math.max(3,P.C), R=Math.max(1,P.R), peep=P.peep, drive=ventilatorDrive(s)|0, m=v.mode;
     if(drive>0 && !P.disc && t>=S.nextEff){ S.effT0=t; S.nextEff=t+60/drive*(0.92+0.16*Math.random()); this.onEffort(t); }
     const pm=(t-S.effT0)<0.8 ? P.pmus*Math.sin(Math.PI*(t-S.effT0)/0.8) : 0;
     const mr=this.mandRate();
