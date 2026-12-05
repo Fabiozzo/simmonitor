@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.27-dev — 2026-12-05
+
+- Added a server-ordered history for free sessions and traditional, dynamic and hybrid exercises. Accepted interventions, device observations, simulated transitions and instructor CRM notes carry distinct provenance.
+- Added bounded trend sampling, restart archives, simulated resuscitation counters, access to recorded findings, JSON and CSV exports and a printable report. Canonical physiology, temporary overrides and device readings remain separate.
+- Added a four-language Debriefing tab and quick CRM notes in Live. History is scoped to the session and instructor role. [Sprint](docs/SPRINT-2.27.md) · [Event contract](docs/EVENT-ENGINE.md) · [Debriefing guide](docs/DEBRIEFING.md)
+
 ## 2.26-dev — 2026-12-05
 
 - Added the scenario editor and authoritative runtime for traditional, dynamic and hybrid adult cases. Authored phases preserve the shared clock, therapy and compartments while applying bounded effects once per run.

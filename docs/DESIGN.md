@@ -47,6 +47,8 @@ In 2.25-dev Diseases offers profile, severity and evolution in a free adult sess
 
 In 2.26-dev Live distinguishes authored phase control, active physiology, pause and manual control. Keep the monitor preview and the current phase close to the visible vitals. The scenario editor groups mode, pathology, severity and evolution before the closed patient settings. Preserve direct access to respiratory support, therapies, resuscitation, diagnostics and relevant causal actions. Repeat presents the current phase again. Restart creates a new run from the authored initial patient. The Diagnostics view distinguishes case findings and blood gas samples drawn during the exercise. [Instructor workflows](INSTRUCTOR-WORKFLOWS.md)
 
+In 2.27-dev Live shows recent confirmed events and a compact CRM action alongside the existing workspace. Debriefing gives instructors a shared cursor for the event timeline, sampled trends and nearby context, with the original time of each sample visible. The interface distinguishes canonical physiology, temporary overrides and values displayed on connected monitors. Source labels separate accepted interventions, simulated changes, device observations and instructor notes. Diagnostics, resuscitation counters, conclusions and report exports belong to the Debriefing tab. [Debriefing guide](DEBRIEFING.md)
+
 ## Planned information architecture
 Live / Scenario Studio / Device Manager / Library / Debrief. Current tabs remain Live, Scenarios, Monitor, Ventilation and Exams where available; do not remove working functionality to achieve the target information architecture.
 

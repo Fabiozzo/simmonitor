@@ -963,6 +963,7 @@ details.card[open] summary{margin-bottom:10px}
 </style>
 <link rel="stylesheet" href="/command-center.css">
 <link rel="stylesheet" href="/diagnostic-reports.css">
+<link rel="stylesheet" href="/debriefing-panel.css">
 
 <!-- ================= HOME ================= -->
 <!-- ================= LOGIN (multi-client) ================= -->
@@ -1318,6 +1319,7 @@ details.card[open] summary{margin-bottom:10px}
     <button type="button" data-t="monitor">Monitor</button>
     <button type="button" data-t="vent">Ventilatore</button>
     <button type="button" data-t="media" id="rTabMedia" hidden>Esami</button>
+    <button type="button" data-t="debrief" id="rTabDebrief" aria-controls="rDebrief">Debriefing</button>
   </div>
 
   <div class="tab" data-tab="comandi">
@@ -1440,6 +1442,7 @@ details.card[open] summary{margin-bottom:10px}
       <p class="note" style="margin:0">Usa solo immagini anonimizzate o con licenza d'uso, senza dati di pazienti reali.</p>
     </div>
   </div>
+  <div class="tab" data-tab="debrief" id="rDebrief" aria-labelledby="rTabDebrief" hidden></div>
   <div class="tab" data-tab="vent" hidden>
     <div class="sec"><h3>Ventilatore</h3>
       <div class="vstat" id="rvStat"></div>
@@ -1494,6 +1497,8 @@ details.card[open] summary{margin-bottom:10px}
 <script src="/disease-panel.js"></script>
 <script src="/scenario-panel.js"></script>
 <script src="/diagnostic-reports.js"></script>
+<script src="/event-core.js"></script>
+<script src="/debriefing-panel.js"></script>
 <script src="/command-center.js"></script>
 <script>
 "use strict";
@@ -2013,7 +2018,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.26-dev';
+const APP_VERSION = '2.27-dev';
 const APP_DATE = '05/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -2115,6 +2120,7 @@ const Sync = {
         else if(this.role==='regia'&&this.wsOk&&(m.t==='airway-ack'||m.t==='airway-rejected')) this.onAirwayResult?.(m.t==='airway-ack');
         else if(this.role==='regia'&&this.wsOk&&(m.t==='disease-ack'||m.t==='disease-rejected')) this.onDiseaseResult?.(m.data,m.t==='disease-ack');
         else if(this.role==='regia'&&this.wsOk&&(m.t==='scenario-ack'||m.t==='scenario-rejected')) this.onScenarioResult?.(m.data,m.t==='scenario-ack');
+        else if(this.role==='regia'&&this.wsOk&&['history-list','history-run','history-ack','history-rejected','history-recent'].includes(m.t)) this.onHistory?.(m.t,m.data);
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
       ws.onclose=()=>{
@@ -2196,7 +2202,8 @@ const Sync = {
   },
   command(t,data){
     if(TRANSPORT==='ws' && this.wsOk && this.ws?.readyState===1 && (t!=='hemo-tick'||this.ws.bufferedAmount<16384)){
-      this.ws.send(JSON.stringify({t,data})); return true;
+      const opId=(t==='resus'||t==='ega') ? globalThis.crypto?.randomUUID?.() : undefined;
+      this.ws.send(JSON.stringify({t,data,opId})); return true;
     }
     return false;
   },
@@ -3367,6 +3374,7 @@ const Regia = {
     setInterval(()=>this.status(Sync.status()), 2000);
   },
   status(st){
+    this.debriefing?.connection();
     const el=document.getElementById('rStatus'), tx=document.getElementById('rStatusTxt'), w=document.getElementById('rWarn');
     const online=!!(st.db||st.room||st.ws);
     if(!online && this.s.resus&&!this.s.resus.paused){
@@ -3544,6 +3552,7 @@ const Regia = {
   showTab(t){
     for(const el of document.querySelectorAll('#regia .tab')) el.hidden = el.dataset.tab!==t;
     for(const b of document.querySelectorAll('#rTabs button')) b.classList.toggle('on', b.dataset.t===t);
+    this.debriefing?.setVisible(t==='debrief');
     window.scrollTo(0,0);
   },
   toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.append(t); setTimeout(()=>t.remove(),2200); },

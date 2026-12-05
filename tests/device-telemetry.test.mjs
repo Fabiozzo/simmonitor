@@ -100,10 +100,22 @@ test('Durable Object bounds input and relays telemetry only to its own regia con
   const monitor=socket('monitor'), instructor=socket('regia'), second=socket('regia');
   const outsider=socket('regia'), vent=socket('vent'), otherMonitor=socket('monitor');
   const peers=[monitor,instructor,second,vent,otherMonitor];
+  const state={hr:80,rev:1000};
+  const stored=new Map([['state',state],['clock',null]]), reads=[], writes=[];
   const ctx={
+    id:{toString:()=> 'synthetic-room'},
     getTags:peer => [peer.role],
     getWebSockets:role => peers.filter(peer => !role || role === peer.role),
-    get storage(){ assert.fail('telemetry must not touch the live state or clock storage'); },
+    blockConcurrencyWhile:fn=>fn(),
+    storage:{
+      async get(key){ reads.push(key); return stored.get(key); },
+      async put(entries){
+        for(const [key,value] of Object.entries(entries)){
+          writes.push(key);
+          stored.set(key,value);
+        }
+      }
+    }
   };
   const session=Object.assign(Object.create(Session.prototype),{ctx});
   const id=crypto.randomUUID();
@@ -119,23 +131,32 @@ test('Durable Object bounds input and relays telemetry only to its own regia con
   await session.webSocketMessage(monitor,message(1)+' '.repeat(telemetry.MAX_MESSAGE_BYTES));
   await session.webSocketMessage(otherMonitor,message(1)); // socket from before this version
   assert.deepEqual(instructor.seen,[]);
+  assert.deepEqual(reads,[]);
   await session.webSocketMessage(monitor,message(1));
   await session.webSocketMessage(monitor,message(2));
   monitor.attachment.last.at-=1100;
   await session.webSocketMessage(monitor,message(1));
   await session.webSocketMessage(monitor,message(3));
-  assert.deepEqual(instructor.seen.map(packet=>packet.data.seq),[1,3]);
+  const relayed=instructor.seen.filter(packet=>packet.t==='telemetry');
+  assert.deepEqual(relayed.map(packet=>packet.data.seq),[1,3]);
   assert.deepEqual(second.seen,instructor.seen);
   assert.deepEqual(outsider.seen,[]);
   assert.deepEqual(vent.seen,[]);
   assert.deepEqual(otherMonitor.seen,[]);
-  assert.equal(instructor.seen[0].data.id,id);
-  assert.ok(telemetry.isTime(instructor.seen[0].data.sentAt));
+  assert.equal(relayed[0].data.id,id);
+  assert.ok(telemetry.isTime(relayed[0].data.sentAt));
   assert.equal('snapshot' in monitor.attachment,false);
   await session.endConnection(monitor);
   const offline=instructor.seen.find(packet=>packet.t==='telemetry-offline');
   assert.equal(offline.data.id,id);
-  assert.equal(offline.data.connection,instructor.seen[0].data.connection);
+  assert.equal(offline.data.connection,relayed[0].data.connection);
+  assert.ok(instructor.seen.some(packet=>packet.t==='history-recent'));
+  assert.equal(vent.seen.some(packet=>packet.t.startsWith('history-')),false);
+  assert.equal(otherMonitor.seen.some(packet=>packet.t.startsWith('history-')),false);
+  assert.ok(writes.length>0&&writes.every(key=>key.startsWith('history:')));
+  assert.equal(reads.includes('clock'),false);
+  assert.equal(stored.get('state'),state);
+  assert.equal(stored.get('clock'),null);
   monitor.readyState=3;
   const reconnect=session.monitorAttachment(id);
   assert.equal(reconnect.id,id);

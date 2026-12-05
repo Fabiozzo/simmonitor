@@ -15,6 +15,8 @@ import {issueAirwaySettings} from "./session-airway.js";
 import {validCaseDisease} from "./session-disease.js";
 import {managedScenario} from "./session-eligibility.js";
 import {issueScenario,scenarioReplay,scenarioVitals,validScenarioCommand} from "./session-scenario.js";
+import {SessionHistory} from "./session-history.js";
+import {alarmEvent,connectionEvent,observedDeviceEvent,ventilatorEvent} from "./history-capture.js";
 import {isNeuroRespiratoryAdministration} from "./session-therapy.js";
 import "../public/device-telemetry.js";
 import "../public/scenario-examples.js";
@@ -738,7 +740,9 @@ async function superApi(request, env, url, rest) {
 /* ---------------- live session ---------------- */
 const MAX_STATE = 8 * 1024;
 const MAX_DOMAIN_COMMAND = 1024;
+const MAX_HISTORY_COMMAND = 4096;
 const WS_ROLES = ["monitor", "vent", "screen"];
+const ROOM_RETENTION_MS=7*24*3600*1000;
 
 const scenarioTenantHeader="x-simtact-session-tenant";
 function scopedSocketRequest(request,tenant) {
@@ -778,6 +782,15 @@ function withObservedVentilator({state,ventInput}) {
 }
 
 export class Session extends DurableObject {
+  history() {
+    this.audit??=new SessionHistory(this.ctx.storage,this.ctx.id.toString());
+    return this.audit;
+  }
+
+  historyRecent(data) {
+    if (data) this.relayTelemetry({t:"history-recent",data});
+  }
+
   async fetch(request) {
     const params = new URL(request.url).searchParams;
     const r = params.get("role");
@@ -797,6 +810,11 @@ export class Session extends DurableObject {
       server.send(JSON.stringify({t:"init", data:role === "regia" ? instructorState(current.state,true) : participantState(current.state,role),
         ...(role === "monitor" ? {deviceId:attachment.id} : {}),
         ...(role === "regia" ? {serverNow:Date.now(), editAcks:true} : {})}));
+      const now=Date.now();
+      const audit=this.history();
+      const joined=connectionEvent(role,"connected",attachment.connection??attachment,attachment.id);
+      this.historyRecent(await audit.commit(await audit.observation(current.state,joined,now)));
+      if (!current.state) await this.ctx.storage.setAlarm(audit.alarmAt(now+ROOM_RETENTION_MS));
       this.broadcastPeers();
     });
     return new Response(null, { status: 101, webSocket: client });
@@ -835,7 +853,7 @@ export class Session extends DurableObject {
     for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
   }
 
-  monitorTelemetry(ws, data, message) {
+  async monitorTelemetry(ws, data, message) {
     if (!this.ctx.getTags(ws).includes("monitor") || message.length > telemetry.MAX_MESSAGE_BYTES ||
       telemetryEncoder.encode(message).byteLength > telemetry.MAX_MESSAGE_BYTES) return;
     const attachment = ws.deserializeAttachment();
@@ -845,8 +863,17 @@ export class Session extends DurableObject {
     const last = telemetry.mark(data.snapshot,now);
     if (!telemetry.canSend(attachment.last,last)) return;
     const {id,connection,startedAt} = attachment;
-    ws.serializeAttachment({...attachment,seq:data.seq,last});
+    const alarm=alarmEvent(id,attachment.historyAlarms??[],data.snapshot.alarms);
+    const sample=!attachment.historySampleAt||now-attachment.historySampleAt>=10000;
+    ws.serializeAttachment({...attachment,seq:data.seq,last,historyAlarms:data.snapshot.alarms,
+      historySampleAt:sample?now:attachment.historySampleAt});
     this.relayTelemetry({t:"telemetry",data:{id,connection,startedAt,sentAt:now,seq:data.seq,snapshot:data.snapshot}});
+    if (sample||alarm) await this.ctx.blockConcurrencyWhile(async () => {
+      const state=await this.ctx.storage.get("state");
+      const audit=this.history();
+      const change=await audit.observation(state,alarm,now,sample?{id,snapshot:data.snapshot}:undefined);
+      this.historyRecent(await audit.commit(change));
+    });
   }
 
   async loadLive() {
@@ -857,20 +884,23 @@ export class Session extends DurableObject {
     const ventHold = values.get("ventHold") === true;
     const active = state?.resus ? !state.resus.paused : !!state?.hemo?.autonomic;
     if (active && (!clock || Date.now() >= clock.at + clockTimeout)) {
-      return {state:await this.saveLive(state, {state:pausePhysiology(state), clock:null}),clock:null,ventInput,ventHold};
+      return {state:await this.saveLive(state,{state:pausePhysiology(state),clock:null},null,null,{type:"timeout"}),
+        clock:null,ventInput,ventHold};
     }
     return {state,clock,ventInput,ventHold};
   }
 
-  async saveLive(previous, next, editor, editId) {
+  async saveLive(previous, next, editor, editId, cause={type:"state"}) {
     const now = Date.now();
     const state = {...next.state, rev:Math.max(now, (Number(previous?.rev) || 0) + 1)};
     const storage = {state,clock:next.clock};
     if (Object.hasOwn(next,"ventInput")) storage.ventInput = next.ventInput;
     if (state.caseId && !managedScenario(state)) storage.ventHold = false;
     else if (hasCardiopulmonaryState(previous) && !hasCardiopulmonaryState(state)) storage.ventHold = true;
-    await this.ctx.storage.put(storage);
-    await this.ctx.storage.setAlarm(next.clock ? next.clock.at + clockTimeout : now + 7 * 24 * 3600 * 1000);
+    const audit=this.history();
+    const change=await audit.stateChange(previous,state,cause,now);
+    const recent=await audit.commit(change,storage);
+    await this.ctx.storage.setAlarm(audit.alarmAt(next.clock ? next.clock.at+clockTimeout : now+ROOM_RETENTION_MS));
     const withDefinition=previous?.scenario?.generation!==state.scenario?.generation;
     const packet = {t:"state",data:instructorState(state,withDefinition)};
     const out = JSON.stringify(packet);
@@ -887,6 +917,7 @@ export class Session extends DurableObject {
         }
       } catch {}
     }
+    this.historyRecent(recent);
     return state;
   }
 
@@ -903,27 +934,34 @@ export class Session extends DurableObject {
       const observed = {source,vent};
       const unchanged = ventInput?.source===source && JSON.stringify(ventInput.vent)===JSON.stringify(vent);
       const sameSettings = JSON.stringify(ventInput?.vent ?? state?.vent)===JSON.stringify(vent);
+      const event=ventilatorEvent(ventInput?.vent??state?.vent,vent,"settings");
+      const saveObservation=async next=>{
+        const now=Date.now();
+        const audit=this.history();
+        const change=await audit.observation(state,event,now);
+        this.historyRecent(await audit.commit(change,next));
+      };
       if (managedScenario(state) && !integrated) {
-        if (!unchanged) await this.ctx.storage.put({ventInput:observed});
+        if (!unchanged) await saveObservation({ventInput:observed});
         return null;
       }
       if (ventHold && !integrated) {
         // A periodic announcement or reconnect cannot overwrite a manual vital edit.
         // Retain the device settings for explicit reactivation of integrated physiology.
         if (!explicit || sameSettings) {
-          if (!unchanged) await this.ctx.storage.put({ventInput:observed});
+          if (!unchanged) await saveObservation({ventInput:observed});
           return null;
         }
-        await this.ctx.storage.put({ventInput:observed,ventHold:false});
+        await saveObservation({ventInput:observed,ventHold:false});
         return "legacy";
       }
       if (!unchanged || (integrated && !hasCardiopulmonaryState(state))) {
         if (integrated) {
           const patient = setIntegratedVentilator(startCardiopulmonary(state),vent);
-          await this.saveLive(state,{state:patient,clock,ventInput:observed});
+          await this.saveLive(state,{state:patient,clock,ventInput:observed},null,null,{type:"ventilator",event});
         } else {
-          await this.ctx.storage.put({ventInput:observed});
-          if (!state) await this.ctx.storage.setAlarm(Date.now()+7*24*3600*1000);
+          await saveObservation({ventInput:observed});
+          if (!state) await this.ctx.storage.setAlarm(Date.now()+ROOM_RETENTION_MS);
         }
       }
       return integrated ? "authoritative" : "legacy";
@@ -935,8 +973,19 @@ export class Session extends DurableObject {
     let m;
     try { m = JSON.parse(message); } catch { return; }
     if (!m || typeof m !== "object" || m.t === "ping") return;
+    if (m.t === "history") {
+      if (!this.ctx.getTags(ws).includes("regia") || message.length>MAX_HISTORY_COMMAND ||
+        telemetryEncoder.encode(message).byteLength>MAX_HISTORY_COMMAND) return;
+      await this.ctx.blockConcurrencyWhile(async () => {
+        const stored=await this.ctx.storage.get(["state","clock"]);
+        const {type,reason,recent,...data}=await this.history().request(m.data,stored.get("state"),stored.get("clock"),Date.now());
+        ws.send(JSON.stringify({t:reason?"history-rejected":"history-"+type,data:reason?{...data,reason}:data}));
+        this.historyRecent(recent);
+      });
+      return;
+    }
     if (m.t === "telemetry") {
-      this.monitorTelemetry(ws,m.data,message);
+      await this.monitorTelemetry(ws,m.data,message);
       return;
     }
     if (m.t === "evt") {
@@ -951,6 +1000,14 @@ export class Session extends DurableObject {
         if (!routing) return;
         m.data = {k:"vent",id:typeof id==="string" ? id.slice(0,100) : undefined,
           at:Number.isSafeInteger(at) ? at : undefined,msg:description,v:vent,authoritative:routing==="authoritative"};
+      } else {
+        const [role]=this.ctx.getTags(ws);
+        const event=observedDeviceEvent(role,m.data,ws.deserializeAttachment()?.id);
+        if (event) await this.ctx.blockConcurrencyWhile(async () => {
+          const state=await this.ctx.storage.get("state");
+          const audit=this.history();
+          this.historyRecent(await audit.commit(await audit.observation(state,event,Date.now())));
+        });
       }
       const out = JSON.stringify({ t: "evt", data: m.data });
       for (const peer of this.ctx.getWebSockets("regia")) { try { peer.send(out); } catch {} }
@@ -964,6 +1021,14 @@ export class Session extends DurableObject {
       const live = await this.loadLive();
       const {state,clock} = live;
       const owner = ws.deserializeAttachment();
+      const cause={type:m.t,command:m.data};
+      if (["resus","ega"].includes(m.t) && telemetry.isDeviceId(m.opId)) {
+        cause.eventKey=m.t+":"+m.opId;
+        if (await this.history().hasOperation(cause.eventKey)) {
+          if (m.t==="ega") ws.send(JSON.stringify({t:"ega-ack",data:{id:m.data.id,type:m.data.type}}));
+          return;
+        }
+      }
       let next;
       if (m.t === "scenario") {
         if (!validScenarioCommand(m.data)) {
@@ -980,7 +1045,7 @@ export class Session extends DurableObject {
         if (result.reason) {
           ws.send(JSON.stringify({t:"scenario-rejected",data:{id,reason:result.reason}}));
         } else {
-          if (!result.duplicate) await this.saveLive(state,result);
+          if (!result.duplicate) await this.saveLive(state,result,null,null,cause);
           if (result.acquired) ws.send(JSON.stringify({t:"hemo-owner",data:result.clock.run}));
           ws.send(JSON.stringify({t:"scenario-ack",data:{id}}));
         }
@@ -991,7 +1056,7 @@ export class Session extends DurableObject {
         if (result.reason) {
           ws.send(JSON.stringify({t:"disease-rejected",data:{reason:result.reason}}));
         } else {
-          await this.saveLive(state,result);
+          await this.saveLive(state,result,null,null,cause);
           if (result.acquired) ws.send(JSON.stringify({t:"hemo-owner",data:result.clock.run}));
           ws.send(JSON.stringify({t:"disease-ack",data:{}}));
         }
@@ -1005,7 +1070,7 @@ export class Session extends DurableObject {
         if (result.reason) {
           ws.send(JSON.stringify({t:m.t+"-rejected",data:{...correlation,reason:result.reason}}));
         } else {
-          if (!result.duplicate) await this.saveLive(state,result);
+          if (!result.duplicate) await this.saveLive(state,result,null,null,cause);
           ws.send(JSON.stringify({t:m.t+"-ack",data:correlation}));
         }
         return;
@@ -1021,7 +1086,7 @@ export class Session extends DurableObject {
           return;
         }
         if (!therapy.duplicate) {
-          await this.saveLive(state,therapy);
+          await this.saveLive(state,therapy,null,null,cause);
           if (therapy.acquired) ws.send(JSON.stringify({t:"hemo-owner",data:therapy.clock.run}));
         }
         ws.send(JSON.stringify({t:"therapy-ack",data:{id}}));
@@ -1060,7 +1125,7 @@ export class Session extends DurableObject {
       }
       if (next) {
         const editId = m.t === "edit" && Number.isSafeInteger(m.editId) && m.editId > 0 ? m.editId : null;
-        await this.saveLive(state,next,editId === null ? undefined : ws,editId);
+        await this.saveLive(state,next,editId === null ? undefined : ws,editId,cause);
         if (m.t === "hemo-start" && !next.upgraded || next.acquired) ws.send(JSON.stringify({t:"hemo-owner",data:next.clock.run}));
       } else if (m.t === "hemo-edit") {
         ws.send(JSON.stringify({t:"hemo-rejected",data:state?.hemo?.autonomic?"active":"unavailable"}));
@@ -1073,14 +1138,21 @@ export class Session extends DurableObject {
   async endConnection(ws) {
     // The runtime can remove socket tags while a close or error handler awaits storage.
     // Capture the server-issued identity before waiting or acknowledging the close.
-    let source;
+    let source,role;
     try { source = ws.deserializeAttachment(); } catch {}
+    try { [role]=this.ctx.getTags(ws); } catch {}
     if (typeof source !== "string") {
       if (telemetry.isDeviceId(source?.id) && !source.offline) {
         const {id,connection,startedAt} = source;
         // The socket might have already closed. Duplicate offline notices are harmless.
         try { ws.serializeAttachment({...source,offline:true}); } catch {}
         this.relayTelemetry({t:"telemetry-offline",data:{id,connection,startedAt}});
+        await this.ctx.blockConcurrencyWhile(async () => {
+          const state=await this.ctx.storage.get("state");
+          const audit=this.history();
+          this.historyRecent(await audit.commit(await audit.observation(state,
+            connectionEvent("monitor","disconnected",connection,id),Date.now())));
+        });
       }
       this.broadcastPeers(ws);
       return;
@@ -1090,11 +1162,17 @@ export class Session extends DurableObject {
       if (ventInput?.source===source) {
         if (hasCardiopulmonaryState(state)) {
           const patient = setIntegratedVentilator(state,{...ventInput.vent,on:false,o2:0});
-          await this.saveLive(state,{state:patient,clock,ventInput:null});
+          const event=ventilatorEvent(ventInput.vent,patient.vent,"disconnect");
+          await this.saveLive(state,{state:patient,clock,ventInput:null},null,null,{type:"ventilator",event});
         } else await this.ctx.storage.put({ventInput:null});
       }
       if (clock && clock.owner === source) {
-        await this.saveLive(state,{state:pausePhysiology(state),clock:null});
+        await this.saveLive(state,{state:pausePhysiology(state),clock:null},null,null,{type:"disconnect"});
+      }
+      if (role) {
+        const audit=this.history();
+        this.historyRecent(await audit.commit(await audit.observation(state,
+          connectionEvent(role,"disconnected",source),Date.now())));
       }
       this.broadcastPeers(ws);
     });
@@ -1116,15 +1194,21 @@ export class Session extends DurableObject {
 
   async alarm() {
     await this.ctx.blockConcurrencyWhile(async () => {
+      const audit=this.history();
+      const now=Date.now();
+      await audit.expire(now);
       const clock = await this.ctx.storage.get("clock");
       if (clock) {
         const current = await this.loadLive();
-        if (current.clock) await this.ctx.storage.setAlarm(current.clock.at + clockTimeout);
+        if (current.clock) await this.ctx.storage.setAlarm(audit.alarmAt(current.clock.at+clockTimeout));
       } else {
         const state = await this.ctx.storage.get("state");
-        const expires = Number(state?.rev) + 7 * 24 * 3600 * 1000;
-        if (expires > Date.now()) await this.ctx.storage.setAlarm(expires);
-        else await this.ctx.storage.deleteAll();
+        const expires = Number(state?.rev)+ROOM_RETENTION_MS;
+        if (expires>now) await this.ctx.storage.setAlarm(audit.alarmAt(expires));
+        else {
+          await this.ctx.storage.deleteAll();
+          this.audit=null;
+        }
       }
     });
   }

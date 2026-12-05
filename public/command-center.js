@@ -353,6 +353,17 @@ function mount(regia){
  timeline.append(node("h3","",tr("Eventi recenti","Letzte Ereignisse","Événements récents","Recent events")));
  const emptyLog=node("p","note",tr("Nessun evento ricevuto.","Noch keine Ereignisse.","Aucun événement reçu.","No events received yet."));
  timeline.append(emptyLog,log);
+ const debrief=root.SimtactDebriefingPanel?.mount({
+  host:by("rDebrief"),tab:by("rTabDebrief"),quickHost:timeline,language:LANG,session:regia.code,
+  send:(type,data)=>Sync.command(type,data),canSend:()=>Sync.wsOk,getSocket:()=>Sync.ws,getState:()=>regia.s,
+  getMedia:id=>MediaLib.get(id),renderMedia:item=>MediaView.node(item),
+  loadMedia:async id=>{
+   if(!Account.multi)return null;
+   const response=await Account.api("/api/media/"+id);
+   return response.ok?response.json():null;
+  }
+ });
+ if(debrief){regia.debriefing=debrief;Sync.onHistory=(type,data)=>debrief.receive(type,data);}
  new MutationObserver(()=>{emptyLog.hidden=!log.hidden;}).observe(log,{attributes:true,attributeFilter:["hidden"]});
  right.append(actions,timeline);
  actions.classList.add("cc-panel");

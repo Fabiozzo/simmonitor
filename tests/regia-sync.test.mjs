@@ -220,9 +220,14 @@ test('the Worker acknowledges committed edits only to their source socket',async
   const editor=socket('regia'), observer=socket('regia'), monitor=socket('monitor');
   const persisted=new Map([['state',{...patient,rev:1000}],['clock',null]]);
   const ctx={
-    getTags:peer=>[peer.role], getWebSockets:()=>[editor,observer,monitor], blockConcurrencyWhile:fn=>fn(),
+    id:{toString:()=> 'synthetic-room'},
+    getTags:peer=>[peer.role],
+    getWebSockets:role=>[editor,observer,monitor].filter(peer=>!role||peer.role===role),
+    blockConcurrencyWhile:fn=>fn(),
     storage:{
-      async get(){return persisted;},
+      async get(keys){return Array.isArray(keys)
+        ?new Map(keys.filter(key=>persisted.has(key)).map(key=>[key,persisted.get(key)]))
+        :persisted.get(keys);},
       async put(values){for(const [key,value] of Object.entries(values))persisted.set(key,value);},
       async setAlarm(){}
     }
@@ -235,7 +240,13 @@ test('the Worker acknowledges committed edits only to their source socket',async
   assert.ok(committed.data.rev>1000);
   assert.deepEqual(persisted.get('state'),committed.data);
   assert.equal('ack' in committed.data,false);
-  for(const peer of [observer,monitor]) assert.deepEqual(peer.received,[{t:'state',data:committed.data}]);
+  for(const peer of [observer,monitor]) {
+    assert.deepEqual(peer.received.filter(packet=>packet.t==='state'),[{t:'state',data:committed.data}]);
+  }
+  assert.equal(observer.received.some(packet=>packet.t==='history-recent'),true);
+  assert.equal(monitor.received.some(packet=>packet.t.startsWith('history-')),false);
   await session.webSocketMessage(observer,JSON.stringify({t:'edit',data:{spo2:90}}));
-  for(const peer of [editor,observer,monitor]) assert.equal('ack' in peer.received.at(-1),false);
+  for(const peer of [editor,observer,monitor]) {
+    assert.equal('ack' in peer.received.findLast(packet=>packet.t==='state'),false);
+  }
 });
