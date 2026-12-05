@@ -26,4 +26,10 @@ Baseline `b8d8039` sul branch `simtact/physiology-command-center`, con release 2
 
 I report 2.27 restano leggibili. La risoluzione dei punti più vecchi è ridotta e le esportazioni indicano lacune, aggregazioni e perdita di eventi quando si superano i nuovi budget. I dati della demo pubblica devono essere sintetici. Il codice breve identifica i dispositivi della demo; le vecchie sessioni DEV richiedono una nuova stanza per ottenere l'invito privato della regia. I test su dispositivi emulati e lo staging locale lasciano aperti i gate per il collaudo fisico, i domini remoti e la produzione.
 
+## Rilascio DEV · 2026-12-05
+
+Il commit applicativo `d71eaf2` è sul branch `simtact/physiology-command-center`. Il comando `npx wrangler deploy --config wrangler.dev.jsonc` ha pubblicato `simtact-dev` con ID Cloudflare `15ac1496-54c3-42a9-87a9-e30a8e8ee3fb`. Il rilascio usa esclusivamente i binding `SESSION`, `LIBRARY` e `ASSETS`. [Worker DEV](https://simtact-dev.fabiolanzi.workers.dev)
+
+Lo smoke test remoto ha verificato `multi:false`, `privateDemo:true` e otto asset identici al commit. Il Worker ha rifiutato l'accesso regia con il solo codice. Due regie autorizzate e un monitor sintetico hanno verificato deduplicazione delle annotazioni CRM, persistenza del trend e proiezione circoscritta al ruolo. Lo storico dell'esercitazione è stato archiviato, verificato e cancellato al termine della prova.
+
 [Audit tecnico](TECHNICAL-AUDIT.md) · [Sicurezza](SECURITY-REVIEW.md) · [Prestazioni](PERFORMANCE-REVIEW.md) · [Gate](PRODUCTION-READINESS.md) · [Pilot](PILOT-INSTRUCTORS.md)

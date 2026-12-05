@@ -2,8 +2,8 @@
 
 | Destinazione | Esito | Perimetro e condizione |
 | --- | --- | --- |
-| DEV pubblico | GO al termine del collaudo di questo candidato | Worker isolato, dati sintetici, invito privato per la regia, configurazione DEV esistente. Rilascio e smoke test registrati nel resoconto dello sprint. |
-| Pilot formatori | GO per una prova accompagnata con soli dati sintetici dopo la verifica DEV | Usare la scheda del pilot e raccogliere riscontri sulle azioni standard. Le prove su dispositivi fisici restano una parte del pilot. |
+| DEV pubblico | GO, pubblicato e verificato | Worker isolato, dati sintetici, invito privato per la regia. Rilascio e smoke test registrati nel resoconto dello sprint. |
+| Pilot formatori | GO per una prova accompagnata con soli dati sintetici | Usare la scheda del pilot e raccogliere riscontri sulle azioni standard. Le prove su dispositivi fisici restano una parte del pilot. |
 | Staging multi-tenant | GO locale. NO-GO remoto | D1, R2 e DO sintetici verificati in loopback. Account, domini, costi e binding remoti da approvare esplicitamente prima di attivarli. |
 | Produzione | NO-GO | Staging remoto, verifica indipendente e approvazioni mancanti. Mantenere il blocco del merge. |
 
