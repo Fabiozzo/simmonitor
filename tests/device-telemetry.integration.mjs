@@ -653,7 +653,13 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       assert.ok(actual.metabolism.gas.paco2>secondIssued.results.paco2);
       assert.equal(actual.metabolism.elapsed>=secondIssued.availableAt,true);
       for (const peer of [receivingMonitor,receivingScreen,otherDevice]) {
-        const frame = await until(peer.messages,message=>message.t==='state'&&message.data.rev===actual.rev);
+        const frame = peer===receivingScreen
+          ? peer.messages.findLast(message=>message.t==='state')
+          : await until(peer.messages,message=>message.t==='state'&&message.data.rev===actual.rev);
+        if (peer===receivingScreen) {
+          assert.ok(frame.data.rev<actual.rev,'unchanged screen projection omits tick-only revisions');
+          assert.equal(frame.data.show,null);
+        }
         assert.equal(Object.hasOwn(frame.data,'egaSamples'),false);
         assert.equal(Object.hasOwn(frame.data,'metabolismSettings'),false);
         assert.equal(frame.data.show?.report,undefined);

@@ -18,6 +18,14 @@ let virtualNow=1_790_000_000_000;
 let sequence=0;
 const uuid=()=>`00000000-0000-4000-8000-${(++sequence).toString(16).padStart(12,'0')}`;
 const size=value=>Buffer.byteLength(JSON.stringify(value));
+function storageCategory(key) {
+  if (key==='state') return 'patient';
+  if (key==='clock'||key==='ventInput'||key==='ventHold') return 'clockAndInputs';
+  if (key.startsWith('history:chunk:')) return key.split(':')[3];
+  if (key.startsWith('history:run:')) return 'runMetadataOrLegacy';
+  if (key==='history:index') return 'historyIndex';
+  return 'other';
+}
 const histogram=(summary,key,bytes)=>{
   const entry=summary[key]??={frames:0,bytes:0,maxBytes:0};
   entry.frames++;
@@ -32,6 +40,7 @@ const timings=values=>{
 
 class StorageDouble {
   data=new Map();
+  bytesByCategory={};
   alarmAt=null;
   counts={readCalls:0,keyReads:0,readHits:0,putCalls:0,keyWrites:0,deleteCalls:0,
     keyDeletes:0,alarmReads:0,alarmWrites:0,alarmsFired:0,writeBytes:0,stateMaxBytes:0,runMaxBytes:0};
@@ -50,6 +59,8 @@ class StorageDouble {
       this.counts.keyWrites++;
       const bytes=size(item);
       this.counts.writeBytes+=bytes;
+      const category=storageCategory(name);
+      this.bytesByCategory[category]=(this.bytesByCategory[category]??0)+bytes;
       if(name==='state')this.counts.stateMaxBytes=Math.max(this.counts.stateMaxBytes,bytes);
       if(name.startsWith('history:run:'))this.counts.runMaxBytes=Math.max(this.counts.runMaxBytes,bytes);
       this.data.set(name,structuredClone(item));
@@ -262,7 +273,7 @@ class Room {
   }
   results(){
     const {controls,ticks,telemetry,reconnectMs,...wire}=this.measures;
-    return {durationMinutes:this.duration/60,simulatedSeconds:this.simulatedSeconds,storage:this.storage.counts,
+    return {durationMinutes:this.duration/60,simulatedSeconds:this.simulatedSeconds,storage:{...this.storage.counts,bytesByCategory:this.storage.bytesByCategory},
       measuredWire:wire,retention:this.retention,
       handlerTiming:{controls:timings(controls),ticks:timings(ticks),telemetry:timings(telemetry),reconnect:timings(reconnectMs)}};
   }

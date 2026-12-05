@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readHistoryRun} from '../src/history-storage.js';
 import {SessionHistory} from '../src/session-history.js';
 import {connectionEvent,monitorValues,projectionValues} from '../src/history-capture.js';
 
@@ -12,7 +13,10 @@ const monitor={values:{hr:79,spo2:96,rr:15,etco2:5.2,temp:37},config:{co2Unit:'k
 function controller(){
   const disk=new Map();
   const storage={
-    async get(key){return structuredClone(disk.get(key));},
+    async get(key){
+      if (Array.isArray(key)) return new Map(key.filter(name=>disk.has(name)).map(name=>[name,structuredClone(disk.get(name))]));
+      return structuredClone(disk.get(key));
+    },
     async put(values){for(const [key,value] of Object.entries(values))disk.set(key,structuredClone(value));},
     async delete(keys){for(const key of keys)disk.delete(key);},
     async transaction(fn){return fn(this);}
@@ -106,7 +110,7 @@ test('accepted operation receipts persist and identical EGA publication or airwa
 });
 
 test('30, 60 and 120 simulated minutes retain early interventions, extremes and gaps with three monitors',async()=>{
-  const {history,disk}=controller();
+  const {history,storage}=controller();
   let before=scenario(1);
   await save(history,null,before,initial,'scenario',{type:'start',id:'start'});
   const activeSegments=[1800,3600,7200];
@@ -129,7 +133,7 @@ test('30, 60 and 120 simulated minutes retain early interventions, extremes and 
     }
     before=after;
     if(activeSegments.includes(elapsed)){
-      const persisted=disk.get('history:run:run-1');
+      const {run:persisted}=await readHistoryRun(storage,'run-1');
       assert.ok(persisted.trends.length<=core.limits.maxTrends);
       assert.ok(persisted.trendBuckets.length<=core.limits.maxBuckets);
       assert.equal(persisted.dropped.trends,0);
@@ -146,7 +150,7 @@ test('30, 60 and 120 simulated minutes retain early interventions, extremes and 
       assert.ok(aggregation.compactedTrendPoints>0);
     }
   }
-  const persisted=disk.get('history:run:run-1');
+  const {run:persisted}=await readHistoryRun(storage,'run-1');
   assert.ok(persisted.trends.some(point=>point.stream==='canonical'&&point.values.sys===117&&point.simulatedAt>=1600));
   assert.ok(persisted.trends.filter(point=>point.stream==='device').every(point=>point.values.sys===null));
   assert.equal(monitorValues(monitor).etco2,5.2*7.50062);
@@ -155,8 +159,48 @@ test('30, 60 and 120 simulated minutes retain early interventions, extremes and 
   const disconnect=connectionEvent('monitor','disconnected','connection-1','monitor-1');
   await history.commit(await history.observation(before,disconnect,initial+7_200_100));
   await history.commit(await history.observation(before,disconnect,initial+7_200_200));
-  const afterDisconnect=disk.get('history:run:run-1');
+  const {run:afterDisconnect}=await readHistoryRun(storage,'run-1');
   assert.ok(Object.values(afterDisconnect.trends.at(-1).values).every(value=>value===null));
   assert.equal(afterDisconnect.trends.at(-1).at,initial+7_200_100);
   assert.equal(projectionValues(before),null);
+});
+
+test('legacy history upgrades atomically, rejects future storage, and restores the pre-upgrade checkpoint',async()=>{
+  const {storage,disk}=controller();
+  const generation='legacy-run';
+  const base=core.createRun({session:'synthetic-room',generation,scenario:{mode:'manual'},startedAt:initial});
+  const run=core.appendEvent(base,{registeredAt:initial,category:'crm',type:'observation',kind:'note',
+    role:'regia',source:'regia',note:{category:'closed-loop',text:'Prima della migrazione',observedAt:initial}});
+  assert.equal(run.events.length,1);
+  const index={active:generation,runs:[core.summary(run)],receipts:[]};
+  const checkpoint=new Map([['history:index',index],['history:run:'+generation,run],['state',patient]]);
+  const restore=()=>{
+    disk.clear();
+    for (const [key,value] of checkpoint) disk.set(key,structuredClone(value));
+    return new SessionHistory(storage,'synthetic-room');
+  };
+  const migrated=restore();
+  const edit={...patient,sys:109};
+  const change=await migrated.stateChange(patient,edit,{type:'edit',command:{sys:109}},initial+500);
+  const commit=storage.put;
+  storage.put=async()=>{throw new Error('injected interruption');};
+  await assert.rejects(migrated.commit(change,{state:edit}),/interruption/);
+  assert.deepEqual(disk,checkpoint);
+  storage.put=commit;
+  const restarted=new SessionHistory(storage,'synthetic-room');
+  await save(restarted,patient,edit,initial+500,'edit',{sys:109});
+  const cold=new SessionHistory(storage,'synthetic-room');
+  const current=(await get(cold,generation,edit,initial+501)).run;
+  assert.equal(disk.get('state').sys,109);
+  assert.deepEqual(current.events[0],run.events[0]);
+  assert.ok(current.events.length>1);
+  const beforeRead=structuredClone(disk);
+  disk.get('history:index').storageVersion=900;
+  await assert.rejects(new SessionHistory(storage,'synthetic-room').expire(initial+1000),/unsupported_history_storage/);
+  assert.equal(disk.get('history:index').storageVersion,900);
+  disk.set('history:index',beforeRead.get('history:index'));
+  assert.deepEqual(disk,beforeRead);
+  const old=restore();
+  assert.deepEqual(disk,checkpoint);
+  assert.deepEqual((await get(old,generation)).run,core.viewRun(run));
 });

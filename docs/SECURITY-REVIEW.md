@@ -26,3 +26,15 @@ Le vecchie stanze DEV hanno conservato il loro stato durante il passaggio, ma l'
 - **Miglioramento futuro**. Telemetria operativa degli errori con codici di correlazione e rimozione progressiva delle dipendenze globali utili a rendere più stretta la policy dei contenuti.
 
 [Rilievi bloccanti riprodotti e corretti](TECHNICAL-AUDIT.md#rilievi) · [Gate](PRODUCTION-READINESS.md)
+
+## Evidenze 2.28.1
+
+| Superficie | Risultato |
+| --- | --- |
+| Asset | CSP applicata da `public/_headers` agli asset. Script da stessa origine e inline esistenti, oggetti plugin bloccati, base URL e annidamento esterno bloccati. Gli stili inline e i font Google esistenti restano consentiti. Le risposte media del Worker hanno una sandbox separata. |
+| Upload | Tipi espliciti, firma iniziale coerente, streaming a lunghezza fissa e tetto 95 MiB, riserva quota D1 e oggetti privati. Il controllo della firma respinge le incongruenze più semplici. Parser strutturale, scanner e limiti di decodifica sono aperti. |
+| Log | Rimosso il corpo restituito dal provider e-mail e sostituiti i dettagli delle eccezioni di trasporto con la categoria dell'errore. Verificare campionamento, retention e accessi in staging per i log della piattaforma. |
+| Dipendenze | `npm audit` ha rilevato una vulnerabilità alta nella dipendenza transitiva `ws` dell'emulatore, con segnalazioni propagate a Miniflare e Wrangler. Wrangler aggiornato a 4.171.0 con `ws` 8.23.1. La scansione dopo l'aggiornamento ha riportato zero vulnerabilità note. |
+| Accesso, revoca e limitazione | Ripetuti isolamento, Origin, cookie, annullamento password, disconnessione alla revoca e protezioni dei socket in locale. Revisione di MFA, sessioni superadmin, rate limiting distribuito e secret nel piano separato. [Proposta](ADMIN-SECURITY-PROPOSAL.md) |
+
+[Staging](STAGING-MULTI-TENANT.md) · [Sprint 2.28.1](SPRINT-2.28.1.md)

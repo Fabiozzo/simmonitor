@@ -27,6 +27,7 @@ Physiology development continues in roadmap order. Introduce Progressive Disclos
 - Scenario editor and runtime for traditional, dynamic and hybrid exercises. Six localized examples demonstrate initial patient setup, phase actions and dynamic diagnostics on the shared clock. [Sprint 2.26](SPRINT-2.26.md) · [Instructor workflows](INSTRUCTOR-WORKFLOWS.md)
 - Versioned exercise history, bounded trends, instructor-only CRM observations, resuscitation counters and debrief exports. Live keeps the recent feed and quick notes. [Sprint 2.27](SPRINT-2.27.md) · [Debriefing](DEBRIEFING.md)
 - Reliability and security consolidation, with retention tiers, private DEV instructor invitations, role-specific participant views, a local multi-tenant staging configuration and a guided instructor pilot. [Sprint 2.28](SPRINT-2.28.md) · [Release gates](PRODUCTION-READINESS.md)
+- 2.28.1 candidate hardens storage, media consistency and release recovery. The shared DEV migration has a separate gate. [Sprint 2.28.1](SPRINT-2.28.1.md)
 - DEV deployment isolated from production, no production D1/R2. Production feature parity cannot be inferred from DEV.
 
 ## Ordered work

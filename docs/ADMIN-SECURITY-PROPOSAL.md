@@ -1,0 +1,14 @@
+# Sicurezza amministrativa di staging
+
+## Decisioni per Fabio
+
+| Ambito | Proposta | Evidenza richiesta |
+| --- | --- | --- |
+| Accesso allo staging | Proteggere tutti gli host sintetici con Cloudflare Access e identità nominative di prova. Per amministratori richiedere MFA resistente al phishing (WebAuthn o credenziale hardware) tramite un IdP supportato (Okta o Microsoft Entra ID), oppure tramite MFA indipendente di Access con chiave di sicurezza. Conservare i ruoli applicativi per il tenant. | Accesso consentito all'utente assegnato, negato senza MFA e dopo revoca. Verificare anche la convalida dell'origine sull'upgrade WebSocket. |
+| Superadmin | Usare il segreto di bootstrap dedicato solo durante l'inizializzazione autorizzata. Disabilitare il login superadmin dopo il setup. Prima della produzione, sostituire l'account condiviso con identità nominative o un flusso di emergenza controllato, con motivazione e approvazione. | Test di ingresso, elevazione, scadenza, rotazione e revoca delle sessioni già emesse. Oggi la sostituzione del segreto mentre rimane configurato non annulla da sola le sessioni superadmin. Rimuovere anche le relative sessioni D1 durante la rotazione autorizzata. |
+| Rate limit di zona | Provare in modalità osservazione regole separate per login, reset, upgrade WebSocket e scrittura media. Considerare l'IP in combinazione con la categoria di rotta e le soglie applicative esistenti. | Burst legittimo di una classe da una rete condivisa, abuso distribuito sintetico e comportamento quando aumenta la latenza D1. |
+| CSP e asset | Estrarre progressivamente script, handler inline e stili dinamici. Provare una policy più stretta in report-only senza endpoint pubblico di raccolta, quindi verificarla con i browser target. Valutare font locali con licenze approvate. | Login, libreria, diagnostica iframe, service worker, WebSocket, temi e pilot in quattro lingue senza violazioni inattese. |
+| Allegati | Definire scanner e quarantena prima dell'uso con file non attendibili. Validare il formato strutturale e valutare limiti separati per immagine, PDF e video, con budget di decodifica e policy per metadati incorporati. | PDF, video, file malformati e file troppo grandi nel perimetro di test, con isolamento e recupero verificati. |
+| Segreti e audit | Secret del Worker e token operativi separati per ambiente. Registrare esito e categoria, limitare accesso e conservazione, redigere cookie, inviti, token di reset, corpi, indirizzi e contenuti. | Esercitazione di rotazione e revoca con utenti sintetici, verifica di log e backup, prova di eliminazione a fine staging. |
+
+[Cloudflare Access e MFA](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/mfa-requirements/) · [Content Security Policy per gli asset](https://developers.cloudflare.com/workers/static-assets/headers/)

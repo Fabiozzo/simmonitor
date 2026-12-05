@@ -15,6 +15,7 @@ import {issueAirwaySettings} from "./session-airway.js";
 import {validCaseDisease} from "./session-disease.js";
 import {managedScenario} from "./session-eligibility.js";
 import {issueScenario,scenarioReplay,scenarioVitals,validScenarioCommand} from "./session-scenario.js";
+import {checkedMediaBody,deleteMedia,mediaOperationSchema,uploadMedia} from "./media-storage.js";
 import {SessionHistory} from "./session-history.js";
 import {alarmEvent,connectionEvent,observedDeviceEvent,ventilatorEvent} from "./history-capture.js";
 import {demoCredential,deviceState,liveEdit,monitorNotice,publishedFor,roomCode} from "./session-access.js";
@@ -91,6 +92,7 @@ const SESSION_DAYS = 30;
 const COOKIE = "sm_sess";
 
 const SCHEMA = [
+  ...mediaOperationSchema,
   `CREATE TABLE IF NOT EXISTS tenants (id TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, color TEXT, logo TEXT, logo_type TEXT, logo_v INTEGER,
      quota_mb INTEGER NOT NULL DEFAULT 2048, active INTEGER NOT NULL DEFAULT 1, note TEXT, created INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, username TEXT NOT NULL, name TEXT, role TEXT NOT NULL,
@@ -323,7 +325,9 @@ const s = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const isTrainer = (a) => a && (a.role === "admin" || a.role === "formatore");
 
 async function usage(env, tenantId) {
-  const r = await env.DB.prepare("SELECT COALESCE(SUM(size),0) b, COUNT(*) n FROM media WHERE tenant_id=?").bind(tenantId).first();
+  const r = await env.DB.prepare(`SELECT
+    COALESCE(SUM(size),0) + (SELECT COALESCE(SUM(size),0) FROM media_operations
+      WHERE tenant_id=? AND state!='deleted') b, COUNT(*) n FROM media WHERE tenant_id=?`).bind(tenantId,tenantId).first();
   return { bytes: r.b, files: r.n };
 }
 
@@ -442,15 +446,17 @@ async function multi(request, env, url) {
     const r = await env.DB.prepare("SELECT id,kind,name,note,mime,size,created,created_by,data FROM media WHERE tenant_id=? ORDER BY created DESC").bind(T.id).all();
     return json({ media: r.results.map(mediaOut), usage: await usage(env, T.id), quotaMb: T.quota_mb, storage: !!env.MEDIA });
   }
-  if (p === "/api/media" && method === "POST") return upload(request, env, a, url);
+  if (p === "/api/media" && method === "POST") return upload(request, env, a);
   if (p === "/api/media/lab" && method === "POST") {
     if (!isTrainer(a)) return err("forbidden", 403);
     const b = await body(request, 32 * 1024);
     const data = cleanLab(b.data);
     const name = s(b.name, 80) || "Esami di laboratorio";
     const id = "m" + rid(12);
-    await env.DB.prepare("INSERT INTO media (id,tenant_id,kind,name,note,mime,size,r2key,data,created,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-      .bind(id, T.id, "lab", name, s(b.note, 300), "application/json", 0, null, JSON.stringify(data), Date.now(), a.user.username).run();
+    const inserted=await env.DB.prepare(`INSERT INTO media (id,tenant_id,kind,name,note,mime,size,r2key,data,created,created_by)
+      SELECT ?,id,'lab',?,?,'application/json',0,NULL,?,?,? FROM tenants WHERE id=? AND active=1`)
+      .bind(id,name,s(b.note,300),JSON.stringify(data),Date.now(),a.user.username,T.id).run();
+    if (inserted.meta.changes!==1) return err("forbidden",403);
     return json({ ok: true, id });
   }
   if ((m = p.match(/^\/api\/media\/(m[0-9a-f]{24})(\/file)?$/))) {
@@ -464,6 +470,13 @@ async function multi(request, env, url) {
       const path=demoNamespace+"/published?"+new URLSearchParams({id:m[1],role});
       const published=await sessionStub(env,"t-"+T.id+"-"+code).fetch(path);
       if (!published.ok) return err("not_found",404);
+    }
+    if (!m[2] && method==="DELETE") {
+      const result=await deleteMedia(env.DB,env.MEDIA,T.id,m[1],Date.now());
+      if (result==="unavailable") return err("no_storage",503);
+      if (result==="pending") return err("media_pending",409);
+      if (result==="missing") return err("not_found",404);
+      return json({ok:true});
     }
     const row = await env.DB.prepare("SELECT * FROM media WHERE id=? AND tenant_id=?").bind(m[1], T.id).first();
     if (!row) return err("not_found", 404);
@@ -479,11 +492,6 @@ async function multi(request, env, url) {
       const kind = KINDS.includes(b.kind) && (row.kind === "lab") === (b.kind === "lab") ? b.kind : row.kind;
       const data = row.kind === "lab" && b.data ? JSON.stringify(cleanLab(b.data)) : row.data;
       await env.DB.prepare("UPDATE media SET name=?, note=?, kind=?, data=? WHERE id=?").bind(name, note, kind, data, row.id).run();
-      return json({ ok: true });
-    }
-    if (method === "DELETE") {
-      if (row.r2key && env.MEDIA) await env.MEDIA.delete(row.r2key);
-      await env.DB.prepare("DELETE FROM media WHERE id=?").bind(row.id).run();
       return json({ ok: true });
     }
     return err("method", 405);
@@ -518,26 +526,31 @@ function cleanLab(d) {
   return { rows, when: s(d.when, 40), sample: s(d.sample, 40) };
 }
 
-async function upload(request, env, a, url) {
+async function upload(request, env, a) {
   if (!isTrainer(a)) return err("forbidden", 403);
   if (!env.MEDIA) return err("no_storage", 503);
   const mime = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (!Object.hasOwn(MIMES,mime)) return err("type",415);
   const len = Number(request.headers.get("content-length"));
   if (!Number.isSafeInteger(len)||len<=0||len>MAX_FILE) return err("too_large",413);
-  const u = await usage(env, a.tenant.id);
-  if (u.bytes + len > a.tenant.quota_mb * 1024 * 1024) return err("quota", 413);
+  const retryKey=request.headers.get("idempotency-key");
+  if (retryKey!==null && !/^[A-Za-z0-9_-]{16,80}$/.test(retryKey)) return err("invalid_idempotency_key",400);
+  const stream=await checkedMediaBody(request.body,mime);
+  if (!stream) return err("type",415);
   let name = "";
   try { name = decodeURIComponent(request.headers.get("x-name") || ""); } catch {}
   name = s(name, 80) || "File";
   let kind = request.headers.get("x-kind") || "";
   if (!KINDS.includes(kind) || kind === "lab") kind = mime.startsWith("video/") ? "eco" : mime === "application/pdf" ? "doc" : "rx";
-  const id = "m" + rid(12);
-  const key = `${a.tenant.id}/${id}`;
-  await env.MEDIA.put(key, request.body, { httpMetadata: { contentType: mime } });
-  await env.DB.prepare("INSERT INTO media (id,tenant_id,kind,name,note,mime,size,r2key,data,created,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-    .bind(id, a.tenant.id, kind, name, "", mime, len, key, null, Date.now(), a.user.username).run();
-  return json({ ok: true, id });
+  const tenant=a.tenant.id;
+  const token=retryKey===null ? rid(12) : (await sha256hex(JSON.stringify([tenant,a.user.id,retryKey]))).slice(0,24);
+  const id="m"+token;
+  const result=await uploadMedia(env.DB,env.MEDIA,{
+    id,tenant,key:tenant+"/"+id,size:len,mime,kind,name,now:Date.now(),by:a.user.username,
+  },stream,size=>new FixedLengthStream(size));
+  if (result==="ready") return json({ok:true,id});
+  if (result==="quota") return err("quota",413);
+  return err(result==="pending"?"media_pending":"media_conflict",409);
 }
 
 async function mediaFile(request, env, row) {
@@ -592,10 +605,10 @@ async function sendMail(env, to, subject, text) {
       headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
       body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text }),
     });
-    if (!r.ok) { console.error("mail", r.status, await r.text()); return false; }
+    if (!r.ok) { console.error("SIMTACT mail provider rejected request", r.status); return false; }
     return true;
   } catch (e) {
-    console.error("mail", e && e.message);
+    console.error("SIMTACT mail transport failed", e?.name || "Error");
     return false;
   }
 }
@@ -820,7 +833,8 @@ async function superApi(request, env, url, rest) {
         await setBrand(env, t.id, b);
         const st = [];
         if (b.quotaMb != null) st.push(env.DB.prepare("UPDATE tenants SET quota_mb=? WHERE id=?").bind(Math.max(100, Math.min(100000, Number(b.quotaMb) || t.quota_mb)), t.id));
-        if (typeof b.active === "boolean") st.push(env.DB.prepare("UPDATE tenants SET active=? WHERE id=?").bind(b.active ? 1 : 0, t.id));
+        if (typeof b.active === "boolean") st.push(env.DB.prepare(`UPDATE tenants SET active=? WHERE id=?
+          AND NOT EXISTS (SELECT 1 FROM media_tenant_deletions WHERE tenant_id=tenants.id)`).bind(b.active ? 1 : 0, t.id));
         if (typeof b.note === "string") st.push(env.DB.prepare("UPDATE tenants SET note=? WHERE id=?").bind(s(b.note, 300), t.id));
         if (st.length) await env.DB.batch(st);
         return json({ ok: true });
@@ -828,9 +842,17 @@ async function superApi(request, env, url, rest) {
       if (sub === "" && method === "DELETE") {
         const b = await body(request);
         if (b.confirm !== t.slug) return err("confirm", 400);
-        if (env.MEDIA) {
-          const keys = (await env.DB.prepare("SELECT r2key FROM media WHERE tenant_id=? AND r2key IS NOT NULL").bind(t.id).all()).results.map((x) => x.r2key);
-          for (let i = 0; i < keys.length; i += 500) await env.MEDIA.delete(keys.slice(i, i + 500));
+        await env.DB.batch([
+          env.DB.prepare("INSERT OR IGNORE INTO media_tenant_deletions (tenant_id) SELECT id FROM tenants WHERE id=?").bind(t.id),
+          env.DB.prepare("UPDATE tenants SET active=0 WHERE id=?").bind(t.id),
+        ]);
+        if (await env.DB.prepare("SELECT 1 FROM media_operations WHERE tenant_id=? AND state='uploading' LIMIT 1").bind(t.id).first()) {
+          return err("media_pending",409);
+        }
+        const media=(await env.DB.prepare(`SELECT id FROM media WHERE tenant_id=?
+          UNION SELECT id FROM media_operations WHERE tenant_id=? AND state='deleting'`).bind(t.id,t.id).all()).results;
+        for (const {id} of media) {
+          if (await deleteMedia(env.DB,env.MEDIA,t.id,id,Date.now())==="unavailable") return err("no_storage",503);
         }
         await env.DB.batch([
           env.DB.prepare("DELETE FROM pw_resets WHERE user_id IN (SELECT id FROM users WHERE tenant_id=?)").bind(t.id),
@@ -838,6 +860,8 @@ async function superApi(request, env, url, rest) {
           env.DB.prepare("DELETE FROM users WHERE tenant_id=?").bind(t.id),
           env.DB.prepare("DELETE FROM cases WHERE tenant_id=?").bind(t.id),
           env.DB.prepare("DELETE FROM media WHERE tenant_id=?").bind(t.id),
+          env.DB.prepare("DELETE FROM media_operations WHERE tenant_id=?").bind(t.id),
+          env.DB.prepare("DELETE FROM media_tenant_deletions WHERE tenant_id=?").bind(t.id),
           env.DB.prepare("DELETE FROM tenants WHERE id=?").bind(t.id),
         ]);
         return json({ ok: true });
@@ -1020,6 +1044,11 @@ export class Session extends DurableObject {
           (role==="regia"&&this.ctx.getWebSockets(role).filter(peer=>peer.readyState===1).length>=4)) {
         return err("room_full",429);
       }
+      try { await this.history().checkStorage(); }
+      catch (error) {
+        if (error.status===503) return err(error.message,503);
+        throw error;
+      }
       if (this.env.DB&&scope) {
         const saved=await this.ctx.storage.get("scenarioTenant");
         if (saved&&scope!==saved) return err("forbidden",403);
@@ -1141,6 +1170,7 @@ export class Session extends DurableObject {
     const packet = {t:"state",data:instructorState(state,withDefinition)};
     const out = JSON.stringify(packet);
     const publicOutputs = new Map();
+    this.sentScreenState??=new WeakMap();
     for (const peer of this.ctx.getWebSockets()) {
       try {
         if (!mayReceive(peer)) continue;
@@ -1148,9 +1178,15 @@ export class Session extends DurableObject {
         if (peer === editor) peer.send(JSON.stringify({...packet,ack:editId}));
         else if (role === "regia") peer.send(out);
         else {
-          const output = publicOutputs.get(role) ?? JSON.stringify({t:"state",data:participantState(state,role)});
-          publicOutputs.set(role,output);
-          peer.send(output);
+          if (!publicOutputs.has(role)) {
+            const data=participantState(state,role);
+            publicOutputs.set(role,{frame:JSON.stringify({t:"state",data}),
+              signature:role==="screen"?JSON.stringify(data.show):null});
+          }
+          const {signature,frame}=publicOutputs.get(role);
+          if (role==="screen"&&cause.type==="hemo-tick"&&signature===this.sentScreenState.get(peer)) continue;
+          peer.send(frame);
+          if (role==="screen") this.sentScreenState.set(peer,signature);
         }
       } catch {}
     }
@@ -1466,6 +1502,14 @@ export class Session extends DurableObject {
       this.scheduledAt=null;
       const audit=this.history();
       const now=Date.now();
+      try { await audit.checkStorage(); }
+      catch (error) {
+        if (error.status===503) {
+          console.error("SIMTACT unsupported history storage");
+          return;
+        }
+        throw error;
+      }
       await audit.expire(now);
       await this.checkLiveAccess(now);
       const {state,clock}=await this.loadLive();

@@ -17,3 +17,15 @@
 6. Completare la revisione dei diritti d'uso e di rappresentazione degli asset. Definire la comunicazione agli utilizzatori sui limiti didattici della fisiologia e delle metriche.
 
 [Sprint ed evidenze](SPRINT-2.28.md) · [Audit](TECHNICAL-AUDIT.md) · [Sicurezza](SECURITY-REVIEW.md) · [Pilot](PILOT-INSTRUCTORS.md) · [Inventario](DEVICE-ASSET-INVENTORY.md)
+
+## Gate 2.28.1
+
+| Destinazione | Esito | Condizione |
+| --- | --- | --- |
+| Candidato locale | Verifiche sintetiche registrate nello sprint | Aggiornamento dalla baseline, continuità del registro e ripristino da checkpoint verificati con Miniflare. |
+| DEV condiviso | Gate di migrazione aperto | Prima di aggiornare stanze con cronologia esistente, esportare i report e verificare una copia recuperabile o completare le esercitazioni e conservare i report. Vietare rollback binario in-place con run migrati. La riesecuzione locale è indipendente dallo stato del Worker pubblico. |
+| Pilot accompagnato | Percorso esistente, dati sintetici | Eseguito il percorso automatico dove riportato nello sprint. Feedback del formatore e hardware fisico sono ancora da raccogliere. |
+| Staging remoto | NO-GO | Approvazione risorse, verifica TLS, quiescenza, riconciliazione e prova di backup/ripristino con i binding isolati effettivi. |
+| Produzione | NO-GO | Oltre alle condizioni preesistenti, servono staging remoto, revisione indipendente, pilot fisico e approvazioni. |
+
+[Sprint 2.28.1](SPRINT-2.28.1.md) · [Piano staging](STAGING-MULTI-TENANT.md)

@@ -2,6 +2,13 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.28.1-dev — 2026-12-05
+
+- Persiste la cronologia in blocchi versionati e conserva gli eventi prioritari nello stesso commit di stato e clock. Verifica aggiornamento dalla 2.28, riapertura e ripristino locale da copia.
+- Riserva le quote D1 in modo atomico e registra le transizioni di upload e cancellazione R2. Aggiunge verifica delle firme, retry con chiave idempotente e riconciliazione locale.
+- Riduce i frame dello schermo durante i tick senza variazioni di pubblicazione. Rafforza CSP e log, e aggiorna la toolchain dopo la scansione delle dipendenze.
+- Le evidenze e lo stato del candidato sono riportati nel [resoconto 2.28.1](docs/SPRINT-2.28.1.md).
+
 ## 2.28-dev — 2026-12-05
 
 - Added independent budgets for prioritized debriefing events and progressively compressed trends. Context, resolution and retention loss are visible in the debriefing and its exports.

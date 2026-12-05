@@ -61,9 +61,10 @@ async function seedTenant(db, tenant, password, roles) {
   }
 }
 
-function api(mf, hostname, path, {cookie, method='GET', json, bytes}={}) {
+function api(mf, hostname, path, {cookie, method='GET', json, bytes, uploadKey}={}) {
   const headers = {origin:hostname,'x-sm':'1'};
   if (cookie) headers.cookie = cookie;
+  if (uploadKey) headers['idempotency-key'] = uploadKey;
   if (json) headers['content-type'] = 'application/json';
   if (bytes) Object.assign(headers,{'content-type':'image/png','content-length':String(bytes.length),
     'x-kind':'rx','x-name':'Synthetic pixel'});
@@ -247,6 +248,23 @@ test('local multi-tenant staging migrates, isolates and restores synthetic D1/R2
     reopened.send('history',{type:'get',id:randomUUID(),generation:noted.data.generation});
     const run=(await received(reopened,frame=>frame.t==='history-run')).data.run;
     assert.ok(run.events.some(event=>event.note?.text==='Osservazione sintetica'));
+    const restoredDb=await mf.getD1Database('DB');
+    const restoredMedia=await mf.getR2Bucket('MEDIA');
+    await restoredDb.prepare('UPDATE tenants SET quota_mb=? WHERE id=?').bind(2*png.length/1048576,'alpha').run();
+    const post=uploadKey=>api(mf,host('alpha'),'/api/media',{method:'POST',cookie:revived,bytes:png,uploadKey});
+    const keys=[randomUUID(),randomUUID()];
+    const concurrent=await Promise.all(keys.map(post));
+    assert.deepEqual(concurrent.map(response=>response.status).sort(),[200,413]);
+    const added=concurrent.findIndex(response=>response.ok);
+    const {id}=await concurrent[added].json();
+    assert.deepEqual(await post(keys[added]).then(response=>response.json()),{ok:true,id});
+    const fake=await api(mf,host('alpha'),'/api/media',{method:'POST',cookie:revived,bytes:Buffer.from('<html>')});
+    assert.equal(fake.status,415);
+    const remove=()=>api(mf,host('alpha'),'/api/media/'+id,{method:'DELETE',cookie:revived});
+    assert.deepEqual((await Promise.all([remove(),remove()])).map(response=>response.status),[200,200]);
+    assert.equal(await restoredMedia.head('alpha/'+id),null);
+    assert.equal((await post(keys[added])).status,409);
+    assert.equal((await post(keys[1-added])).status,200);
   } finally {
     for (const peer of devices) peer.socket.close();
     await mf?.dispose();

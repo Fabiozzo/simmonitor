@@ -65,3 +65,9 @@ Le metriche rianimatorie derivano dai contatori autorevoli in secondi di no-flow
 ## Confine con un futuro modulo LIVE
 
 Il contratto di sequenza, sorgente e timestamp può essere un punto di partenza tecnico per un progetto futuro con requisiti propri. Questa implementazione è destinata alle esercitazioni e ai dati sintetici. Un eventuale modulo LIVE richiede un prodotto e contratti dati separati, fonti e autorizzazioni specifiche, una politica di conservazione dedicata e un processo di verifica appropriato. La fisiologia sperimentale, il clock simulato e i report di questo sprint restano nel contesto didattico.
+
+## Storage incrementale 2.28.1
+
+Il formato logico dei report resta versione 1. Lo storage DO usa `storageVersion: 2` nell'indice e nella radice di ogni run migrato. La radice contiene metadati e lunghezze. Eventi, trend originali, finestre e ricevute sono salvati in blocchi ordinati fino a 32 record. I run preesistenti vengono convertiti quando una modifica li tocca. La lettura accetta entrambi i formati e rifiuta versioni sconosciute e blocchi mancanti o di lunghezza errata. I blocchi rimossi e gli aggiornamenti di stato e cronologia condividono la stessa operazione atomica o transazione DO. La cache in memoria si aggiorna dopo il commit.
+
+La scrittura di un run in formato 2 rende incompatibile il rollback binario sullo stesso storage verso 2.28 o 2.27. Per il recupero, mantenere una copia chiusa e i report esportati prima del passaggio. Per conservare gli eventi successivi, riaprire i dati correnti con una build compatibile con entrambi i formati e riportare la stanza su una nuova sessione se necessario. La 2.28 precedente si può avviare sulla sua copia pre-aggiornamento. Gli eventi successivi restano nel dataset aggiornato e nelle sue esportazioni. [Procedura verificata localmente](SPRINT-2.28.1.md)

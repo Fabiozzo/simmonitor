@@ -2,9 +2,11 @@ import '../public/event-core.js';
 import {captureSessionEvents,historyScenario,monitorValues,physiologyValues,projectionValues,
   simulatedTime} from './history-capture.js';
 
+import {historyIndexKey as indexKey,readHistoryRun,removeHistoryRun,storeHistoryRun,
+  validateHistoryIndex,versionedHistoryIndex} from './history-storage.js';
+
 const events=globalThis.SimtactEvents;
-const indexKey='history:index';
-const runKey=generation=>'history:run:'+generation;
+
 const {canonical:canonicalInterval,projection:projectionInterval,device:deviceInterval}=events.nativeIntervalsMs;
 const idPattern=/^[A-Za-z0-9_-]{1,64}$/;
 const validId=value=>typeof value==='string'&&idPattern.test(value);
@@ -24,21 +26,34 @@ export class SessionHistory {
     this.storage=storage;
     this.session=session;
     this.index=null;
-    this.cachedRun=null;
+    this.activeRun=null;
   }
 
   async loadIndex() {
-    this.index??=(await this.storage.get(indexKey))??{active:null,runs:[],receipts:[]};
+    this.index??=validateHistoryIndex((await this.storage.get(indexKey))??{active:null,runs:[],receipts:[]});
     return this.index;
   }
 
+  async loadStoredRun(generation) {
+    if (this.activeRun?.run.generation===generation) return this.activeRun;
+    const stored=await readHistoryRun(this.storage,generation);
+    if (generation===this.index?.active) this.activeRun=stored;
+    return stored;
+  }
+
   async loadRun(generation) {
-    if (!generation) return null;
-    if (this.cachedRun?.generation===generation) return this.cachedRun;
-    return (await this.storage.get(runKey(generation)))??null;
+    return generation ? (await this.loadStoredRun(generation)).run : null;
+  }
+
+  async checkStorage() {
+    if (this.storageChecked) return;
+    const index=await this.loadIndex();
+    for (const {generation} of index.runs) await this.loadStoredRun(generation);
+    this.storageChecked=true;
   }
 
   async changes(now) {
+    await this.checkStorage();
     const index=await this.loadIndex();
     const expired=index.runs.filter(run=>run.endedAt!==null&&now-run.endedAt>=events.limits.maxAgeMs);
     return {
@@ -163,19 +178,32 @@ export class SessionHistory {
 
   async commit(change,additional={}) {
     const values={...additional};
+    const removed=[];
+    const previousIds=new Set(this.index.runs.map(run=>run.generation));
+    let active=this.activeRun?.run.generation===change.index.active ? this.activeRun : null;
     if (change.changed) {
-      values[indexKey]=change.index;
-      for (const [generation,run] of change.writes) values[runKey(generation)]=run;
+      values[indexKey]=versionedHistoryIndex(change.index);
+      for (const [generation,run] of change.writes) {
+        const previous=previousIds.has(generation) ? await this.loadStoredRun(generation) : null;
+        const saved=storeHistoryRun(values,removed,run,previous);
+        if (generation===change.index.active) active=saved;
+      }
+      for (const generation of change.removed) {
+        removeHistoryRun(removed,generation,await this.loadStoredRun(generation));
+      }
     }
-    if (change.removed.length) {
+    if (removed.length) {
       await this.storage.transaction(async tx=>{
-        await tx.put(values);
-        await tx.delete(change.removed.map(runKey));
+        // KV puts accept at most 128 entries per call. Keep all batches in one transaction.
+        const entries=Object.entries(values);
+        for (let start=0; start<entries.length; start+=128) {
+          await tx.put(Object.fromEntries(entries.slice(start,start+128)));
+        }
+        for (let start=0; start<removed.length; start+=128) await tx.delete(removed.slice(start,start+128));
       });
     } else if (Object.keys(values).length) await this.storage.put(values);
     this.index=change.index;
-    this.cachedRun=change.writes.get(change.index.active) ??
-      (this.cachedRun?.generation===change.index.active ? this.cachedRun : null);
+    this.activeRun=active;
     if (!change.recent) return null;
     const current=await this.loadRun(change.index.active);
     return {active:change.index.active,events:(current?.events??[]).slice(-8)};
