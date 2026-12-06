@@ -48,7 +48,7 @@ try{
     return {code:Regia.code,generation};
   });
   await owner.locator('#ccUtilities').click();
-  await owner.locator('#ccActionPanel #rTabDebrief').click();
+  await owner.locator('#ccActionPanel .cc-menu [data-t="debrief"]').click();
   await owner.locator('#debReportOptions > summary').click();
   const invite=owner.locator('.deb-invite-host details');
   await invite.locator('summary').click();

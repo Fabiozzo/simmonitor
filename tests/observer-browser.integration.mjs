@@ -126,7 +126,7 @@ try {
 
   await owner.locator('#ccActionPanel .cc-action-header button').click();
   await owner.locator('#ccUtilities').click();
-  await owner.locator('#ccActionPanel #rTabDebrief').click();
+  await owner.locator('#ccActionPanel .cc-menu [data-t="debrief"]').click();
   const entries=owner.locator('.deb-event');
   await entries.filter({hasText:'Farmaci · Somministrazione'}).click();
   await owner.locator('#debDetails').getByText('Osservazione corretta',{exact:true}).waitFor();

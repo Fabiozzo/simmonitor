@@ -4,6 +4,11 @@ The original SimMonitor history remains in Git. This file records SIMTACT DEV mi
 
 ## 2.33-dev — 2026-12-06
 
+### Revisione Claude: menu della Regia ed EGA sintetica
+
+- Raggruppa il menu della Regia per scopo: Paziente e scenario, Dispositivi, Registro e debriefing. Separa la fisiologia e le patologie dagli allarmi e dai sensori del monitor. Mostra «Torna alla regia» solo dalle altre pagine e toglie dal menu i pulsanti dei ritmi già presenti accanto ai vitali.
+- Collega l'EGA sintetica ai vitali correnti. Con SpO₂ al massimo la PaO₂ segue la FiO₂. Pressione media bassa o indice di shock elevato aumentano il lattato e consumano il bicarbonato. In arresto la PaO₂ dipende dalla ventilazione e non dal saturimetro. Una PaCO₂ cronica impostata nel profilo diventa il valore basale e segue la ventilazione.
+
 - Rende il selettore di paziente e scenario operativo dalla testata, con conferma al cambio durante un'esercitazione. Porta nelle righe dei vitali le misurazioni e aggiunge l'ischemia accanto al ritmo.
 - Apre i cinque pannelli sotto le azioni. Esami riunisce EGA, ECG a 12 derivazioni, reperti associati e storico, con anteprima e pubblicazione per destinatario.
 - Rende immediato il prelievo EGA anche in manuale, con provenienza fisiologica, programmata o sintetica e snapshot di acquisizione. [Contratto EGA](docs/METABOLISM.md#ega-universale-in-233-dev)

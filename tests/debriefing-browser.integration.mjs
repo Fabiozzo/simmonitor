@@ -43,7 +43,7 @@ function history(page,type,fields={}){
 
 async function debrief(page){
   await page.locator('#ccUtilities').click();
-  await page.locator('#ccActionPanel #rTabDebrief').click();
+  await page.locator('#ccActionPanel .cc-menu [data-t="debrief"]').click();
   await page.locator('#debTimeline .deb-event').first().waitFor();
 }
 
