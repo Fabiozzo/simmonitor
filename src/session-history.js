@@ -4,6 +4,7 @@ import {captureSessionEvents,historyScenario,monitorValues,physiologyValues,proj
 
 import {historyIndexKey as indexKey,readHistoryRun,removeHistoryRun,storeHistoryRun,
   validateHistoryIndex,versionedHistoryIndex} from './history-storage.js';
+import {appendLogbook,isLogbookRequest,logbookView,validLogbookActor,validLogbookRequest} from './observer-history.js';
 
 const events=globalThis.SimtactEvents;
 
@@ -223,8 +224,36 @@ export class SessionHistory {
     return events.hasEventKey(await this.loadRun(index.active),eventKey);
   }
 
-  async request(action,state,clock,now) {
+  async logbook(action,now,actor) {
     const id=validId(action?.id)?action.id:null;
+    if(!validLogbookActor(actor))return {id,...failure('forbidden')};
+    if(!validLogbookRequest(action))return {id,...failure('invalid')};
+    const change=await this.changes(now);
+    const generation=change.index.active??change.index.runs[0]?.generation;
+    const run=await this.loadRun(generation);
+    if(action.type==='log-get'){
+      await this.commit(change);
+      return logbookView(id,run,now,actor);
+    }
+    if(!run)return {id,...failure('not-found')};
+    if(action.generation!==generation)return {id,...failure('stale')};
+    // Keep retries separate from the receipts for regia and device commands.
+    const receipt=[generation,actor.role,actor.id,id].join(':');
+    const receipts=change.index.logbookReceipts??[];
+    if(receipts.includes(receipt))return logbookView(id,run,now,actor);
+    const mutation=appendLogbook(run,action,now,actor);
+    if(mutation.reason)return {id,...mutation};
+    if(mutation.run===run)return logbookView(id,run,now,actor);
+    this.updateRun(change,mutation.run,run);
+    change.index.logbookReceipts=[...receipts.slice(1-events.limits.maxReceipts),receipt];
+    const recent=await this.commit(change);
+    return {...logbookView(id,mutation.run,now,actor),recent,logbookChanged:true};
+  }
+
+  async request(action,state,clock,now,actor) {
+    const id=validId(action?.id)?action.id:null;
+    if(isLogbookRequest(action))return this.logbook(action,now,actor);
+    if(actor?.role==='observer')return {id,...failure('forbidden')};
     const type=action?.type;
     const allowed={list:[],get:['generation'],note:['generation','category','tone','text','observedAt'],
       conclusion:['generation','text'],delete:['generation'],finish:['generation']};

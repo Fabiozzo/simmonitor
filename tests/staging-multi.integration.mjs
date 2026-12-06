@@ -89,11 +89,14 @@ async function received(peer, predicate) {
   assert.fail('Expected WebSocket frame among '+peer.frames.map(frame=>frame.t).join(', '));
 }
 
-async function open(mf, hostname, cookie, role, {status=101,origin=hostname,code=room}={}) {
-  const response=await mf.dispatchFetch(hostname+'/ws/'+code+'?role='+role,
-    {headers:{origin,Upgrade:'websocket',...(cookie&&{cookie})}});
+async function open(mf, hostname, cookie, role, {status=101,origin=hostname,code=room,slug,key}={}) {
+  const search=new URLSearchParams({role,...(slug&&{c:slug})});
+  const response=await mf.dispatchFetch(hostname+'/ws/'+code+'?'+search,
+    {headers:{origin,Upgrade:'websocket',...(cookie&&{cookie}),
+      ...(key&&{'Sec-WebSocket-Protocol':'simtact.v1, simtact.observer.'+key})}});
   assert.equal(response.status,status,'upgrade for '+role);
   if (status!==101) return;
+  if (key) assert.equal(response.headers.get('Sec-WebSocket-Protocol'),'simtact.v1');
   const socket=response.webSocket, frames=[];
   socket.addEventListener('message',event=>frames.push(JSON.parse(event.data)));
   socket.accept();
@@ -193,6 +196,16 @@ test('local multi-tenant staging migrates, isolates and restores synthetic D1/R2
     ra.send('seed',{hr:83,sys:109,dia:74,rhythm:'sinus',pz:'ADULTO'});
     await received(ra,frame=>frame.t==='state'&&frame.data.hr===83);
     await received(monitor,frame=>frame.t==='state'&&frame.data.hr===83);
+    const inviteId=randomUUID();
+    ra.send('observer-invite',{id:inviteId,type:'create'});
+    const {key:observerKey}=(await received(ra,frame=>frame.t==='observer-invite-ack'&&frame.data.id===inviteId)).data;
+    await open(mf,host('beta'),null,'observer',{key:observerKey,slug:'alpha',status:403});
+    await open(mf,alias,null,'observer',{key:observerKey,slug:'beta',status:403});
+    const guest=await open(mf,alias,null,'observer',{key:observerKey,slug:'alpha'});
+    devices.push(guest);
+    assert.equal(guest.init,null);
+    guest.send('history',{type:'log-get',id:'guest-logbook'});
+    assert.ok((await received(guest,frame=>frame.t==='history-logbook'&&frame.data.id==='guest-logbook')).data.run);
     const address=(suffix,role='monitor',code=room)=>path+suffix+'?room='+code+'&role='+role;
     const denied=async (hostname,item,cookie) => {
       const {status}=await api(mf,hostname,item,{cookie});
@@ -243,6 +256,9 @@ test('local multi-tenant staging migrates, isolates and restores synthetic D1/R2
     assert.deepEqual(casi.map(doc=>doc.titolo),['Caso alpha']);
     const reopened=await open(mf,host('alpha'),revived,'regia');
     devices.push(reopened);
+    const revivedGuest=await open(mf,host('alpha'),null,'observer',{key:observerKey});
+    devices.push(revivedGuest);
+    assert.equal(revivedGuest.init,null);
     assert.equal(reopened.init.hr,83);
     assert.equal(reopened.init.show,null);
     reopened.send('history',{type:'get',id:randomUUID(),generation:noted.data.generation});

@@ -815,3 +815,24 @@
     display: block;
   }
 }
+#observer {
+  box-sizing: border-box;
+  width: min(100%, 76rem);
+  margin-inline: auto;
+  padding: clamp(.625rem, 3vw, 1.5rem);
+}
+.observer-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+  margin-bottom: .75rem;
+}
+.observer-header h1 { font-size: 1.35rem; margin: 0; }
+.observer-header p { flex: 1 1 8rem; margin: 0; }
+.observer-header p:empty { display: none; }
+.observer-header .btn { flex: none; text-decoration: none; min-height: 44px; }
+#rObserverInvite .row { flex-wrap: wrap; }
+#rObserverInvite .row[hidden] { display: none; }
+#rObserverInvite input { flex: 1 1 12rem; min-width: 0; }
+#ccLogbook { margin-bottom: .75rem; }

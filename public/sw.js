@@ -1,15 +1,15 @@
 // SimMonitor service worker: makes the site installable as an app.
 // Network first, so an online device always gets the latest version; the cache is only a fallback.
 // Live sync (/ws/) and the case library (/api/) are never cached.
-const CACHE = "simtact-shell-2.29.1";
+const CACHE = "simtact-shell-2.30";
 const SHELL = [
   "/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-180.png",
-  "/command-center.css", "/diagnostic-reports.css", "/debriefing-panel.css",
+  "/command-center.css", "/diagnostic-reports.css", "/debriefing-panel.css", "/logbook.css",
   "/physiology-core.js", "/resuscitation-core.js", "/pharmacology-core.js", "/respiratory-core.js",
   "/cardiopulmonary-core.js", "/metabolism-core.js", "/disease-core.js", "/scenario-core.js",
   "/scenario-examples.js", "/device-telemetry.js", "/monitor-preview.js", "/therapy-panel.js",
   "/disease-panel.js", "/scenario-panel.js", "/diagnostic-reports.js", "/event-core.js",
-  "/debriefing-panel.js", "/command-center.js",
+  "/debriefing-panel.js", "/command-center.js", "/logbook.js",
 ];
 const SHELL_PATHS=new Set(SHELL);
 

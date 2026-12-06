@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readHistoryRun} from '../src/history-storage.js';
 import {SessionHistory} from '../src/session-history.js';
 import {connectionEvent,monitorValues,projectionValues} from '../src/history-capture.js';
+import {appendLogbook} from '../src/observer-history.js';
 
 const core=globalThis.SimtactEvents;
 const initial=200_000;
@@ -35,6 +36,164 @@ function scenario(index,elapsed=0) {
   return {...patient,caseId:'case-'+index,phaseIdx:0,scenario:{mode:'hybrid',generation:'run-'+index,
     caseId:'case-'+index,status:'running',elapsed},scenarioPlan:{definition:{titolo:'Esercitazione sintetica'}}};
 }
+
+const observer={role:'observer',id:'observer-one'};
+const otherObserver={role:'observer',id:'observer-two'};
+const instructor={role:'regia',id:'regia'};
+const requestLog=(history,action,now,actor=observer)=>history.request(action,patient,null,now,actor);
+
+test('logbook restricts exercise and time, preserves original and attributes append-only revisions after reconnect',async()=>{
+  const {history,storage}=controller();
+  const read={type:'log-get',id:'read'};
+  const start=scenario(1);
+  const add={type:'log-add',id:'add',generation:'run-1',event:{category:'vascular',action:'place',route:'io'}};
+  assert.deepEqual(await requestLog(history,read,initial),{id:'read',type:'logbook',run:null,serverNow:initial,events:[]});
+  assert.equal((await requestLog(history,{type:'list',id:'read'},initial)).reason,'forbidden');
+  assert.equal((await requestLog(history,{...read,generation:'run-1'},initial)).reason,'invalid');
+  assert.equal((await history.request(read,patient,null,initial)).reason,'forbidden');
+
+  await save(history,undefined,start,initial,'scenario',{type:'start',id:'start'});
+  assert.equal((await requestLog(history,{...add,observedAt:initial-1},initial+100)).reason,'invalid-time');
+  assert.equal((await requestLog(history,{...add,observedAt:initial+101},initial+100)).reason,'invalid-time');
+  assert.equal((await requestLog(history,{...add,event:{...add.event,patientData:{}}},initial+100)).reason,'invalid');
+  const original=await requestLog(history,{...add,observedAt:initial+50},initial+100);
+  assert.equal(original.logbookChanged,true);
+  assert.equal(original.events.length,1);
+  const [entry]=original.events;
+  assert.equal(entry.observedAt,initial+50);
+  assert.equal(entry.registeredAt,initial+100);
+  assert.equal(entry.correlation,'none');
+  assert.equal(entry.canEdit,true);
+  assert.deepEqual(entry.original,{event:add.event,observedAt:initial+50});
+  assert.ok(!JSON.stringify(original.events).includes('observer-one'));
+
+  const resumed=new SessionHistory(storage,'synthetic-room');
+  const replay=await requestLog(resumed,add,initial+200);
+  assert.equal(replay.logbookChanged,undefined);
+  assert.deepEqual(replay.events,original.events);
+  assert.equal((await requestLog(resumed,read,initial+201,otherObserver)).events[0].canEdit,false);
+  const correction={type:'log-correct',id:'correct',generation:'run-1',target:entry.id,expected:entry.revision,
+    event:{category:'vascular',action:'place',route:'iv'}};
+  assert.equal((await requestLog(resumed,correction,initial+250,otherObserver)).reason,'forbidden');
+  const revised=(await requestLog(resumed,correction,initial+300,instructor)).events[0];
+  assert.equal(revised.id,entry.id);
+  assert.notEqual(revised.revision,entry.revision);
+  assert.equal(revised.observedAt,entry.observedAt);
+  assert.deepEqual(revised.original,entry.original);
+  assert.deepEqual(revised.trail,[{id:revised.revision,type:'correction',role:'regia',registeredAt:initial+300,
+    observedAt:entry.observedAt,event:correction.event}]);
+  assert.equal((await requestLog(resumed,{...correction,id:'stale'},initial+350)).reason,'logbook-conflict');
+
+  await save(resumed,start,{...start,caseId:''},initial+500,'scenario',{type:'end',id:'end'});
+  const afterEnd=await requestLog(resumed,{...add,id:'after-end'},initial+600);
+  assert.equal(afterEnd.run.endedAt,initial+500);
+  assert.equal(afterEnd.events[0].observedAt,initial+500);
+  assert.equal(afterEnd.events[0].registeredAt,initial+600);
+  const {run}=await get(resumed,'run-1');
+  assert.deepEqual(run.events.filter(row=>row.category==='logbook').map(row=>row.type),['observation','correction','observation']);
+  assert.equal(core.report(run).observations.length,3);
+  assert.equal(core.summary(run).eventCount,4);
+  assert.ok(core.eventsCsv(run).includes(new Date(initial+50).toISOString()));
+
+  await save(resumed,start,scenario(2),initial+700,'scenario',{type:'restart',id:'restart'});
+  assert.equal((await requestLog(resumed,read,initial+800)).run.generation,'run-2');
+  assert.equal((await requestLog(resumed,correction,initial+800)).reason,'stale');
+});
+
+test('accepted commands and device events keep separate metrics while confirmed pairs count once',async()=>{
+  const {history}=controller();
+  const start=scenario(1);
+  await save(history,undefined,start,initial,'scenario',{type:'start',id:'start'});
+  await save(history,start,start,initial+1_000,'resus',{type:'shock'},'resus:accepted-command');
+  await history.commit(await history.observation(start,[
+    {category:'resuscitation',type:'shock',kind:'observed',source:'device',role:'monitor',
+      data:{deviceId:'monitor-private',energyJ:200}},
+    {category:'diagnostics',type:'publish',kind:'accepted',source:'diagnostics',role:'regia',
+      data:{sampleId:'lab-private',report:{result:'result-private'}}}
+  ],initial+1_100));
+  const add={type:'log-add',id:'shared-operation',generation:'run-1',event:{category:'defibrillation',action:'shock'},
+    observedAt:initial+1_250};
+  const recorded=await requestLog(history,add,initial+1_300);
+  const observation=recorded.events.find(item=>item.source==='logbook');
+  const official=recorded.events.find(item=>item.kind==='accepted'&&item.event.action==='shock');
+  const device=recorded.events.find(item=>item.source==='device');
+  assert.equal(observation.correlation,'ambiguous');
+  assert.deepEqual(observation.candidates,[device.id,official.id]);
+  assert.ok(!JSON.stringify(recorded.events).includes('private'));
+
+  const another=await requestLog(history,add,initial+1_350,otherObserver);
+  const second=another.events.find(item=>item.source==='logbook'&&item.id!==observation.id);
+  assert.ok(second);
+  const link={type:'log-link',id:'link',generation:'run-1',target:observation.id,expected:observation.revision,related:official.id};
+  const unrelated=recorded.events.find(item=>item.event.category==='diagnostics');
+  assert.equal((await requestLog(history,{...link,related:unrelated.id},initial+1_400)).reason,'not-related');
+  const linked=await requestLog(history,link,initial+1_500);
+  const effective=linked.events.find(item=>item.id===observation.id);
+  assert.equal(effective.correlation,'confirmed');
+  assert.equal(effective.related,official.id);
+  assert.equal(effective.trail[0].type,'link');
+  assert.equal((await requestLog(history,{...link,target:second.id,expected:second.revision,id:'second-link'},
+    initial+1_550,otherObserver)).reason,'logbook-conflict');
+  const {run}=await get(history,'run-1');
+  const {resuscitation}=core.metrics(run);
+  assert.equal(resuscitation.acceptedShocks,1);
+  assert.equal(resuscitation.observedShocks,1);
+  assert.equal(core.summary(run).eventCount,5);
+  assert.equal(core.logbookGroups(run).find(item=>item.id===observation.id).confirmed,true);
+  assert.equal(await history.hasOperation('resus:accepted-command'),true);
+
+  const corrected=await requestLog(history,{type:'log-correct',id:'revise-link',generation:'run-1',target:observation.id,
+    expected:effective.revision,event:{category:'assessment',action:'rosc'}},initial+1_600);
+  const revision=corrected.events.find(item=>item.id===observation.id);
+  assert.deepEqual(revision.trail.map(row=>row.type),['link','correction']);
+  assert.equal(revision.correlation,'none');
+  assert.equal(revision.related,null);
+});
+
+test('retention drops complete observation groups and leaves active trends and command receipts untouched',()=>{
+  const generation='retention';
+  let run=core.createRun({session:'synthetic-room',generation,startedAt:initial});
+  run=core.appendTrend(run,{at:initial,stream:'canonical',values:{hr:82}});
+  run=core.appendEvent(run,{registeredAt:initial,kind:'accepted',category:'resuscitation',type:'analysis',
+    source:'resuscitation',role:'regia',eventKey:'accepted-analysis'});
+  const log=(request,now)=>{
+    const result=appendLogbook(run,{generation,...request},now,observer);
+    assert.ok(result.run,result.reason);
+    run=result.run;
+  };
+  const event={category:'help',action:'call'};
+  log({type:'log-add',id:'first',event},initial+1);
+  log({type:'log-correct',id:'update',target:'retention:2',expected:'retention:2',event},initial+2);
+  assert.equal(run.trends[0].anchor,undefined);
+  for(let index=0;index<core.limits.maxEvents&&run.dropped.priorityEvents===0;index++){
+    log({type:'log-add',id:'fill-'+index,event},initial+3+index);
+  }
+  assert.ok(!run.events.some(row=>row.id==='retention:2'||row.data.target==='retention:2'));
+  assert.equal(run.dropped.priorityEvents,2);
+  assert.deepEqual(run.receipts,['accepted-analysis']);
+  assert.equal(run.events.length,core.logbookGroups(run).length);
+});
+
+test('infusion adjustment candidates respect the actual journal action, drug, dose, route and time',async()=>{
+  const {history}=controller();
+  const start=scenario(1);
+  await save(history,undefined,start,initial,'scenario',{type:'start',id:'start'});
+  const therapy={drug:'epinephrine',dose:6,unit:'mcg/min',route:'iv'};
+  await history.commit(await history.observation(start,{category:'therapy',type:'rate',kind:'accepted',role:'regia',
+    source:'therapy',data:{...therapy,infusionId:'infusion-internal'}},initial+500));
+  const {drug,...dose}=therapy;
+  const add={type:'log-add',id:'observed-rate',generation:'run-1',event:{category:'infusion',action:'adjust',
+    medication:drug,...dose}};
+  const matching=await requestLog(history,add,initial+550);
+  assert.equal(matching.events[0].correlation,'ambiguous');
+  assert.equal(matching.events[1].event.action,'adjust');
+  assert.equal(matching.events[0].candidates[0],matching.events[1].id);
+  assert.equal(matching.events[1].event.infusionId,undefined);
+  const nonmatching=await requestLog(history,{...add,id:'different-dose',event:{...add.event,dose:7}},initial+600);
+  assert.equal(nonmatching.events[0].correlation,'none');
+  const late=await requestLog(history,{...add,id:'different-time'},initial+16_000);
+  assert.equal(late.events[0].correlation,'none');
+});
 
 test('manual runs preserve role and wall time, notes survive reload and deletions stay scoped',async()=>{
   const {history,storage,disk}=controller();

@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.30-dev — 2026-12-06
+
+- Aggiunge Observer con invito privato revocabile, cronometro sincronizzato dell’esercitazione e registrazione da smartphone, tablet e desktop.
+- Rende disponibile lo stesso registratore in Regia, con categorie di pari livello, scorciatoie e farmaci preferiti configurabili. Supporta inserimenti retrospettivi e correzioni con traccia originale.
+- Mostra le osservazioni nel Debriefing esistente. Mantiene distinte la provenienza delle osservazioni, quella dei dispositivi e i comandi applicati. [Contratto e verifica](docs/SPRINT-2.30.md)
+
 ## 2.29.1-dev — 2026-12-06
 
 - Completa i referti EGA SIMTACT e POCT con elettroliti, glicemia, Hb, Hct stimato e gap anionico. Indica provenienza, formule e unità.

@@ -12,7 +12,7 @@
     anchorWindowMs:15_000,repeatWindowMs:60_000});
   const nativeIntervalsMs=Object.freeze({canonical:5000,projection:5000,device:10000});
   const categories=Object.freeze([
-    'scenario','resuscitation','therapy','respiration','disease','diagnostics','vitals','devices','alarms','crm','physiology'
+    'scenario','resuscitation','therapy','respiration','disease','diagnostics','vitals','devices','alarms','crm','physiology','logbook'
   ]);
   const crmCategories=Object.freeze([
     'leadership','communication','closed-loop','task-distribution','situational-awareness','decision-making','resource-use','safety'
@@ -24,7 +24,7 @@
   const bounds={hr:[0,300],sys:[-3,300],dia:[-3,300],map:[-3,300],spo2:[0,100],rr:[0,150],
     etco2:[0,130],temp:[25,45],co:[0,50],perfusion:[0,50],paco2:[0,300],pao2:[0,1000],lactate:[0,250],ph:[0,14]};
   const kinds=['accepted','observed','physiology','note'];
-  const roles=['regia','monitor','vent','screen','system','server','participant'];
+  const roles=['regia','monitor','vent','screen','system','server','participant','observer'];
   const phases=['arrest','cpr','rosc'];
   const modes=['free','manual','traditional','legacy','dynamic','hybrid'];
   const clocks=['noFlow','lowFlow','compressions'];
@@ -81,7 +81,7 @@
 
   function eventPriority({category,type,kind}){
     if(category==='scenario'&&['start','restart','end'].includes(type))return 3;
-    if(kind==='note'||['scenario','therapy','disease','diagnostics'].includes(category)||
+    if(kind==='note'||['scenario','therapy','disease','diagnostics','logbook'].includes(category)||
       (['resuscitation','devices'].includes(category)&&
       ['shock','defibrillation','arrest','cpr','stop-cpr','rosc','pace'].includes(type)))return 2;
     if(kind==='observed'&&(category==='alarms'||(category==='devices'&&['connected','disconnected'].includes(type))))return 0;
@@ -146,9 +146,21 @@
       eventBytes-=recordSize(removed);
       dropped.events+=removed.aggregate?.count??1;
       if(eventPriority(removed)>=2)dropped.priorityEvents++;
+      if(removed.category==='logbook'){
+        const target=removed.data.target??removed.id;
+        // Keep the original and its audit trail together under retention pressure.
+        for(let index=events.length-1;index>=0;index--){
+          const item=events[index];
+          if(item.category!=='logbook'||(item.data.target??item.id)!==target)continue;
+          events.splice(index,1);
+          eventBytes-=recordSize(item);
+          dropped.events++;
+          dropped.priorityEvents++;
+        }
+      }
     }
     const next={...run,events,dropped,accounting:{...run.accounting,eventBytes}};
-    if(priority<2)return next;
+    if(priority<2||event.category==='logbook')return next;
     const marked=markAnchor(next,event.note?.observedAt??event.registeredAt);
     return marked.accounting.rawBytes+marked.accounting.bucketBytes>limits.maxTrendBytes ? compactTrends(marked) : marked;
   }
@@ -312,7 +324,9 @@
   function appendEvent(run,raw){
     if(!isRun(run)||!raw||!isTime(raw.registeredAt)||raw.registeredAt<run.startedAt||
       !categories.includes(raw.category)||!kinds.includes(raw.kind)||!roles.includes(raw.role)||
-      (run.endedAt!==null&&raw.kind!=='note')||
+      (run.endedAt!==null&&raw.kind!=='note'&&raw.category!=='logbook')||
+      (raw.category==='logbook'&&(raw.kind!=='observed'||raw.source!=='logbook'||
+        !['observer','regia'].includes(raw.role)||!['observation','correction','link'].includes(raw.type)))||
       typeof raw.type!=='string'||!token.test(raw.type)||typeof raw.source!=='string'||!token.test(raw.source)||
       (raw.eventKey!==undefined&&(!id(raw.eventKey)||hasEventKey(run,raw.eventKey))))return run;
     const note=raw.note===undefined?null:cleanNote(raw.note);
@@ -439,11 +453,47 @@
     return {...run,resuscitation:{episodes,archived,droppedEpisodes,cursor:{...cursor,phase,compressing}}};
   }
 
+  function logbookGroups(run){
+    if(!isRun(run))return [];
+    const observations=new Map();
+    const official=new Set();
+    for(const row of run.events){
+      const {id,category,type,kind,role,registeredAt,data}=row;
+      if(category!=='logbook'){
+        if(kind==='accepted'||kind==='observed')official.add(id);
+        continue;
+      }
+      if(type==='observation'){
+        const {event,observedAt,actorId}=data;
+        if(event)observations.set(id,{id,revision:id,kind:'observed',source:'logbook',role,actorId,
+          registeredAt,updatedAt:registeredAt,observedAt,event,original:{event,observedAt},trail:[],related:null});
+        continue;
+      }
+      const entry=observations.get(data.target);
+      if(!entry||entry.revision!==data.expected)continue;
+      entry.revision=id;
+      entry.updatedAt=registeredAt;
+      if(type==='correction'){
+        const {event,observedAt}=data;
+        entry.event=event;
+        entry.observedAt=observedAt;
+        entry.related=null;
+        entry.trail.push({id,type,role,registeredAt,event,observedAt});
+      }else if(type==='link'){
+        entry.related=data.related;
+        entry.trail.push({id,type,role,registeredAt,related:data.related});
+      }
+    }
+    return [...observations.values()].map(entry=>({...entry,confirmed:official.has(entry.related)}));
+  }
+
   function summary(run){
     if(!isRun(run))return null;
     const {session,generation,scenario,startedAt,endedAt,updatedAt,simulatedSeconds}=run;
+    const eventCount=run.events.filter(event=>event.category!=='logbook').length+
+      logbookGroups(run).filter(entry=>!entry.confirmed).length;
     return {session,generation,scenario,startedAt,endedAt,updatedAt,simulatedSeconds,
-      durationSeconds:((endedAt??updatedAt)-startedAt)/1000,eventCount:run.events.length,trendCount:run.trends.length,
+      durationSeconds:((endedAt??updatedAt)-startedAt)/1000,eventCount,trendCount:run.trends.length,
       trendBucketCount:run.trendBuckets?.length??0,dropped:losses(run)};
   }
 
@@ -505,7 +555,7 @@
       summary:summary(run),metrics:metrics(run),events,trends,trendBuckets:run.trendBuckets??[],retention:retention(run),
       interventions:events.filter(event=>['resuscitation','therapy','respiration','disease'].includes(event.category)),
       diagnostics:events.filter(event=>event.category==='diagnostics'),
-      observations:events.filter(event=>event.kind==='note'),conclusion:conclusion??null};
+      observations:events.filter(event=>event.kind==='note'||event.category==='logbook'),conclusion:conclusion??null};
   }
 
   function csvCell(value){
@@ -524,8 +574,10 @@
     const rows=run.events.map(event=>[
       'SIMTACT simulation',run.version,event.session,event.generation,event.id,event.sequence,
       new Date(event.registeredAt).toISOString(),event.simulatedAt,event.category,event.type,event.kind,event.source,event.role,
-      JSON.stringify(event.data),event.note?new Date(event.note.observedAt).toISOString():null,
-      event.note?.category,event.note?.tone,event.note?.text,event.aggregate?.count,
+      JSON.stringify(event.data),observationDate(event),
+      event.note?.category??(event.category==='logbook'?event.data.event?.crmCategory:undefined),
+      event.note?.tone??(event.category==='logbook'?event.data.event?.tone:undefined),
+      event.note?.text??(event.category==='logbook'?event.data.event?.text:undefined),event.aggregate?.count,
       event.aggregate?new Date(event.aggregate.firstAt).toISOString():null,event.aggregate?.firstSequence
     ]);
     rows.push(['SIMTACT simulation',run.version,run.session,run.generation,null,null,null,null,
@@ -533,8 +585,14 @@
     return [fields.join(','),...rows.map(encode)].join('\r\n')+'\r\n';
   }
 
+  function observationDate(event){
+    const at=event.note?.observedAt??(event.category==='logbook'?event.data.observedAt:undefined);
+    return isTime(at)?new Date(at).toISOString():null;
+  }
+
   root.SimtactEvents=Object.freeze({
     limits,sampling,nativeIntervalsMs,categories,crmCategories,tones,streams,units,createRun,cleanNote,validNote:raw=>!!cleanNote(raw),
-    hasEventKey,appendEvent,appendTrend,lastTrendAt,endRun,setConclusion,setResuscitation,summary,retention,metrics,viewRun,report,eventsCsv
+    hasEventKey,appendEvent,appendTrend,lastTrendAt,endRun,setConclusion,setResuscitation,summary,retention,metrics,
+    logbookGroups,viewRun,report,eventsCsv
   });
 })(globalThis);

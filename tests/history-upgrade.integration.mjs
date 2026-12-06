@@ -10,6 +10,7 @@ import {convertV4MiniflareOptions,Miniflare} from 'miniflare';
 
 const baseline=process.env.SIMTACT_BASELINE_WORKER;
 const egaBaseline=process.env.SIMTACT_EGA_BASELINE_WORKER;
+const observerBaseline=process.env.SIMTACT_OBSERVER_BASELINE_WORKER;
 const origin='https://demo-upgrade.simtact.test';
 
 async function bundle(entry) {
@@ -26,9 +27,11 @@ function runtime(script,persist) {
   }));
 }
 
-async function connect(mf,room) {
-  const response=await mf.dispatchFetch(origin+'/ws/'+room.code+'?role=regia',{headers:{
-    Upgrade:'websocket',Origin:origin,'Sec-WebSocket-Protocol':'simtact.v1, simtact.key.'+room.key,
+async function connect(mf,room,observerKey) {
+  const role=observerKey?'observer':'regia';
+  const protocol=observerKey?'observer.'+observerKey:'key.'+room.key;
+  const response=await mf.dispatchFetch(origin+'/ws/'+room.code+'?role='+role,{headers:{
+    Upgrade:'websocket',Origin:origin,'Sec-WebSocket-Protocol':'simtact.v1, simtact.'+protocol,
   }});
   assert.equal(response.status,101);
   const ws=response.webSocket;
@@ -170,6 +173,81 @@ test('2.29.1 reopens 2.29 blood gases unchanged and persists new sample chemistr
     assert.equal(ready.data.results.anionGap,result.results.anionGap);
     assert.equal(supplement.data.results.anionGap,saved.results.anionGap);
     recovered.ws.close(1000);
+  } finally {
+    await mf?.dispose();
+    await rm(directory,{force:true,recursive:true});
+  }
+});
+
+test('2.30 reopens a 2.29.1 SQLite room with published EGA, then persists Observer correction and original',
+  {skip:!observerBaseline&&'Pass the worker path from an isolated archive of 2.29.1-dev (a1ab3b7)'},async()=>{
+  const [before,after]=await Promise.all([bundle(observerBaseline),bundle('src/worker.js')]);
+  const directory=await mkdtemp(join(tmpdir(),'simtact-observer-upgrade-'));
+  const send=(peer,t,data)=>peer.ws.send(JSON.stringify({t,data}));
+  const sampleId=randomUUID();
+  let mf;
+  try {
+    mf=runtime(before,directory);
+    const response=await mf.dispatchFetch(origin+'/api/demo-room',{method:'POST',headers:{Origin:origin,'x-sm':'1'}});
+    assert.equal(response.status,201);
+    const room=await response.json();
+    const initial=await connect(mf,room);
+    send(initial,'seed',{hr:78,sys:125,dia:78,rhythm:'sinus',pz:'ADULTO',rr:14,spo2:97,etco2:36});
+    await initial.capture(frame=>frame.t==='state'&&frame.data?.hr===78);
+    send(initial,'hemo-start',{cardiopulmonary:true,metabolism:true});
+    await initial.capture(frame=>frame.t==='hemo-owner');
+    const chemistry={na:132,k:3.1,cl:108,ica:1.04,glucose:6.5};
+    send(initial,'metabolism',{settings:chemistry});
+    await initial.capture(frame=>frame.t==='metabolism-ack');
+    send(initial,'ega',{type:'sample',id:sampleId,immediate:true});
+    await initial.capture(frame=>frame.t==='ega-ack'&&frame.data?.id===sampleId);
+    send(initial,'ega',{type:'publish',id:sampleId,to:'schermo'});
+    const published=await initial.capture(frame=>frame.t==='state'&&frame.data?.show?.id===sampleId);
+    assert.deepEqual(published.show.report.baseline,chemistry);
+    const generation=(await initial.history('list','baseline-generation')).active;
+    await initial.history('note','baseline-note',{generation,category:'safety',text:'Annotazione 2.29.1'});
+    const {run:old}=await initial.history('get','baseline-history',{generation});
+    initial.ws.close(1000);
+    await mf.dispose();
+
+    mf=runtime(after,directory);
+    const instructor=await connect(mf,room);
+    assert.deepEqual(instructor.init.egaSamples,published.egaSamples);
+    assert.deepEqual(instructor.init.show,published.show);
+    send(instructor,'observer-invite',{type:'create',id:'observer-invite'});
+    const {key}=await instructor.capture(frame=>frame.t==='observer-invite-ack'&&frame.data?.id==='observer-invite');
+    const observer=await connect(mf,room,key);
+    assert.equal(observer.init,null);
+    const logbook=await observer.history('log-get','upgraded-logbook');
+    assert.equal(logbook.run.generation,generation);
+    assert.ok(logbook.events.some(row=>row.kind==='accepted'&&row.event.category==='diagnostics'&&row.event.action==='result'));
+    assert.ok(!JSON.stringify(logbook.events).includes(sampleId));
+    const event={category:'assessment',action:'check',text:'Valutazione iniziale'};
+    const added=await observer.history('log-add','add-observation',{generation,event,observedAt:logbook.run.startedAt});
+    const original=added.events.find(row=>row.source==='logbook');
+    const correction={...event,text:'Valutazione iniziale ABCDE'};
+    await observer.history('log-correct','correct-observation',{generation,target:original.id,expected:original.revision,
+      event:correction});
+    observer.ws.close(1000);
+    instructor.ws.close(1000);
+    await mf.dispose();
+
+    mf=runtime(after,directory);
+    const recovered=await connect(mf,room,key);
+    const current=(await recovered.history('log-get','recovered-logbook')).events.find(row=>row.id===original.id);
+    assert.deepEqual(current.event,correction);
+    assert.deepEqual(current.original.event,event);
+    assert.equal(current.original.observedAt,logbook.run.startedAt);
+    assert.equal(current.canEdit,true);
+    assert.deepEqual(current.trail.map(revision=>[revision.type,revision.role]),[['correction','observer']]);
+    const owner=await connect(mf,room);
+    assert.deepEqual(owner.init.show,published.show);
+    const {run:saved}=await owner.history('get','recovered-history',{generation});
+    assert.deepEqual(saved.events.filter(row=>row.kind==='note'||row.category==='diagnostics'),
+      old.events.filter(row=>row.kind==='note'||row.category==='diagnostics'));
+    assert.deepEqual(saved.events.filter(row=>row.category==='logbook').map(row=>row.type),['observation','correction']);
+    recovered.ws.close(1000);
+    owner.ws.close(1000);
   } finally {
     await mf?.dispose();
     await rm(directory,{force:true,recursive:true});

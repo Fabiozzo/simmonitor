@@ -24,7 +24,7 @@ Ogni riga indica `id`, `session`, `generation`, `sequence`, `registeredAt`, `sim
 | `kind` | Origine | Esempi |
 | --- | --- | --- |
 | `accepted` | Operazione applicata allo stato della sessione dopo le verifiche di dominio. | Dose confermata nel journal terapeutico, cambio di fase, shock della regia. |
-| `observed` | Segnale ricevuto attraverso una connessione con ruolo convalidato. | Shock emesso da un monitor, modifica del ventilatore, connessione o allarme. |
+| `observed` | Segnale di un dispositivo convalidato oppure annotazione nel registro con ruolo Observer o Regia. | Shock emesso da un monitor, modifica del ventilatore, intervento riportato da un osservatore. |
 | `physiology` | Transizione prodotta dallo stato o dal clock autorevole. | Variazione della sorgente di ventilazione, disponibilità di un EGA, fine di un override a tempo. |
 | `note` | Annotazione della regia. | Osservazione CRM con categoria, testo e tono facoltativo. |
 
@@ -54,7 +54,11 @@ Il budget dei trend è indipendente e pari a 192 KiB per campioni originali e fi
 
 I limiti sulle singole righe, sulle 256 ricevute di deduplicazione, sulle note e sui contatori riservano un budget applicativo complessivo di 384 KiB per esecuzione. La persistenza conserva le chiavi e il contratto versione 1 con campi aggiuntivi. All'aggiornamento di una vecchia esecuzione si inizializzano gli indici a partire dai dati presenti. Le perdite già avvenute con la 2.27 sono identificate come perdite di priorità ignota. Una versione che applica ancora il limite 2.27 può troncare un'esecuzione 2.28 se la modifica. Per valutare un rollback con cronologia esistente, esportare prima i report pertinenti. Questi budget richiedono un Durable Object con backend SQLite come nelle configurazioni di progetto. [Limiti dello storage Durable Objects](https://developers.cloudflare.com/durable-objects/platform/limits/)
 
-L'accesso passa dal WebSocket della sessione e dal ruolo regia autorizzato dal routing esistente. Tenant e sessioni sono isolati nello spazio dei Durable Objects. Solo le regie ricevono cronologia, annotazioni e riepiloghi. La pubblicazione di un reperto ai partecipanti passa dalla diagnostica esistente e conserva la selezione del destinatario. DEV usa il binding di sessione indicato in `wrangler.dev.jsonc`.
+L'accesso passa dal WebSocket della sessione. Tenant e sessioni sono isolati nei Durable Objects. La Regia riceve cronologia completa, trend e riepiloghi. Observer riceve il registro dell'esercitazione corrente o dell'ultima conclusa, con una selezione di eventi del simulatore per il confronto. Trend, telemetria e identificativi dei dispositivi restano riservati alla Regia. La pubblicazione di un reperto ai partecipanti passa dalla diagnostica esistente e conserva il destinatario. La 2.30 usa il binding isolato in `wrangler.dev-229.jsonc`.
+
+### Osservazioni dalla 2.30
+
+Le righe del registro hanno categoria e sorgente `logbook`, tipo `observation`, `correction` o `link` e ruolo `observer` o `regia`. Una correzione aggiunge una riga riferita all'originale e alla revisione corrente. L'originale rimane disponibile per verifica. Il registro conserva l'istante osservato, eventualmente retrospettivo, e l'istante di registrazione del server. I collegamenti richiedono una conferma esplicita a un evento compatibile del simulatore. Una vicinanza temporale genera un possibile duplicato, che rimane separato finché non viene verificato. Le osservazioni non concorrono alle metriche fisiologiche, ai contatori dei dispositivi o agli intervalli dei farmaci del simulatore.
 
 ## Rapporti e metriche
 

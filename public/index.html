@@ -964,6 +964,7 @@ details.card[open] summary{margin-bottom:10px}
 <link rel="stylesheet" href="/command-center.css">
 <link rel="stylesheet" href="/diagnostic-reports.css">
 <link rel="stylesheet" href="/debriefing-panel.css">
+<link rel="stylesheet" href="/logbook.css">
 
 <!-- ================= HOME ================= -->
 <!-- ================= LOGIN (multi-client) ================= -->
@@ -1310,6 +1311,19 @@ details.card[open] summary{margin-bottom:10px}
       <button id="rInviteCopy" type="button" class="btn"></button></div>
     <p id="rInviteHelp" class="note" role="status"></p>
   </details>
+  <details id="rObserverInvite" class="share" hidden>
+    <summary id="rObserverInviteLabel"></summary>
+    <p id="rObserverInviteHelp" class="note"></p>
+    <div class="row">
+      <button id="rObserverCreate" type="button" class="btn"></button>
+      <button id="rObserverRevoke" type="button" class="btn"></button>
+    </div>
+    <div id="rObserverLink" class="row" hidden>
+      <input id="rObserverUrl" type="url" readonly autocomplete="off">
+      <button id="rObserverCopy" type="button" class="btn"></button>
+    </div>
+    <p id="rObserverInviteStatus" class="note" role="status"></p>
+  </details>
   <div class="evlog" id="rEvLog" hidden></div>
   <div class="tabs" id="rTabs" role="tablist">
     <button type="button" data-t="comandi" class="on">Comandi</button>
@@ -1472,6 +1486,16 @@ details.card[open] summary{margin-bottom:10px}
   </div>
 </section>
 
+<section id="observer" hidden>
+  <header class="observer-header">
+    <h1>Observer</h1>
+    <p id="observerStatus" role="status"></p>
+    <button id="observerReconnect" type="button" class="btn" hidden></button>
+    <a id="observerExit" class="btn" href="#"></a>
+  </header>
+  <div id="observerLogbook"></div>
+</section>
+
 <div class="sheet-bg" id="rSheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rSheetTitle">
     <h3 id="rSheetTitle"></h3>
@@ -1497,6 +1521,7 @@ details.card[open] summary{margin-bottom:10px}
 <script src="/scenario-panel.js"></script>
 <script src="/diagnostic-reports.js"></script>
 <script src="/event-core.js"></script>
+<script src="/logbook.js"></script>
 <script src="/debriefing-panel.js"></script>
 <script src="/command-center.js"></script>
 <script>
@@ -2023,7 +2048,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.29.1-dev';
+const APP_VERSION = '2.30-dev';
 const APP_DATE = '06/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -2129,7 +2154,12 @@ const Sync = {
         else if(this.role==='regia'&&this.wsOk&&(m.t==='disease-ack'||m.t==='disease-rejected')) this.onDiseaseResult?.(m.data,m.t==='disease-ack');
         else if(this.role==='regia'&&this.wsOk&&(m.t==='scenario-ack'||m.t==='scenario-rejected')) this.onScenarioResult?.(m.data,m.t==='scenario-ack');
         else if(this.role==='regia'&&this.wsOk&&m.t==='history-capacity') this.onHistory?.(m.t,{});
-        else if(this.role==='regia'&&this.wsOk&&['history-list','history-run','history-ack','history-rejected','history-recent'].includes(m.t)) this.onHistory?.(m.t,m.data);
+        else if(this.role==='regia'&&this.wsOk&&['observer-invite-ack','observer-invite-rejected'].includes(m.t)) this.onObserverInvite?.(m.t,m.data);
+        else if(this.role==='regia'&&this.wsOk&&['history-logbook','logbook-changed'].includes(m.t)) this.onLogbook?.(m.t,m.data);
+        else if(this.role==='regia'&&this.wsOk&&['history-list','history-run','history-ack','history-rejected','history-recent'].includes(m.t)){
+          this.onHistory?.(m.t,m.data);
+          if(m.t==='history-rejected') this.onLogbook?.(m.t,m.data);
+        }
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
         else if(m.t==='peers'){ this.wsMonitors=Number(m.monitors)||0; this.wsVents=Number(m.vents)||0; this.wsScreens=Number(m.screens)||0; this.changed(); } };
       ws.onclose=()=>{
@@ -2318,7 +2348,8 @@ const Store = {
 };
 
 /* ================= Router ================= */
-const views = {home:document.getElementById('home'), monitor:document.getElementById('monitor'), regia:document.getElementById('regia'), vent:document.getElementById('vent'), schermo:document.getElementById('schermo')};
+const views = {home:document.getElementById('home'), monitor:document.getElementById('monitor'), regia:document.getElementById('regia'), vent:document.getElementById('vent'), schermo:document.getElementById('schermo'), observer:document.getElementById('observer')};
+const observerFragment=/^#observer-(\d{4})(?:-([0-9a-f]{64}))?$/;
 const demoKeys=new Map();
 function demoKey(code){ return demoKeys.get(code)||safeGet('simtact-private-regia:'+code); }
 function rememberDemoKey(code,key){
@@ -2361,10 +2392,153 @@ function setUpRegiaInvite(code){
   };
   invite.hidden=false;
 }
+function setUpObserverInvite(code){
+  if(TRANSPORT!=='ws') return null;
+  const $=id=>document.getElementById('rObserver'+id);
+  const box=$('Invite'), status=$('InviteStatus'), field=$('Url'), link=$('Link');
+  const create=$('Create'), revoke=$('Revoke'), copy=$('Copy');
+  const label=scenarioText('Invito privato Observer','Privater Observer-Link','Invitation privée Observer','Private Observer invitation');
+  $('InviteLabel').textContent=label;
+  field.setAttribute('aria-label',label);
+  $('InviteHelp').textContent=scenarioText(
+    'Apri il link su un secondo dispositivo per registrare eventi. Un nuovo invito revoca il precedente.',
+    'Öffne den Link auf einem zweiten Gerät, um Ereignisse zu erfassen. Ein neuer Link widerruft den bisherigen.',
+    'Ouvrez le lien sur un deuxième appareil pour noter les événements. Une nouvelle invitation révoque la précédente.',
+    'Open the link on a second device to record events. A new invitation revokes the previous one.');
+  create.textContent=scenarioText('Genera invito','Einladung erstellen','Créer une invitation','Create invitation');
+  revoke.textContent=scenarioText('Revoca invito','Einladung widerrufen','Révoquer l’invitation','Revoke invitation');
+  copy.textContent=scenarioText('Copia','Kopieren','Copier','Copy');
+  const retry=scenarioText('Invito non aggiornato. Riprova.','Einladung konnte nicht aktualisiert werden. Erneut versuchen.',
+    'Invitation non mise à jour. Réessayez.','Invitation could not be updated. Try again.');
+  let pending=null, timeout;
+  const controls=()=>{ create.disabled=revoke.disabled=!Sync.wsOk||!!pending; };
+  const finish=message=>{
+    clearTimeout(timeout); pending=null; status.textContent=message; controls();
+  };
+  const change=type=>{
+    if(pending) return;
+    const id=crypto.randomUUID();
+    if(!Sync.command('observer-invite',{id,type})){ finish(retry); return; }
+    pending={id,type}; status.textContent=''; controls();
+    timeout=setTimeout(()=>finish(retry),12000);
+  };
+  create.onclick=()=>change('create');
+  revoke.onclick=()=>change('revoke');
+  copy.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(field.value);
+      status.textContent=scenarioText('Invito copiato.','Einladung kopiert.','Invitation copiée.','Invitation copied.');
+    }catch{ field.focus(); field.select(); }
+  };
+  Sync.onObserverInvite=(type,data)=>{
+    if(!pending||data?.id!==pending.id) return;
+    if(type==='observer-invite-rejected'){ finish(retry); return; }
+    if(pending.type==='revoke'){
+      field.value=''; link.hidden=true;
+      finish(scenarioText('Invito revocato.','Einladung widerrufen.','Invitation révoquée.','Invitation revoked.'));
+      return;
+    }
+    if(!/^[a-f0-9]{64}$/.test(data.key)){ finish(retry); return; }
+    const url=new URL(location.origin);
+    url.pathname=location.pathname;
+    if(Account.demo) url.searchParams.set('demo','1');
+    else if(Account.tenant?.slug) url.searchParams.set('c',Account.tenant.slug);
+    url.hash='observer-'+code+'-'+data.key;
+    field.value=url.href; link.hidden=false;
+    finish(scenarioText('Invito pronto.','Einladung bereit.','Invitation prête.','Invitation ready.'));
+  };
+  box.hidden=false; controls();
+  return ()=>{
+    if(!Sync.wsOk&&pending) finish(retry);
+    else controls();
+  };
+}
+function startObserver(code,key){
+  const $=id=>document.getElementById('observer'+id);
+  const status=$('Status'), retry=$('Reconnect'), exit=$('Exit');
+  const params=new URLSearchParams(location.search);
+  const scope=new URLSearchParams({role:'observer'});
+  const tenant=params.get('c');
+  if(params.get('demo')==='1') scope.set('demo','1');
+  else if(/^[a-z0-9-]{1,32}$/.test(tenant??'')) scope.set('c',tenant);
+  const savedKey='simtact-observer:'+scope.toString()+':'+code;
+  if(key){
+    history.replaceState(null,'','#observer-'+code);
+    try{ sessionStorage.setItem(savedKey,key); }catch(_){}
+  }else{
+    try{ key=sessionStorage.getItem(savedKey); }catch(_){}
+  }
+  exit.textContent=scenarioText('Esci','Verlassen','Quitter','Exit');
+  retry.textContent=scenarioText('Riconnetti','Verbinden','Reconnecter','Reconnect');
+  const unavailable=scenarioText('Apri un invito Observer valido. Verifica la connessione e riprova.',
+    'Öffne eine gültige Observer-Einladung. Prüfe die Verbindung und versuche es erneut.',
+    'Ouvrez une invitation Observer valide. Vérifiez la connexion et réessayez.',
+    'Open a valid Observer invitation. Check your connection and try again.');
+  if(!/^[a-f0-9]{64}$/.test(key??'')||!globalThis.SimtactLogbook){ status.textContent=unavailable; return; }
+  let ws,online=false,connected=false,revoked=false,timer,delay=500;
+  const logbook=SimtactLogbook.mount({
+    host:$('Logbook'),language:LANG,role:'observer',canSend:()=>online&&ws?.readyState===WebSocket.OPEN,
+    send:(type,data)=>{
+      if(type!=='history'||!online||ws?.readyState!==WebSocket.OPEN) return false;
+      ws.send(JSON.stringify({t:type,data})); return true;
+    }
+  });
+  const stop=()=>{
+    revoked=true;online=false;key=null;
+    clearTimeout(timer);retry.hidden=true;
+    try{ sessionStorage.removeItem(savedKey); }catch(_){}
+    logbook.connection();$('Logbook').hidden=true;
+    ws?.close();
+  };
+  const invalidated=()=>{
+    stop();
+    status.textContent=scenarioText('Invito revocato.','Einladung widerrufen.','Invitation révoquée.','Invitation revoked.');
+  };
+  exit.onclick=stop;
+  const connect=()=>{
+    if(revoked||ws?.readyState===WebSocket.CONNECTING||ws?.readyState===WebSocket.OPEN) return;
+    clearTimeout(timer);
+    retry.hidden=true;
+    status.textContent=scenarioText('Connessione…','Verbindung…','Connexion…','Connecting…');
+    const url=new URL('/ws/'+code,location.origin);
+    url.protocol=location.protocol==='https:'?'wss:':'ws:';url.search=scope;
+    const socket=new WebSocket(url,['simtact.v1','simtact.observer.'+key]);
+    ws=socket;
+    socket.onmessage=({data})=>{
+      if(socket!==ws) return;
+      let packet; try{ packet=JSON.parse(data); }catch(_){ return; }
+      if(packet?.t==='access-revoked'){
+        invalidated();return;
+      }
+      if(packet?.t==='init'&&!online){
+        online=connected=true;delay=500;
+        status.textContent='';
+        logbook.connection();
+        return;
+      }
+      if(!online) return;
+      if(packet?.t==='history-logbook'||packet?.t==='history-rejected') logbook.receive(packet.data);
+      if(packet?.t==='logbook-changed') logbook.changed();
+    };
+    socket.onclose=event=>{
+      if(socket!==ws||revoked) return;
+      if(event.code===1008){ invalidated();return; }
+      online=false; logbook.connection();
+      retry.hidden=false;
+      status.textContent=connected?scenarioText('Disconnesso','Getrennt','Déconnecté','Disconnected'):unavailable;
+      if(connected){ timer=setTimeout(connect,delay);delay=Math.min(delay*2,8000); }
+    };
+  };
+  retry.onclick=connect;
+  connect();
+}
 let started=false;
 function route(){
   const h=(location.hash||'').slice(1);
   let m;
+  if((m=observerFragment.exec(location.hash))){
+    show('observer',m[1]); started=true; startObserver(m[1],m[2]); return;
+  }
   if((m=/^monitor-(\d{4})(?:-(defib|icu|spot))?$/.exec(h))){ Monitor.skinOv=m[2]||''; return show('monitor',m[1]); }
   if((m=/^regia-(\d{4})(?:-([0-9a-f]{64}))?$/.exec(h))){
     const [,code,key]=m;
@@ -3483,6 +3657,12 @@ const Regia = {
   },
   status(st){
     this.debriefing?.connection();
+    this.observerInviteConnection?.();
+    const logbookSocket=st.ws?Sync.ws:null;
+    if(logbookSocket!==this.logbookSocket){
+      this.logbookSocket=logbookSocket;
+      this.logbook?.connection();
+    }
     const el=document.getElementById('rStatus'), tx=document.getElementById('rStatusTxt'), w=document.getElementById('rWarn');
     const online=!!(st.db||st.room||st.ws);
     if(!online && this.s.resus&&!this.s.resus.paused){
@@ -5843,6 +6023,7 @@ AppShell.init();
 { const ls=document.getElementById('langSel'); for(const k in LANGS){ const o=document.createElement('option'); o.value=k; o.textContent=LANGS[k]; ls.append(o); } ls.value=LANG;
   ls.onchange=()=>{ try{ localStorage.setItem('simmon-lang',ls.value); }catch(e){} location.reload(); }; }
 if(TRANSPORT==='ws'){ const hn=document.getElementById('homeNote'); if(hn) hn.textContent=T('Regia e monitor devono essere connessi a internet.'); }
-Promise.resolve(Account.boot()).then(()=>{ if(Account.multi) i18nDom(document.getElementById('home')); route(); }, ()=>route());
+if(observerFragment.test(location.hash)) route();
+else Promise.resolve(Account.boot()).then(()=>{ if(Account.multi) i18nDom(document.getElementById('home')); route(); }, ()=>route());
 </script>
 </body></html>

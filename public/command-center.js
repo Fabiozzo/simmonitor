@@ -335,7 +335,19 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  tech.append(trend,capno,rhythms,hemo);
  if(disease)tech.append(disease.el);
  const events=node("div");events.append(actions,timeline);
- stash.append(tech,casePanel,resuscitation.el,events);
+ const logbookHost=node("div");logbookHost.id="ccLogbook";
+ regia.logbook=root.SimtactLogbook?.mount({
+  host:logbookHost,language:LANG,role:"regia",
+  send:(type,data)=>Sync.command(type,data),canSend:()=>Sync.wsOk
+ });
+ Sync.onLogbook=(type,data)=>{
+  if(type==="logbook-changed"){
+   if(panel.contains(logbookHost))regia.logbook?.changed();
+   regia.debriefing?.logbookChanged();
+  }
+  else regia.logbook?.receive(data);
+ };
+ stash.append(tech,casePanel,resuscitation.el,events,logbookHost);
  if(therapy)stash.append(therapy.el);
 
  function button(label,onclick,classes="btn"){
@@ -400,7 +412,12 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   } else if(key==="therapy")show(key,source,[therapy?.el]);
   else if(key==="oxygen")show(key,source,[therapy?.airway]);
   else if(key==="vent")show(key,source,[therapy?.airway,...ventilation]);
-  else if(key==="observe")show(key,source,[by("ccCrmQuick")]);
+  else if(key==="observe"){
+   const legacy=by("ccCrmQuick");
+   show(key,source,[logbookHost,legacy]);
+   if(legacy)legacy.open=false;
+   regia.logbook?.refresh();
+  }
   else if(key==="case")show(key,source,[casePanel]);
   else if(key==="settings")show(key,source,[tech]);
   else if(key==="events")show(key,source,[events]);
@@ -617,8 +634,9 @@ function mount(regia){
  head.append(context,sessionControls);
  const config=node("details","cc-config");
  config.append(node("summary","",tr("Configurazione e registro","Konfiguration und Protokoll","Configuration et journal","Configuration and log")),tabs);
- config.append(by("rInviteBox"));
+ config.append(by("rInviteBox"),by("rObserverInvite"));
  top.append(head,warning,config);
+ regia.observerInviteConnection=setUpObserverInvite(regia.code);
  const tabLabels={comandi:"Live",casi:tr("Scenari","Szenarien","Scénarios","Scenarios"),monitor:tr("Monitor","Monitor","Moniteur","Monitor"),vent:tr("Ventilazione","Beatmung","Ventilation","Ventilation"),media:tr("Esami","Befunde","Examens","Tests")};
  for(const b of tabs.querySelectorAll("button"))if(tabLabels[b.dataset.t])b.textContent=tabLabels[b.dataset.t];
  if(typeof ResizeObserver!=="undefined"){

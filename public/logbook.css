@@ -1,0 +1,194 @@
+.lb-logbook {
+  --lb-surface:var(--ui-card,#172635);
+  --lb-field:var(--ui-bg,#0e1823);
+  --lb-border:var(--line,#324757);
+  --lb-text:var(--text,#eef4f8);
+  --lb-muted:var(--muted,#a7b9c9);
+  --lb-accent:var(--ui-accent,#4bd5bd);
+  --lb-warning:#f0c66f;
+  min-width:0;
+  color:var(--lb-text);
+  color-scheme:dark;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.lb-logbook *, .lb-logbook *::before {box-sizing:border-box}
+.lb-logbook [hidden] {display:none!important}
+.lb-logbook h3,.lb-logbook h4,.lb-logbook p {margin:0}
+.lb-logbook h3 {font-size:1rem}
+.lb-logbook h4 {font-size:0.95rem}
+.lb-logbook :focus-visible {outline:2px solid var(--lb-accent);outline-offset:3px}
+.lb-logbook .lb-header {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:end;
+  gap:0.45rem 0.75rem;
+  padding:0.85rem;
+  margin-bottom:0.85rem;
+  border:1px solid var(--lb-border);
+  border-radius:0.75rem;
+  background:var(--lb-surface);
+}
+.lb-logbook .lb-exercise {grid-column:1/-1;font-weight:650}
+.lb-logbook .lb-timer-group {display:grid;min-width:0}
+.lb-logbook .lb-clock {
+  font-size:clamp(1.75rem,8vw,2.4rem);
+  line-height:1.05;
+  letter-spacing:0.015em;
+  font-variant-numeric:tabular-nums;
+}
+.lb-logbook .lb-connection {
+  padding:0.24rem 0.48rem;
+  border:1px solid currentColor;
+  border-radius:0.35rem;
+  color:var(--lb-warning);
+  font-size:0.75rem;
+}
+.lb-logbook .lb-connection[data-online="true"] {color:var(--lb-accent)}
+.lb-logbook .lb-caption,.lb-logbook .lb-contextual-timer,.lb-logbook .lb-status {
+  color:var(--lb-muted);
+  font-size:0.83rem;
+}
+.lb-logbook .lb-header > p:not(.lb-exercise) {grid-column:1/-1}
+.lb-logbook .lb-contextual-timer {font-variant-numeric:tabular-nums}
+.lb-logbook .lb-status:not(:empty) {margin:0.35rem 0 0.65rem}
+.lb-logbook .lb-workspace {display:grid;gap:0.85rem;margin-top:0.65rem;align-items:start}
+.lb-logbook .lb-controls,.lb-logbook .lb-timeline {
+  display:grid;
+  gap:0.65rem;
+  min-width:0;
+}
+.lb-logbook .lb-timeline {
+  padding:0.75rem;
+  border:1px solid var(--lb-border);
+  border-radius:0.75rem;
+  background:var(--lb-surface);
+}
+.lb-logbook .lb-category-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:0.42rem;
+}
+.lb-logbook .lb-category-grid:empty {display:none}
+.lb-logbook .lb-button {
+  appearance:none;
+  min-block-size:44px;
+  max-width:100%;
+  margin:0;
+  padding:0.45rem 0.7rem;
+  border:1px solid var(--lb-border);
+  border-radius:0.45rem;
+  background:var(--lb-surface);
+  color:var(--lb-text);
+  font:inherit;
+  font-size:0.875rem;
+  font-weight:550;
+  line-height:1.25;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  cursor:pointer;
+}
+.lb-logbook .lb-button:hover:not(:disabled) {border-color:var(--lb-accent)}
+.lb-logbook .lb-button:disabled {opacity:0.64;cursor:default}
+.lb-logbook .lb-category {text-align:left;min-height:48px}
+.lb-logbook .lb-primary {
+  background:var(--lb-accent);
+  color:#11212a;
+  border-color:var(--lb-accent);
+  font-weight:700;
+}
+.lb-logbook details > summary {
+  display:list-item;
+  min-block-size:44px;
+  padding:0.64rem 0.25rem;
+  color:var(--lb-text);
+  font-size:0.88rem;
+  font-weight:550;
+  cursor:pointer;
+}
+.lb-logbook .lb-compose,.lb-logbook .lb-preferences,.lb-logbook .lb-extra-categories {
+  min-width:0;
+  border:1px solid var(--lb-border);
+  border-radius:0.6rem;
+  background:var(--lb-surface);
+  padding:0 0.7rem;
+}
+.lb-logbook .lb-compose {padding:0.75rem;scroll-margin-block:0.5rem}
+.lb-logbook .lb-preferences[open],.lb-logbook .lb-extra-categories[open] {padding-bottom:0.7rem}
+.lb-logbook .lb-event-form,.lb-logbook .lb-favorite-form,.lb-logbook .lb-additional-fields {
+  display:grid;
+  gap:0.58rem;
+  align-items:start;
+}
+.lb-logbook .lb-field {
+  min-width:0;
+  display:grid;
+  gap:0.2rem;
+  color:var(--lb-muted);
+  font-size:0.84rem;
+}
+.lb-logbook .lb-field :is(input,textarea,select) {
+  display:block;
+  min-block-size:44px;
+  width:100%;
+  min-width:0;
+  margin:0;
+  padding:0.48rem;
+  border:1px solid var(--lb-border);
+  border-radius:0.35rem;
+  color:var(--lb-text);
+  background:var(--lb-field);
+  font:inherit;
+  font-size:16px;
+}
+.lb-logbook .lb-field textarea {resize:vertical}
+.lb-logbook .lb-medication,.lb-logbook .lb-retro-fields,.lb-logbook .lb-category-options {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:0.48rem;
+  min-width:0;
+}
+.lb-logbook .lb-medication .lb-field:first-child,.lb-logbook .lb-medication .lb-field:last-child {grid-column:1/-1}
+.lb-logbook .lb-form-actions,.lb-logbook .lb-timeline-head,.lb-logbook .lb-entry-head,.lb-logbook .lb-correlation {
+  display:flex;
+  align-items:center;
+  gap:0.45rem;
+  flex-wrap:wrap;
+}
+.lb-logbook .lb-form-actions > :first-child {flex:1}
+.lb-logbook .lb-quick-actions {display:flex;flex-wrap:wrap;gap:0.45rem}
+.lb-logbook .lb-quick-actions .lb-button {flex:1;min-width:5rem;min-height:48px}
+.lb-logbook .lb-advanced-observation[open] {padding-bottom:0.45rem}
+.lb-logbook .lb-timeline-head {justify-content:space-between}
+.lb-logbook .lb-shortcut-prefs {min-inline-size:0;margin:0 0 0.65rem;padding:0;border:0}
+.lb-logbook .lb-shortcut-prefs legend {padding:0;font-size:0.88rem;font-weight:650}
+.lb-logbook .lb-category-options {margin:0.45rem 0;gap:0}
+.lb-logbook .lb-check {display:flex;align-items:center;gap:0.4rem;min-height:44px;font-size:0.82rem;cursor:pointer}
+.lb-logbook .lb-check input {accent-color:var(--lb-accent);margin:0;width:1.1rem;height:1.1rem;flex:none}
+.lb-logbook .lb-favorites,.lb-logbook .lb-recent {list-style:none;padding:0;margin:0;display:grid;gap:0.45rem}
+.lb-logbook .lb-favorites li {display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap}
+.lb-logbook .lb-favorite-form {margin-top:0.45rem}
+.lb-logbook .lb-row {border-top:1px solid var(--lb-border);padding-top:0.55rem;min-width:0}
+.lb-logbook .lb-entry {display:grid;gap:0.24rem;justify-items:start;min-width:0;font-size:0.88rem}
+.lb-logbook .lb-related {margin:0.45rem 0 0 0.25rem;padding:0.35rem 0 0 0.6rem;border-left:2px solid var(--lb-accent)}
+.lb-logbook .lb-at {color:var(--lb-muted);font-size:0.83rem;font-variant-numeric:tabular-nums}
+.lb-logbook .lb-source {
+  padding:0.1rem 0.35rem;
+  color:var(--lb-muted);
+  background:var(--lb-field);
+  border-radius:0.25rem;
+  font-size:0.75rem;
+}
+.lb-logbook .lb-source[data-kind="observation"],.lb-logbook .lb-match {color:var(--lb-accent)}
+.lb-logbook .lb-event-note {white-space:pre-wrap}
+.lb-logbook .lb-trail ol {margin:0;padding:0 0 0 1.15rem;font-size:0.82rem}
+.lb-logbook .lb-candidates > summary {color:var(--lb-warning)}
+.lb-logbook .lb-candidates .lb-link {display:block;margin:0.35rem 0;text-align:left}
+@media(min-width:520px) {
+  .lb-logbook:not(.lb-regia) .lb-category-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .lb-logbook:not(.lb-regia) .lb-medication {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .lb-logbook:not(.lb-regia) .lb-medication .lb-field:last-child {grid-column:auto}
+}
+@media(min-width:900px) {
+  .lb-logbook:not(.lb-regia) .lb-workspace {grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:1.1rem}
+}

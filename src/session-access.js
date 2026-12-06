@@ -17,6 +17,20 @@ const mediaId = /^m[0-9a-f]{24}$/;
 const eventId = /^[A-Za-z0-9_.:-]{1,100}$/;
 export const demoCredential = /^[0-9a-f]{64}$/;
 export const roomCode = /^\d{4}$/;
+export const liveProtocol = "simtact.v1";
+
+export function socketCredential(header,prefix) {
+  const protocols=(header??"").split(",").map(value=>value.trim());
+  const offered=protocols.filter(value=>value.startsWith(prefix));
+  if (!protocols.includes(liveProtocol)||offered.length!==1) return null;
+  const key=offered[0].slice(prefix.length);
+  return demoCredential.test(key) ? key : null;
+}
+
+export function observerInviteCommand(data) {
+  return data&&typeof data.id==="string"&&/^[A-Za-z0-9_.:-]{1,100}$/.test(data.id)&&
+    (data.type==="create"||data.type==="revoke")&&Object.keys(data).every(key=>key==="id"||key==="type");
+}
 
 export function demoAddressBucket(address) {
   if (typeof address!=='string') return 'local';

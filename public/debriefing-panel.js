@@ -91,6 +91,15 @@
   physiology:["Variazione simulata","Simulierte Veränderung","Variation simulée","Simulated change"],
   manualNote:["Annotazione della regia","Notiz der Regie","Annotation de la régie","Instructor annotation"],
   regia:["Regia","Regie","Régie","Instructor"],
+  observer:["Observer","Observer","Observateur","Observer"],
+  logbook:["Registro osservazioni","Beobachtungsprotokoll","Journal d’observation","Observation log"],
+  observation:["Evento osservato","Beobachtetes Ereignis","Événement observé","Observed event"],
+  correction:["Correzione","Korrektur","Correction","Correction"],
+  link:["Collegamento","Verknüpfung","Rapprochement","Link"],
+  unlinked:["Collegamento rimosso","Verknüpfung aufgehoben","Rapprochement supprimé","Link removed"],
+  matched:["Osservazione collegata","Verknüpfte Beobachtung","Observation rapprochée","Linked observation"],
+  original:["Registrazione originale","Ursprünglicher Eintrag","Saisie d’origine","Original entry"],
+  audit:["Cronologia delle correzioni","Korrekturverlauf","Historique des corrections","Revision history"],
   vent:["Ventilatore","Beatmungsgerät","Ventilateur","Ventilator"],
   screen:["Schermo partecipanti","Teilnehmerbildschirm","Écran des participants","Participant screen"],
   system:["Sistema","System","Système","System"],
@@ -308,13 +317,21 @@
   const calendar=Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"short"});
   const metricLabel=key=>metrics[key][index]+(metrics[key][4]?" · "+metrics[key][4]:"");
   const drugName=key=>drugs[key]?.[index]??(typeof key==="string"?key.charAt(0).toUpperCase()+key.slice(1):"");
-  const formatEvent=event=>verbs[event.category+":"+event.type]?.[index]??
-   (event.note?t(event.note.category):null)??t(event.type)??t(event.kind)??t("events");
+  function formatEvent(event){
+   if(event.category==="logbook"){
+    const description=root.SimtactLogbook?.describe(event,language);
+    if(event.type==="observation")return description||t("observation");
+    if(event.type==="correction")return [t("correction"),description].filter(Boolean).join(" · ");
+    if(event.type==="link")return t(event.data.related?"matched":"unlinked");
+   }
+   return verbs[event.category+":"+event.type]?.[index]??
+    (event.note?t(event.note.category):null)??t(event.type)??t(event.kind)??t("events");
+  }
   const categoryLabel=key=>t(key)??t("events");
   const displayValue=value=>Number.isFinite(value)?number.format(value):typeof value==="boolean"?t(value?"yes":"no"):
    t(value)??String(value);
-  let visible=false, socket=null, requests=new Map(), pending=null, active=null, runs=[], selected=null, run=null, followLatest=true,
-      selectedEventId=null, cursorAt=0, followCursor=true, changedNotice=false, selectedDevice=null, refreshTimer, diagnosticKey;
+  let visible=false, socket=null, requests=new Map(), pending=null, active=null, runs=[], selected=null, run=null, timelineEvents=[], followLatest=true,
+      selectedEventId=null, cursorAt=0, followCursor=true, changedNotice=false, selectedDevice=null, refreshTimer, logbookTimer, diagnosticKey;
 
   const header=node("header","deb-header");
   const headline=node("div");headline.append(node("h2","",t("debrief")),node("p","deb-purpose",t("training")));
@@ -454,6 +471,13 @@
     requestAnimationFrame(draw);
    }
   }
+  function logbookChanged(){
+   if(!visible||logbookTimer||selected!==(active??runs[0]?.generation))return;
+   logbookTimer=setTimeout(()=>{
+    logbookTimer=null;
+    if(visible&&selected===(active??runs[0]?.generation)&&!pending)request("get",selected);
+   },500);
+  }
   function connection(){
    const next=canSend()?getSocket():null;
    if(socket===next){syncControls();return;}
@@ -465,7 +489,10 @@
    } else if(visible)message.textContent=t("offline");
    syncControls();
   }
-  function latestEvent(entry){return date(entry.note?.observedAt)?entry.note.observedAt:entry.registeredAt;}
+  function latestEvent(entry){
+   const observedAt=entry.note?.observedAt??(entry.category==="logbook"&&entry.type==="observation"?entry.data.observedAt:null);
+   return date(observedAt)?observedAt:entry.registeredAt;
+  }
   function latestTime(){
    if(!run)return 0;
    if(date(run.endedAt))return run.endedAt;
@@ -560,6 +587,18 @@
   }
   function render(){
    const summary=core.summary(run);
+   const logbook=new Map(core.logbookGroups(run).map(entry=>[entry.id,entry]));
+   const linked=new Map([...logbook.values()].filter(entry=>entry.confirmed).map(entry=>[entry.related,entry]));
+   timelineEvents=run.events.flatMap(event=>{
+    if(event.category!=="logbook"){
+     const observation=linked.get(event.id);
+     return [observation?{...event,observation}:event];
+    }
+    const observation=logbook.get(event.id);
+    if(!observation||observation.confirmed)return [];
+    return [{...event,data:{event:observation.event,observedAt:observation.observedAt},observation}];
+   });
+   if(logbook.get(selectedEventId)?.confirmed)selectedEventId=logbook.get(selectedEventId).related;
    overviewHeading.textContent=summary.scenario?.title||t("free");
    overviewList.replaceChildren();
    listEntry(overviewList,t("mode"),t(summary.scenario?.mode)??t("manual"));
@@ -592,11 +631,14 @@
    renderTimeline();renderDiagnostics();renderMetrics();renderNotes();renderCursor();syncControls();
   }
   function eventSearch(event){
-   return [formatEvent(event),categoryLabel(event.category),event.note?.text,...Object.values(event.data??{}).filter(scalar)].join(" ").toLocaleLowerCase(locale);
+   const observed=event.observation?.event;
+   return [formatEvent(event),categoryLabel(event.category),event.note?.text,event.data?.event?.text,observed?.text,observed?.medication,
+    ...Object.values(event.data??{}).filter(scalar)].join(" ").toLocaleLowerCase(locale);
   }
   function filteredEvents(){
    const query=search.value.trim().toLocaleLowerCase(locale);
-   return run.events.filter(event=>(!category.value||event.category===category.value)&&(!query||eventSearch(event).includes(query)))
+   return timelineEvents.filter(event=>(!category.value||event.category===category.value||
+    category.value==="logbook"&&event.observation)&&(!query||eventSearch(event).includes(query)))
     .sort((left,right)=>latestEvent(left)-latestEvent(right));
   }
   function renderTimeline(){
@@ -612,6 +654,7 @@
     if(event.data?.drug)entry.append(node("small","deb-event-note",drugName(event.data.drug)+
      (Number.isFinite(event.data.dose)&&event.data.unit?(" · "+number.format(event.data.dose)+" "+event.data.unit):"")));
     if(event.note)entry.append(node("small","deb-event-note",event.note.text));
+    if(event.observation?.confirmed)entry.append(node("small","deb-event-note",t("matched")));
     if(event.aggregate)entry.append(node("small","","×"+number.format(event.aggregate.count)));
     entry.onclick=()=>selectEvent(event);
     item.append(entry);return item;
@@ -647,7 +690,7 @@
    return samples;
   }
   function renderContext(){
-   const event=run.events.find(item=>item.id===selectedEventId);
+   const event=timelineEvents.find(item=>item.id===selectedEventId);
    details.replaceChildren();
    if(!event)details.append(node("p","note",t("chooseEvent")));
    if(event){
@@ -667,6 +710,7 @@
      listEntry(info,t("firstOccurrence"),calendar.format(event.aggregate.firstAt));
     }
     details.append(info);
+    if(event.observation)renderObservation(event.observation,event.category!=="logbook");
     if(event.note?.text)details.append(node("p","deb-note-text",event.note.text));
    }
    const samples=contextSamples(cursorAt);
@@ -692,8 +736,37 @@
     details.append(group);
    }
   }
+  function renderObservation(observation,linked){
+   const description=event=>root.SimtactLogbook?.describe({event},language)??t("observation");
+   if(linked){
+    const info=node("dl","deb-data");
+    listEntry(info,t("matched"),[description(observation.event),t(observation.role)].filter(Boolean).join(" · "));
+    renderEventData(info,{category:"logbook",data:observation});
+    details.append(info);
+   }
+   if(!observation.trail.length)return;
+   const audit=node("details","deb-sample-summary"),list=node("ul","deb-notes");
+   audit.append(node("summary","",t("audit")),list);
+   const line=(label,entry)=>node("li","",[label,entry.event&&description(entry.event),entry.event?.text,
+    t(entry.role),date(entry.observedAt)?t("observedAt")+" "+seconds((entry.observedAt-run.startedAt)/1000):null,
+    date(entry.registeredAt)?t("recordedAt")+" "+calendar.format(entry.registeredAt):null].filter(Boolean).join(" · "));
+   list.append(line(t("original"),{...observation.original,role:observation.role,registeredAt:observation.registeredAt}));
+   for(const revision of observation.trail){
+    const label=revision.type==="correction"?t("correction"):t(revision.related?"matched":"unlinked");
+    list.append(line(label,revision));
+   }
+   details.append(audit);
+  }
   function renderEventData(list,{data:raw,category:kind}){
    const data=raw??{};
+   if(kind==="logbook"){
+    if(date(data.observedAt))listEntry(list,t("observedAt"),calendar.format(data.observedAt));
+    if(data.event?.medication)listEntry(list,t("drug"),data.event.medication);
+    if(Number.isFinite(data.event?.dose))listEntry(list,t("dose"),[number.format(data.event.dose),data.event.unit].filter(Boolean).join(" "));
+    if(data.event?.route)listEntry(list,t("route"),displayValue(data.event.route));
+    if(data.event?.text)listEntry(list,t("note"),data.event.text);
+    return;
+   }
    for(const [name,value] of Object.entries(data)){
     const label=name==="canonicalDose"?t("simulatedDose"):t(name)??(metrics[name]&&metricLabel(name));
     if(!label||!scalar(value)||name==="source")continue;
@@ -906,7 +979,7 @@
   search.oninput=renderTimeline;category.onchange=renderTimeline;
   if(typeof ResizeObserver!=="undefined")new ResizeObserver(draw).observe(canvas);
   syncControls();
-  return {receive,connection,setVisible};
+  return {receive,connection,setVisible,logbookChanged};
  }
  root.SimtactObservationComposer=Object.freeze({create:observationComposer});
  root.SimtactDebriefingPanel=Object.freeze({mount});
