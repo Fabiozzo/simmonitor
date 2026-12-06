@@ -2,159 +2,189 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SIMTACT · Regia 2.29</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SIMTACT · Regia 2.29 · Revisione 1</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="console.css">
   <script src="console.js" defer></script>
+  <script src="console-actions.js" defer></script>
 </head>
-<body>
-<header class="top">
-  <a class="brand" href="review.html">SIMTACT <span>Medical</span></a>
-  <nav aria-label="Revisione">
-    <a href="review.html">Revisione</a>
-    <a href="console.html" aria-current="page">Regia</a>
-    <a href="observer.html">Observer</a>
-    <a href="debrief.html">Debriefing</a>
-  </nav>
+<body class="regia">
+<header class="regia-header">
+  <a class="review-home" href="review.html" aria-label="SIMTACT Medical · Revisione 2.29">
+    <strong>SIMTACT</strong><span>Revisione 2.29</span>
+  </a>
+  <div class="scenario-state">
+    <h1 id="overview-title">Shock emorragico</h1>
+    <p id="phase" role="status">Compenso iniziale</p>
+  </div>
+  <button type="button" class="phase-button" data-phase>Fase successiva</button>
+  <div class="session-controls" aria-label="Stato della sessione">
+    <span class="mode-badge" id="mode-status" role="status">Evoluzione automatica</span>
+    <span class="connected" id="connection"><span aria-hidden="true">●</span> Connesso</span>
+    <button type="button" id="pause" aria-pressed="false">Pausa</button>
+  </div>
 </header>
-<main>
-  <header class="overview">
-    <div><h1 id="overview-title">Shock emorragico</h1><p id="phase">Compenso iniziale</p></div>
-    <div class="session-controls">
-      <span class="pill" id="connection">● Connesso</span>
-      <button type="button" id="pause">Pausa</button>
-    </div>
-  </header>
-  <nav class="console-shortcuts" aria-label="Comandi della regia">
-    <a class="button" href="#vitali">Vitali</a>
-    <a class="button" href="#azioni">Azioni</a>
-    <a class="button primary" href="ega.html" id="open-ega">Preleva EGA</a>
-  </nav>
+<main class="regia-main">
   <div class="console console-review">
-    <details class="card monitor monitor-review" open>
-      <summary>Anteprima monitor collegato</summary>
-      <div class="section-top">
-        <label for="device">Dispositivo</label>
-        <select id="device"><option value="bed">Monitor letto</option><option value="backup">Monitor di riserva</option><option value="offline">Monitor con telemetria assente</option></select>
-      </div>
-      <p class="label" id="monitor-source" role="status">Misure del dispositivo · tracciati ricostruiti</p>
-      <canvas id="wave" role="img" aria-label="Tracciati dimostrativi di ECG, pletismografia e capnografia"></canvas>
-      <dl class="readouts">
-        <div><dt>FC</dt><dd><strong id="measured-hr">108</strong><small>bpm</small></dd></div>
-        <div><dt>SpO₂</dt><dd><strong id="measured-spo">95</strong><small>%</small></dd></div>
-        <div><dt>PA</dt><dd><strong id="measured-bp">112/70</strong><small>mmHg</small></dd></div>
-      </dl>
-    </details>
+    <div class="regia-left">
+      <details class="card monitor monitor-review" open>
+        <summary>Anteprima monitor collegato</summary>
+        <div class="monitor-context">
+          <label class="sr" for="device">Dispositivo</label>
+          <select id="device">
+            <option value="bed">Monitor letto</option>
+            <option value="backup">Monitor di riserva</option>
+            <option value="offline">Telemetria assente</option>
+          </select>
+          <p class="label" id="monitor-source" role="status">Misure del dispositivo · tracciati ricostruiti</p>
+        </div>
+        <canvas id="wave" role="img" aria-label="Tracciati dimostrativi di ECG, pletismografia, capnografia e pressione arteriosa"></canvas>
+        <dl class="readouts monitor-values">
+          <div class="read-ecg"><dt>FC</dt><dd><strong id="measured-hr">108</strong><small>bpm</small></dd></div>
+          <div class="read-pleth"><dt>SpO₂</dt><dd><strong id="measured-spo">95</strong><small>%</small></dd></div>
+          <div class="read-co2"><dt>EtCO₂</dt><dd><strong id="measured-et">33</strong><small>mmHg</small></dd></div>
+          <div><dt>FR</dt><dd><strong id="measured-rr">22</strong><small>/min</small></dd></div>
+          <div><dt>Temperatura</dt><dd><strong id="measured-temp">36,7</strong><small>°C</small></dd></div>
+          <div class="read-nibp"><dt id="nibp-label">NIBP</dt><dd><strong id="measured-bp">112/70</strong><small id="measured-nibp-map">PAM 84 mmHg</small></dd></div>
+          <div class="read-art"><dt>ART</dt><dd><strong id="measured-art">110/68</strong><small id="measured-art-map">PAM 82 mmHg</small></dd></div>
+        </dl>
+      </details>
+
+      <section class="card operational" id="azioni" aria-labelledby="actions-title">
+        <h2 id="actions-title">Azioni</h2>
+        <div class="action-grid">
+          <a class="button primary action-ega" href="ega.html" data-open-ega>Preleva EGA</a>
+          <button type="button" data-action="Terapie">Terapie</button>
+          <button type="button" data-cpr>Avvia RCP</button>
+          <button type="button" data-action="Ossigenazione">Ossigenazione</button>
+          <button type="button" data-action="Ventilazione">Ventilazione</button>
+          <button type="button" data-action="Defibrillazione">Defibrillazione</button>
+          <button type="button" data-action="Reperti diagnostici">Reperti diagnostici</button>
+          <button type="button" data-action="Registra evento">Registra evento</button>
+          <button type="button" data-action="Altro">Altro</button>
+        </div>
+        <p id="action-summary" class="label" role="status">Sessione dimostrativa</p>
+      </section>
+    </div>
+
     <section class="card targets" id="vitali" aria-labelledby="vitals-title">
       <div class="section-top">
         <h2 id="vitals-title">Parametri vitali</h2>
-        <span class="pill" id="authority" role="status">Fisiologia attiva</span>
+        <p class="label" id="mode-caption">Valori calcolati</p>
       </div>
-      <div class="authority-controls">
-        <button type="button" id="manual">Passa a manuale</button>
-        <button type="button" id="override">Override temporaneo</button>
-        <button type="button" id="resume" hidden>Riprendi fisiologia</button>
-        <button type="button" id="clear" hidden>Termina override</button>
+      <div class="control-mode" aria-label="Modifica dei parametri">
+        <button type="button" id="manual">Controllo manuale</button>
+        <button type="button" id="override">Modifica temporanea</button>
+        <button type="button" id="resume" hidden>Riprendi evoluzione automatica</button>
+        <button type="button" id="clear" hidden>Termina modifica</button>
+        <label id="override-duration" hidden>Durata <select id="duration"><option>30 secondi</option><option selected>1 minuto</option><option>2 minuti</option></select></label>
+        <details id="calculated" hidden>
+          <summary>Valori calcolati</summary>
+          <p>FC 108 bpm · PA 112/70 mmHg · SpO₂ 95% · FR 22/min · EtCO₂ 33 mmHg · Temperatura 36,7 °C</p>
+        </details>
       </div>
-      <p class="label" id="authority-caption">Valori canonici del motore. Scegli come intervenire per modificarli.</p>
       <fieldset id="vitals" disabled aria-labelledby="vitals-title">
         <div class="control-grid">
         <div class="control">
           <label for="hr">FC</label>
-          <input id="hr" aria-label="Frequenza cardiaca" type="range" min="0" max="250" step="1" value="108">
-          <input id="hr-number" aria-label="Frequenza cardiaca, valore numerico in bpm" type="number" min="0" max="250" step="1" value="108" required>
+          <input id="hr" aria-label="Frequenza cardiaca" type="range" min="0" max="300" step="1" value="108">
+          <input id="hr-number" aria-label="Frequenza cardiaca, valore numerico in bpm" type="number" inputmode="numeric" min="0" max="300" step="1" value="108" required>
           <span>bpm</span>
         </div>
         <div class="control">
           <label for="spo">SpO₂</label>
-          <input id="spo" aria-label="Saturazione" type="range" min="50" max="100" step="1" value="95">
-          <input id="spo-number" aria-label="Saturazione, valore numerico in %" type="number" min="50" max="100" step="1" value="95" required>
+          <input id="spo" aria-label="Saturazione" type="range" min="0" max="100" step="1" value="95">
+          <input id="spo-number" aria-label="Saturazione, valore numerico in %" type="number" inputmode="numeric" min="0" max="100" step="1" value="95" required>
           <span>%</span>
         </div>
         <div class="control">
           <label for="sys">PA sistolica</label>
-          <input id="sys" aria-label="Pressione sistolica" type="range" min="0" max="260" step="1" value="112">
-          <input id="sys-number" aria-label="Pressione sistolica, valore numerico in mmHg" type="number" min="0" max="260" step="1" value="112" required>
+          <input id="sys" aria-label="Pressione sistolica" type="range" min="0" max="300" step="1" value="112">
+          <input id="sys-number" aria-label="Pressione sistolica, valore numerico in mmHg" type="number" inputmode="numeric" min="0" max="300" step="1" value="112" required>
           <span>mmHg</span>
         </div>
         <div class="control">
           <label for="dia">PA diastolica</label>
-          <input id="dia" aria-label="Pressione diastolica" type="range" min="0" max="180" step="1" value="70">
-          <input id="dia-number" aria-label="Pressione diastolica, valore numerico in mmHg" type="number" min="0" max="180" step="1" value="70" required>
+          <input id="dia" aria-label="Pressione diastolica" type="range" min="0" max="250" step="1" value="70">
+          <input id="dia-number" aria-label="Pressione diastolica, valore numerico in mmHg" type="number" inputmode="numeric" min="0" max="250" step="1" value="70" required>
           <span>mmHg</span>
         </div>
         <div class="control">
           <label for="rr">FR</label>
-          <input id="rr" aria-label="Frequenza respiratoria" type="range" min="0" max="60" step="1" value="22">
-          <input id="rr-number" aria-label="Frequenza respiratoria, valore numerico in /min" type="number" min="0" max="60" step="1" value="22" required>
+          <input id="rr" aria-label="Frequenza respiratoria" type="range" min="0" max="80" step="1" value="22">
+          <input id="rr-number" aria-label="Frequenza respiratoria, valore numerico in /min" type="number" inputmode="numeric" min="0" max="80" step="1" value="22" required>
           <span>/min</span>
         </div>
         <div class="control">
           <label for="et">EtCO₂</label>
-          <input id="et" aria-label="EtCO₂" type="range" min="0" max="100" step="1" value="33">
-          <input id="et-number" aria-label="EtCO₂, valore numerico in mmHg" type="number" min="0" max="100" step="1" value="33" required>
+          <input id="et" aria-label="EtCO₂" type="range" min="0" max="120" step="1" value="33">
+          <input id="et-number" aria-label="EtCO₂, valore numerico in mmHg" type="number" inputmode="numeric" min="0" max="120" step="1" value="33" required>
           <span>mmHg</span>
         </div>
         <div class="control">
-          <label for="temp">Temp.</label>
-          <input id="temp" aria-label="Temperatura" type="range" min="33" max="42" step="0.1" value="36.7">
-          <input id="temp-number" aria-label="Temperatura, valore numerico in °C" type="number" min="33" max="42" step="0.1" value="36.7" required>
+          <label for="temp">Temperatura</label>
+          <input id="temp" aria-label="Temperatura" type="range" min="25" max="45" step=".1" value="36.7">
+          <input id="temp-number" aria-label="Temperatura, valore numerico in °C" type="number" inputmode="decimal" min="25" max="45" step=".1" value="36.7" required>
           <span>°C</span>
         </div>
         </div>
         <p id="edit-feedback" role="status"></p>
-        <label class="rhythm" for="rhythm">Ritmo ECG
-          <select id="rhythm"><option>Sinusale</option><option>Fibrillazione atriale</option><option>Tachicardia ventricolare</option></select>
-        </label>
+        <div class="rhythm-row">
+          <label class="rhythm" for="rhythm">Ritmo ECG
+            <select id="rhythm">
+              <optgroup label="Sinusali">
+                <option value="sinus">Ritmo sinusale</option>
+                <option value="stachy">Tachicardia sinusale</option>
+                <option value="sbrady">Bradicardia sinusale</option>
+              </optgroup>
+              <optgroup label="Disturbi della conduzione">
+                <option value="bav1">BAV di I grado</option>
+                <option value="bav2a">BAV II Mobitz 1</option>
+                <option value="bav2b">BAV II Mobitz 2</option>
+                <option value="bav3">BAV di III grado</option>
+                <option value="paced">Ritmo da pacemaker</option>
+              </optgroup>
+              <optgroup label="Aritmie">
+                <option value="af">Fibrillazione atriale</option>
+                <option value="svt">TPSV</option>
+                <option value="vt">Tachicardia ventricolare</option>
+                <option value="tdp">Torsione di punta</option>
+                <option value="vf">Fibrillazione ventricolare</option>
+                <option value="asys">Asistolia</option>
+                <option value="pea">PEA</option>
+              </optgroup>
+            </select>
+          </label>
+          <label id="vt-pulse" hidden><input type="checkbox" id="pulse"> TV con polso</label>
+        </div>
       </fieldset>
-      <div id="override-duration" class="override-duration" hidden>
-        <label for="duration">Durata override</label>
-        <select id="duration"><option>30 secondi</option><option selected>1 minuto</option><option>2 minuti</option></select>
-      </div>
-      <details id="canonical" hidden>
-        <summary>Valori canonici durante l’override</summary>
-        <p>FC 108 bpm · PA 112/70 mmHg · SpO₂ 95% · FR 22/min · EtCO₂ 33 mmHg · Temperatura 36,7 °C</p>
-      </details>
       <fieldset class="channels">
         <legend>Sensori e canali</legend>
-        <label><input type="checkbox" checked> ECG</label>
-        <label><input type="checkbox" checked> SpO₂</label>
-        <label><input type="checkbox" checked> NIBP</label>
-        <label><input type="checkbox"> ART</label>
-        <label><input type="checkbox" checked> Capnografia</label>
+        <label><input type="checkbox" id="sensor-ecg" checked> ECG</label>
+        <label><input type="checkbox" id="sensor-spo" checked> SpO₂</label>
+        <label><input type="checkbox" id="sensor-nibp" checked> NIBP</label>
+        <label><input type="checkbox" id="sensor-art" checked> ART</label>
+        <label><input type="checkbox" id="sensor-capno" checked> Capnografia</label>
+        <label><input type="checkbox" id="sensor-temp" checked> Temperatura</label>
       </fieldset>
     </section>
-    <section class="card operational" id="azioni" aria-labelledby="actions-title">
-      <div class="section-top"><h2 id="actions-title">Azioni</h2><button type="button" data-action="Fase successiva">Fase successiva</button></div>
-      <div class="action-grid">
-        <button type="button" data-action="Reperti diagnostici">Reperti diagnostici</button>
-        <button type="button" data-action="Terapie">Terapie</button>
-        <button type="button" data-action="Ossigenazione">Ossigenazione</button>
-        <button type="button" data-action="Ventilazione">Ventilazione</button>
-        <button type="button" data-action="Rianimazione">Rianimazione</button>
-        <button type="button" data-action="Defibrillazione">Defibrillazione</button>
-        <button type="button" data-action="Registra evento">Registra evento</button>
-      </div>
-    </section>
   </div>
-  <footer class="console-footer">
-    <a class="button" href="review.html#configurazione">Configurazione</a>
-    <a class="button" href="review.html#specialistica">Fisiologia specialistica</a>
-    <button type="button" data-action="Concludi esercitazione">Concludi esercitazione</button>
-    <span class="label">Mockup · sessione dimostrativa</span>
-  </footer>
 </main>
-<dialog id="action-dialog" aria-labelledby="action-title">
-  <h2 id="action-title"></h2>
-  <p id="action-description"></p>
+<nav class="mobile-dock" aria-label="Comandi rapidi">
+  <a href="#vitali">Vitali</a>
+  <a href="ega.html" data-open-ega>EGA</a>
+  <button type="button" data-action="Terapie">Terapie</button>
+  <button type="button" data-action="RCP">RCP</button>
+  <button type="button" data-action="Altro">Altro</button>
+</nav>
+<aside id="action-panel" aria-labelledby="action-title" hidden>
+  <div class="action-heading">
+    <h2 id="action-title"></h2>
+    <button type="button" data-close-action>Chiudi</button>
+  </div>
   <div id="action-fields"></div>
   <p id="action-feedback" role="status"></p>
-  <div class="dialog-actions">
-    <form method="dialog"><button>Chiudi</button></form>
-    <button type="button" id="confirm-action" class="primary" hidden></button>
-    <a class="button primary" id="finish" href="debrief.html" hidden>Apri il debriefing</a>
-  </div>
-</dialog>
+</aside>
 </body>
 </html>

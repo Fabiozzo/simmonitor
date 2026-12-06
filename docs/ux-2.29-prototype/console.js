@@ -5,168 +5,149 @@ const vitals = byId("vitals");
 const feedback = byId("edit-feedback");
 const monitor = document.querySelector(".monitor-review");
 const isManualExample = new URLSearchParams(location.search).get("modalita") === "manuale";
-let mode = isManualExample ? "manual" : "canonical";
+const narrow = matchMedia("(max-width: 800px)");
+let mode = isManualExample ? "manual" : "automatic";
 let paused = false;
 
 if (isManualExample) {
+  document.body.classList.add("manual-example");
   byId("overview-title").textContent = "Sessione libera";
   byId("phase").hidden = true;
-  document.querySelector('[data-action="Fase successiva"]').hidden = true;
-  byId("open-ega").href = "ega.html?modalita=manuale";
+  document.querySelector("[data-phase]").hidden = true;
+  for (const link of document.querySelectorAll("[data-open-ega]")) link.href = "ega.html?modalita=manuale";
 }
 
-const controls = [...vitals.querySelectorAll('input[type="range"]')].map(slider => ({
-  slider, number: byId(slider.id + "-number"), baseline: slider.value,
-}));
+const controls = new Map([...vitals.querySelectorAll('input[type="range"]')].map(slider => [
+  slider.id, { slider, number: byId(slider.id + "-number"), baseline: slider.value, committed: Number(slider.value) },
+]));
 
-function renderAuthority() {
-  const names = { canonical: paused ? "Fisiologia in pausa" : "Fisiologia attiva", manual: "Controllo manuale", override: "Override temporaneo" };
-  const labels = {
-    canonical: "Valori canonici del motore. Scegli come intervenire per modificarli.",
-    manual: "Valori impostati dalla regia.",
-    override: "Valori temporanei della regia. Il motore mantiene il proprio stato.",
-  };
-  byId("authority").textContent = names[mode];
-  byId("authority-caption").textContent = labels[mode];
-  vitals.disabled = mode === "canonical";
+function renderMode() {
+  const names = { automatic: "Evoluzione automatica", manual: "Controllo manuale", temporary: "Modifica temporanea" };
+  const labels = { automatic: "Valori calcolati", manual: "Valori impostati", temporary: "Valori temporanei" };
+  byId("mode-status").textContent = names[mode];
+  byId("mode-caption").textContent = labels[mode];
+  vitals.disabled = mode === "automatic";
   byId("manual").hidden = mode === "manual";
-  byId("override").hidden = mode !== "canonical" || paused || isManualExample;
+  byId("override").hidden = mode !== "automatic" || paused || isManualExample;
   byId("resume").hidden = mode !== "manual" || isManualExample;
-  for (const id of ["clear", "canonical", "override-duration"]) byId(id).hidden = mode !== "override";
-  byId("pause").textContent = paused ? "Riprendi esercitazione" : "Pausa";
-  byId("connection").textContent = paused ? "● Connesso · In pausa" : "● Connesso";
+  for (const id of ["clear", "calculated", "override-duration"]) byId(id).hidden = mode !== "temporary";
 }
 
 function chooseMode(next, focusId) {
   mode = next;
-  if (mode === "canonical") {
-    for (const { slider, number, baseline } of controls) {
+  if (mode === "automatic") {
+    for (const { slider, number, baseline } of controls.values()) {
       slider.value = number.value = baseline;
+      controls.get(slider.id).committed = Number(baseline);
       slider.removeAttribute("aria-invalid");
       number.removeAttribute("aria-invalid");
     }
     byId("rhythm").selectedIndex = 0;
+    byId("vt-pulse").hidden = true;
+    byId("calculated").open = false;
   }
-  feedback.textContent = "";
-  renderAuthority();
-  byId(focusId).focus();
+  showEdit();
+  renderMode();
+  paintMonitor();
+  byId(focusId).focus({ preventScroll: true });
 }
 
 byId("manual").onclick = () => chooseMode("manual", "hr");
-byId("override").onclick = () => chooseMode("override", "hr");
-byId("resume").onclick = () => { paused = false; chooseMode("canonical", "manual"); };
-byId("clear").onclick = () => chooseMode("canonical", paused ? "manual" : "override");
-byId("pause").onclick = () => { paused = !paused; renderAuthority(); };
-renderAuthority();
+byId("override").onclick = () => chooseMode("temporary", "hr");
+byId("resume").onclick = () => chooseMode("automatic", "manual");
+byId("clear").onclick = () => chooseMode("automatic", paused ? "manual" : "override");
+byId("pause").onclick = () => {
+  paused = !paused;
+  byId("pause").textContent = paused ? "Riprendi" : "Pausa";
+  byId("pause").setAttribute("aria-pressed", String(paused));
+  renderMode();
+};
+renderMode();
 
-function confirmEdit() {
-  const reversed = Number(byId("sys").value) < Number(byId("dia").value);
-  for (const id of ["sys", "dia"]) {
-    for (const field of [byId(id), byId(id + "-number")]) {
-      if (reversed || !field.validity.valid) field.setAttribute("aria-invalid", "true");
-      else field.removeAttribute("aria-invalid");
-    }
-  }
-  feedback.textContent = reversed
-    ? "La sistolica deve essere almeno pari alla diastolica."
-    : "Valore dimostrativo aggiornato.";
+const phaseButton = document.querySelector("[data-phase]");
+phaseButton.title = "Controllo della causa";
+phaseButton.onclick = () => {
+  const phase = byId("phase");
+  phase.textContent = phaseButton.title;
+  phaseButton.textContent = "Ultima fase";
+  phaseButton.disabled = true;
+  phase.tabIndex = -1;
+  phase.focus({ preventScroll: true });
+};
+
+function showEdit(message = "", error = false) {
+  feedback.textContent = message;
+  feedback.classList.toggle("error", error);
 }
 
-for (const { slider, number } of controls) {
+function commit(control) {
+  const { slider, number } = control;
+  if (!number.validity.valid) {
+    number.setAttribute("aria-invalid", "true");
+    showEdit("Inserisci un valore compreso fra " + number.min + " e " + number.max + ".", true);
+    return;
+  }
+  number.removeAttribute("aria-invalid");
+  const isPressure = slider.id === "sys" || slider.id === "dia";
+  if (isPressure) {
+    const pressure = ["sys", "dia"].map(key => controls.get(key));
+    const reversed = Number(pressure[0].slider.value) < Number(pressure[1].slider.value);
+    for (const field of pressure) {
+      field.slider.setAttribute("aria-invalid", String(reversed));
+      field.number.setAttribute("aria-invalid", String(reversed || !field.number.validity.valid));
+    }
+    if (reversed || pressure.some(field => !field.number.validity.valid)) {
+      showEdit(reversed ? "La sistolica deve essere almeno pari alla diastolica." : "Completa entrambi i valori di pressione.", true);
+      return;
+    }
+    for (const field of pressure) field.committed = Number(field.slider.value);
+  } else {
+    control.committed = Number(slider.value);
+  }
+  showEdit("Valore dimostrativo aggiornato.");
+  paintMonitor();
+}
+
+for (const control of controls.values()) {
+  const { slider, number } = control;
   slider.oninput = () => {
     number.value = slider.value;
     number.removeAttribute("aria-invalid");
-    feedback.textContent = "";
+    showEdit();
   };
-  slider.onchange = confirmEdit;
+  slider.onchange = () => commit(control);
   number.oninput = () => { if (number.validity.valid) slider.value = number.value; };
-  number.onchange = () => {
-    if (!number.validity.valid) {
-      number.setAttribute("aria-invalid", "true");
-      feedback.textContent = "Inserisci un valore compreso fra " + number.min + " e " + number.max + ".";
-      return;
-    }
-    number.removeAttribute("aria-invalid");
-    confirmEdit();
-  };
+  number.onchange = () => commit(control);
   number.onkeydown = event => { if (event.key === "Enter") number.blur(); };
 }
-byId("rhythm").onchange = confirmEdit;
 
-const actionDialog = byId("action-dialog");
-const actionFields = byId("action-fields");
-const actionFeedback = byId("action-feedback");
-const confirmAction = byId("confirm-action");
-const actions = {
-  "Terapie": { label: "Intervento", options: ["Supporto infusionale", "Somministrazione simulata"], command: "Conferma intervento" },
-  "Ossigenazione": { label: "Supporto", options: ["Aria ambiente", "Ossigeno supplementare"], command: "Imposta supporto" },
-  "Ventilazione": { label: "Modalità", options: ["Spontanea", "Manuale", "Ventilatore collegato"], command: "Imposta modalità" },
-  "Rianimazione": { label: "Azione", options: ["Avvia RCP", "Interrompi RCP", "Conferma ROSC"], command: "Conferma azione" },
-  "Defibrillazione": { description: "Conferma l’intervento sul defibrillatore virtuale.", command: "Conferma shock simulato" },
-  "Reperti diagnostici": { label: "Reperto associato", options: ["ECG a 12 derivazioni", "Esame ematico"], command: "Mostra anteprima" },
-  "Fase successiva": { description: "Passa da Compenso iniziale a Controllo della causa.", command: "Avanza fase" },
-  "Registra evento": {
-    label: "Categoria", options: ["Chiamata di aiuto", "Controllo ritmo", "RCP", "Defibrillazione", "Farmaco", "Accesso IV/IO", "Ventilazione", "Vie aeree", "ROSC", "Prelievi ed esami", "CRM", "Altro"],
-    command: "Registra osservazione",
-  },
-  "Concludi esercitazione": { description: "Conferma la conclusione e apri il riepilogo dell’esercitazione." },
+const rhythmPresets = {
+  sinus: 78, stachy: 130, sbrady: 42, bav1: 64, bav2a: 54, bav2b: 48, bav3: 38,
+  af: 120, svt: 180, vt: 180, tdp: 230, asys: 0, pea: 60, paced: 70,
 };
+byId("rhythm").onchange = () => {
+  const variant = byId("rhythm").value;
+  byId("vt-pulse").hidden = variant !== "vt";
+  byId("pulse").checked = false;
+  if (Object.hasOwn(rhythmPresets, variant)) {
+    const hr = controls.get("hr");
+    hr.slider.value = hr.number.value = rhythmPresets[variant];
+    commit(hr);
+  } else {
+    showEdit("Ritmo dimostrativo aggiornato.");
+    paintMonitor();
+  }
+};
+byId("pulse").onchange = paintMonitor;
 
-function addActionField(labelText, field) {
-  const label = document.createElement("label");
-  label.append(labelText, field);
-  actionFields.append(label);
-}
-function addActionChoices(labelText, options) {
-  const choice = document.createElement("select");
-  for (const option of options) choice.add(new Option(option));
-  addActionField(labelText, choice);
-}
-
-for (const button of document.querySelectorAll("[data-action]")) {
-  button.onclick = () => {
-    const title = button.dataset.action;
-    const action = actions[title];
-    byId("action-title").textContent = title;
-    byId("action-description").textContent = action.description ?? "";
-    actionFeedback.textContent = "";
-    actionFields.replaceChildren();
-    byId("finish").hidden = title !== "Concludi esercitazione";
-    confirmAction.hidden = !action.command;
-    confirmAction.disabled = false;
-    confirmAction.textContent = action.command ?? "";
-
-    if (action.options) addActionChoices(action.label, action.options);
-    if (title === "Registra evento") {
-      const note = document.createElement("textarea");
-      note.rows = 2;
-      addActionField("Nota facoltativa", note);
-      const full = document.createElement("a");
-      full.href = "observer.html#osservazione";
-      full.textContent = "Vedi tutti i campi del registro";
-      actionFields.append(full);
-    }
-    if (title === "Reperti diagnostici") addActionChoices("Destinatario", ["Monitor letto", "Schermo partecipanti"]);
-    confirmAction.onclick = () => {
-      if (title === "Fase successiva") {
-        const phase = byId("phase");
-        phase.textContent = "Controllo della causa";
-        button.disabled = true;
-        actionDialog.close();
-        phase.tabIndex = -1;
-        phase.focus();
-        return;
-      }
-      actionFeedback.textContent = title === "Registra evento"
-        ? "Osservazione registrata nell’esempio."
-        : "Azione selezionata nel mockup.";
-      confirmAction.disabled = true;
-    };
-    actionDialog.showModal();
-  };
-}
-
+const sensors = Object.fromEntries([...document.querySelectorAll(".channels input")].map(input => [input.id.slice(7), input]));
+const measured = {
+  bed: { hr: 108, spo: 95, et: 33, rr: 22, temp: 36.7, pressure: "112/70", map: 84, art: "110/68", artMap: 82 },
+  backup: { hr: 106, spo: 94, et: 32, rr: 21, temp: 36.6, pressure: "110/68", map: 82, art: "109/67", artMap: 81 },
+};
+const temperatureFormat = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const canvas = byId("wave");
+
 function drawMonitor() {
   const { width, height } = canvas.getBoundingClientRect();
   if (!width || !height) return;
@@ -180,41 +161,91 @@ function drawMonitor() {
   for (let x = 0; x < width; x += 16) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
   for (let y = 0; y < height; y += 16) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
   ctx.stroke();
-  const channels = [["ECG II", "#73e8a7"], ["Pletismografia", "#76dcf1"], ["Capnografia", "#f6cb82"]];
-  channels.forEach(([label, color], index) => {
-    const baseline = (index + .72) * height / 3;
+  const channels = [
+    ["ECG II", "#73e8a7", "ecg", 105],
+    ["Pletismografia", "#76dcf1", "spo", 105],
+    ["Capnografia", "#f6cb82", "capno", 224],
+    ["Pressione arteriosa", "#f4a39a", "art", 105],
+  ];
+  channels.forEach(([label, color, sensor, period], index) => {
+    const baseline = (index + .79) * height / channels.length;
     ctx.fillStyle = ctx.strokeStyle = color;
     ctx.font = "12px system-ui";
-    ctx.fillText(label, 8, index * height / 3 + 16);
-    ctx.lineWidth = 1.6;
+    ctx.fillText(label, 8, index * height / channels.length + 13);
+    if (!sensors[sensor].checked || (sensor === "art" && byId("device").value === "offline")) return;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let x = 0; x <= width; x++) {
-      const period = [105, 105, 224][index];
       const phase = (x % period) / period;
       const pulse = (position, spread) => Math.exp(-((phase - position) ** 2) / spread);
-      const offset = [
+      const offsets = [
         3 * pulse(.16, .006) - 6 * pulse(.32, .0005) + 22 * pulse(.38, .0006) - 6 * pulse(.44, .001) + 5 * pulse(.68, .01),
         15 * pulse(.37, .023) + 6 * pulse(.65, .025),
         Math.max(0, Math.min(20, (phase - .23) * 145, (.78 - phase) * 190)),
-      ][index];
-      if (x === 0) ctx.moveTo(x, baseline - offset);
-      else ctx.lineTo(x, baseline - offset);
+        16 * pulse(.26, .009) + 10 * pulse(.50, .021) + 4 * pulse(.72, .03),
+      ];
+      if (x === 0) ctx.moveTo(x, baseline - offsets[index]);
+      else ctx.lineTo(x, baseline - offsets[index]);
     }
     ctx.stroke();
   });
 }
 
-byId("device").onchange = () => {
-  const selected = byId("device").value;
-  const backup = selected === "backup";
-  byId("monitor-source").textContent = selected === "offline"
-    ? "Telemetria assente · proiezione locale di esempio"
+function paintMonitor() {
+  const device = byId("device").value;
+  const projection = device === "offline";
+  const values = measured[device] ?? Object.fromEntries([...controls].map(([key, control]) => [key, control.committed]));
+  byId("monitor-source").textContent = projection
+    ? "Telemetria assente · proiezione locale"
     : "Misure del dispositivo · tracciati ricostruiti";
-  byId("measured-hr").textContent = backup ? "106" : "108";
-  byId("measured-spo").textContent = backup ? "94" : "95";
-  byId("measured-bp").textContent = backup ? "110/68" : "112/70";
-};
-monitor.open = !matchMedia("(max-width: 760px)").matches;
+  byId("measured-hr").textContent = sensors.ecg.checked ? values.hr : "—";
+  byId("measured-spo").textContent = sensors.spo.checked ? values.spo : "—";
+  byId("measured-et").textContent = sensors.capno.checked ? values.et : "—";
+  byId("measured-rr").textContent = values.rr;
+  byId("measured-temp").textContent = sensors.temp.checked ? temperatureFormat.format(values.temp) : "—";
+  byId("nibp-label").textContent = projection ? "PA impostata" : "NIBP";
+  const pressure = projection ? values.sys + "/" + values.dia : values.pressure;
+  const map = projection ? Math.round(values.dia + (values.sys - values.dia) / 3) : values.map;
+  byId("measured-bp").textContent = sensors.nibp.checked ? pressure : "—";
+  byId("measured-nibp-map").textContent = sensors.nibp.checked ? "PAM " + map + " mmHg" : "Non disponibile";
+  byId("measured-art").textContent = sensors.art.checked && !projection ? values.art : "—";
+  byId("measured-art-map").textContent = sensors.art.checked && !projection ? "PAM " + values.artMap + " mmHg" : "Non disponibile";
+  drawMonitor();
+}
+
+byId("device").onchange = paintMonitor;
+for (const sensor of Object.values(sensors)) sensor.onchange = paintMonitor;
+monitor.open = !narrow.matches;
 monitor.addEventListener("toggle", drawMonitor);
-addEventListener("resize", drawMonitor);
-drawMonitor();
+new ResizeObserver(drawMonitor).observe(canvas);
+paintMonitor();
+
+document.addEventListener("simtact:mock-event", event => {
+  byId("action-summary").textContent = event.detail.label;
+});
+
+let viewportFrame;
+function adjustForKeyboard() {
+  cancelAnimationFrame(viewportFrame);
+  viewportFrame = requestAnimationFrame(() => {
+    const viewport = window.visualViewport;
+    const field = document.activeElement;
+    const editing = field?.matches('input[type="number"], textarea');
+    const inset = narrow.matches && editing && viewport && viewport.scale === 1
+      ? Math.max(0, innerHeight - viewport.height - viewport.offsetTop)
+      : 0;
+    document.body.style.setProperty("--keyboard-inset", Math.round(inset) + "px");
+    document.body.classList.toggle("keyboard-open", inset > 0);
+    if (!narrow.matches || !editing) return;
+    const dockTop = document.querySelector(".mobile-dock").getBoundingClientRect().top;
+    const rect = field.getBoundingClientRect();
+    if (rect.bottom + 8 > dockTop || rect.top < (viewport?.offsetTop ?? 0)) {
+      field.scrollIntoView({ block: "center" });
+    }
+  });
+}
+window.visualViewport?.addEventListener("resize", adjustForKeyboard);
+window.visualViewport?.addEventListener("scroll", adjustForKeyboard);
+addEventListener("resize", adjustForKeyboard);
+document.addEventListener("focusin", adjustForKeyboard);
+document.addEventListener("focusout", adjustForKeyboard);
