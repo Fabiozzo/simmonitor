@@ -35,13 +35,13 @@ const elapsed=page=>page.evaluate(()=>Regia.s.scenario?.elapsed??0);
 const safeError=error=>String(error?.stack??error).replace(/[0-9a-f]{64}/gi,'[redacted]');
 
 async function openMenu(page){
-  if(!await page.locator('#ccActionPanel #rTabs').isVisible()) await page.locator('#ccUtilities').click();
-  await page.locator('#ccActionPanel #rTabs').waitFor();
+  if(!await page.locator('#ccActionPanel .cc-menu').isVisible()) await page.locator('#ccUtilities').click();
+  await page.locator('#ccActionPanel .cc-menu').waitFor();
 }
 
 async function tab(page,type){
   await openMenu(page);
-  await page.locator(`#ccActionPanel #rTabs [data-t="${type}"]`).click();
+  await page.locator(`#ccActionPanel .cc-menu [data-t="${type}"]`).click();
   await page.locator(`#regia .tab[data-tab="${type}"]`).waitFor();
   await page.locator('#ccActionPanel').waitFor({state:'hidden'});
 }
@@ -284,7 +284,7 @@ async function checkNumericFocus(page){
 
 async function checkDebriefTab(page,locale){
   await openMenu(page);
-  const control=page.locator('#rTabDebrief');
+  const control=page.locator('#ccActionPanel .cc-menu [data-t="debrief"]');
   const fit=await control.evaluate(el=>({
     label:el.textContent.trim(),width:el.clientWidth,scroll:el.scrollWidth,height:el.getBoundingClientRect().height,
   }));

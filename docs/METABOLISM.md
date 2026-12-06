@@ -94,6 +94,8 @@ Sono passati i 32 file della suite Node e quattro integrazioni pertinenti in Min
 
 Lo snapshot originale conserva analiti, valori basali e provenienza. Le integrazioni facoltative mantengono una traccia distinta. SIMTACT e POCT condividono il campione e la scelta delle unità. Ogni pubblicazione richiede un'azione esplicita del formatore e un destinatario.
 
+Il profilo sintetico legge i vitali al momento del prelievo. La PaCO₂ deriva da EtCO₂ e FR, con un gradiente che si allarga con l'ipoperfusione e durante l'arresto. Con SpO₂ fra 97 e 99% la PaO₂ passa gradualmente dalla curva di dissociazione a circa l'85% della PAO₂ calcolata dalla FiO₂, così l'ossigeno supplementare compare nel referto. La perfusione ridotta si stima dalla pressione media sotto 65 mmHg o dall'indice di shock sopra 0,9: aggiunge fino a 7 mmol/L di lattato e consuma bicarbonato in rapporto 0,9:1. Una PaCO₂ cronica impostata nel profilo vale a ventilazione normale (PaCO₂ 40) e si sposta con la ventilazione: non serve alzare anche l'EtCO₂ per rappresentarla.
+
 DEV 229 usa le fonti fisiologica e sintetica. La fonte programmata usa l'archivio diagnostico della struttura, verificato nell'integrazione locale multi-tenant. Il prelievo prende il referto arterioso associato alla fase oppure l'unico compatibile tra gli allegati del caso privi di assegnazione a una fase.
 
 ## Ambito

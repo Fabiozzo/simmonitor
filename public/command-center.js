@@ -308,10 +308,11 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   rcp:tr("Rianimazione","Reanimation","Réanimation","Resuscitation"),
   exams:tr("Esami","Untersuchungen","Examens","Tests"),
   observe:tr("Registra evento","Ereignis erfassen","Noter un événement","Record event"),
-  more:tr("Strumenti","Werkzeuge","Outils","Tools"),
+  more:tr("Menu","Menü","Menu","Menu"),
   case:tr("Scenario e fasi","Szenario und Phasen","Scénario et phases","Scenario and phases"),
-  devices:tr("Dispositivi e collegamenti","Geräte und Verbindungen","Appareils et connexions","Devices and connections"),
-  settings:tr("Impostazioni","Einstellungen","Réglages","Settings"),
+  physiology:tr("Fisiologia e patologie","Physiologie und Erkrankungen","Physiologie et pathologies","Physiology and conditions"),
+  devices:tr("Collegamenti e inviti","Verbindungen und Einladungen","Connexions et invitations","Connections and invitations"),
+  alarms:tr("Allarmi e sensori","Alarme und Sensoren","Alarmes et capteurs","Alarms and sensors"),
   events:tr("Interventi ed eventi","Maßnahmen und Ereignisse","Interventions et événements","Interventions and events"),
   temporary:tr("Modifica temporanea","Vorübergehende Änderung","Modification temporaire","Temporary change")
  };
@@ -328,8 +329,13 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  const [ventilator,lung,ventilatorActions,participantChanges,ventilatorConnection]=
   host.querySelector('[data-tab="vent"]').children;
  const trend=vitals.querySelector(".trow"),capno=by("rCo2On").closest(".pctl");
- tech.append(trend,capno,rhythms,hemo);
- if(disease)tech.append(disease.el);
+ // Monitor alarms and sensor faults are device settings. Patient physiology has its own entry.
+ // The rhythm buttons duplicate the rhythm selector next to the vitals, so they stay off the menu.
+ tech.append(capno);
+ const physiology=node("div","cc-physiology");
+ physiology.append(trend,hemo);
+ if(disease)physiology.append(disease.el);
+ const spareRhythms=node("div");spareRhythms.append(rhythms);
  const events=node("div");events.append(actions,timeline);
  const logbookHost=node("div");logbookHost.id="ccLogbook";
  regia.logbook=root.SimtactLogbook?.mount({
@@ -343,7 +349,7 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   }
   else regia.logbook?.receive(data);
  };
- stash.append(tech,casePanel,resuscitation.el,events,logbookHost,pacing);
+ stash.append(tech,physiology,spareRhythms,casePanel,resuscitation.el,events,logbookHost,pacing);
  if(navigation)stash.append(navigation);
  if(devices)stash.append(devices);
  const airway=node("div","cc-therapy");
@@ -401,9 +407,41 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   const action=by("rIntv").querySelector('[data-id="'+key+'"]');
   if(action)electrical.append(button(action.textContent,()=>action.click()));
  }
- const utilities=node("div","cc-quick-actions");
- const utilityKeys=["case","devices","settings","events"];
- for(const key of utilityKeys)utilities.append(shortcut(key));
+ // The menu groups the secondary destinations by purpose. Pages open as full tabs, panels open in place.
+ const tabNames={
+  comandi:tr("Torna alla regia","Zurück zur Regie","Retour à la régie","Back to control room"),
+  casi:tr("Libreria scenari","Szenarienbibliothek","Bibliothèque de scénarios","Scenario library"),
+  monitor:tr("Monitor","Monitor","Moniteur","Monitor"),
+  vent:tr("Ventilatore","Beatmungsgerät","Ventilateur","Ventilator"),
+  media:tr("Impostazioni esami","Untersuchungseinstellungen","Réglages des examens","Test settings"),
+  debrief:tr("Debriefing","Debriefing","Débriefing","Debriefing")
+ };
+ const tabButtons=[];
+ function page(key){
+  const item=button(tabNames[key],()=>regia.showTab(key));
+  item.dataset.t=key;tabButtons.push(item);return item;
+ }
+ function group(label,items){
+  const section=node("section","cc-menu-group"),heading=node("h3","",label),list=node("div","cc-quick-actions");
+  list.append(...items);section.append(heading,list);return section;
+ }
+ const back=page("comandi");back.classList.add("cc-menu-back");
+ const utilities=node("div","cc-menu");
+ utilities.append(back,
+  group(tr("Paziente e scenario","Patient und Szenario","Patient et scénario","Patient and scenario"),
+   [shortcut("case"),shortcut("physiology"),page("casi")]),
+  group(tr("Dispositivi","Geräte","Appareils","Devices"),
+   [shortcut("devices"),shortcut("alarms"),page("monitor"),page("vent"),page("media")]),
+  group(tr("Registro e debriefing","Protokoll und Debriefing","Journal et débriefing","Log and debriefing"),
+   [shortcut("events"),page("debrief")]));
+ function syncMenu(){
+  const current=host.querySelector(".tab:not([hidden])")?.dataset.tab??"comandi";
+  for(const item of tabButtons){
+   const original=tab.ownerDocument.querySelector('#rTabs [data-t="'+item.dataset.t+'"]');
+   item.hidden=!!original?.hidden||(item.dataset.t==="comandi"&&current==="comandi");
+   if(item.dataset.t===current)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");
+  }
+ }
  stash.append(electrical,utilities);
 
  function activate(key,source){
@@ -429,12 +467,13 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   }
   else if(key==="case")show(key,source,[casePanel]);
   else if(key==="devices")show(key,source,[devices]);
-  else if(key==="settings")show(key,source,[tech]);
+  else if(key==="alarms")show(key,source,[tech]);
+  else if(key==="physiology")show(key,source,[physiology]);
   else if(key==="events")show(key,source,[events]);
   else if(key==="temporary"){
    show(key,source,[]);
    contents.append(makeOverrideForm());
-  } else if(key==="more")show(key,source,[navigation,utilities]);
+  } else if(key==="more"){syncMenu();show(key,source,[utilities]);}
  }
  // The same handlers remain owned by the original action and diagnostic modules.
  const operations=node("section","cc-panel cc-operations"),grid=node("div","cc-quick-actions");
@@ -1049,7 +1088,7 @@ function mount(regia){
   target.scrollIntoView({block:"start",behavior:"auto"});
  }
  const therapy=root.SimtactPharmacology&&root.SimtactTherapyPanel?.create(regia,tr,()=>
-  activate(regia.s?.resus?"rcp":"settings"));
+  activate(regia.s?.resus?"rcp":"physiology"));
  const disease=root.SimtactDiseasePanel?.create(regia,tr,takeover,()=>
   regia.s.scenario?scenarioControls?.execute("resume"):
    Sync.command("hemo-start",{cardiopulmonary:true,metabolism:true}));

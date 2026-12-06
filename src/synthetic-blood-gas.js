@@ -45,28 +45,50 @@ const phFrom=(paco2,hco3)=>6.1+Math.log10(hco3/(co2Solubility*paco2));
 const bicarbonateFrom=(ph,paco2)=>co2Solubility*paco2*10**(ph-6.1);
 const baseExcessFrom=(ph,hco3)=>0.9287*(hco3-24.4+14.83*(ph-7.4));
 
+// Synthetic sample used when no physiological model drives the patient (manual control, scripted cases).
+// It reads the current vitals so the report follows the patient: ventilation and EtCO₂ set PaCO₂,
+// SpO₂ and FiO₂ set PaO₂, low pressure or high shock index add lactate and consume bicarbonate.
+// Baseline settings from the patient profile describe the chronic state and are shifted by the vitals.
 export function syntheticBloodGas(state,fio2,seed,elapsed){
   const variation=field=>2*seededUnit(`${seed}:${field}`)-1;
   // The profile is exercise-stable. Only small, smoothly changing measurement variation is added.
   const drift=Math.sin(elapsed/90+variation('drift')*Math.PI);
   const settings=state.metabolismSettings??{};
   const rr=number(state.rr,14),etco2=number(state.etco2,0),spo2=clamp(number(state.spo2,97),0,100);
-  const map=(number(state.sys,117)+2*number(state.dia,75))/3;
+  const sys=number(state.sys,117),dia=number(state.dia,75),hr=number(state.hr,75);
+  const map=(sys+2*dia)/3;
   const pulse=state.rhythm==='vt'?state.vtPulse===true:!['vf','asys','pea','tdp'].includes(state.rhythm);
-  const perfusionRisk=!pulse||state.hr===0?1:clamp((70-map)/65,0,1);
-  const oxygenRisk=clamp((92-spo2)/75,0,1);
-  const co2Gap=4+variation('co2-gap')+7*perfusionRisk;
-  const inferredCO2=rr<1?Math.max(58,etco2+co2Gap+12):etco2>0?etco2+co2Gap:
+  const noFlow=!pulse||hr===0;
+  // Hypoperfusion from mean pressure and from the shock index (HR/SBP), whichever is worse.
+  const shockIndex=sys>0?hr/sys:3;
+  const perfusionRisk=noFlow?1:Math.max(clamp((65-map)/30,0,1),0.6*clamp((shockIndex-0.9)/1.1,0,1));
+  // Without flow the oximeter reading says nothing about arterial blood.
+  const oxygenRisk=noFlow?0:clamp((90-spo2)/30,0,1);
+  // During arrest EtCO₂ reflects the low pulmonary flow, so the arterial-alveolar gap widens.
+  const co2Gap=4+variation('co2-gap')+12*perfusionRisk+(noFlow?14:0);
+  const ventilatedCO2=rr<1?Math.max(58,etco2+co2Gap):etco2>0?etco2+co2Gap:
     40+2*variation('co2')+clamp((14-rr)*1.3,-10,18);
-  const paco2=round(clamp(number(settings.paco2,inferredCO2)+0.4*drift,12,135));
-  const lactate=round(clamp(number(settings.lactate,1.1+0.25*variation('lactate'))+
-    4.1*perfusionRisk+2*oxygenRisk+0.09*drift,0.3,35));
+  // A profile PaCO₂ is the chronic value at normal ventilation (PaCO₂ 40): vitals shift it.
+  const paco2=round(clamp((Number.isFinite(settings.paco2)?settings.paco2+ventilatedCO2-40:ventilatedCO2)+0.4*drift,12,135));
+  const baseLactate=number(settings.lactate,1.1+0.25*variation('lactate'));
+  const lactate=round(clamp(baseLactate+7*perfusionRisk+3*oxygenRisk+0.09*drift,0.3,35));
+  // Each mmol of lactate added consumes about one mmol of bicarbonate; CO₂ adds acute buffering.
   const hco3=round(clamp(number(settings.bicarbonate,24.4+0.6*variation('bicarbonate'))-
-    (2.9*perfusionRisk+1.6*oxygenRisk)+0.10*(paco2-40)+0.15*drift,5,55));
+    0.9*Math.max(0,lactate-baseLactate)+0.10*(paco2-40)+0.15*drift,5,55));
   const ph=phFrom(paco2,hco3);
-  const roomOxygen=Math.max(15,713*fio2-paco2/0.8);
-  const observedOxygen=oxygenPressure(clamp(spo2+0.18*drift,1,99));
-  const pao2=round(clamp(observedOxygen,5,roomOxygen));
+  const alveolarOxygen=Math.max(15,713*fio2-paco2/0.8);
+  let pao2;
+  if(noFlow){
+    // Low-flow arterial blood during arrest: ventilated with the delivered FiO₂ or hypoxic without ventilation.
+    pao2=rr<1?32+3*variation('arrest-o2'):clamp(0.25*alveolarOxygen,35,alveolarOxygen);
+  }else{
+    const observedOxygen=oxygenPressure(clamp(spo2+0.18*drift,1,99));
+    // At the top of the dissociation curve SpO₂ cannot show supplemental oxygen: use the alveolar value.
+    const saturated=clamp((spo2-97)/2,0,1);
+    const expected=0.85*alveolarOxygen-5*oxygenRisk;
+    pao2=observedOxygen+saturated*Math.max(0,expected-observedOxygen);
+  }
+  pao2=round(clamp(pao2,5,alveolarOxygen));
   const nominalHb=state.pz==='NEONATO'?16.3:state.pz==='PEDIATRICO'?12.7:13.7;
   const hb=round(clamp(number(settings.hemoglobin,nominalHb+0.65*variation('hemoglobin')),...metabolism.limits.hemoglobin));
   return {ph,paco2,pao2,hco3,baseExcess:baseExcessFrom(ph,hco3),sao2:round(saturation(pao2)),lactate,hb};

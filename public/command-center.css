@@ -564,6 +564,20 @@
   overflow-wrap: anywhere;
 }
 #regia :is(.cc-navigation, .cc-action-content) #rTabs button.on { border-color: var(--ui-accent); }
+#regia .cc-menu { display: grid; gap: 0.85rem; min-width: 0; }
+#regia .cc-menu-group { display: grid; gap: 0; min-width: 0; }
+#regia .cc-menu-group h3 {
+  margin: 0;
+  color: var(--muted, #9fb0bf);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#regia .cc-menu-group .cc-quick-actions { margin-block-start: 0.4rem; }
+#regia .cc-menu .btn[aria-current="page"] { border-color: var(--ui-accent); }
+#regia .cc-menu .cc-menu-back { justify-self: start; min-height: 44px; }
+#regia .cc-physiology { display: grid; gap: 0.75rem; min-width: 0; }
 
 @media (max-width: 910px) {
   #regia .cc-quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
