@@ -32,20 +32,26 @@ async function checkGrid(page){
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 }
 
+async function openInvites(page){
+  await page.locator('#ccUtilities').click();
+  await page.locator('#ccActionPanel [data-cc-action="devices"]').click();
+  const invite=page.locator('#ccActionPanel #rObserverInvite');
+  if(!await invite.evaluate(details=>details.open))await invite.locator(':scope > summary').click();
+}
+
 try {
   const owner=await pageAt(1366,768);
   await owner.goto(origin.href);
   await owner.locator('#btnNew').click();
-  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.31-dev');
+  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.32-dev');
   const code=await owner.evaluate(()=>Regia.code);
-  await owner.locator('.cc-config > summary').click();
-  await owner.locator('#rObserverInvite > summary').click();
+  await openInvites(owner);
   await owner.locator('#rObserverCreate').click();
   const invite=owner.locator('#rObserverUrl');
   await invite.waitFor();
   const link=await invite.inputValue();
   assert.ok(new URL(link).hash.startsWith('#observer-'+code+'-'));
-  await owner.locator('.cc-config > summary').click();
+  await owner.locator('#ccActionPanel .cc-action-header button').click();
   await owner.locator('.cc-operations [data-cc-action=observe]').click();
   await checkGrid(owner);
 
@@ -119,8 +125,8 @@ try {
   await medicine.waitFor();
 
   await owner.locator('#ccActionPanel .cc-action-header button').click();
-  await owner.locator('.cc-config > summary').click();
-  await owner.locator('#rTabDebrief').click();
+  await owner.locator('#ccUtilities').click();
+  await owner.locator('#ccActionPanel #rTabDebrief').click();
   const entries=owner.locator('.deb-event');
   await entries.filter({hasText:'Farmaci · Somministrazione'}).click();
   await owner.locator('#debDetails').getByText('Osservazione corretta',{exact:true}).waitFor();
@@ -135,6 +141,7 @@ try {
     await checkGrid(additional);
     await additional.context().close();
   }
+  await openInvites(owner);
   await owner.locator('#rObserverRevoke').click();
   await observer.getByText('Invito revocato.',{exact:true}).waitFor();
   assert.ok(await category(observer,'medication').isDisabled());

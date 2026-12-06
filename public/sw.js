@@ -1,7 +1,7 @@
 // SimMonitor service worker: makes the site installable as an app.
 // Network first, so an online device always gets the latest version; the cache is only a fallback.
 // Live sync (/ws/) and the case library (/api/) are never cached.
-const CACHE = "simtact-shell-2.31";
+const CACHE = "simtact-shell-2.32";
 const SHELL = [
   "/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-180.png",
   "/command-center.css", "/diagnostic-reports.css", "/debriefing-panel.css", "/debriefing-review.css", "/logbook.css",

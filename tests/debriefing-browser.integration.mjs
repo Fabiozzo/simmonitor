@@ -42,9 +42,8 @@ function history(page,type,fields={}){
 }
 
 async function debrief(page){
-  await page.locator('.cc-config > summary').click();
-  await page.locator('#rTabDebrief').click();
-  await page.locator('.cc-config > summary').click();
+  await page.locator('#ccUtilities').click();
+  await page.locator('#ccActionPanel #rTabDebrief').click();
   await page.locator('#debTimeline .deb-event').first().waitFor();
 }
 
@@ -52,7 +51,7 @@ try {
   const owner=await newPage(390,844);
   await owner.goto(origin.href);
   await owner.locator('#btnNew').click();
-  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.31-dev');
+  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.32-dev');
   const code=await owner.evaluate(()=>Regia.code);
   const {active:generation}=await history(owner,'list');
   assert.ok(generation);

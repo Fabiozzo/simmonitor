@@ -28,34 +28,38 @@ const copy=[
 ];
 const authoredBloodChemistry={cl:113,ica:1.04};
 const sampledBloodChemistry={na:140,k:4,cl:113,ica:1.04,glucose:5};
+const operations=['therapy','vent','rcp','ega','findings','observe'];
 const action=(page,type)=>page.locator(`#ccActionPanel [data-scenario-action="${type}"]`);
 const status=(page,state)=>page.waitForFunction(value=>document.getElementById('ccRunStatus')?.dataset.state===value,state);
 const elapsed=page=>page.evaluate(()=>Regia.s.scenario?.elapsed??0);
 const safeError=error=>String(error?.stack??error).replace(/[0-9a-f]{64}/gi,'[redacted]');
 
-async function openConfig(page){
-  const config=page.locator('.cc-config');
-  if(!await config.evaluate(element=>element.open)) await config.locator(':scope > summary').click();
+async function openMenu(page){
+  if(!await page.locator('#ccActionPanel #rTabs').isVisible()) await page.locator('#ccUtilities').click();
+  await page.locator('#ccActionPanel #rTabs').waitFor();
 }
 
 async function tab(page,type){
-  await openConfig(page);
-  await page.locator(`#rTabs [data-t="${type}"]`).click();
-  const config=page.locator('.cc-config');
-  if(await config.evaluate(element=>element.open)) await config.locator(':scope > summary').click();
+  await openMenu(page);
+  await page.locator(`#ccActionPanel #rTabs [data-t="${type}"]`).click();
+  await page.locator(`#regia .tab[data-tab="${type}"]`).waitFor();
+  await page.locator('#ccActionPanel').waitFor({state:'hidden'});
 }
 
 async function openAction(page,type){
-  const selector=`[data-cc-action="${type}"]`;
-  const dock=page.locator('.cc-mobile-dock '+selector);
-  if(await dock.isVisible()) await dock.click();
-  else await page.locator('.cc-operations '+selector).click();
+  await page.locator(`.cc-operations [data-cc-action="${type}"]`).click();
   await page.locator('#ccActionPanel').waitFor();
 }
 
 async function openCaseControls(page){
-  await openAction(page,'more');
-  await page.locator('#ccActionPanel [data-cc-action=case]').click();
+  await page.locator('#ccScenarioMenu').click();
+  await page.locator('#ccActionPanel #ccScenario').waitFor();
+}
+
+async function openDeviceControls(page){
+  await openMenu(page);
+  await page.locator('#ccActionPanel [data-cc-action="devices"]').click();
+  await page.locator('#ccActionPanel #rInviteBox').waitFor();
 }
 
 async function closeAction(page){
@@ -109,8 +113,8 @@ async function createOwner(page){
   const {code,key}=await reservation.json();
   assert.match(code,/^\d{4}$/);
   assert.ok(/^[a-f0-9]{64}$/.test(key),'the reservation has a private instructor credential');
-  await page.waitForFunction(()=>Sync.wsOk&&Regia.code);
-  await openConfig(page);
+  await page.waitForFunction(()=>Sync.wsOk&&Regia.code&&APP_VERSION==='2.32-dev');
+  await openDeviceControls(page);
   const invite=page.locator('#rInviteBox');
   await invite.locator('summary').click();
   await page.waitForFunction(()=>Boolean(document.getElementById('rInviteUrl')?.value));
@@ -118,7 +122,7 @@ async function createOwner(page){
   assert.ok(new URL(link).hash===`#regia-${code}-${key}`,'the displayed invite addresses this instructor room');
   await fits(page);
   await invite.locator('summary').click();
-  await page.locator('.cc-config > summary').click();
+  await closeAction(page);
   return {code,link};
 }
 
@@ -158,24 +162,98 @@ async function fits(page){
   }
 }
 
+async function checkDefaultSurface(page,{inViewport=false,compact=false}={}){
+  const buttons=page.locator('.cc-operations button[data-cc-action]');
+  assert.deepEqual(await buttons.evaluateAll(items=>items.map(item=>item.dataset.ccAction)),operations);
+  for(const button of await buttons.all()){
+    assert.ok(await button.isVisible()&&await button.isEnabled());
+    const box=await button.boundingBox();
+    assert.ok(box.width>=44&&box.height>=44,'each main action has a full touch target');
+  }
+  for(const name of ['hr','spo2','sys','dia','rr','etco2','temp10']){
+    const range=page.locator('#rg-'+name),number=page.locator('#rg-'+name+'-number');
+    assert.ok(await range.isVisible()&&await range.isEnabled());
+    assert.ok(await number.isVisible()&&await number.isEditable());
+  }
+  assert.equal(await page.locator('#ccRhythmSelect option:not([disabled])').count(),15);
+  assert.ok(await page.locator('#ccRhythmSelect').isVisible()&&await page.locator('#ccRhythmSelect').isEnabled());
+  assert.ok(await page.locator('#ccScenarioMenu').isVisible()&&await page.locator('#rStatusTxt').isVisible());
+  for(const selector of ['#ccActionPanel','#ccPhysiology','#ccActions','#rInviteBox','#rObserverInvite',
+    '#rTabs','#rTrend','#rPaceMode','#rLeads','.cc-console-sensors','#rVtPulseRow','#ccPause',
+    '.cc-mode-controls','.cc-calculated-values']){
+    assert.ok(await page.locator(selector).isHidden(),`${selector} is hidden in the free manual workspace`);
+  }
+  if(inViewport||compact){
+    const inner=await page.evaluate(()=>({width:innerWidth,height:innerHeight}));
+    const controls=page.locator(inViewport?'.cc-operations button, #rParams input, #ccRhythmSelect':
+      '.cc-operations button, #ccRhythmSelect');
+    for (const control of await controls.all()){
+      const box=await control.boundingBox();
+      assert.ok(box&&box.x>=0&&box.y>=0&&box.x+box.width<=inner.width+1&&box.y+box.height<=inner.height+1,
+        `${await control.getAttribute('id')??await control.getAttribute('data-cc-action')} fits ${inner.width}×${inner.height}`);
+    }
+  }
+  await fits(page);
+}
+
+async function checkDesktopMatrix(link){
+  for(const [width,height] of [[1280,720],[1366,768],[1440,900]]){
+    const page=await open(await newPage('it',width,{height}),link);
+    await status(page,'manual');
+    await checkDefaultSurface(page,{inViewport:true});
+    await page.context().close();
+  }
+  console.log(`${target}: all seven vital controls, rhythm and six main actions fit 1280×720, 1366×768 and 1440×900.`);
+}
+
+async function openPreview(page,{touch=false,collapsed=false}={}){
+  const collapse=page.locator('#ccPreview .cc-preview-collapse');
+  const expand=page.locator('#ccPreview .cc-expand');
+  if(collapsed){
+    assert.equal(await collapse.getAttribute('aria-expanded'),'false');
+    assert.ok(await page.locator('#ccPreviewContent').isHidden());
+  }
+  if(await expand.isHidden()) await collapse.click();
+  assert.equal(await collapse.getAttribute('aria-expanded'),'true');
+  assert.ok(await page.locator('#ccPreviewContent').isVisible());
+  if(touch)await expand.tap();
+  else{await expand.focus();await page.keyboard.press('Enter');}
+  const dialog=page.locator('dialog.cc-preview-dialog[open]');
+  await dialog.waitFor();
+  return dialog;
+}
+
+async function checkNumericFocus(page){
+  const viewport=page.viewportSize();
+  const input=page.locator('#rg-temp10-number');
+  await input.focus();
+  await page.setViewportSize({...viewport,height:410});
+  await page.waitForFunction(()=>{
+    const active=document.activeElement, viewport=visualViewport;
+    return active?.id==='rg-temp10-number'&&active.getBoundingClientRect().bottom<=viewport.height+viewport.offsetTop;
+  });
+  await fits(page);
+  await input.press('Enter');
+  await page.setViewportSize(viewport);
+}
+
 async function checkDebriefTab(page,locale){
-  await openConfig(page);
+  await openMenu(page);
   const control=page.locator('#rTabDebrief');
   const fit=await control.evaluate(el=>({
     label:el.textContent.trim(),width:el.clientWidth,scroll:el.scrollWidth,height:el.getBoundingClientRect().height,
   }));
   assert.equal(fit.label,locale==='fr'?'Débriefing':'Debriefing');
   assert.ok(fit.scroll<=fit.width+1&&fit.width>=44&&fit.height>=44,'the entire label fits its touch target');
-  await page.locator('.cc-config > summary').click();
+  await closeAction(page);
 }
 
 async function checkControls(page,locale,manual,pickerLabel,width){
   await page.bringToFront();
   await status(page,'manual');
   assert.equal(await page.locator('#ccRunStatus').innerText(),manual);
-  const input=page.locator('#rg-hr-number');
-  assert.ok(await input.isVisible()&&await input.isEditable());
-  assert.equal(await page.locator('#ccRhythmSelect option:not([disabled])').count(),15);
+  await checkDefaultSurface(page,{compact:width<=390});
+  if(width<=390&&target!=='webkit')await checkNumericFocus(page);
   assert.equal(await page.locator('#rMini').count(),0);
   if(width<=430)await checkDebriefTab(page,locale);
   await tab(page,'casi');
@@ -197,18 +275,15 @@ async function checkControls(page,locale,manual,pickerLabel,width){
   await advanced.locator(':scope > summary').click();
   await page.locator('#rEditor .cc-scenario-editor').waitFor();
   await tab(page,'comandi');
-  const preview=page.locator('.cc-preview .cc-expand');
-  if(width<800)await preview.tap();
-  else{await preview.focus();await page.keyboard.press('Enter');}
-  await page.locator('dialog.cc-preview-dialog[open]').waitFor();
+  const dialog=await openPreview(page,{touch:width<800,collapsed:width<=600});
   // WebKit GTK's mobile emulation can keep the previous visualViewport after resize.
   // Its separately opened short landscape viewport still exercises touch and layout.
   const canResize=target!=='webkit'||width>=800;
   if(canResize)await page.setViewportSize({width:width<800?860:1024,height:width<800?390:770});
   await fits(page);
   if(canResize)await page.keyboard.press('Escape');
-  else await preview.tap();
-  await page.locator('dialog.cc-preview-dialog[open]').waitFor({state:'hidden'});
+  else await dialog.locator('.cc-expand').tap();
+  await dialog.waitFor({state:'hidden'});
   if(canResize)await page.waitForFunction(()=>document.activeElement?.classList.contains('cc-expand'));
   if(canResize)await page.setViewportSize({width,height:868});
   await tab(page,'debrief');
@@ -222,11 +297,9 @@ async function checkControls(page,locale,manual,pickerLabel,width){
 async function checkLandscape(link){
   const page=await open(await newPage('it',860,{height:390,touch:true}),link);
   await page.bringToFront();
-  const preview=page.locator('.cc-preview .cc-expand');
-  await preview.tap();
-  await page.locator('dialog.cc-preview-dialog[open]').waitFor();
-  await preview.tap();
-  await page.locator('dialog.cc-preview-dialog[open]').waitFor({state:'hidden'});
+  const dialog=await openPreview(page,{touch:true});
+  await dialog.locator('.cc-expand').tap();
+  await dialog.waitFor({state:'hidden'});
   await fits(page);
   await page.context().close();
   console.log(`${target}: short landscape with touch preview open/close.`);
@@ -271,8 +344,38 @@ async function startScenario(page,{duplicate=false}={}){
   }else await card.locator('button.primary').click();
   await status(page,'running');
   await page.waitForFunction(()=>Regia.s.scenario?.elapsed>0&&Sync.hemoOwner);
+  await checkAutomaticSurface(page,{hybridRunning:true});
 }
 
+async function checkAutomaticSurface(page,{hybridRunning=false}={}){
+  const calculated=page.locator('.cc-calculated-values');
+  await calculated.waitFor();
+  assert.equal(await calculated.locator('dd').count(),8,'calculated vital signs and ECG rhythm');
+  assert.ok(await page.locator('.cc-vital-editor').isHidden());
+  assert.ok(await page.locator('#rg-hr-number').isHidden()&&await page.locator('#ccRhythmSelect').isHidden());
+  const mode=page.locator('.cc-mode-controls');
+  assert.ok(await mode.isVisible());
+  assert.equal(await mode.locator('[data-cc-action="temporary"]').isVisible(),hybridRunning);
+}
+
+async function checkTemporaryOverride(page){
+  const mode=page.locator('.cc-mode-controls');
+  const temporary=mode.locator('[data-cc-action="temporary"]');
+  await temporary.click();
+  const form=page.locator('#ccActionPanel .cc-override-form');
+  await form.getByRole('spinbutton',{name:'Durata (s)'}).fill('20');
+  await form.getByRole('checkbox',{name:'Frequenza cardiaca (bpm)'}).check();
+  await form.getByRole('spinbutton',{name:'Frequenza cardiaca (bpm)'}).fill('64');
+  await form.getByRole('button',{name:'Applica modifica'}).click();
+  await page.waitForFunction(()=>Regia.s.scenario?.override?.values.hr===64&&Regia.s.hr===64);
+  await page.locator('#ccActionPanel').waitFor({state:'hidden'});
+  const feedback=page.locator('.cc-override-summary');
+  assert.match(await feedback.innerText(),/FC 64 bpm.*rimanenti/);
+  assert.ok(await temporary.isHidden()&&await page.locator('.cc-vital-editor').isHidden());
+  await mode.getByRole('button',{name:'Termina modifica'}).click();
+  await page.waitForFunction(()=>!Regia.s.scenario?.override);
+  await feedback.filter({hasText:'Modifica temporanea conclusa.'}).waitFor();
+}
 async function watchConnection(page) {
   const gate={interrupted:false,socket:null};
   await page.routeWebSocket(/\/ws\/\d{4}(?:\?|$)/,socket=>{
@@ -343,6 +446,7 @@ async function checkReconnection(owner,follower,gate){
   await status(follower,'running');
   await pause.click();
   await status(follower,'paused');
+  await checkAutomaticSurface(owner);
   const mode=owner.locator('.cc-mode-controls');
   await mode.getByRole('button',{name:'Controllo manuale',exact:true}).click();
   await status(follower,'manual');
@@ -357,9 +461,11 @@ async function checkReconnection(owner,follower,gate){
   await follower.waitForFunction(()=>Regia.s.hr===80);
   await owner.waitForFunction(()=>Regia.s.hr===80&&document.getElementById('rg-hr').value==='80');
   assert.equal(await rate.inputValue(),'80','numeric entry and slider use the same setting');
-  await mode.getByRole('button',{name:'Attiva evoluzione automatica',exact:true}).click();
-  await status(follower,'running');
+  assert.ok(await mode.isHidden());
   await openCaseControls(owner);
+  await action(owner,'resume').click();
+  await status(follower,'running');
+  await checkAutomaticSurface(owner,{hybridRunning:true});
   await action(owner,'restart').click();
   assert.equal(await owner.evaluate(()=>Regia.s.scenario.generation),generation);
   await action(owner,'restart').click();
@@ -383,13 +489,15 @@ async function checkDevices(owner,code){
     throw error;
   }
   await owner.waitForFunction(()=>document.getElementById('ccPreviewDevice')?.options.length>1);
-  const device=owner.locator('#ccPreviewDevice');
-  const preview=owner.locator('.cc-preview .cc-expand');
-  const expanded=!await device.isVisible();
-  if(expanded) await preview.click();
+  assert.ok(await owner.locator('#ccPreviewDevice').isHidden());
+  const dialog=await openPreview(owner);
+  const device=dialog.locator('#ccPreviewDevice');
   await device.selectOption({index:1});
-  await owner.waitForFunction(()=>/live/i.test(document.querySelector('.cc-telemetry-status')?.textContent));
-  if(expanded) await preview.click();
+  await dialog.locator('.cc-telemetry-status').filter({hasText:'LIVE'}).waitFor();
+  await dialog.locator('.cc-remote-details').waitFor();
+  await dialog.locator('.cc-expand').click();
+  await dialog.waitFor({state:'hidden'});
+  assert.ok(await owner.locator('#ccPreviewDevice').isHidden()&&await owner.locator('#ccPreview .cc-remote-details').isHidden());
   return monitor;
 }
 
@@ -422,6 +530,7 @@ async function checkResuscitation(owner,monitor){
 async function checkEducationalWorkflow(owner,monitor){
   await owner.locator('#rNext').click();
   await owner.waitForFunction(()=>Regia.s.phaseIdx===1&&Regia.s.disease?.source===0);
+  assert.ok(await owner.locator('#rNext').isHidden());
   await openAction(owner,'observe');
   const quick=owner.locator('#ccCrmQuick');
   if(await quick.evaluate(el=>el.tagName==='DETAILS'&&!el.open))await quick.locator('summary').click();
@@ -498,6 +607,11 @@ async function checkEducationalWorkflow(owner,monitor){
   assert.deepEqual(await monitor.evaluate(()=>Monitor.s.show.report),published);
   assert.ok(!frames.get(monitor).some(frame=>frame.t.startsWith('history')||frame.data?.therapy||frame.data?.disease));
   await closeAction(owner);
+  await openAction(owner,'findings');
+  await owner.locator('#ccActionPanel [data-cc-action="samples"]').click();
+  await owner.locator('#ccActionPanel #rmEgaHistory').waitFor();
+  assert.equal(await owner.evaluate(()=>Regia.s.egaSamples.at(-1)?.id),later.id,'reviewing a result does not draw a sample');
+  await closeAction(owner);
   await openCaseControls(owner);
   await action(owner,'end').click();
   await status(owner,'manual');
@@ -529,8 +643,10 @@ async function checkEducationalWorkflow(owner,monitor){
 }
 
 async function checkWorkflow(owner,reservation) {
+  await checkDesktopMatrix(reservation.link);
   for(const [locale,width,manual,picker] of copy){
-    const page=await open(await newPage(locale,width),reservation.link);
+    const height=width===360?720:width===390?844:868;
+    const page=await open(await newPage(locale,width,{height}),reservation.link);
     assert.ok(!new URL(page.url()).hash.includes('-'+reservation.link.slice(-64)),'the invite is removed from the location after use');
     await checkControls(page,locale,manual,picker,width);
     await page.context().close();
@@ -542,6 +658,7 @@ async function checkWorkflow(owner,reservation) {
   const full=process.env.SIMTACT_BROWSER_PILOT==='1';
   await startScenario(owner,{duplicate:full});
   await checkReconnection(owner,follower,gate);
+  await checkTemporaryOverride(owner);
   const monitor=await checkDevices(owner,reservation.code);
   if(full){
     await checkEducationalWorkflow(owner,monitor);

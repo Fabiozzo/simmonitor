@@ -9,15 +9,19 @@ function create(regia,tr){
  const header=make("div","cc-panel-head");
  const title=make("h3","",tr("Anteprima monitor","Monitorvorschau","Aperçu du moniteur","Monitor preview"));title.id="ccPreviewTitle";
  const toggle=make("button","btn cc-expand");toggle.type="button";
- header.append(title,toggle);
+ const collapse=make("button","btn cc-preview-collapse");collapse.type="button";
+ const previewControls=make("div","cc-preview-toggle-group");
+ header.append(title,previewControls);
  const chooser=make("div","cc-monitor-source");
  const select=make("select","cc-device-select");select.id="ccPreviewDevice";
  select.setAttribute("aria-label",tr("Seleziona monitor","Monitor auswählen","Sélectionner un moniteur","Select monitor"));
  const status=make("span","cc-telemetry-status");status.setAttribute("role","status");
  const age=make("span","cc-telemetry-age");
- chooser.append(select,status,age);
+ previewControls.append(status,collapse,toggle);
+ chooser.append(select,age);
  const notice=make("p","cc-preview-notice");notice.id="ccPreviewNotice";
- const panel=make("div","cc-monitor");panel.setAttribute("aria-describedby",notice.id);
+ const panel=make("div","cc-monitor");panel.id="ccPreviewContent";panel.setAttribute("aria-describedby",notice.id);
+ collapse.setAttribute("aria-controls",panel.id);
  const signals=make("div","cc-signals"),numbers=make("div","cc-numbers");panel.append(signals,numbers);
  const rows={}, vals={};
  const ecg=tr("ECG","EKG","ECG","ECG");
@@ -46,7 +50,7 @@ function create(regia,tr){
   ["map",mean,"#ff8181"],
   ["rr",tr("FR","AF","FR","RR"),"#ffe04d"],
   ["co2","EtCO₂","#ff75b8"],
-  ["temp",tr("Temp.","Temp.","Temp.","Temp."),"#f3dbb7"]
+  ["temp","Temp. °C","#f3dbb7"]
  ];
  for(const [id,label,color] of readings){
   const tile=make("div","cc-number");tile.style.color=color;
@@ -73,18 +77,32 @@ function create(regia,tr){
  const alarmList=make("ul","cc-device-alarms");alarmList.setAttribute("aria-label",tr("Allarmi attivi","Aktive Alarme","Alarmes actives","Active alarms"));
  const noAlarms=make("p","cc-device-no-alarms",tr("Nessun allarme attivo","Keine aktiven Alarme","Aucune alarme active","No active alarms"));
  warnings.append(sound,alarmList,noAlarms);
- const alarmCount=make("p","cc-preview-notice cc-inline-alarm-count");alarmCount.hidden=true;
  const deviceInfo=make("p","cc-device-info");
- remoteDetails.append(pressures,alarmCount,warnings,deviceInfo);
+ remoteDetails.append(pressures,warnings,deviceInfo);
  const foot=make("div","cc-preview-foot");
  el.append(header,chooser,notice,panel,remoteDetails,foot);
 
  const dialog=make("dialog","cc-preview-dialog");dialog.setAttribute("aria-labelledby",title.id);
  // Keep one renderer and move the panel between the workspace and dialog.
  const anchor=document.createComment("preview");
+ let collapsed=root.matchMedia("(max-width: 600px)").matches;
+ function syncDisclosure(){
+  const expanded=dialog.open;
+  el.dataset.collapsed=String(collapsed&&!expanded);
+  panel.hidden=collapsed&&!expanded;
+  status.hidden=collapsed&&!expanded;
+  collapse.hidden=expanded;
+  toggle.hidden=collapsed&&!expanded;
+  chooser.hidden=notice.hidden=foot.hidden=!expanded;
+  remoteDetails.hidden=!expanded||status.dataset.status!=="live";
+  collapse.textContent=collapsed?tr("Mostra","Anzeigen","Afficher","Show"):tr("Riduci","Ausblenden","Réduire","Collapse");
+  collapse.setAttribute("aria-expanded",String(!collapsed||expanded));
+ }
+ collapse.onclick=()=>{collapsed=!collapsed;syncDisclosure();};
  const setExpanded=open=>{
   toggle.textContent=open?tr("Chiudi","Schließen","Fermer","Close"):tr("Espandi","Vergrößern","Agrandir","Expand");
   toggle.setAttribute("aria-expanded",String(open));
+  syncDisclosure();
  };
  setExpanded(false);
  dialog.addEventListener("close",()=>{anchor.after(el);setExpanded(false);toggle.focus();});
@@ -150,9 +168,6 @@ function create(regia,tr){
  }
  let alarmsKey="";
  function paintAlarms({audio,alarms,config}){
-  alarmCount.hidden=alarms.length===0;
-  text(alarmCount,alarms.length+" "+tr("allarmi attivi · Espandi per i dettagli","aktive Alarme · Details einblenden",
-   "alarmes actives · Développer pour les détails","active alarms · Expand for details"));
   const pause=audio.silencedUntil!=null;
   const state=!audio.enabled?tr("Audio allarmi disattivato","Alarmton deaktiviert","Son des alarmes désactivé","Alarm audio off"):
    pause?tr("Audio allarmi sospeso","Alarmton pausiert","Son des alarmes suspendu","Alarm audio paused"):
@@ -223,11 +238,16 @@ function create(regia,tr){
   panel.classList.toggle("cc-monitor-numbers-only",ids.length===0);
  }
  function paintRemote(snapshot,source){
-  const {values,config,art,circulation}=snapshot;
+  const {values,config,art,nibp,circulation}=snapshot;
   text(vals.hr.lab,config.skin==="spot"?pulseLabel:hrLabel);
   setNumber("hr",fmt(values.hr));setNumber("spo2",fmt(values.spo2,"%"));
   setNumber("rr",fmt(values.rr));setNumber("co2",fmt(values.etco2," "+config.co2Unit,config.co2Unit==="kPa"));
-  setNumber("temp",fmt(values.temp," °C",true));
+  setNumber("temp",fmt(values.temp,"",true));
+  const pressure=art&&!art.zeroing&&art.s!=null&&art.d!=null?art:
+   !nibp.failed&&nibp.s!=null&&nibp.d!=null?nibp:null;
+  text(vals.pa.lab,pressure===art&&pressure?arterial:cuffTitle.textContent);
+  setNumber("pa",pressure?pressure.s+"/"+pressure.d:"—");
+  setNumber("map",fmt(pressure?.m));
   paintPressures(snapshot);paintAlarms(snapshot);text(deviceInfo,configText(config,circulation,values));
 
   const s={rhythm:config.rhythm,vtPulse:config.vtPulse,pacerSpikes:config.pacerSpikes,
@@ -251,12 +271,13 @@ function create(regia,tr){
  function paintProjection(s){
   const pulse=hasPulse(s);
   text(vals.hr.lab,hrLabel);
+  text(vals.pa.lab,targetBp);
   setNumber("hr",s.leadsOff||["vf","asys"].includes(s.rhythm)?"—":s.hr.toString());
   setNumber("spo2",s.probeOff||s.spo2Bad||!pulseOximetryAvailable(s)?"—":s.spo2+"%");
   setNumber("pa",(pulse||s.resus)?s.sys+"/"+s.dia:"—");
   setNumber("map",(pulse||s.resus)?Math.round(s.dia+(s.sys-s.dia)/3).toString():"—");
   setNumber("rr",s.rr.toString());
-  setNumber("temp",fmt(s.temp10/10," °C",true));
+  setNumber("temp",fmt(s.temp10/10,"",true));
   setNumber("co2",capnographyStatus(s)==="measured"?fmt(s.co2u==="kPa"?s.etco2/KPA:Math.round(s.etco2)," "+s.co2u,s.co2u==="kPa"):"—");
   const ids=["ecg","pleth"];
   if(s.artOn)ids.push("art");
@@ -298,8 +319,7 @@ function create(regia,tr){
   if(status.dataset.status!==kind)status.dataset.status=kind;
   text(status,active?"LIVE":projection);
   age.hidden=!active;
-  remoteDetails.hidden=!active;
-  vals.pa.tile.hidden=vals.map.tile.hidden=!!active;
+  remoteDetails.hidden=!active||!dialog.open;
   if(active){
    if(painted!==active){
     painted=active;hasTraces=paintRemote(active.snapshot,active.id+":"+active.connection);
@@ -325,7 +345,7 @@ function create(regia,tr){
 
  function draw(ms){
   requestAnimationFrame(draw);
-  if(document.hidden||!model.s||frozen||!el.getClientRects().length||ms-lastDraw<32){return;}
+  if(document.hidden||!model.s||frozen||panel.hidden||!el.getClientRects().length||ms-lastDraw<32){return;}
   lastDraw=ms;const now=ms/1000;const from=lastTime&&now-lastTime<.3?lastTime:now-.04;
   if(now-lastTime>.3)resetTraces(now-.05);
   lastTime=now;model.scheduleBeats(now);

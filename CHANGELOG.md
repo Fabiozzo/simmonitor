@@ -2,6 +2,11 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.32-dev — 2026-12-06
+
+- Semplifica la Regia predefinita con testata compatta, anteprima comprimibile, vitali e ritmo pertinenti alla modalità e sei azioni operative.
+- Raccoglie configurazione, dispositivi, inviti, controlli specialistici e accesso al Debriefing nel menu e nei pannelli dedicati. Mantiene il collegamento ai comandi e ai dati esistenti.
+
 ## 2.31-dev — 2026-12-06
 
 - Semplifica il Debriefing con cronologia sintetica, feedback di Regia e Observer, conclusioni e obiettivi formativi. Mantiene visibili le possibili corrispondenze e le correzioni.

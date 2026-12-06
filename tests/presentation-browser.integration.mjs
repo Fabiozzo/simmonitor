@@ -26,7 +26,7 @@ try{
   const owner=await pageAt(1366,768);
   await owner.goto(origin.href);
   await owner.locator('#btnNew').click();
-  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.31-dev');
+  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.32-dev');
   const {code,generation}=await owner.evaluate(async()=>{
     const request=(type,fields)=>new Promise((resolve,reject)=>{
       const id=crypto.randomUUID();
@@ -47,8 +47,8 @@ try{
     await request('finish',{generation});
     return {code:Regia.code,generation};
   });
-  await owner.locator('.cc-config > summary').click();
-  await owner.locator('#rTabDebrief').click();
+  await owner.locator('#ccUtilities').click();
+  await owner.locator('#ccActionPanel #rTabDebrief').click();
   await owner.locator('#debReportOptions > summary').click();
   const invite=owner.locator('.deb-invite-host details');
   await invite.locator('summary').click();

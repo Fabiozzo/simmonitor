@@ -2060,7 +2060,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.31-dev';
+const APP_VERSION = '2.32-dev';
 const APP_DATE = '06/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -3694,12 +3694,18 @@ const Regia = {
     }else if(!online && this.s.hemo?.autonomic){
       this.unlinkHemodynamics('connection'); this.sentState=structuredClone(this.s); this.sync();
     }
-    el.className='status';
-    if(online && st.monitors>0){ el.classList.add('ok'); tx.textContent = st.monitors>1 ? st.monitors+T(' monitor collegati') : T('Monitor collegato'); }
-    else if(st.db||st.room||st.ws){ el.classList.add('warn'); tx.textContent=T('In attesa del monitor'); }
-    else tx.textContent = TRANSPORT==='ws' ? T('Non connesso') : T('Solo questo dispositivo');
     const nv=st.vents||0; if(nv!==this.vents){ this.vents=nv; this.syncVent(); }
-    if(nv>0 && (st.db||st.room||st.ws)){ if(st.monitors>0) tx.textContent+=' · '+T('ventilatore'); else { el.className='status ok'; tx.textContent=T('Ventilatore collegato'); } }
+    if(this.ccRefresh){
+      el.classList.toggle('ok',online);
+      const label=online?scenarioText('Connesso','Verbunden','Connecté','Connected'):T('Non connesso');
+      if(tx.textContent!==label)tx.textContent=label;
+    }else{
+      el.className='status';
+      if(online&&st.monitors>0){ el.classList.add('ok'); tx.textContent=st.monitors>1?st.monitors+T(' monitor collegati'):T('Monitor collegato'); }
+      else if(online){ el.classList.add('warn'); tx.textContent=T('In attesa del monitor'); }
+      else tx.textContent=TRANSPORT==='ws'?T('Non connesso'):T('Solo questo dispositivo');
+      if(nv>0&&online){ if(st.monitors>0)tx.textContent+=' · '+T('ventilatore'); else { el.className='status ok'; tx.textContent=T('Ventilatore collegato'); } }
+    }
     w.hidden = !!(st.db||st.room||st.ws);
     if(!w.hidden) w.textContent = TRANSPORT==='ws' ? T('Connessione al server assente. Riprovo da solo: controlla la connessione internet.') : T('La sincronizzazione online non è attiva in questa vista. Apri la pagina dal link dell\'artefatto su claude.ai con il tuo account, sia in regia sia sul monitor.');
     if(this.ccRefresh) this.ccRefresh();

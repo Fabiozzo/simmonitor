@@ -245,7 +245,7 @@ function makeResuscitation(regia,manual){
   settings.hidden=!r;perfusion.hidden=!r;ventilationLabel.hidden=!r||mechanical||manualSupport;
   usingVentilator.hidden=!r||!(mechanical||manualSupport);
   if(mechanical)usingVentilator.textContent=s.cardioPulmonary.mechanics?.source==="apnea"?ventilatorApnea:ventilatorControl;
-  else if(manualSupport)usingVentilator.textContent=tr("Ventilazione manuale dalle Terapie","Maskenbeatmung aus den Therapien","Ventilation manuelle depuis les Thérapies","Manual ventilation from Therapies");
+  else if(manualSupport)usingVentilator.textContent=tr("Ventilazione manuale attiva","Manuelle Beatmung aktiv","Ventilation manuelle active","Manual ventilation active");
   const validPseudoECG=readyForPseudo(s?.rhythm,s?.hr);
   const selectedPreset=r?root.SimtactResuscitation.compressionPreset(r):null;
   for(const button of quickPresets){
@@ -301,20 +301,18 @@ function makeResuscitation(regia,manual){
  return {el:panel,sync,manualTakeover};
 }
 function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,resuscitation,therapy,
- hemo,disease,tech,casePanel,timeline,actions,scenarioControls,takeover}){
+ hemo,disease,tech,casePanel,timeline,actions,scenarioControls,takeover,navigation,devices,pacing,runStatus}){
  const names={
-  vitals:tr("Vitali","Vitalwerte","Constantes","Vitals"),
   therapy:tr("Terapie","Therapien","Traitements","Therapies"),
-  oxygen:tr("Ossigenazione","Oxygenierung","Oxygénation","Oxygen support"),
-  vent:tr("Ventilazione","Beatmung","Ventilation","Ventilation"),
-  rcp:tr("RCP","HLW","RCP","CPR"),
-  shock:tr("Defibrillazione","Defibrillation","Défibrillation","Defibrillation"),
+  vent:tr("Respirazione","Atmung","Respiration","Breathing"),
+  rcp:tr("Rianimazione","Reanimation","Réanimation","Resuscitation"),
   ega:tr("Preleva EGA","BGA entnehmen","Prélever des GDS","Draw ABG"),
   samples:tr("Referti EGA","BGA-Befunde","Résultats de GDS","ABG reports"),
-  findings:tr("Reperti diagnostici","Diagnostische Befunde","Résultats diagnostiques","Diagnostic findings"),
+  findings:tr("Reperti","Befunde","Résultats","Findings"),
   observe:tr("Registra evento","Ereignis erfassen","Noter un événement","Record event"),
-  more:tr("Altro","Mehr","Plus","More"),
+  more:tr("Strumenti","Werkzeuge","Outils","Tools"),
   case:tr("Scenario e fasi","Szenario und Phasen","Scénario et phases","Scenario and phases"),
+  devices:tr("Dispositivi e collegamenti","Geräte und Verbindungen","Appareils et connexions","Devices and connections"),
   settings:tr("Impostazioni","Einstellungen","Réglages","Settings"),
   events:tr("Interventi ed eventi","Maßnahmen und Ereignisse","Interventions et événements","Interventions and events"),
   temporary:tr("Modifica temporanea","Vorübergehende Änderung","Modification temporaire","Temporary change")
@@ -327,9 +325,10 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  header.append(title,closeButton);
  const contents=node("div","cc-action-content");
  panel.append(header,contents);
- let moves=[],trigger=null,lastCpr=0;
+ let moves=[],trigger=null;
  const stash=node("div");stash.hidden=true;tab.append(stash);
- const ventilation=[...host.querySelector('[data-tab="vent"]').children];
+ const [ventilator,lung,ventilatorActions,participantChanges,ventilatorConnection]=
+  host.querySelector('[data-tab="vent"]').children;
  const media=[...host.querySelector('[data-tab="media"]').children].filter(item=>!["rmDynamic","rmMetabolic"].includes(item.id));
  const trend=vitals.querySelector(".trow"),capno=by("rCo2On").closest(".pctl");
  tech.append(trend,capno,rhythms,hemo);
@@ -347,8 +346,15 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   }
   else regia.logbook?.receive(data);
  };
- stash.append(tech,casePanel,resuscitation.el,events,logbookHost);
- if(therapy)stash.append(therapy.el);
+ stash.append(tech,casePanel,resuscitation.el,events,logbookHost,pacing);
+ if(navigation)stash.append(navigation);
+ if(devices)stash.append(devices);
+ const airway=node("div","cc-therapy");
+ const ventilationDetails=node("details","cc-therapy-details");
+ ventilationDetails.append(node("summary","",tr("Impostazioni e collegamento del ventilatore",
+  "Beatmungsgerät einstellen und verbinden","Réglages et connexion du ventilateur","Ventilator settings and connection")));
+ stash.append(ventilationDetails);
+ if(therapy){airway.append(therapy.airway);stash.append(therapy.el,airway);}
 
  function button(label,onclick,classes="btn"){
   const item=node("button",classes,label);item.type="button";item.onclick=onclick;return item;
@@ -361,10 +367,10 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   trigger?.setAttribute("aria-expanded","false");
   trigger=null;
  }
- function move(items){
+ function move(items,destination=contents){
   for(const item of items.filter(Boolean)){
    const mark=document.createComment("console panel");
-   item.before(mark);moves.push([item,mark]);contents.append(item);
+   item.before(mark);moves.push([item,mark]);destination.append(item);
    if(item.tagName==="DETAILS")item.open=true;
   }
  }
@@ -375,43 +381,39 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   trigger?.setAttribute("aria-expanded","true");
   title.textContent=names[key];panel.hidden=false;
   move(items);
+  panel.scrollTop=0;
   title.focus({preventScroll:true});
  }
- function shortcut(key,label=names[key],classes="btn"){
-  const item=button(label,()=>activate(key,item),classes);
+ function shortcut(key){
+  const item=button(names[key],()=>activate(key,item));
   item.dataset.ccAction=key;
-  if(!["vitals","shock"].includes(key)){
-   item.setAttribute("aria-controls",panel.id);item.setAttribute("aria-expanded","false");
-  }
+  item.setAttribute("aria-controls",panel.id);item.setAttribute("aria-expanded","false");
   return item;
  }
- const quickCpr=shortcut("rcp");
+ const electrical=node("div","cc-quick-actions");
+ for(const key of ["defib","cardio","pacing"]){
+  const action=by("rIntv").querySelector('[data-id="'+key+'"]');
+  if(action)electrical.append(button(action.textContent,()=>action.click()));
+ }
+ const findingsActions=node("div","cc-quick-actions");
+ findingsActions.append(shortcut("samples"));
+ const utilities=node("div","cc-quick-actions");
+ const utilityKeys=["case","devices","settings","events"];
+ for(const key of utilityKeys)utilities.append(shortcut(key));
+ stash.append(electrical,findingsActions,utilities);
+
  function activate(key,source){
-  if(tab.hidden)regia.showTab("comandi");
-  if(key==="vitals"){
-   close(false);
-   main.scrollIntoView({block:"start"});main.querySelector("h3").focus({preventScroll:true});
-   return;
-  }
-  if(key==="shock"){
-   close(false);
-   by("rIntv").querySelector('[data-id="defib"]')?.click();
-   return;
-  }
   if(key==="ega"||key==="samples"){
    show(key,source,[by("rmDynamic")]);
    if(key==="ega")regia.diagnostics?.draw();
-  } else if(key==="findings")show(key,source,media);
-  else if(key==="rcp"){
-   show(key,source,[resuscitation.el]);
-   const phase=regia.s.resus?.phase;
-   if(source===quickCpr&&(phase==="arrest"||phase==="cpr")&&Date.now()-lastCpr>=500){
-    lastCpr=Date.now();
-    resuscitation.el.querySelector('[data-resus-action="cpr"],[data-resus-action="stop-cpr"]')?.click();
-   }
-  } else if(key==="therapy")show(key,source,[therapy?.el]);
-  else if(key==="oxygen")show(key,source,[therapy?.airway]);
-  else if(key==="vent")show(key,source,[therapy?.airway,...ventilation]);
+  } else if(key==="findings")show(key,source,[findingsActions,...media]);
+  else if(key==="rcp")show(key,source,[resuscitation.el,electrical,pacing]);
+  else if(key==="therapy")show(key,source,[therapy?.el]);
+  else if(key==="vent"){
+   show(key,source,[therapy&&airway,ventilator,ventilatorActions,ventilationDetails]);
+   move([lung,participantChanges,ventilatorConnection],ventilationDetails);
+   ventilationDetails.open=false;
+  }
   else if(key==="observe"){
    const legacy=by("ccCrmQuick");
    show(key,source,[logbookHost,legacy]);
@@ -419,60 +421,38 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
    regia.logbook?.refresh();
   }
   else if(key==="case")show(key,source,[casePanel]);
+  else if(key==="devices")show(key,source,[devices]);
   else if(key==="settings")show(key,source,[tech]);
   else if(key==="events")show(key,source,[events]);
   else if(key==="temporary"){
    show(key,source,[]);
    contents.append(makeOverrideForm());
-  } else if(key==="more"){
-   show(key,source,[]);
-   const shortcuts=node("div","cc-quick-actions");
-   for(const action of ["oxygen","vent","shock","findings","samples","observe","case","events","settings"]){
-    if(["samples","findings"].includes(action)&&by("rTabMedia").hidden)continue;
-    if(action==="oxygen"&&!therapy)continue;
-    shortcuts.append(shortcut(action));
-   }
-   contents.append(shortcuts);
-  }
+  } else if(key==="more")show(key,source,[navigation,utilities]);
  }
  // The same handlers remain owned by the original action and diagnostic modules.
  const operations=node("section","cc-panel cc-operations"),grid=node("div","cc-quick-actions");
  operations.append(node("h3","",tr("Azioni","Aktionen","Actions","Actions")),grid);
- const ega=shortcut("ega",names.ega,"btn primary"),findings=shortcut("findings");
- const dockEga=shortcut("ega","EGA","btn primary");
- regia.ccDiagnosticsAvailable=()=>{ega.hidden=dockEga.hidden=findings.hidden=by("rTabMedia").hidden;};
+ const therapyAction=shortcut("therapy");
+ therapyAction.disabled=!therapy;
+ const ega=shortcut("ega"),findings=shortcut("findings");
+ regia.ccDiagnosticsAvailable=()=>{ega.disabled=findings.disabled=by("rTabMedia").hidden;};
  regia.ccDiagnosticsAvailable();
- grid.append(ega);
- if(therapy)grid.append(shortcut("therapy"));
- grid.append(quickCpr);
- if(therapy)grid.append(shortcut("oxygen"));
- grid.append(shortcut("vent"),shortcut("shock"),findings,shortcut("observe"),shortcut("more"));
+ grid.append(therapyAction,shortcut("vent"),shortcut("rcp"),ega,findings,shortcut("observe"));
  left.append(operations);
- const dock=node("nav","cc-mobile-dock");
- dock.setAttribute("aria-label",tr("Comandi rapidi","Schnellzugriffe","Raccourcis","Quick controls"));
- dock.append(shortcut("vitals"),dockEga);
- if(therapy)dock.append(shortcut("therapy"));
- dock.append(shortcut("rcp"),shortcut("more"));
 
  const heading=vitals.querySelector("h3");heading.tabIndex=-1;
- const caption=node("p","cc-value-label");
  const modes=node("div","cc-mode-controls");
  const manualButton=button(tr("Controllo manuale","Manuelle Steuerung","Contrôle manuel","Manual control"),takeover);
  const temporary=shortcut("temporary");
  const end=button(tr("Termina modifica","Änderung beenden","Terminer la modification","End change"),()=>
   scenarioControls?.execute("clear-override"));
- const automaticButton=button(tr("Attiva evoluzione automatica","Automatischen Verlauf starten","Activer l’évolution automatique","Start automatic progression"),()=>{
-  if(regia.s.scenario) scenarioControls?.execute("resume");
-  else if(!Sync.command("hemo-start",{cardiopulmonary:true,metabolism:true})) regia.toast(names.settings);
- });
- const limits=node("button","btn");limits.type="button";limits.textContent=names.settings;
- limits.onclick=()=>activate("settings",limits);
  const overrideSummary=node("p","note cc-override-summary");overrideSummary.setAttribute("role","status");
- modes.append(manualButton,temporary,end,automaticButton);
+ modes.append(manualButton,temporary,end);
  const vitalHeader=node("div","cc-vital-header");
- heading.before(vitalHeader);vitalHeader.append(heading,caption);
+ heading.before(vitalHeader);vitalHeader.append(heading,runStatus);
  vitalHeader.after(modes,overrideSummary);
- const rhythmRow=node("label","cc-rhythms",tr("Ritmo ECG","EKG-Rhythmus","Rythme ECG","ECG rhythm"));
+ const rhythmLabel=tr("Ritmo ECG","EKG-Rhythmus","Rythme ECG","ECG rhythm");
+ const rhythmRow=node("label","cc-rhythms",rhythmLabel);
  const rhythm=node("select");rhythm.id="ccRhythmSelect";
  for(const data of regia.RBTNS){
   const item=node("option","",data.label);item.value=data.id;rhythm.append(item);
@@ -480,21 +460,19 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  const custom=node("option","","—");custom.value="";custom.disabled=true;rhythm.append(custom);
  rhythm.onchange=()=>regia.rEls.find(([item])=>item.id===rhythm.value)?.[1].click();
  rhythmRow.append(rhythm);
- const vtPulse=by("rVtPulseRow");
- const channels=node("fieldset","cc-console-sensors");
- channels.append(node("legend","",tr("Sensori e canali","Sensoren und Kanäle","Capteurs et canaux","Sensors and channels")));
- const sensors=[
-  ["rLeads","ECG",true],["rProbe","SpO₂",true],["rNibpFail","NIBP",true],["rArtOn","ART",false],
-  ["rCo2On",tr("Capnografia","Kapnographie","Capnographie","Capnography"),false]
- ].map(([id,label,inverted])=>{
-  const original=by(id),control=node("input"),group=node("label","",label);
-  control.type="checkbox";group.prepend(control);channels.append(group);
-  control.onchange=()=>{original.checked=control.checked!==inverted;original.dispatchEvent(new Event("change"));};
-  return {original,control,inverted};
+ const editor=node("div","cc-vital-editor"),readout=node("dl","cc-calculated-values");
+ function reading(label){
+  const row=node("div"),value=node("dd");
+  row.append(node("dt","",label),value);readout.append(row);
+  return value;
+ }
+ const values=regia.PARAMS.map(parameter=>{
+  return {parameter,value:reading(parameter.compact)};
  });
- channels.append(limits);
- main.append(vitals,rhythmRow,vtPulse,channels);right.append(main);
- work.append(left,right);tab.append(work,panel,dock);
+ const rhythmReading=reading(rhythmLabel);
+ editor.append(rhythmRow,by("rParams"));
+ vitals.append(editor,readout);main.append(vitals);right.append(main);
+ work.append(left,right);tab.append(work);host.append(panel);
 
  let viewportFrame;
  function layoutViewport(){
@@ -507,12 +485,13 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
    const offset=editing?Math.max(0,innerHeight-viewport.height-viewport.offsetTop):0;
    host.style.setProperty("--cc-keyboard-inset",Math.round(offset)+"px");
    host.style.setProperty("--cc-viewport-height",Math.round(viewport.height)+"px");
-   if(!editing||!host.contains(field)||!dock.getClientRects().length)return;
-   const clip=panel.contains(field)?panel:dock;
-   const edge=panel.contains(field)?clip.getBoundingClientRect().bottom:clip.getBoundingClientRect().top;
+   if(!editing||!host.contains(field))return;
+   const inPanel=panel.contains(field);
+   const viewportBottom=viewport.height+viewport.offsetTop;
+   const edge=inPanel?Math.min(viewportBottom,panel.getBoundingClientRect().bottom):viewportBottom;
    const covered=field.getBoundingClientRect().bottom+8-edge;
    if(covered>0){
-    if(clip===panel)panel.scrollTop+=covered;
+    if(inPanel)panel.scrollTop+=covered;
     else root.scrollBy({top:covered,behavior:"instant"});
    }
   });
@@ -535,16 +514,20 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   const fields=node("div","cc-override-fields");
   form.append(fields);
   const draft=regia.PARAMS.filter(item=>item.k in root.SimtactScenario.vitalLimits).map(item=>{
-   const row=node("div"),select=node("input"),enabled=node("label","",item.nm);
+   const kpa=item.k==="etco2"&&regia.s.co2u==="kPa";
+   const unit=kpa?"kPa":item.u;
+   const scale=item.k==="temp10"?10:kpa?KPA:1;
+   const decimal=scale!==1;
+   const row=node("div"),select=node("input"),enabled=node("label","",item.nm+" ("+unit+")");
    select.type="checkbox";enabled.prepend(select);row.append(enabled);
    const input=node("input");const [min,max]=root.SimtactScenario.vitalLimits[item.k];
-   const kpa=item.k==="etco2"&&regia.s.co2u==="kPa";
-   input.type="number";input.min=min;input.max=kpa?Math.round(max/KPA*10)/10:max;input.step=kpa?0.1:1;
-   input.value=kpa?Math.round(regia.s[item.k]/KPA*10)/10:Math.round(regia.s[item.k]);
-   input.setAttribute("aria-label",item.nm+" ("+(kpa?"kPa":item.u)+")");input.required=true;
+   const asDisplay=value=>decimal?Math.round(value/scale*10)/10:Math.round(value);
+   input.type="number";input.min=asDisplay(min);input.max=asDisplay(max);input.step=decimal?0.1:1;
+   input.inputMode=decimal?"decimal":"numeric";input.value=asDisplay(regia.s[item.k]);
+   input.setAttribute("aria-label",item.nm+" ("+unit+")");input.required=true;
    input.disabled=true;select.onchange=()=>{input.disabled=!select.checked;};
    row.append(input);fields.append(row);
-   return {item,select,input,kpa};
+   return {item,select,input,scale,max};
   });
   const apply=node("button","btn primary",tr("Applica modifica","Änderung anwenden","Appliquer la modification","Apply change"));
   apply.type="submit";form.append(apply);
@@ -555,8 +538,8 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
    if(current?.generation!==opened?.generation||current?.phaseRevision!==opened?.phaseRevision){
     regia.toast(root.SimtactScenarioPanel.feedback(tr,"stale"));return;
    }
-   const values=Object.fromEntries(draft.filter(field=>field.select.checked).map(({item,input,kpa})=>
-    [item.k,kpa?Math.min(120,Math.round(input.valueAsNumber*KPA*100)/100):input.valueAsNumber]));
+   const values=Object.fromEntries(draft.filter(field=>field.select.checked).map(({item,input,scale,max})=>
+    [item.k,Math.min(max,Math.round(input.valueAsNumber*scale*100)/100)]));
    const command={type:"override",values,seconds:seconds.valueAsNumber};
    if(!root.SimtactScenario.validatePhysiologyAction(command)){
     regia.toast(root.SimtactScenarioPanel.feedback(tr,"invalid"));return;
@@ -566,40 +549,57 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   return form;
  }
 
+ const decimal=new Intl.NumberFormat(LANG,{maximumFractionDigits:1});
+ function displayValue(parameter,value,state){
+  const kpa=parameter.k==="etco2"&&state.co2u==="kPa";
+  const scale=parameter.k==="temp10"?10:kpa?KPA:1;
+  return decimal.format(value/scale)+" "+(kpa?"kPa":parameter.u);
+ }
+ let changeGeneration=null;
  function sync(automatic,paused,override){
   const state=regia.s;
-  const disabled=automatic||(TRANSPORT==="ws"&&!Sync.wsOk);
-  for(const {rg,number} of Object.values(regia.pEls))rg.disabled=number.disabled=disabled;
-  for(const {original,control,inverted} of sensors)control.checked=original.checked!==inverted;
-  rhythm.disabled=disabled;
-  rhythm.value=regia.RBTNS.find(item=>item.on(state))?.id??"";
-  caption.textContent=override?names.temporary:automatic
-   ?tr("Valori calcolati","Berechnete Werte","Valeurs calculées","Calculated values")
-   :tr("Valori impostati","Eingestellte Werte","Valeurs réglées","Set values");
-  manualButton.hidden=!automatic;
-  manualButton.disabled=!Sync.wsOk;
-  temporary.hidden=!state.scenario||state.scenario.mode!=="hybrid"||state.scenario.status!=="running"||!!override;
-  temporary.disabled=!Sync.wsOk;
-  end.hidden=!override;end.disabled=!Sync.wsOk;
-  automaticButton.hidden=automatic||(!state.scenario&&!root.SimtactPhysiology.canLink(state));
-  automaticButton.disabled=!Sync.wsOk;
-  const phase=state.resus?.phase;
-  quickCpr.textContent=!paused&&phase==="cpr"?tr("Interrompi RCP","HLW stoppen","Arrêter la RCP","Stop CPR")
-   :!paused&&phase==="arrest"?tr("Avvia RCP","HLW starten","Démarrer la RCP","Start CPR"):names.rcp;
-  if(override){
-   const remaining=Math.max(0,Math.ceil(override.expiresAt-state.scenario.elapsed));
-   const changes=regia.PARAMS.filter(p=>Object.hasOwn(override.values,p.k)).map(p=>{
-    const value=regia.calculatedVitals?.[p.k];
-    return p.compact+(value==null?"":" ("+(p.k==="etco2"?co2Fmt(value,state.co2u)+" "+state.co2u:value+" "+p.u)+")");
-   }).join(", ");
-   const label=tr("Valori calcolati","Berechnete Werte","Valeurs calculées","Calculated values");
-   const msg=label+" · "+changes+" · "+remaining+" s"+(paused?" · "+tr("In pausa","Pausiert","En pause","Paused"):"");
-   if(overrideSummary.textContent!==msg)overrideSummary.textContent=msg;
-  } else if(!overrideSummary.hidden){
-   overrideSummary.textContent=tr("Modifica temporanea conclusa.","Vorübergehende Änderung beendet.",
-    "Modification temporaire terminée.","Temporary change ended.");
+  const connected=TRANSPORT!=="ws"||Sync.wsOk;
+  const editable=connected&&!automatic;
+  const focused=document.activeElement;
+  if((!editable&&editor.contains(focused))||(editable&&focused===manualButton))heading.focus({preventScroll:true});
+  editor.hidden=!editable;
+  readout.hidden=editable;
+  for(const {rg,number} of Object.values(regia.pEls))rg.disabled=number.disabled=!editable;
+  const activeRhythm=regia.RBTNS.find(item=>item.on(state));
+  rhythm.disabled=!editable;
+  rhythm.value=activeRhythm?.id??"";
+  if(!editable){
+   for(const {parameter,value} of values){
+    const text=displayValue(parameter,state[parameter.k],state);
+    if(value.textContent!==text)value.textContent=text;
+   }
+   const label=activeRhythm?.label??RHYTHMS[state.rhythm]?.label??"—";
+   if(rhythmReading.textContent!==label)rhythmReading.textContent=label;
   }
-  if(override)overrideSummary.hidden=false;
+  manualButton.hidden=!connected||!automatic;
+  temporary.hidden=!connected||state.scenario?.mode!=="hybrid"||state.scenario.status!=="running"||!!override;
+  end.hidden=!connected||!override;
+  modes.hidden=manualButton.hidden&&temporary.hidden&&end.hidden;
+  const generation=state.scenario?.generation;
+  if(override){
+   changeGeneration=generation;
+   const remaining=Math.max(0,Math.ceil(override.expiresAt-state.scenario.elapsed));
+   const calculated=tr("calcolato","berechnet","calculé","calculated");
+   const changes=regia.PARAMS.filter(p=>Object.hasOwn(override.values,p.k)).map(p=>{
+    const effective=displayValue(p,state[p.k],state), value=regia.calculatedVitals?.[p.k];
+    return p.compact+" "+effective+(value==null?"":" ("+calculated+" "+displayValue(p,value,state)+")");
+   }).join(", ");
+   const msg=changes+" · "+remaining+" "+tr("s rimanenti","s verbleibend","s restantes","s remaining")+
+    (paused?" · "+tr("In pausa","Pausiert","En pause","Paused"):"");
+   if(overrideSummary.textContent!==msg)overrideSummary.textContent=msg;
+  } else if(changeGeneration!==null&&generation===changeGeneration){
+   const msg=tr("Modifica temporanea conclusa.","Vorübergehende Änderung beendet.",
+    "Modification temporaire terminée.","Temporary change ended.");
+   if(overrideSummary.textContent!==msg)overrideSummary.textContent=msg;
+  } else {
+   changeGeneration=null;
+  }
+  overrideSummary.hidden=changeGeneration===null;
  }
  overrideSummary.hidden=true;
  return {activate,close,sync};
@@ -616,8 +616,7 @@ function mount(regia){
  host.classList.add("cc-console-enabled");
  const top=node("div","cc-top");
  host.insertBefore(top,head);
- const brand=node("div","cc-brand","SIMTACT / MEDICAL");
- head.firstElementChild.prepend(brand);
+ const sessionCode=head.firstElementChild;
  const runLabels={
   offline:tr("Connessione alla sessione assente","Keine Sitzungsverbindung","Session déconnectée","Session disconnected"),
   paused:tr("Fisiologia in pausa","Physiologie pausiert","Physiologie en pause","Physiology paused")
@@ -626,18 +625,31 @@ function mount(regia){
  runStatus.id="ccRunStatus";
  runStatus.setAttribute("role","status");
  const context=node("div","cc-session-context");
- const patientTitle=node("h2","cc-session-title");
+ const patientTitle=node("button","cc-session-title");patientTitle.type="button";patientTitle.id="ccScenarioMenu";
+ patientTitle.dataset.ccAction="case";
+ patientTitle.setAttribute("aria-controls","ccActionPanel");
+ patientTitle.setAttribute("aria-expanded","false");
  const phaseName=node("p","cc-session-phase");
- context.append(patientTitle,phaseName);
+ const phaseLine=node("div","cc-phase-line"),next=by("rNext");
+ phaseLine.append(phaseName,next);
+ context.append(patientTitle,phaseLine);
  const sessionControls=node("div","cc-session-controls");
- sessionControls.append(by("rNext"),runStatus,by("rStatus"));
- head.append(context,sessionControls);
- const config=node("details","cc-config");
- config.append(node("summary","",tr("Configurazione e registro","Konfiguration und Protokoll","Configuration et journal","Configuration and log")),tabs);
- config.append(by("rInviteBox"),by("rObserverInvite"));
- top.append(head,warning,config);
- regia.observerInviteConnection=setUpObserverInvite(regia.code);
- const tabLabels={comandi:"Live",casi:tr("Scenari","Szenarien","Scénarios","Scenarios"),monitor:tr("Monitor","Monitor","Moniteur","Monitor"),vent:tr("Ventilazione","Beatmung","Ventilation","Ventilation"),media:tr("Esami","Befunde","Examens","Tests")};
+ const utilities=node("button","btn cc-utilities",tr("Menu","Menü","Menu","Menu"));
+ utilities.type="button";utilities.id="ccUtilities";utilities.dataset.ccAction="more";
+ utilities.setAttribute("aria-controls","ccActionPanel");
+ utilities.setAttribute("aria-expanded","false");
+ const connectionStatus=by("rStatus");connectionStatus.setAttribute("role","status");
+ sessionControls.append(connectionStatus,utilities);
+ head.replaceChildren(context,sessionControls);
+ top.append(head);
+ const navigation=node("div","cc-navigation");navigation.append(tabs);
+ const tabLabels={
+  comandi:tr("Regia","Regie","Régie","Control room"),
+  casi:tr("Scenari","Szenarien","Scénarios","Scenarios"),
+  monitor:tr("Impostazioni monitor","Monitoreinstellungen","Réglages du moniteur","Monitor settings"),
+  vent:tr("Impostazioni ventilatore","Beatmungsgeräteeinstellungen","Réglages du ventilateur","Ventilator settings"),
+  media:tr("Impostazioni diagnostica","Diagnostikeinstellungen","Réglages diagnostiques","Diagnostic settings")
+ };
  for(const b of tabs.querySelectorAll("button"))if(tabLabels[b.dataset.t])b.textContent=tabLabels[b.dataset.t];
  if(typeof ResizeObserver!=="undefined"){
   new ResizeObserver(()=>host.style.setProperty("--cc-sticky-clearance",top.offsetHeight+8+"px")).observe(top);
@@ -650,10 +662,19 @@ function mount(regia){
  const load=node("button","btn",tr("Carica scenario","Szenario laden","Charger un scénario","Load scenario"));
  load.type="button";load.onclick=()=>regia.showTab("casi");
  casePanel.append(load,by("rCase"));
- const devices=node("section","cc-panel cc-devices");
- devices.append(node("h3","",tr("Dispositivi","Geräte","Appareils","Devices")));
- const devStatus=node("p","cc-device-status","—");devices.append(devStatus);
- const refreshDevices=()=>{const st=Sync.status(),online=!!(st.ws||st.db||st.room);devStatus.textContent=tr("Monitor","Monitor","Moniteur","Monitor")+" "+(online?(st.monitors||0):"—")+"   ·   "+tr("Ventilatore","Beatmungsgerät","Ventilateur","Ventilator")+" "+(online?(st.vents||0):"—")+"   ·   "+tr("Schermo","Bildschirm","Écran","Screen")+" "+(online?(st.screens||0):"—");};
+ const devices=node("section","cc-devices");
+ const devStatus=node("p","cc-device-status","—");
+ devices.append(sessionCode,devStatus,warning,by("rInviteBox"),by("rObserverInvite"),connection);
+ const refreshDevices=()=>{
+  const st=Sync.status(),online=!!(st.ws||st.db||st.room);
+  const labels=[
+   [tr("Monitor","Monitor","Moniteur","Monitor"),st.monitors],
+   [tr("Ventilatore","Beatmungsgerät","Ventilateur","Ventilator"),st.vents],
+   [tr("Schermo","Bildschirm","Écran","Screen"),st.screens]
+  ];
+  const text=labels.map(([label,count])=>label+" "+(online?count||0:"—")).join(" · ");
+  if(devStatus.textContent!==text)devStatus.textContent=text;
+ };
  vitals.classList.add("cc-vitals");actions.classList.add("cc-actions");
  vitals.id="ccManual";rhythms.id="ccRhythms";actions.id="ccActions";
  const manual=node("section","cc-manual cc-panel");
@@ -667,7 +688,7 @@ function mount(regia){
  const emptyLog=node("p","note",tr("Nessun evento ricevuto.","Noch keine Ereignisse.","Aucun événement reçu.","No events received yet."));
  timeline.append(emptyLog,log);
  const debrief=root.SimtactDebriefingPanel?.mount({
-  host:by("rDebrief"),tab:by("rTabDebrief"),quickHost:timeline,language:LANG,session:regia.code,notify:text=>regia.toast(text),
+  host:by("rDebrief"),tab:tabs.querySelector("#rTabDebrief"),quickHost:timeline,language:LANG,session:regia.code,notify:text=>regia.toast(text),
   send:(type,data)=>Sync.command(type,data),canSend:()=>Sync.wsOk,getSocket:()=>Sync.ws,getState:()=>regia.s,
   getMedia:id=>MediaLib.get(id),renderMedia:item=>MediaView.node(item),
   loadMedia:async id=>{
@@ -683,7 +704,7 @@ function mount(regia){
  new MutationObserver(()=>{emptyLog.hidden=!log.hidden;}).observe(log,{attributes:true,attributeFilter:["hidden"]});
  actions.classList.add("cc-panel");
  const tech=node("div","cc-technical");
- tech.append(devices,pacing,sensors,alarms,connection);
+ tech.append(sensors,alarms);
  const hemo=node("details","cc-hemo");hemo.open=true;hemo.id="ccPhysiology";
  hemo.append(node("summary","",tr("Fisiologia cardiopolmonare","Herz-Lungen-Physiologie","Physiologie cardiopulmonaire","Cardiopulmonary physiology")));
  const note=node("p","note",tr("Modello didattico per il paziente adulto. L’avvio richiede un ritmo sinusale.","Lehrmodell für Erwachsene. Der Start erfordert einen Sinusrhythmus.","Modèle pédagogique pour adultes. Le démarrage requiert un rythme sinusal.","Teaching model for adult patients. Starting requires sinus rhythm."));
@@ -926,17 +947,20 @@ function mount(regia){
   regia.s.scenario?scenarioControls?.execute("resume"):
    Sync.command("hemo-start",{cardiopulmonary:true,metabolism:true}));
  const vehicle=buildConsolePanels(regia,{host,tab,work,left,right,main:manual,vitals,rhythms,
-  resuscitation,therapy,hemo,disease,tech,casePanel,timeline,actions,scenarioControls,takeover});
+  resuscitation,therapy,hemo,disease,tech,casePanel,timeline,actions,scenarioControls,takeover,navigation,devices,pacing,runStatus});
  const activate=vehicle.activate;
+ patientTitle.onclick=()=>activate("case",patientTitle);
+ utilities.onclick=()=>activate("more",utilities);
+ regia.observerInviteConnection=setUpObserverInvite(regia.code);
  regia.ccOpenTherapy=()=>activate("therapy");
  regia.ccOpenResuscitation=()=>activate("rcp");
  regia.ccTabChanged=()=>vehicle.close(false);
  const pause=node("button","btn");
  pause.type="button";pause.id="ccPause";
- sessionControls.append(pause);
+ utilities.before(pause);
  const pauseText=tr("Pausa","Pause","Pause","Pause");
  const resumeText=tr("Riprendi","Fortsetzen","Reprendre","Resume");
- const automaticText=tr("Evoluzione automatica","Automatischer Verlauf","Évolution automatique","Automatic progression");
+ const automaticText=tr("Valori calcolati","Berechnete Werte","Valeurs calculées","Calculated values");
  const manualText=tr("Controllo manuale","Manuelle Steuerung","Contrôle manuel","Manual control");
  const temporaryText=tr("Modifica temporanea","Vorübergehende Änderung","Modification temporaire","Temporary change");
  pause.onclick=()=>{
@@ -963,9 +987,12 @@ function mount(regia){
   pause.textContent=paused?resumeText:pauseText;
   pause.setAttribute("aria-pressed",String(paused));
   const activeCase=s.caseId?regia.findCase(s.caseId):null;
-  patientTitle.textContent=activeCase?.titolo??tr("Paziente libero","Freier Patient","Patient libre","Free patient");
-  phaseName.textContent=activeCase?.fasi?.[s.phaseIdx]?.nome??"";
-  by("rNext").hidden=!activeCase?.fasi?.length;
+  const patient=activeCase?.titolo??tr("Paziente libero","Freier Patient","Patient libre","Free patient");
+  if(patientTitle.textContent!==patient)patientTitle.textContent=patient;
+  const phase=activeCase?.fasi?.[s.phaseIdx]?.nome??"";
+  if(phaseName.textContent!==phase)phaseName.textContent=phase;
+  phaseLine.hidden=!activeCase?.fasi?.length;
+  next.hidden=!activeCase?.fasi?.[s.phaseIdx+1];
   load.hidden=!!activeCase;
   const generation=s.scenario?.generation;
   if(generation&&generation!==shownGeneration)hemo.open=false;
