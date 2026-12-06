@@ -19,6 +19,8 @@ Chromium a 1440, 768, 390 e 360 px. Verificati trascinamento, tastiera, immissio
 
 ### Regia · Revisione 1
 
+Layout desktop e smartphone approvato in `acae6cb`. Le tavole e le catture rimangono il riferimento per le prove di usabilità. [Approvazione e requisiti per l’implementazione](UX-2.29.md#regia-approvata)
+
 La testata integra scenario, fase, controllo, connessione e pausa. Le misure dell’anteprima includono FC, SpO₂, FR, EtCO₂, temperatura, NIBP e ART con PAM. La regia mantiene i vitali accanto al monitor e apre le azioni in pannelli contestuali. Sul telefono, la barra inferiore rimane accessibile durante le modifiche.
 
 I controlli riprendono gli intervalli dello stato e dell’editor di scenario, inclusi SpO₂ fino a 0 e temperatura fino a 25 °C. Il selettore contiene le 15 voci della regia, comprese le due varianti sinusali, e offre l’opzione TV con polso. I valori mostrati sono dimostrativi.

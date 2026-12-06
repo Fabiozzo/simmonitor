@@ -4,6 +4,20 @@ Apri la [tavola di revisione](review.html). La [regia ibrida](console.html) e la
 
 La baseline è il candidato di hardening 2.28.1 a `a9625d1`. Il recupero su copia locale è documentato. Il gate di rilascio DEV richiede ancora la verifica del backup remoto. La revisione UX è isolata sul ramo `simtact/ux-2.29-review` e termina con l’approvazione dei layout.
 
+## Regia approvata
+
+Il 6 dicembre 2026 Fabio ha approvato il layout desktop e smartphone della Regia 2.29 Revisione 1, identificato dal [commit `acae6cb`](https://github.com/Fabiozzo/simmonitor/commit/acae6cbd72d4a73c802fd0297d0876b395dd3f19). La revisione grafica della Regia è conclusa. Conservare il layout come riferimento UX per le prove di usabilità. Ogni ridisegno richiede una nuova autorizzazione. L’approvazione riguarda il layout del prototipo.
+
+### Requisiti per l’implementazione della Regia
+
+- Ripristinare il comando **ROSC** esplicito nel pannello **RCP**.
+- Mantenere il contesto della Regia durante il prelievo EGA e le altre azioni operative.
+- Indicare durata, parametri interessati e conclusione delle modifiche temporanee, distinguendo la scadenza dalla chiusura anticipata.
+- Usare per la registrazione rapida in Regia lo stesso compilatore previsto per Observer.
+- Sottoporre il pannello **Terapie** a una revisione UX dedicata che comprenda farmaci preferiti, dose, via e infusioni.
+
+I prototipi [ibrido](console.html) e [manuale](console.html?modalita=manuale) restano disponibili per le prove di usabilità. L’implementazione della Regia è in attesa di autorizzazione.
+
 ## Analisi dei flussi attuali
 
 | Flusso | Attrito osservato | Proposta |
@@ -18,9 +32,9 @@ La baseline è il candidato di hardening 2.28.1 a `a9625d1`. Il recupero su copi
 
 ## Regia desktop, tablet e smartphone
 
-Su desktop e tablet orizzontale, anteprima e azioni occupano una colonna e i vitali l’altra. Sul telefono l’anteprima parte chiusa, con un comando per aprirla sopra i vitali. Una riga di collegamenti raggiunge vitali, azioni e prelievo. Etichette, stato della connessione, unità e campi numerici rimangono accessibili con la tastiera. Il display del monitor dichiara il dispositivo e la provenienza dei tracciati ricostruiti. Se la telemetria scade, l’anteprima dichiara la proiezione locale.
+Su desktop e tablet orizzontale, anteprima e azioni occupano una colonna e i vitali l’altra. Sul telefono l’anteprima parte chiusa, con un comando per aprirla sopra i vitali. Una barra inferiore persistente raggiunge Vitali, EGA, Terapie, RCP e Altro. Etichette, stato della connessione, unità e campi numerici rimangono accessibili con la tastiera. Il display del monitor dichiara il dispositivo e la provenienza dei tracciati ricostruiti. Se la telemetria scade, l’anteprima dichiara la proiezione locale.
 
-**Fisiologia attiva** mostra lo stato canonico. **Override temporaneo** indica durata e valore prevalente, con scadenza, conclusione esplicita e stato canonico consultabile. **Controllo manuale** mostra i setpoint della regia. Un caso tradizionale conserva l’autorità delle azioni di fase esistenti. Ritmo e sensori conservano gli effetti e i limiti già definiti.
+**Evoluzione automatica** mostra i **Valori calcolati**. **Modifica temporanea** mostra i valori temporanei e consente di consultare i valori calcolati. **Controllo manuale** mostra i valori impostati dal formatore. Un caso tradizionale conserva l’autorità delle azioni di fase esistenti. Ritmo e sensori conservano gli effetti e i limiti già definiti.
 
 Per lo sviluppo riusare validazione e conversioni centrali, incluso EtCO₂ in kPa e mmHg. Aggiornare subito slider e numero locali. Raggruppare gli aggiornamenti intermedi per controllo, riusare gli edit revisionati del server e inviare subito l’ultimo valore su rilascio o commit da tastiera. Validare la pressione come coppia coerente. L’ultimo valore riceve una conferma o mostra un esito esplicito, anche se la risposta tarda. Dopo perdita di rete recuperare stato autorevole e ricevuta prima di un eventuale reinvio. Una revisione o fase concorrente mostra il valore effettivo e consente una nuova scelta consapevole.
 
@@ -37,6 +51,14 @@ Il percorso manuale apre un referto vuoto. Il formatore può caricare valori dim
 
 Il comando mostra **Richiesta in corso**, poi **Prelievo acquisito** con sorgente e tempo, **In attesa** e **Referto pronto**. I campioni fisiologici seguono il clock simulato e spiegano la pausa. Per manuale e scenario, scadenza e stato persistiti usano un tempo server indipendente dal motore. Dopo disconnessione leggere per ID lo stato al rientro. Un rifiuto mostra causa e azione disponibile. I template SIMTACT e POCT usano lo stesso contratto con provenienza del referto e degli analiti aggiunti. La regia vede l’anteprima e sceglie modello, unità e destinatario prima di pubblicare.
 
+### Revisione del percorso EGA e diagnostica
+
+La prossima revisione parte dal [mockup EGA](ega.html) e da **Reperti diagnostici** nella [Regia di riferimento](console.html). Il mockup EGA rende navigabili gli esempi di prelievo manuale, da fase e da fisiologia, compresi attesa, referto e conferma di pubblicazione. I referti e le conferme sono esempi predefiniti. Nel pannello Reperti la selezione restituisce un riscontro dimostrativo.
+
+- Aprire **Preleva EGA** dalla Regia e mantenere il contesto operativo durante scelta della fonte, attesa, anteprima e rientro. Il mockup attuale apre una pagina separata. In Chromium, il rientro ha conservato la modalità manuale e riportato la FC al valore dimostrativo iniziale.
+- Verificare che il formatore riconosca la fonte disponibile, trovi il percorso manuale e distingua attesa, pausa, disconnessione e rifiuto.
+- Esaminare la provenienza e la scelta del destinatario prima della pubblicazione, sia per un referto EGA sia per un reperto diagnostico associato alla fase. La conferma EGA del mockup usa un esempio fisso, indipendente dal modello e dal destinatario selezionati.
+
 ## Observer e registro condiviso
 
 Lo smartphone privilegia cronometro, pulsanti ampi e ultimi eventi. Tablet e desktop possono mostrare registrazione e cronologia in parallelo. Le azioni semplici producono un’osservazione a un tocco. Farmaci osservati, annotazioni CRM, eventi personalizzati e dettagli retrospettivi aprono un modulo. In configurazione si impostano i preferiti, con dose, unità e via esplicite durante la registrazione. Lo stesso compilatore è accessibile dalla regia per chi lavora da solo.
@@ -51,4 +73,4 @@ La prima schermata riassume esercitazione, metriche pertinenti, interventi chiav
 
 Per la revisione osservare un formatore nuovo a SIMTACT mentre modifica FC e PA, avanza una fase, distingue override e misura, prepara e pubblica un EGA, annota e corregge un evento, conclude e apre il rapporto. Rilevare autonomia, aiuto, errori critici, punto di blocco ed esito del retest su desktop, tablet e smartphone con tastiera e touch. Il completamento del percorso è un gate 3.0. Le tavole usano copy italiano per la revisione e lo sviluppo prevede IT, DE, FR ed EN.
 
-**Decisioni di layout**. Confermare collocazione dell’anteprima e accesso ai comandi su telefono, etichette dell’autorità, percorso EGA e separazione fra registro operativo e debriefing.
+Le prossime revisioni riguardano il percorso EGA e diagnostica e, in una fase dedicata, il pannello Terapie.
