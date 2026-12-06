@@ -197,7 +197,7 @@ test('arterial compression waveform and telemetry use compressions independently
 
 test('capnography distinguishes apnea, missing sensor signal and low measurement',()=>{
   const resus=SimtactResuscitation.initializeResuscitation({hr:75,sys:125,dia:78,rr:14,etco2:36,co:5});
-  const monitor=device({skin:'icu',resus,co2On:true},{rr:0,etco2:8});
+  const monitor=device({skin:'icu',resus,co2On:true,co2u:'mmHg'},{rr:0,etco2:8});
   const apnea=monitor.telemetrySnapshot();
   assert.equal(apnea.values.rr,0);
   assert.equal(apnea.values.etco2,null);
