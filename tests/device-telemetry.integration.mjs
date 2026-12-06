@@ -565,7 +565,7 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       const otherDevice = await open('role=vent',device,{code});
       const unrelatedTenant = await open('role=regia',otherTenant,{code,host:betaOrigin});
       const unrelatedSession = await open('role=regia',trainer,{code:'5820'});
-      const firstId = randomUUID(),secondId = randomUUID();
+      const manualId=randomUUID(),repeatId=randomUUID(),firstId=randomUUID(),secondId=randomUUID();
       const latest = peer=>peer.messages.filter(frame=>frame.t==='state').at(-1)?.data ?? peer.init.data;
       const stateAfter = (peer,rev,predicate=()=>true)=>until(peer.messages,frame=>(frame.t==='state'&&
         frame.data.rev>rev&&predicate(frame.data))).then(frame=>frame.data);
@@ -587,8 +587,23 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
         peer.send('seed',patient);
         await stateAfter(peer,0);
       }
-      observer.send('ega',{type:'sample',id:firstId});
-      assert.equal((await until(observer.messages,frame=>frame.t==='ega-rejected')).data.reason,'unavailable');
+      observer.send('ega',{type:'sample',id:manualId});
+      const manual=await stateAfter(observer,cleanSeed.rev,state=>!!sample(state,manualId));
+      const firstManual=sample(manual,manualId);
+      assert.equal(firstManual.source,'synthetic');
+      assert.equal(firstManual.issuedDate,firstManual.sampledDate);
+      assert.equal(firstManual.sampledAt,firstManual.availableAt);
+      assert.equal(Object.hasOwn(firstManual,'snapshot'),false);
+      assert.equal(Object.hasOwn(manual,'metabolism'),false);
+      assert.deepEqual([manual.hr,manual.sys,manual.dia,manual.rr,manual.spo2,manual.etco2],[78,125,78,14,97,36]);
+      const manualReader=await open('role=regia',trainer,{code});
+      assert.deepEqual(sample(manualReader.init.data,manualId),firstManual);
+      manualReader.send('ega',{type:'sample',id:repeatId});
+      const repeatedManual=await stateAfter(observer,manual.rev,state=>!!sample(state,repeatId));
+      assert.equal(sample(repeatedManual,repeatId).results.hb,firstManual.results.hb);
+      assert.deepEqual(sample(repeatedManual,manualId),firstManual);
+      assert.equal(repeatedManual.show,undefined);
+      manualReader.ws.close();
 
       controller.send('hemo-start',{cardiopulmonary:true,metabolism:true});
       const originalRun = (await until(controller.messages,frame=>frame.t==='hemo-owner')).data;
@@ -601,23 +616,21 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       receivingMonitor.send('ega',requestFirst);
       otherDevice.send('metabolism',{settings:{hemoglobin:22}});
       observer.send('ega',requestFirst);
-      const pending = await stateAfter(observer,activated.rev,state=>!!sample(state,firstId));
-      const firstPending = sample(pending,firstId);
-      assert.equal(firstPending.issuedDate,null);
-      assert.equal(firstPending.availableAt-firstPending.sampledAt,15);
-      for (const field of ['snapshot','results','baseline','manual']) assert.equal(Object.hasOwn(firstPending,field),false);
+      const firstSampled = await stateAfter(observer,activated.rev,state=>!!sample(state,firstId));
+      const firstReady = sample(firstSampled,firstId);
+      assert.equal(firstReady.source,'physiological');
+      assert.equal(firstReady.issuedDate,firstReady.sampledDate);
+      assert.equal(firstReady.availableAt,firstReady.sampledAt);
+      assert.equal(Object.hasOwn(firstReady,'snapshot'),false);
       await until(observer.messages,frame=>frame.t==='ega-ack'&&frame.data.type==='sample'&&frame.data.id===firstId);
       observer.send('ega',requestFirst);
       await until(observer.messages,()=>observer.messages.filter(frame=>frame.t==='ega-ack'&&frame.data.id===firstId).length===2);
-      assert.equal(latest(observer).egaSamples.length,1);
-      observer.send('ega',{type:'publish',id:firstId,to:'tutti'});
-      const early = await until(observer.messages,frame=>frame.t==='ega-rejected'&&frame.data.type==='publish');
-      assert.equal(early.data.reason,'unavailable');
-      assert.deepEqual(early.data.id,firstId);
+      assert.equal(latest(observer).egaSamples.length,3);
+      assert.equal(latest(observer).show,undefined);
 
       observer.send('metabolism',{settings:{hemoglobin:7,apneicFio2:0.75,na:131,cl:106,k:3.2,ica:1.04,glucose:6.4}});
       observer.send('edit',{drive:0});
-      const newInputs = await stateAfter(observer,pending.rev,state=>state.drive===0&&state.metabolismSettings?.hemoglobin===7);
+      const newInputs = await stateAfter(observer,firstSampled.rev,state=>state.drive===0&&state.metabolismSettings?.hemoglobin===7);
       assert.equal(newInputs.metabolism.oxygen.hb,activated.metabolism.oxygen.hb);
       await delay(515);
       observer.send('hemo-tick',originalRun);
@@ -629,10 +642,10 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       assert.equal(apneic.rr,0);
       assert.ok(apneic.metabolism.gas.paco2>activated.metabolism.gas.paco2);
       controller.send('ega',{type:'sample',id:secondId,sampleType:'arterial'});
-      const twoPending = await stateAfter(observer,apneic.rev,state=>!!sample(state,secondId));
-      assert.equal(sample(twoPending,secondId).fio2,0.75);
+      const secondSampled = await stateAfter(observer,apneic.rev,state=>!!sample(state,secondId));
+      assert.equal(sample(secondSampled,secondId).fio2,0.75);
       controller.ws.close();
-      const paused = await stateAfter(observer,twoPending.rev,state=>state.hemoReason==='connection');
+      const paused = await stateAfter(observer,secondSampled.rev,state=>state.hemoReason==='connection');
       assert.equal(paused.metabolism.elapsed,apneic.metabolism.elapsed);
       const replacement = await open('role=regia',trainer,{code});
       assert.deepEqual(replacement.init.data.egaSamples,paused.egaSamples);
@@ -640,12 +653,11 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       replacement.send('hemo-start',{cardiopulmonary:true,metabolism:true});
       const resumedRun = (await until(replacement.messages,frame=>frame.t==='hemo-owner')).data;
       assert.notEqual(resumedRun,originalRun);
-      let actual = await stateAfter(observer,paused.rev,state=>state.hemoRun===resumedRun);
-      for (let attempt=0;attempt<36 && sample(actual,secondId).issuedDate===null;attempt++) {
-        actual = await tick(replacement,resumedRun,actual.metabolism.elapsed);
-      }
+      const resumed = await stateAfter(observer,paused.rev,state=>state.hemoRun===resumedRun);
+      const actual=await tick(replacement,resumedRun,resumed.metabolism.elapsed);
       const firstIssued = sample(actual,firstId),secondIssued = sample(actual,secondId);
-      assert.ok(firstIssued.issuedDate>=firstIssued.sampledDate);
+      assert.equal(firstIssued.issuedDate,firstIssued.sampledDate);
+      assert.equal(secondIssued.issuedDate,secondIssued.sampledDate);
       assert.ok(secondIssued.issuedDate>=firstIssued.issuedDate);
       assert.equal(firstIssued.results.hb,13);
       assert.equal(secondIssued.results.hb,7);
@@ -694,6 +706,7 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       assert.deepEqual(published.show.report.baseline,firstIssued.baseline);
       assert.deepEqual(published.show.report.manual,{na:137});
       assert.deepEqual([published.show.report.template,published.show.report.units],['poct','si']);
+      assert.equal(published.show.report.source,'physiological');
       assert.equal(Object.hasOwn(published.show.report,'snapshot'),false);
       assert.equal((await stateAfter(receivingMonitor,supplemented.rev)).show,null);
       assert.equal(Object.hasOwn(await stateAfter(otherDevice,supplemented.rev),'show'),false);
@@ -943,9 +956,13 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
           physiologyAction:{type:'override',values:{hr:95},seconds:1}}]};
       const legacy={titolo:'Synthetic legacy',monitor:'icu',fasi:[firstPhase,{nome:'Legacy pressure',
         stato:{hr:65,sys:103,dia:61}}]};
+      const programmedId='synthetic-programmed-233';
+      const programmed={...legacy,media:[examId],fasi:[{...firstPhase,mostra:examId}]};
       assert.equal((await save(caseId,authored)).status,200);
       assert.equal((await save(legacyId,legacy)).status,200);
       assert.equal((await save(betaOnlyId,authored,otherTenant,betaOrigin)).status,200);
+      assert.equal((await save(programmedId,programmed)).status,200);
+      assert.equal((await save(programmedId,programmed,otherTenant,betaOrigin)).status,200);
 
       const controller=await open('role=regia',trainer,{code});
       const observer=await open('role=regia',subdomainTrainer,{code,host:alphaOrigin});
@@ -973,6 +990,27 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
         peer.send('hemo-tick',run);
         return stateAfter(peer,before);
       };
+
+      for (const [tenant,host,source] of [[trainer,alphaOrigin,'programmed'],[otherTenant,betaOrigin,'synthetic']]) {
+        const reader=await open('role=regia',tenant,{host,code:'5828'});
+        reader.send('seed',{...patient,caseId:programmedId,phaseIdx:0,rr:14,spo2:97,etco2:36});
+        const original=await stateAfter(reader,0);
+        const id=randomUUID();
+        reader.send('ega',{type:'sample',id});
+        const sampled=await stateAfter(reader,original.rev,state=>state.egaSamples?.some(sample=>sample.id===id));
+        const [result]=sampled.egaSamples;
+        assert.equal(result.source,source);
+        assert.equal(result.issuedDate,result.sampledDate);
+        assert.equal(sampled.metabolism,undefined);
+        assert.equal(sampled.show,undefined);
+        if(source==='programmed'){
+          assert.equal(result.results.ph,7.31);
+          assert.equal(result.sources.ph,'programmed');
+          assert.equal(result.sources.pao2,'synthetic');
+          assert.ok(Math.abs(result.results.ph-(6.1+Math.log10(result.results.hco3/(0.0307*result.results.paco2))))<1e-8);
+        }
+        reader.ws.close();
+      }
 
       for (const peer of [controller,remoteTenant,remoteSession]) peer.send('seed',patient);
       const seeded=await stateAfter(observer,0);
@@ -1019,6 +1057,9 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       const sampleId=randomUUID();
       observer.send('ega',{type:'sample',id:sampleId});
       const sampled=await stateAfter(observer,medicated.rev,state=>state.egaSamples?.some(sample=>sample.id===sampleId));
+      const collected=sampled.egaSamples.find(sample=>sample.id===sampleId);
+      assert.equal(collected.source,'physiological');
+      assert.equal(collected.sampledDate,collected.issuedDate);
       const compareAndSet={generation:sampled.scenario.generation,phaseRevision:sampled.scenario.phaseRevision};
       observer.send('edit',{phaseIdx:2});
       const [left,right]=await Promise.all([
@@ -1054,12 +1095,12 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       let advanced=ventilated;
       for(let count=0;count<32;count++){
         advanced=await realTick(controller,firstRun);
-        if(advanced.egaSamples.some(sample=>sample.id===sampleId&&sample.issuedDate!==null)) break;
+        if(!advanced.scenario.override) break;
       }
       assert.equal(advanced.scenario.override,null);
       const issue=advanced.egaSamples.find(sample=>sample.id===sampleId);
       assert.ok(issue.issuedDate!==null);
-      assert.equal(issue.sampledAt,sampled.egaSamples.find(sample=>sample.id===sampleId).sampledAt);
+      assert.deepEqual(issue,collected);
       assert.ok(Number.isFinite(issue.results.ph));
       monitor.send('telemetry',{seq:3,snapshot:{...observedSnapshot,values:{...observedSnapshot.values,hr:112}}});
       await until(observer.messages,frame=>frame.t==='telemetry'&&frame.data.seq===3);
@@ -1247,8 +1288,16 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
         assert.equal(example.disease.config.profile,profile);
         assert.ok(example.hemoRun);
         assert.equal(example.metabolism.modelVersion,2);
-        await ack(observer,'end',example);
-        before=await stateAfter(observer,example.rev,state=>!state.caseId&&!state.hemoRun);
+        let current=example;
+        if (profile==='sepsis') {
+          const id=randomUUID();
+          observer.send('ega',{type:'sample',id});
+          current=await stateAfter(observer,example.rev,state=>state.egaSamples?.some(sample=>sample.id===id));
+          assert.equal(current.egaSamples[0].source,'physiological');
+          assert.equal(current.egaSamples[0].issuedDate,current.egaSamples[0].sampledDate);
+        }
+        await ack(observer,'end',current);
+        before=await stateAfter(observer,current.rev,state=>!state.caseId&&!state.hemoRun);
         if (profile==='sepsis') {
           const {run:dynamicHistory}=await history(observer,'get',{generation:example.scenario.generation});
           assert.equal(dynamicHistory.scenario.mode,'dynamic');

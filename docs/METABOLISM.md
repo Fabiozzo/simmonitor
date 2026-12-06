@@ -88,6 +88,14 @@ SIMTACT e POCT usano lo stesso campione con le unità configurabili. Elettroliti
 
 Sono passati i 32 file della suite Node e quattro integrazioni pertinenti in Miniflare, compresa la riapertura di una copia della 2.29 con referti pronti e in attesa. Il pilot Chromium ha verificato preparazione e aggiornamento dei valori, prelievo, entrambi i template, conversioni e pubblicazione a 360, 390, 768 e 1440 px in IT, DE, FR ed EN. Il dry run usa il profilo DEV 229 e gli stessi binding della 2.29.
 
+### EGA universale in 2.33-dev
+
+**Esami → EGA → Preleva EGA** restituisce subito il campione. Il server usa il modello metabolico pertinente, un referto arterioso programmato tra gli allegati del caso o un profilo sintetico stabile per esercitazione. Il campione fisiologico durante una modifica temporanea legge il paziente sottostante. In manuale i vitali contribuiscono alla plausibilità del profilo sintetico insieme alle impostazioni basali. I prelievi sintetici variano entro margini limitati e mantengono le relazioni fra pH, CO₂, bicarbonato e ossigenazione.
+
+Lo snapshot originale conserva analiti, valori basali e provenienza. Le integrazioni facoltative mantengono una traccia distinta. SIMTACT e POCT condividono il campione e la scelta delle unità. Ogni pubblicazione richiede un'azione esplicita del formatore e un destinatario.
+
+DEV 229 usa le fonti fisiologica e sintetica. La fonte programmata usa l'archivio diagnostico della struttura, verificato nell'integrazione locale multi-tenant. Il prelievo prende il referto arterioso associato alla fase oppure l'unico compatibile tra gli allegati del caso privi di assegnazione a una fase.
+
 ## Ambito
 
 Comparti efficaci su scala dell'intero paziente. L'ostruzione completa impostata in regia blocca la ventilazione efficace e l'apporto apneico. Il ventilatore partecipante mantiene i comandi e il modello grafico 2.23. Un tracciato specifico per l'occlusione del tubo rimane da sviluppare. Gli effetti di elettroliti, compensazione renale dinamica, SID, metabolismo del glucosio, metabolismo regionale e somministrazione di emoderivati richiedono modelli dedicati. I campioni venosi e venosi misti richiedono un profilo di scambio e prelievo distinto. Emodiluizione, modificatori di Hb e tampone hanno ingressi separati predisposti per il futuro. I valori di riferimento nel referto servono alla lettura del caso simulato. [Dossier e protocollo riproducibile](REVIEW-METABOLISM-2.24.md)

@@ -28,7 +28,7 @@ const copy=[
 ];
 const authoredBloodChemistry={cl:113,ica:1.04};
 const sampledBloodChemistry={na:140,k:4,cl:113,ica:1.04,glucose:5};
-const operations=['therapy','vent','rcp','ega','findings','observe'];
+const operations=['therapy','vent','rcp','exams','observe'];
 const action=(page,type)=>page.locator(`#ccActionPanel [data-scenario-action="${type}"]`);
 const status=(page,state)=>page.waitForFunction(value=>document.getElementById('ccRunStatus')?.dataset.state===value,state);
 const elapsed=page=>page.evaluate(()=>Regia.s.scenario?.elapsed??0);
@@ -47,13 +47,24 @@ async function tab(page,type){
 }
 
 async function openAction(page,type){
-  await page.locator(`.cc-operations [data-cc-action="${type}"]`).click();
-  await page.locator('#ccActionPanel').waitFor();
+  const trigger=page.locator(`.cc-operations [data-cc-action="${type}"]`);
+  const panel=page.locator('#ccActionPanel');
+  await trigger.click();
+  await panel.waitFor();
+  assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+  assert.ok(await panel.evaluate(element=>element.previousElementSibling.classList.contains('cc-operations')&&
+    getComputedStyle(element).position!=='fixed'));
 }
 
 async function openCaseControls(page){
-  await page.locator('#ccScenarioMenu').click();
+  await openMenu(page);
+  await page.locator('#ccActionPanel [data-cc-action="case"]').click();
   await page.locator('#ccActionPanel #ccScenario').waitFor();
+}
+
+async function openExams(page,group='ega'){
+  await openAction(page,'exams');
+  await page.locator(`#ccActionPanel [data-exam="${group}"]`).click();
 }
 
 async function openDeviceControls(page){
@@ -113,7 +124,7 @@ async function createOwner(page){
   const {code,key}=await reservation.json();
   assert.match(code,/^\d{4}$/);
   assert.ok(/^[a-f0-9]{64}$/.test(key),'the reservation has a private instructor credential');
-  await page.waitForFunction(()=>Sync.wsOk&&Regia.code&&APP_VERSION==='2.32-dev');
+  await page.waitForFunction(()=>Sync.wsOk&&Regia.code&&APP_VERSION==='2.33-dev');
   await openDeviceControls(page);
   const invite=page.locator('#rInviteBox');
   await invite.locator('summary').click();
@@ -139,15 +150,49 @@ async function checkManualEga(page){
   const patient=()=>page.evaluate(()=>({
     hr:Regia.s.hr,sys:Regia.s.sys,dia:Regia.s.dia,spo2:Regia.s.spo2,
     rr:Regia.s.rr,etco2:Regia.s.etco2,physiology:Regia.s.hemo?.autonomic??null,
-    samples:Regia.s.egaSamples?.length??0,
   }));
   const before=await patient();
-  await openAction(page,'ega');
-  await page.locator('#ccActionPanel #rmDrawEga').waitFor();
-  assert.ok(await page.locator('#ccActionPanel #rmDrawEga').isDisabled());
+  const count=await page.evaluate(()=>Regia.s.egaSamples?.length??0);
+  await openExams(page);
+  assert.equal(await page.evaluate(()=>Regia.s.egaSamples?.length??0),count);
+  const draw=page.locator('#ccActionPanel #rmDrawEga');
+  assert.ok(await draw.isEnabled());
+  await draw.click();
+  await page.waitForFunction(size=>Regia.s.egaSamples?.length===size+1,count);
+  const sample=await page.evaluate(()=>Regia.s.egaSamples.at(-1));
+  assert.equal(sample.source,'synthetic');
+  assert.equal(sample.issuedDate,sample.sampledDate);
+  assert.equal(sample.availableAt,sample.sampledAt);
   assert.deepEqual(await patient(),before);
-  assert.ok(await page.locator('#ccActionPanel #rmPublishEga').isHidden());
+  assert.equal(await page.evaluate(()=>Boolean(Regia.s.show?.report)),false);
+  assert.ok(await page.locator('#ccActionPanel #rmPublishEga').isVisible());
   await closeAction(page);
+}
+
+async function checkScenarioPicker(page){
+  const picker=page.locator('#ccScenarioMenu');
+  const confirm=page.locator('dialog.cc-scenario-confirm');
+  const {traditional,hybrid}=await page.evaluate(()=>({
+    traditional:Regia.allCases().find(item=>!item.diseaseScenario&&item.fasi.length).id,
+    hybrid:'sim-ex-hemorrhage',
+  }));
+  const current=()=>page.evaluate(()=>Regia.s.caseId);
+  await picker.focus();
+  assert.equal(await current(),'');
+  await picker.selectOption(traditional);
+  await page.waitForFunction(id=>Regia.s.caseId===id,traditional);
+  await picker.selectOption(hybrid);
+  await confirm.waitFor();
+  assert.equal(await current(),traditional);
+  await confirm.locator('button:not(.primary)').click();
+  assert.equal(await current(),traditional);
+  await picker.selectOption(hybrid);
+  await confirm.locator('button.primary').click();
+  await page.waitForFunction(id=>Regia.s.scenario?.caseId===id,hybrid);
+  await picker.selectOption('');
+  await confirm.locator('button.primary').click();
+  await page.waitForFunction(()=>!Regia.s.caseId&&!Regia.s.scenario);
+  assert.equal(await picker.inputValue(),'');
 }
 
 async function fits(page){
@@ -185,7 +230,7 @@ async function checkDefaultSurface(page,{inViewport=false,compact=false}={}){
   }
   if(inViewport||compact){
     const inner=await page.evaluate(()=>({width:innerWidth,height:innerHeight}));
-    const controls=page.locator(inViewport?'.cc-operations button, #rParams input, #ccRhythmSelect':
+    const controls=page.locator(inViewport?'.cc-operations button, #rParams input, #rParams .cc-measure-switch, #ccRhythmSelect, #rIsch':
       '.cc-operations button, #ccRhythmSelect');
     for (const control of await controls.all()){
       const box=await control.boundingBox();
@@ -203,7 +248,7 @@ async function checkDesktopMatrix(link){
     await checkDefaultSurface(page,{inViewport:true});
     await page.context().close();
   }
-  console.log(`${target}: all seven vital controls, rhythm and six main actions fit 1280×720, 1366×768 and 1440×900.`);
+  console.log(`${target}: vital controls, measurement switches, rhythm, ischemia and five main actions fit 1280×720, 1366×768 and 1440×900.`);
 }
 
 async function openPreview(page,{touch=false,collapsed=false}={}){
@@ -340,7 +385,11 @@ async function startScenario(page,{duplicate=false}={}){
       assert.equal(await page.locator('#edScenarioMetabolism-'+key).inputValue(),String(value));
     }
     await page.getByRole('button',{name:'Annulla',exact:true}).click();
-    await saved.locator('button.primary').click();
+    const id=await page.evaluate(title=>Regia.myCases.find(item=>item.titolo===title)?.id,copyTitle);
+    assert.ok(id);
+    const picker=page.locator('#ccScenarioMenu');
+    assert.equal(await picker.locator('optgroup').last().locator('option[value="'+id+'"]').count(),1);
+    await picker.selectOption(id);
   }else await card.locator('button.primary').click();
   await status(page,'running');
   await page.waitForFunction(()=>Regia.s.scenario?.elapsed>0&&Sync.hemoOwner);
@@ -549,9 +598,11 @@ async function checkEducationalWorkflow(owner,monitor){
   await closeAction(owner);
   await owner.locator('#ccPause').click();
   await status(owner,'paused');
-  await openAction(owner,'ega');
+  await openExams(owner);
+  await owner.locator('#ccActionPanel #rmDrawEga').click();
   await owner.waitForFunction(()=>Regia.s.egaSamples?.some(sample=>sample.issuedDate!==null));
   const sample=await owner.evaluate(()=>Regia.s.egaSamples.at(-1));
+  assert.equal(sample.source,'physiological');
   assert.equal(sample.issuedDate,sample.sampledDate,'sample is ready at collection');
   assert.equal(sample.availableAt,sample.sampledAt,'sample has no simulated processing time');
   assert.deepEqual(sample.baseline,sampledBloodChemistry);
@@ -607,8 +658,7 @@ async function checkEducationalWorkflow(owner,monitor){
   assert.deepEqual(await monitor.evaluate(()=>Monitor.s.show.report),published);
   assert.ok(!frames.get(monitor).some(frame=>frame.t.startsWith('history')||frame.data?.therapy||frame.data?.disease));
   await closeAction(owner);
-  await openAction(owner,'findings');
-  await owner.locator('#ccActionPanel [data-cc-action="samples"]').click();
+  await openExams(owner);
   await owner.locator('#ccActionPanel #rmEgaHistory').waitFor();
   assert.equal(await owner.evaluate(()=>Regia.s.egaSamples.at(-1)?.id),later.id,'reviewing a result does not draw a sample');
   await closeAction(owner);
@@ -674,6 +724,7 @@ try{
   if(tabsOnly||process.env.SIMTACT_BROWSER_NARROW_MATRIX==='1')await checkNarrowTabs(reservation.link);
   if(!tabsOnly){
     await checkManualEga(owner);
+    await checkScenarioPicker(owner);
     await checkWorkflow(owner,reservation);
   }
   assert.deepEqual(errors,[]);

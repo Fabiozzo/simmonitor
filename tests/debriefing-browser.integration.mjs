@@ -51,7 +51,7 @@ try {
   const owner=await newPage(390,844);
   await owner.goto(origin.href);
   await owner.locator('#btnNew').click();
-  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.32-dev');
+  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.33-dev');
   const code=await owner.evaluate(()=>Regia.code);
   const {active:generation}=await history(owner,'list');
   assert.ok(generation);

@@ -306,9 +306,7 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   therapy:tr("Terapie","Therapien","Traitements","Therapies"),
   vent:tr("Respirazione","Atmung","Respiration","Breathing"),
   rcp:tr("Rianimazione","Reanimation","Réanimation","Resuscitation"),
-  ega:tr("Preleva EGA","BGA entnehmen","Prélever des GDS","Draw ABG"),
-  samples:tr("Referti EGA","BGA-Befunde","Résultats de GDS","ABG reports"),
-  findings:tr("Reperti","Befunde","Résultats","Findings"),
+  exams:tr("Esami","Untersuchungen","Examens","Tests"),
   observe:tr("Registra evento","Ereignis erfassen","Noter un événement","Record event"),
   more:tr("Strumenti","Werkzeuge","Outils","Tools"),
   case:tr("Scenario e fasi","Szenario und Phasen","Scénario et phases","Scenario and phases"),
@@ -321,7 +319,7 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  panel.id="ccActionPanel";panel.hidden=true;panel.setAttribute("aria-labelledby","ccPanelTitle");
  const header=node("div","cc-action-header"),title=node("h2");
  title.id="ccPanelTitle";title.tabIndex=-1;
- const closeButton=button(tr("Chiudi","Schließen","Fermer","Close"),()=>close());
+ const closeButton=button(tr("Torna ai comandi","Zurück zur Regie","Revenir aux commandes","Back to controls"),()=>close());
  header.append(title,closeButton);
  const contents=node("div","cc-action-content");
  panel.append(header,contents);
@@ -329,7 +327,6 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  const stash=node("div");stash.hidden=true;tab.append(stash);
  const [ventilator,lung,ventilatorActions,participantChanges,ventilatorConnection]=
   host.querySelector('[data-tab="vent"]').children;
- const media=[...host.querySelector('[data-tab="media"]').children].filter(item=>!["rmDynamic","rmMetabolic"].includes(item.id));
  const trend=vitals.querySelector(".trow"),capno=by("rCo2On").closest(".pctl");
  tech.append(trend,capno,rhythms,hemo);
  if(disease)tech.append(disease.el);
@@ -363,7 +360,10 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   if(panel.hidden)return;
   for(const [item,mark] of moves)mark.replaceWith(item);
   moves=[];contents.replaceChildren();panel.hidden=true;
-  if(restoreFocus&&trigger?.isConnected)trigger.focus({preventScroll:true});
+  if(restoreFocus&&trigger?.isConnected){
+   trigger.focus({preventScroll:true});
+   trigger.scrollIntoView({block:"nearest"});
+  }
   trigger?.setAttribute("aria-expanded","false");
   trigger=null;
  }
@@ -377,12 +377,18 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  function show(key,source,items){
   const returnTo=source&&panel.contains(source)?trigger:source;
   close(false);
+  if(tab.hidden)host.querySelector(".cc-top").after(panel);
+  else operations.after(panel);
   trigger=returnTo;
   trigger?.setAttribute("aria-expanded","true");
-  title.textContent=names[key];panel.hidden=false;
+  title.textContent=names[key];panel.dataset.action=key;panel.hidden=false;
   move(items);
   panel.scrollTop=0;
   title.focus({preventScroll:true});
+  const viewport=root.visualViewport;
+  const bottom=(viewport?.height??innerHeight)+(viewport?.offsetTop??0);
+  if(title.getBoundingClientRect().bottom+16>bottom)header.scrollIntoView({block:"nearest"});
+  layoutViewport();
  }
  function shortcut(key){
   const item=button(names[key],()=>activate(key,item));
@@ -395,19 +401,20 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   const action=by("rIntv").querySelector('[data-id="'+key+'"]');
   if(action)electrical.append(button(action.textContent,()=>action.click()));
  }
- const findingsActions=node("div","cc-quick-actions");
- findingsActions.append(shortcut("samples"));
  const utilities=node("div","cc-quick-actions");
  const utilityKeys=["case","devices","settings","events"];
  for(const key of utilityKeys)utilities.append(shortcut(key));
- stash.append(electrical,findingsActions,utilities);
+ stash.append(electrical,utilities);
 
  function activate(key,source){
-  if(key==="ega"||key==="samples"){
-   show(key,source,[by("rmDynamic")]);
-   if(key==="ega")regia.diagnostics?.draw();
-  } else if(key==="findings")show(key,source,[findingsActions,...media]);
-  else if(key==="rcp")show(key,source,[resuscitation.el,electrical,pacing]);
+  const primary=grid.querySelector('[data-cc-action="'+key+'"]');
+  if(primary&&tab.hidden)regia.showTab("comandi");
+  source=source??primary;
+  if(!panel.hidden&&source&&source===trigger&&panel.dataset.action===key){close();return;}
+  if(key==="exams"){
+   show(key,source,[by("rmExams")]);
+   regia.examWorkspace?.refresh();
+  } else if(key==="rcp")show(key,source,[resuscitation.el,electrical,pacing]);
   else if(key==="therapy")show(key,source,[therapy?.el]);
   else if(key==="vent"){
    show(key,source,[therapy&&airway,ventilator,ventilatorActions,ventilationDetails]);
@@ -434,11 +441,11 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  operations.append(node("h3","",tr("Azioni","Aktionen","Actions","Actions")),grid);
  const therapyAction=shortcut("therapy");
  therapyAction.disabled=!therapy;
- const ega=shortcut("ega"),findings=shortcut("findings");
- regia.ccDiagnosticsAvailable=()=>{ega.disabled=findings.disabled=by("rTabMedia").hidden;};
+ const exams=shortcut("exams");
+ regia.ccDiagnosticsAvailable=()=>{exams.disabled=by("rTabMedia").hidden;};
  regia.ccDiagnosticsAvailable();
- grid.append(therapyAction,shortcut("vent"),shortcut("rcp"),ega,findings,shortcut("observe"));
- left.append(operations);
+ grid.append(therapyAction,shortcut("vent"),shortcut("rcp"),exams,shortcut("observe"));
+ left.append(operations,panel);
 
  const heading=vitals.querySelector("h3");heading.tabIndex=-1;
  const modes=node("div","cc-mode-controls");
@@ -472,7 +479,11 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  const rhythmReading=reading(rhythmLabel);
  editor.append(rhythmRow,by("rParams"));
  vitals.append(editor,readout);main.append(vitals);right.append(main);
- work.append(left,right);tab.append(work);host.append(panel);
+ work.append(left,right);tab.append(work);
+ const measurements=root.SimtactRegiaMeasurements?.mount({
+  regia,readoutRows:Object.fromEntries(values.map(({parameter,value})=>[parameter.k,value.parentElement])),
+  after:readout,manualAfter:rhythmRow,tr
+ });
 
  let viewportFrame;
  function layoutViewport(){
@@ -482,22 +493,29 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
    if(!viewport||viewport.scale!==1)return;
    const field=document.activeElement;
    const editing=field?.matches('input[type="number"],textarea,[type="search"]');
-   const offset=editing?Math.max(0,innerHeight-viewport.height-viewport.offsetTop):0;
-   host.style.setProperty("--cc-keyboard-inset",Math.round(offset)+"px");
    host.style.setProperty("--cc-viewport-height",Math.round(viewport.height)+"px");
+   const viewportBottom=viewport.height+viewport.offsetTop;
+   if(!panel.hidden){
+    const available=Math.floor(viewportBottom-panel.getBoundingClientRect().top-12);
+    panel.style.setProperty("--cc-panel-space",Math.max(152,available)+"px");
+   }
    if(!editing||!host.contains(field))return;
    const inPanel=panel.contains(field);
-   const viewportBottom=viewport.height+viewport.offsetTop;
-   const edge=inPanel?Math.min(viewportBottom,panel.getBoundingClientRect().bottom):viewportBottom;
-   const covered=field.getBoundingClientRect().bottom+8-edge;
-   if(covered>0){
-    if(inPanel)panel.scrollTop+=covered;
-    else root.scrollBy({top:covered,behavior:"instant"});
+   if(inPanel){
+    const clipped=field.getBoundingClientRect().bottom+8-panel.getBoundingClientRect().bottom;
+    if(clipped>0)panel.scrollTop+=clipped;
    }
+   const covered=field.getBoundingClientRect().bottom+8-viewportBottom;
+   if(covered>0)root.scrollBy({top:covered,behavior:"instant"});
   });
  }
  root.visualViewport?.addEventListener("resize",layoutViewport);
  root.visualViewport?.addEventListener("scroll",layoutViewport);
+ if(typeof ResizeObserver!=="undefined"){
+  const resize=new ResizeObserver(layoutViewport);
+  resize.observe(operations);
+  resize.observe(left.firstElementChild);
+ }
  host.addEventListener("focusin",layoutViewport);host.addEventListener("focusout",()=>requestAnimationFrame(layoutViewport));
  host.addEventListener("keydown",event=>{
   if(event.key==="Escape"&&!panel.hidden&&!event.defaultPrevented){event.preventDefault();close();}
@@ -568,6 +586,7 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   const activeRhythm=regia.RBTNS.find(item=>item.on(state));
   rhythm.disabled=!editable;
   rhythm.value=activeRhythm?.id??"";
+  measurements?.sync(state,{editable,connected});
   if(!editable){
    for(const {parameter,value} of values){
     const text=displayValue(parameter,state[parameter.k],state);
@@ -605,6 +624,98 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  return {activate,close,sync};
 }
 
+function makePatientSelector(regia,scenarioControls,onApply){
+ const patient=node("div","cc-scenario-select");
+ const select=node("select","cc-session-title");
+ select.id="ccScenarioMenu";
+ select.setAttribute("aria-label",tr("Paziente o scenario","Patient oder Szenario","Patient ou scénario","Patient or scenario"));
+ patient.append(select);
+ const free=tr("Paziente libero","Freier Patient","Patient libre","Free patient");
+ const options=new Map();
+ let caseId,library,libraryLength;
+ const option=(id,title)=>{
+  const entry=node("option","",title);entry.value=id;return entry;
+ };
+ function sync(){
+  const current=regia.s.caseId||"";
+  if(current!==caseId||library!==regia.myCases||libraryLength!==regia.myCases?.length){
+   caseId=current;library=regia.myCases;libraryLength=library?.length;
+   options.clear();
+   const builtin=node("optgroup"),personal=node("optgroup");
+   builtin.label=tr("Scenari disponibili","Verfügbare Szenarien","Scénarios disponibles","Available scenarios");
+   personal.label=tr("Scenari della libreria","Szenarien der Bibliothek","Scénarios de la bibliothèque","Library scenarios");
+   select.replaceChildren(option("",free));
+   for(const item of regia.allCases()){
+    if(!item.id||!item.fasi?.length||options.has(item.id))continue;
+    options.set(item.id,item);
+    (item.builtin?builtin:personal).append(option(item.id,item.titolo));
+   }
+   if(current&&!options.has(current)){
+    const active=regia.findCase(current);
+    select.append(option(current,active?.titolo||current));
+   }
+   for(const group of [builtin,personal])if(group.childElementCount)select.append(group);
+  }
+  if(select.value!==current)select.value=current;
+  select.title=select.selectedOptions[0]?.textContent??free;
+  select.disabled=TRANSPORT==="ws"&&!Sync.wsOk;
+ }
+ const dialog=node("dialog","cc-scenario-confirm");
+ const title=node("h2","",tr("Cambiare paziente o scenario?","Patient oder Szenario wechseln?","Changer de patient ou de scénario ?","Change patient or scenario?"));
+ title.id="ccScenarioConfirmTitle";dialog.setAttribute("aria-labelledby",title.id);
+ const message=node("p");message.id="ccScenarioConfirmMessage";dialog.setAttribute("aria-describedby",message.id);
+ const buttons=node("div","row");
+ const cancel=node("button","btn",tr("Annulla","Abbrechen","Annuler","Cancel"));
+ const apply=node("button","btn primary",tr("Conferma cambio","Wechsel bestätigen","Confirmer le changement","Confirm change"));
+ cancel.type=apply.type="button";cancel.autofocus=true;
+ buttons.append(cancel,apply);dialog.append(title,message,buttons);
+ patient.append(dialog);
+ dialog.addEventListener("keydown",event=>event.stopPropagation());
+ const noChange=tr("Lo scenario è cambiato. Selezionalo di nuovo.","Das Szenario hat sich geändert. Wähle es erneut.",
+  "Le scénario a changé. Sélectionnez-le à nouveau.","The scenario changed. Select it again.");
+ const address=()=>[Sync.ws,regia.s.caseId,regia.s.phaseIdx,regia.s.scenario?.generation,regia.s.scenario?.phaseRevision];
+ let pending;
+ cancel.onclick=()=>{pending=null;dialog.close();};
+ dialog.addEventListener("cancel",()=>{pending=null;});
+ dialog.addEventListener("close",()=>{if(!dialog.open)select.focus({preventScroll:true});});
+ function change(id){
+  const selected=id?options.get(id):null;
+  if(id&&!selected){regia.toast(noChange);return;}
+  const begin=()=>{
+   if(regia.s.scenario){regia.toast(noChange);return;}
+   if(selected)regia.startCase(selected);
+   else if(regia.s.caseId)regia.set({caseId:"",phaseIdx:0});
+  };
+  onApply();
+  if(regia.s.scenario)scenarioControls?.execute("end",{},()=>{
+   if(regia.s.caseId){regia.toast(noChange);return;}
+   begin();
+  });
+  else begin();
+ }
+ apply.onclick=()=>{
+  const draft=pending;
+  pending=null;dialog.close();
+  const current=address();
+  if(!draft||!draft.address.every((value,index)=>value===current[index])||
+    (TRANSPORT==="ws"&&!Sync.wsOk)){regia.toast(noChange);return;}
+  change(draft.id);
+ };
+ select.onchange=()=>{
+  const id=select.value||"",state=regia.s;
+  sync();
+  if(id===(state.caseId||"")||(TRANSPORT==="ws"&&!Sync.wsOk))return;
+  const active=state.caseId||state.scenario||state.resus||state.hemo?.autonomic||state.hemo?.paused||state.therapy?.journal?.length;
+  if(!active){change(id);return;}
+  pending={id,address:address()};
+  message.textContent=tr("Concludi l’esercitazione attiva e passa a","Beende die aktuelle Übung und wechsle zu",
+   "Terminez l’exercice en cours et passez à","End the current exercise and switch to")+
+   " “"+(options.get(id)?.titolo??free)+"”.";
+  dialog.showModal();
+ };
+ return {patient,sync};
+}
+
 function mount(regia){
  const host=by("regia");
  if(!host||host.querySelector(".cc-top"))return;
@@ -625,14 +736,10 @@ function mount(regia){
  runStatus.id="ccRunStatus";
  runStatus.setAttribute("role","status");
  const context=node("div","cc-session-context");
- const patientTitle=node("button","cc-session-title");patientTitle.type="button";patientTitle.id="ccScenarioMenu";
- patientTitle.dataset.ccAction="case";
- patientTitle.setAttribute("aria-controls","ccActionPanel");
- patientTitle.setAttribute("aria-expanded","false");
  const phaseName=node("p","cc-session-phase");
  const phaseLine=node("div","cc-phase-line"),next=by("rNext");
  phaseLine.append(phaseName,next);
- context.append(patientTitle,phaseLine);
+ context.append(phaseLine);
  const sessionControls=node("div","cc-session-controls");
  const utilities=node("button","btn cc-utilities",tr("Menu","Menü","Menu","Menu"));
  utilities.type="button";utilities.id="ccUtilities";utilities.dataset.ccAction="more";
@@ -949,7 +1056,8 @@ function mount(regia){
  const vehicle=buildConsolePanels(regia,{host,tab,work,left,right,main:manual,vitals,rhythms,
   resuscitation,therapy,hemo,disease,tech,casePanel,timeline,actions,scenarioControls,takeover,navigation,devices,pacing,runStatus});
  const activate=vehicle.activate;
- patientTitle.onclick=()=>activate("case",patientTitle);
+ const picker=makePatientSelector(regia,scenarioControls,()=>vehicle.close(false));
+ context.prepend(picker.patient);
  utilities.onclick=()=>activate("more",utilities);
  regia.observerInviteConnection=setUpObserverInvite(regia.code);
  regia.ccOpenTherapy=()=>activate("therapy");
@@ -987,8 +1095,7 @@ function mount(regia){
   pause.textContent=paused?resumeText:pauseText;
   pause.setAttribute("aria-pressed",String(paused));
   const activeCase=s.caseId?regia.findCase(s.caseId):null;
-  const patient=activeCase?.titolo??tr("Paziente libero","Freier Patient","Patient libre","Free patient");
-  if(patientTitle.textContent!==patient)patientTitle.textContent=patient;
+  picker.sync();
   const phase=activeCase?.fasi?.[s.phaseIdx]?.nome??"";
   if(phaseName.textContent!==phase)phaseName.textContent=phase;
   phaseLine.hidden=!activeCase?.fasi?.length;

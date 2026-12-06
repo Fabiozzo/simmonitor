@@ -43,7 +43,7 @@ try {
   const owner=await pageAt(1366,768);
   await owner.goto(origin.href);
   await owner.locator('#btnNew').click();
-  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.32-dev');
+  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.33-dev');
   const code=await owner.evaluate(()=>Regia.code);
   await openInvites(owner);
   await owner.locator('#rObserverCreate').click();

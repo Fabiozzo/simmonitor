@@ -146,7 +146,8 @@ function create(regia,tr){
    nibp.phase==="defl"?tr("Misurazione","Messung läuft","Mesure en cours","Measuring"):"";
   const failed=tr("Misura non riuscita","Messung fehlgeschlagen","Échec de mesure","Measurement failed");
   const unavailable=tr("Nessuna misura","Keine Messung","Aucune mesure","No measurement");
-  const previous=nibp.failed?failed:nibp.s==null?unavailable:"";
+  const switchedOff=tr("Disattivata","Ausgeschaltet","Désactivée","Off");
+  const previous=snapshot.config.nibpOff?switchedOff:nibp.failed?failed:nibp.s==null?unavailable:"";
   text(cuffState,measuring?current+(nibp.cuff==null?"":" · "+nibp.cuff+" mmHg")+(nibp.failed?" · "+tr("Ultimo esito","Letztes Ergebnis","Dernier résultat","Last result")+" "+failed:""):previous);
   setTime(cuffTime,nibp.at,tr("Ultimo esito","Letztes Ergebnis","Dernier résultat","Last result"));
 
@@ -220,7 +221,7 @@ function create(regia,tr){
  function setWaves(source,s,d,ids,{lead="II",freeze=false,zero=false,localFx=null}={}){
   const now=performance.now()/1000;
   const switched=source!==waveSource;
-  const reset=switched||model.s?.rhythm!==s.rhythm||model.s?.leadsOff!==s.leadsOff||LEADS[model.leadIdx]!==lead;
+  const reset=switched||model.s?.rhythm!==s.rhythm||model.s?.isch!==s.isch||model.s?.leadsOff!==s.leadsOff||LEADS[model.leadIdx]!==lead;
   const phase=switched||!model.s?0:model.respAt(now);
   if(reset){resetTraces(now);model.fx=null;}
   if(localFx?.type&&localFx.count!==model.s?.fxN&&!switched){
@@ -250,34 +251,37 @@ function create(regia,tr){
   setNumber("map",fmt(pressure?.m));
   paintPressures(snapshot);paintAlarms(snapshot);text(deviceInfo,configText(config,circulation,values));
 
-  const s={rhythm:config.rhythm,vtPulse:config.vtPulse,pacerSpikes:config.pacerSpikes,
-   leadsOff:config.leadsOff,probeOff:config.probeOff,spo2Bad:config.spo2Bad,pulseOxUsable:values.spo2!=null,circulation};
+  const s={rhythm:config.rhythm,isch:config.isch,vtPulse:config.vtPulse,pacerSpikes:config.pacerSpikes,
+   leadsOff:config.leadsOff,probeOff:config.probeOff,spo2Bad:config.spo2Bad,respOff:config.respOff,
+   pulseOxUsable:values.spo2!=null,circulation};
   const pulse=hasPulse(s);
   // No waveform rate is inferred from targets when its remote numeric input is unavailable.
+  const capnographyRate=config.capnographyRate??values.rr;
   const available={
    ecg:values.hr!=null||config.leadsOff||["vf","asys"].includes(s.rhythm),
    pleth:values.hr!=null||config.probeOff||config.spo2Bad||!pulse,
    art:art?.zeroing||!!art&&(circulation
     ? art.s!=null&&art.d!=null&&(values.hr!=null||circulation.source==="none"||circulation.source==="compressions")
     : (art.s!=null&&art.d!=null&&values.hr!=null)||!pulse),
-   resp:values.rr!=null,
-   co2:values.rr!=null&&(values.etco2!=null||!!circulation&&values.rr===0)
+   resp:values.rr!=null||config.respOff||config.leadsOff,
+   co2:capnographyRate!=null&&(values.etco2!=null||!!circulation&&capnographyRate===0)
   };
   const ids=config.traces.filter(id=>available[id]);
-  setWaves(source,s,{hr:values.hr??0,rr:values.rr??0,sys:art?.s??0,dia:art?.d??0,
+  setWaves(source,s,{hr:values.hr??0,rr:values.rr??capnographyRate??0,sys:art?.s??0,dia:art?.d??0,
    etco2:(values.etco2??0)*(config.co2Unit==="kPa"?KPA:1)},ids,{lead:config.lead??"II",freeze:config.freeze,zero:art?.zeroing});
   return ids.length>0;
  }
  function paintProjection(s){
   const pulse=hasPulse(s);
+  const pressureAvailable=(pulse||s.resus)&&(!s.nibpOff||s.artOn);
   text(vals.hr.lab,hrLabel);
   text(vals.pa.lab,targetBp);
   setNumber("hr",s.leadsOff||["vf","asys"].includes(s.rhythm)?"—":s.hr.toString());
   setNumber("spo2",s.probeOff||s.spo2Bad||!pulseOximetryAvailable(s)?"—":s.spo2+"%");
-  setNumber("pa",(pulse||s.resus)?s.sys+"/"+s.dia:"—");
-  setNumber("map",(pulse||s.resus)?Math.round(s.dia+(s.sys-s.dia)/3).toString():"—");
-  setNumber("rr",s.rr.toString());
-  setNumber("temp",fmt(s.temp10/10,"",true));
+  setNumber("pa",pressureAvailable?s.sys+"/"+s.dia:"—");
+  setNumber("map",pressureAvailable?Math.round(s.dia+(s.sys-s.dia)/3).toString():"—");
+  setNumber("rr",respiratoryMeasurementAvailable(s)?s.rr.toString():"—");
+  setNumber("temp",s.tempOff?"—":fmt(s.temp10/10,"",true));
   setNumber("co2",capnographyStatus(s)==="measured"?fmt(s.co2u==="kPa"?s.etco2/KPA:Math.round(s.etco2)," "+s.co2u,s.co2u==="kPa"):"—");
   const ids=["ecg","pleth"];
   if(s.artOn)ids.push("art");

@@ -56,3 +56,27 @@
  .dr-report .dr-table thead th:nth-child(3){width:17%}
 }
 .dr-report .dr-sampling-quality{font-size:.875em;margin:8px 0;padding:8px 10px;border-inline-start:3px solid #536a7c;background:#eef2f5;color:#172635}
+.dr-exam-nav,.dr-findings-list {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));
+ gap:.4rem;
+}
+.dr-exam-nav {margin-bottom:.65rem}
+.dr-exam-nav .btn,.dr-findings-list .btn,.dr-exam-actions .btn,.dr-exam-history .btn {min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.dr-exam-nav .btn[aria-pressed=true],.dr-findings-list .btn[aria-pressed=true] {
+ border-color:var(--ui-accent,#4bd5bd);
+ background:#19413b;
+ color:#d5f9f2;
+}
+.dr-exam-content,.dr-exam-preview {min-width:0}
+.dr-exam-preview:not(:empty) {display:grid;gap:.55rem;margin-top:.7rem;overflow-wrap:anywhere}
+.dr-exam-preview h4 {margin:0}
+.dr-exam-preview :is(img,iframe,video) {width:100%;max-width:100%;border:0}
+.dr-exam-preview iframe {min-height:min(50vh,420px)}
+.dr-exam-preview .labrep {max-width:100%;overflow:auto}
+.dr-exam-history {list-style:none;padding:0;display:grid;gap:.35rem}
+.dr-exam-history .btn {width:100%;text-align:start}
+.dr-ecg-report {min-width:0;max-width:100%;margin:0;background:#081311;color:#eef4f8;border-radius:.45rem;overflow:hidden}
+.dr-ecg-report figcaption {padding:.45rem .6rem;font-size:.85rem;line-height:1.35;overflow-wrap:anywhere}
+.dr-ecg-report canvas {display:block;width:100%;height:auto}
+#mvBody .dr-ecg-report {width:min(100%,1050px)}

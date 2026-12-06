@@ -33,6 +33,17 @@ test('live edits and instrument notices retain only recognized fields and preser
   assert.deepEqual(monitorNotice({id:'limit-1',k:'lim',lim:{hrLo:40,spo2Lo:6,extra:3}},18).lim,{hrLo:40});
 });
 
+test('measurement edit flags are booleans and stay within the monitor projection',()=>{
+  const toggles={nibpOff:true,respOff:true,tempOff:false};
+  assert.deepEqual(liveEdit(toggles),toggles);
+  assert.deepEqual(liveEdit({nibpOff:'true',respOff:0,tempOff:{enabled:false}}),{});
+  assert.deepEqual(deviceState(toggles,'monitor'),{
+    ...toggles,show:null,lim:{},trk:{},modeledBreathing:false
+  });
+  assert.deepEqual(deviceState(toggles,'screen'),{rev:undefined,show:null});
+  for(const key of Object.keys(toggles)) assert.ok(!Object.hasOwn(deviceState(toggles,'vent'),key));
+});
+
 test('presentation projection retains confirmed links while omitting internal evidence',()=>{
   const {createRun,appendEvent,logbookGroups}=globalThis.SimtactEvents;
   const run=createRun({session:'internal-room',generation:'exercise',scenario:{id:'private-case',title:'Exercise'},startedAt:1});

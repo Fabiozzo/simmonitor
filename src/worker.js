@@ -9,7 +9,8 @@ import {
   requestCompensation, resuscitationVentilator, setIntegratedVentilator, startCardiopulmonary,
   tickPhysiology, validatedVentilator
 } from "./session-physiology.js";
-import {issueBloodGas} from "./session-blood-gas.js";
+import {issueBloodGas,physiologicalBloodGasAvailable,validBloodGasRequest} from "./session-blood-gas.js";
+import {programmedBloodGas} from "./synthetic-blood-gas.js";
 import {issueMetabolicSettings} from "./session-metabolism.js";
 import {issueAirwaySettings} from "./session-airway.js";
 import {validCaseDisease} from "./session-disease.js";
@@ -1364,6 +1365,30 @@ export class Session extends DurableObject {
     return result.ok ? result.json() : null;
   }
 
+  async loadProgrammedBloodGas(state) {
+    if (!this.env.DB||!state?.caseId) return null;
+    const tenant=await this.ctx.storage.get("scenarioTenant");
+    if (!tenant||tenant==="demo") return null;
+    const definition=state.scenarioPlan?.definition??await this.loadScenarioCase(state.caseId);
+    const attachments=Array.isArray(definition?.media)?definition.media:[];
+    const phases=Array.isArray(definition?.fasi)?definition.fasi:[];
+    const media=[...new Set(attachments.filter(id=>typeof id==="string"&&/^m[0-9a-f]{24}$/.test(id)))].slice(0,40);
+    const phase=phases[state.phaseIdx];
+    const assigned=new Set(phases.map(item=>item?.mostra));
+    const ids=media.filter(id=>id===phase?.mostra||!assigned.has(id));
+    if (!ids.length) return null;
+    const {results}=await this.env.DB.prepare(`SELECT id,data FROM media WHERE tenant_id=? AND kind='lab'
+      AND id IN (${ids.map(()=>"?").join(",")})`).bind(tenant,...ids).all();
+    const candidates=results.flatMap(row=>{
+      try {
+        const values=programmedBloodGas(JSON.parse(row.data));
+        return values?[[row.id,values]]:[];
+      } catch { return []; }
+    });
+    const selected=candidates.find(([id])=>id===phase?.mostra);
+    return selected?.[1]??(candidates.length===1?candidates[0][1]:null);
+  }
+
   monitorAttachment(requested) {
     let startedAt = Math.max(Date.now(), (this.lastMonitorStart || 0) + 1);
     let canReuse = telemetry.isDeviceId(requested);
@@ -1651,7 +1676,17 @@ export class Session extends DurableObject {
         const {id,type} = m.data;
         const correlation = m.t === "ega" ? {id:typeof id==="string" && id.length<=36 ? id : null,
           type:typeof type==="string" && type.length<=16 ? type : null} : {};
-        const result = m.t === "ega" ? issueBloodGas(state,clock,m.data,Date.now())
+        const now=Date.now();
+        let context;
+        if (m.t==="ega"&&type==="sample"&&state&&validBloodGasRequest(m.data)&&
+          !state.egaSamples?.some(sample=>sample.id===id)&&!physiologicalBloodGasAvailable(state)) {
+          const index=await this.history().loadIndex();
+          const run=index.runs.find(entry=>entry.generation===index.active);
+          const programmed=await this.loadProgrammedBloodGas(state).catch(()=>null);
+          const generation=run?.generation??state.scenario?.generation??`${this.ctx.id}:${state.caseId||'free'}`;
+          context={generation,startedAt:run?.startedAt,programmed};
+        }
+        const result = m.t === "ega" ? issueBloodGas(state,clock,m.data,now,context)
           : m.t === "airway" ? issueAirwaySettings(state,clock,m.data) : issueMetabolicSettings(state,clock,m.data);
         if (result.reason) {
           ws.send(JSON.stringify({t:m.t+"-rejected",data:{...correlation,reason:result.reason}}));

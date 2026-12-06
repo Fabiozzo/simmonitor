@@ -42,6 +42,50 @@ const otherObserver={role:'observer',id:'observer-two'};
 const instructor={role:'regia',id:'regia'};
 const requestLog=(history,action,now,actor=observer)=>history.request(action,patient,null,now,actor);
 
+test('an unpublished ECG is sampled from the projected exercise and survives phase change and reconnect',async()=>{
+  const {history,storage,disk}=controller();
+  const id='00000000-0000-4000-8000-000000000104';
+  const request={type:'exam-ecg',id};
+  const acquire=(instance,state,now,action=request,actor=instructor)=>instance.request(action,state,null,now,actor);
+  assert.equal((await acquire(history,patient,initial)).reason,'not-found');
+
+  const started=scenario(1,2);
+  const state={...started,isch:'inf',rhythm:'paced',pacerSpikes:true,
+    scenario:{...started.scenario,override:{values:{hr:63}}}};
+  await save(history,undefined,state,initial,'scenario',{type:'start',id:'start'});
+  assert.equal((await acquire(history,state,initial+100,request,observer)).reason,'forbidden');
+  assert.equal((await acquire(history,state,initial+100,{...request,id:'invalid'})).reason,'invalid');
+  assert.equal((await acquire(history,state,initial+100,{...request,generation:'run-1'})).reason,'invalid');
+  const acquired=await acquire(history,state,initial+100);
+  const ecg={rhythm:'paced',isch:'inf',hr:63,sampledDate:initial+100,pacerSpikes:true};
+  assert.equal(acquired.type,'exam-ecg');
+  assert.equal(acquired.id,id);
+  assert.equal(acquired.generation,'run-1');
+  assert.deepEqual(acquired.ecg,ecg);
+  assert.deepEqual(disk.get('state'),state);
+
+  const changed={...state,phaseIdx:1,isch:'',hr:95,leadsOff:true,
+    scenario:{...state.scenario,phaseIdx:1,override:null}};
+  await save(history,state,changed,initial+200,'scenario',{type:'phase',id:'phase-2'});
+  const reopened=new SessionHistory(storage,'synthetic-room');
+  const reused=await acquire(reopened,changed,initial+300);
+  assert.deepEqual(reused,{id,type:'exam-ecg',generation:'run-1',ecg});
+  const newId='00000000-0000-4000-8000-000000000105';
+  assert.equal((await acquire(reopened,changed,initial+300,{...request,id:newId})).reason,'unavailable');
+  const {run:retained}=await get(reopened,'run-1');
+  const [record]=retained.events.filter(row=>row.category==='diagnostics');
+  assert.deepEqual(record.data,{ecgId:id,ecg});
+  assert.equal(record.kind,'accepted');
+  assert.equal(record.type,'ecg12');
+  assert.equal(record.role,'regia');
+  assert.equal(record.simulatedAt,2);
+  assert.equal(core.report(retained).diagnostics.length,1);
+
+  await save(reopened,changed,{...changed,caseId:'',scenario:null},initial+400,'scenario',{type:'end',id:'end'});
+  assert.equal((await acquire(reopened,patient,initial+500)).reason,'not-found');
+  assert.deepEqual(core.report((await get(reopened,'run-1')).run).diagnostics[0],record);
+});
+
 test('learning objectives persist on active and historical runs, independently of conclusions',async()=>{
   const {history,storage}=controller();
   const started=scenario(1);

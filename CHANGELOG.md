@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.33-dev — 2026-12-06
+
+- Rende il selettore di paziente e scenario operativo dalla testata, con conferma al cambio durante un'esercitazione. Porta nelle righe dei vitali le misurazioni e aggiunge l'ischemia accanto al ritmo.
+- Apre i cinque pannelli sotto le azioni. Esami riunisce EGA, ECG a 12 derivazioni, reperti associati e storico, con anteprima e pubblicazione per destinatario.
+- Rende immediato il prelievo EGA anche in manuale, con provenienza fisiologica, programmata o sintetica e snapshot di acquisizione. [Contratto EGA](docs/METABOLISM.md#ega-universale-in-233-dev)
+
 ## 2.32-dev — 2026-12-06
 
 - Semplifica la Regia predefinita con testata compatta, anteprima comprimibile, vitali e ritmo pertinenti alla modalità e sei azioni operative.

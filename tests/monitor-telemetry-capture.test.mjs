@@ -56,6 +56,30 @@ test('metabolic low pulse-ox signal masks SpO2 without masking ECG or arterial p
   assert.equal(monitor.telemetrySnapshot().values.spo2,99);
 });
 
+test('measurement switches hide readings without discarding pressure, breaths or temperature',()=>{
+  const monitor=device({skin:'icu',artOn:true,co2On:true,isch:'inf'});
+  monitor.finishNibp();
+  const before=own(monitor.telemetrySnapshot());
+  monitor.s.nibpOff=monitor.s.respOff=monitor.s.tempOff=true;
+  const disabled=own(monitor.telemetrySnapshot());
+  assert.ok(validateSnapshot(disabled));
+  assert.deepEqual(disabled.values,{...before.values,rr:null,temp:null});
+  assert.deepEqual(disabled.nibp,{phase:'idle',s:null,d:null,m:null,at:null,failed:false,cuff:null});
+  assert.deepEqual(disabled.art,before.art);
+  assert.equal(disabled.config.isch,'inf');
+  assert.equal(disabled.config.capnographyRate,before.values.rr);
+  monitor.s.nibpOff=monitor.s.respOff=monitor.s.tempOff=false;
+  monitor.s.leadsOff=true;
+  assert.equal(monitor.derived().rr,before.values.rr);
+  monitor.s.co2On=false;
+  assert.equal(monitor.derived().rr,null,'respiratory impedance requires ECG electrodes');
+  monitor.s.leadsOff=false;
+  const restored=own(monitor.telemetrySnapshot());
+  assert.deepEqual(restored.nibp,before.nibp);
+  assert.equal(restored.values.rr,before.values.rr);
+  assert.equal(restored.values.temp,before.values.temp);
+});
+
 test('NIBP captures a measurement and its timestamp, tracks cuff and failure independently',()=>{
   const monitor=device({sys:123,dia:73});
   assert.deepEqual(own(monitor.telemetrySnapshot().nibp),{phase:'idle',s:null,d:null,m:null,at:null,failed:false,cuff:null});

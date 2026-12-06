@@ -159,7 +159,7 @@ function labEvents(before,after,cause) {
     const sample=after.egaSamples?.find(item=>item.id===cause.command.id);
     const old=before?.egaSamples?.find(item=>item.id===cause.command.id);
     if (sample&&(cause.command.type==='sample'||changed(old?.manual,sample.manual))) records.push(entry('diagnostics',cause.command.type,
-      {sampleId:sample.id,...resultOf(sample,['sampledAt','availableAt','samplingQuality','manual']),
+      {sampleId:sample.id,...resultOf(sample,['sampledAt','availableAt','samplingQuality','manual','source']),
         ...(cause.command.type==='supplement'&&{results:numeric(sample.results,diagnosticKeys)})},
       {source:'diagnostics',eventKey:cause.eventKey??(cause.command.type==='sample'?'sample:'+sample.id:undefined)}));
   }
@@ -168,12 +168,13 @@ function labEvents(before,after,cause) {
     if (sample.issuedDate===null || !Number.isFinite(sample.issuedDate) ||
         previous.some(item=>item.id===sample.id&&item.issuedDate!==null)) continue;
     records.push(entry('diagnostics','ready',{sampleId:sample.id,...resultOf(sample,
-      ['sampledAt','availableAt','sampledDate','issuedDate','samplingQuality','fio2']),
+      ['sampledAt','availableAt','sampledDate','issuedDate','samplingQuality','fio2','source','sources']),
     results:numeric(sample.results,diagnosticKeys),manual:numeric(sample.manual,chemistryKeys),
       ...(sample.baseline&&{baseline:numeric(sample.baseline,chemistryKeys)})},
-    {kind:'physiology',role:'system',source:'diagnostics',eventKey:'ready:'+sample.id}));
+    {kind:sample.source&&sample.source!=='physiological'?'observed':'physiology',role:'system',source:'diagnostics',eventKey:'ready:'+sample.id}));
   }
-  if ((before?.show?.n??null)===(after.show?.n??null)) return records;
+  if ((before?.show?.n??null)===(after.show?.n??null)&&
+      before?.show?.id===after.show?.id&&before?.show?.to===after.show?.to) return records;
   if (cause.command?.type==='publish' && before?.show?.to===after.show?.to &&
     !changed(before?.show?.report,after.show?.report)) return records;
   if (!after.show && before?.show) {
@@ -183,6 +184,10 @@ function labEvents(before,after,cause) {
     records.push(entry('diagnostics','publish',{sampleId:report.id,audience:to,report},{
       source:'diagnostics',eventKey:cause.eventKey??('publish:'+report.id+':'+after.show.n)
     }));
+  } else if (after.show?.ecg) {
+    const {id,ecg,to,n}=after.show;
+    records.push(entry('diagnostics','ecg12-publish',{ecgId:id,ecg,audience:to},
+      {source:'diagnostics',eventKey:'ecg12-publish:'+id+':'+n}));
   } else if (typeof after.show?.id==='string'&&mediaId.test(after.show.id)) {
     records.push(entry('diagnostics','show',{mediaId:after.show.id,audience:after.show.to,
       authored:after.show.source==='scenario'},{source:'diagnostics',eventKey:'show:'+after.show.id+':'+after.show.n}));

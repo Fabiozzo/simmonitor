@@ -27,6 +27,9 @@
   const audioKeys = ["enabled","silencedUntil","muted"];
   const configFlags = ["leadsOff","probeOff","spo2Bad","freeze","soloMedia","vtPulse","pacerSpikes"];
   const configKeys = ["skin","layout","lead","co2Unit","traces","artLabel","rhythm",...configFlags];
+  const optionalFlags = ["nibpOff","respOff","tempOff"];
+  const optionalConfig = ["isch","capnographyRate",...optionalFlags];
+  const ischemia = ["","ant","apic","sett","antsett","antlat","lat","inf","post","vd","wellens","dewinter","tronco"];
   const alarmKeys = ["code","priority"];
   const leads = ["II","III","aVR","aVL","aVF","I"];
   const traceIds = ["ecg","pleth","art","resp","co2"];
@@ -46,7 +49,8 @@
     if (hasCirculation && (!exact(circulation,circulationKeys) ||
         !oneOf(circulation.source,["none","compressions","residual","spontaneous"]) ||
         !(circulation.source==="compressions" ? isInt(circulation.rate,60,140) : circulation.rate===0))) return false;
-    if (!exact(config,configKeys) || !oneOf(config.skin,["defib","icu","spot"]) ||
+    const configFields=[...configKeys,...optionalConfig.filter(key=>Object.hasOwn(config??{},key))];
+    if (!exact(config,configFields) || !oneOf(config.skin,["defib","icu","spot"]) ||
         !nullable(config.layout,value => oneOf(value,["basso","destra"])) ||
         !nullable(config.lead,value => oneOf(value,leads)) ||
         !oneOf(config.co2Unit,["mmHg","kPa"]) ||
@@ -54,7 +58,10 @@
         !oneOf(config.rhythm,rhythms) || !configFlags.every(key => isBool(config[key])) ||
         !Array.isArray(config.traces) || config.traces.length > traceIds.length ||
         !config.traces.every(id => oneOf(id,traceIds)) ||
-        new Set(config.traces).size !== config.traces.length) return false;
+        new Set(config.traces).size !== config.traces.length ||
+        optionalFlags.some(key=>Object.hasOwn(config,key)&&!isBool(config[key])) ||
+        (Object.hasOwn(config,"isch")&&!oneOf(config.isch,ischemia)) ||
+        (Object.hasOwn(config,"capnographyRate")&&(!config.traces.includes("co2")||!isInt(config.capnographyRate,0,150)))) return false;
 
     const valueBounds = [[0,300],[0,100],[0,150],[0,config.co2Unit === "kPa" ? 16 : 120],[25,45]];
     if (!exact(values,valueKeys) || !valueKeys.every((key,index) =>
@@ -94,7 +101,7 @@
     const signature = hash([
       [nibp.phase,nibp.s,nibp.d,nibp.m,nibp.at,nibp.failed],
       art && [art.zeroing,art.zeroAt],alarms.map(alarm => fields(alarm,alarmKeys)),
-      fields(audio,audioKeys),fields(config,configKeys),circulation&&fields(circulation,circulationKeys)
+      fields(audio,audioKeys),fields(config,[...configKeys,...optionalConfig]),circulation&&fields(circulation,circulationKeys)
     ]);
     const key = hash([signature,fields(values,valueKeys),nibp.cuff,art && [art.s,art.d,art.m]]);
     return {at,signature,key};

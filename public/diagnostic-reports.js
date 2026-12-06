@@ -13,6 +13,8 @@
   sampleType:["Campione","Probe","Échantillon","Sample"],
   origin:["Provenienza","Herkunft","Provenance","Source"],
   simulatedMetabolism:["Metabolismo simulato","Simulierter Stoffwechsel","Métabolisme simulé","Simulated metabolism"],
+  programmed:["Risultato previsto dallo scenario","Im Szenario hinterlegtes Ergebnis","Résultat prévu dans le scénario","Scenario-authored result"],
+  synthetic:["Risultato sintetico didattico","Synthetisches Trainingsergebnis","Résultat synthétique pédagogique","Synthetic training result"],
   stagnant:["Il campione riflette il sangue arterioso stagnante. Il metabolismo dei tessuti può evolvere separatamente.","Die Probe zeigt stehendes arterielles Blut. Der Gewebestoffwechsel kann sich unabhängig davon verändern.","Le prélèvement représente le sang artériel stagnant. Le métabolisme des tissus peut évoluer séparément.","The sample reflects stagnant arterial blood. Tissue metabolism may evolve independently."],
   "low-flow":["La perfusione ridotta limita la rappresentatività del campione per l’intero organismo.","Bei geringer Perfusion ist die Probe nur eingeschränkt für den Gesamtorganismus repräsentativ.","La faible perfusion réduit la représentativité du prélèvement pour l’ensemble de l’organisme.","Low perfusion limits how well this sample represents the whole body."],
   simulatedTime:["Tempo simulato","Simulationszeit","Temps simulé","Simulated time"],
@@ -49,7 +51,6 @@
   save:["Salva integrazioni","Ergänzungen speichern","Enregistrer les ajouts","Save additions"],
   saved:["Integrazioni salvate","Ergänzungen gespeichert","Ajouts enregistrés","Additions saved"],
   offline:["Connessione necessaria per il prelievo","Für die Entnahme ist eine Verbindung nötig","Connexion requise pour le prélèvement","Connection required to draw a sample"],
-  inactive:["L’EGA dal modello richiede il metabolismo simulato. I vitali del monitor non bastano per calcolare il referto.","Die BGA aus dem Modell erfordert den simulierten Stoffwechsel. Die Vitalwerte des Monitors reichen für die Berechnung nicht aus.","La gazométrie calculée nécessite le métabolisme simulé. Les constantes du moniteur ne suffisent pas à calculer le compte rendu.","A model-based blood gas requires simulated metabolism. Monitor vital signs alone cannot determine a report."],
   paused:["La preparazione di questo prelievo precedente riprende con la fisiologia.","Die Verarbeitung dieser älteren Probe wird mit der Physiologie fortgesetzt.","La préparation de ce prélèvement antérieur reprend avec la physiologie.","Processing this earlier sample resumes when physiology resumes."],
   capacity:["Registro EGA pieno di prelievi in attesa.","Das BGA-Register ist voll mit ausstehenden Proben.","Le registre de gazométrie est rempli de prélèvements en attente.","The blood gas register is full of pending samples."],
   failed:["Comando EGA non accettato. Controlla lo stato della sessione.","BGA-Befehl abgelehnt. Sitzungsstatus prüfen.","Commande de gazométrie refusée. Vérifiez la session.","Blood gas command declined. Check the session status."],
@@ -101,6 +102,8 @@
  }
  const unitSets=Object.freeze(["conventional","si"]);
  const samplingTypes=["stagnant","low-flow","perfused"];
+ const sampleSources=["physiological","programmed","synthetic"];
+ const analyteSources=["programmed","synthetic","baseline","derived","generated"];
  const templates=Object.freeze({
   simtact:{className:"dr-report--simtact"},
   poct:{className:"dr-report--poct"}
@@ -147,7 +150,11 @@
     !calendarStamp(input.sampledDate)||!numeric(input.fio2,0.2,1))return null;
   const issuedDate=calendarStamp(input.issuedDate)&&input.issuedDate>=input.sampledDate?input.issuedDate:null;
   const baseline=takeAnalyses(input.baseline,true);
+  const sources=Object.fromEntries(Object.keys(analyses).filter(key=>analyteSources.includes(input.sources?.[key]))
+   .map(key=>[key,input.sources[key]]));
   return {id:input.id,sampleType:input.sampleType,sampledAt:input.sampledAt,availableAt:input.availableAt,
+   ...(sampleSources.includes(input.source)?{source:input.source}:{}),
+   ...(Object.keys(sources).length?{sources}:{}),
    ...(samplingTypes.includes(input.samplingQuality)?{samplingQuality:input.samplingQuality}:{}),
    sampledDate:input.sampledDate,issuedDate,fio2:input.fio2,results:takeAnalyses(input.results),manual:takeAnalyses(input.manual,true),
    ...(Object.keys(baseline).length?{baseline}:{})};
@@ -163,7 +170,9 @@
   const out=[];
   for(const [key,model] of Object.entries(analyses)){
    const manual=model.chemistry&&numeric(sample.manual?.[key],-1e4,1e4);
-   const source=model.chemistry?(manual?"manual":"baseline"):model.derived?"derived":"generated";
+   const defined=sample.sources?.[key];
+   const sampleOrigin=sample.source==="programmed"||sample.source==="synthetic"?sample.source:"generated";
+   const source=manual?"manual":model.derived?"derived":analyteSources.includes(defined)?defined:model.chemistry?"baseline":sampleOrigin;
    const value=(model.chemistry?(manual?sample.manual:sample.baseline):sample.results)?.[key];
    if(!numeric(value,-1e4,1e4))continue;
    const [low,high]=model.limits??[];
@@ -221,9 +230,11 @@
   definition(meta,t("collection"),formatter.format(sample.sampledDate));
   definition(meta,t("release"),formatter.format(sample.issuedDate));
   const collectedAt=formatTime(sample.sampledAt);
-  definition(meta,t("simulatedTime"),sample.sampledAt===sample.availableAt ? collectedAt : `${collectedAt} → ${formatTime(sample.availableAt)}`);
+  if(!sample.source||sample.source==="physiological"){
+   definition(meta,t("simulatedTime"),sample.sampledAt===sample.availableAt ? collectedAt : `${collectedAt} → ${formatTime(sample.availableAt)}`);
+  }
   definition(meta,t("sampleType"),t(sample.sampleType));
-  definition(meta,t("origin"),t("simulatedMetabolism"));
+  definition(meta,t("origin"),t(sample.source==="programmed"||sample.source==="synthetic"?sample.source:"simulatedMetabolism"));
   definition(meta,"FiO₂",Intl.NumberFormat(locales[lang]??locales.it,{style:"percent",maximumFractionDigits:1}).format(sample.fio2));
   report.append(meta);
   if(sample.samplingQuality==="stagnant"||sample.samplingQuality==="low-flow"){
@@ -345,15 +356,15 @@
    if(type==="sample"){
     if(accepted)announcedSample=reply.id;else requestedId="";
    }
-   const outcome=accepted ? (type==="sample"?"waiting":type==="publish"?"published":"saved")
-    : type==="sample"&&reply.reason==="unavailable" ? "inactive" : reply.reason==="capacity" ? "capacity" : "failed";
+   const outcome=accepted ? (type==="sample"?"ready":type==="publish"?"published":"saved")
+    : reply.reason==="capacity" ? "capacity" : "failed";
    message(t(outcome));
    refresh();
   }
   function refresh(){
    const state=getState()||{}, online=canSend();
    if(!online&&pending){pending=null;message(t("offline"));}
-   const blocked=!online?"offline":!activeMetabolism(state)?"inactive":"";
+   const blocked=!online?"offline":"";
    records=orderSamples(state.egaSamples);
    history.hidden=!records.length;
    if(!records.some(sample=>sample.id===selectedId))selectedId=records.at(-1)?.id??"";
@@ -392,7 +403,7 @@
    if(reportKey!==nextReport){
     reportKey=nextReport;
     const content=ready?render(cleanOptions,{language:lang,facility:facility?.(),session:session?.()}):selected?
-     node("p","note",`${t("waiting")} · ${t("simulatedTime")} ${formatTime(selected.availableAt)}`):null;
+     node("p","note",t("waiting")):null;
     if(content)display.replaceChildren(content);else display.replaceChildren();
    }
    const nextExtras=JSON.stringify([selectedId,selected?.manual,selected?.baseline]);
@@ -412,7 +423,7 @@
    settings?.refresh(state,online);
   }
   function drawSample(){
-   if(!canSend()||!activeMetabolism(getState()||{})){message("");refresh();return false;}
+   if(!canSend()){message("");refresh();return false;}
    const id=root.crypto?.randomUUID?.();
    if(!id){message(t("failed"));return false;}
    return dispatch("sample",id,{sampleType:"arterial",immediate:true});
@@ -431,7 +442,10 @@
   template.onchange=units.onchange=refresh;
   const settings=mountSettings({...options,host:options.settingsHost??host,chemistryHost:host,chemistryAnchor:history});
   refresh();
-  return Object.freeze({refresh,status,draw:drawSample});
+  return Object.freeze({refresh,status,draw:drawSample,selectSample:id=>{
+   if(!records.some(sample=>sample.id===id))return false;
+   selectedId=id;message("");refresh();return true;
+  }});
  }
 
  function mountSettings({host,chemistryHost,chemistryAnchor,getState,send,canSend,language}){

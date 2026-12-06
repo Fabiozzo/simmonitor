@@ -1,6 +1,8 @@
 import '../public/event-core.js';
+import '../public/ecg-report.js';
 import {captureSessionEvents,historyScenario,monitorValues,physiologyValues,projectionValues,
   simulatedTime} from './history-capture.js';
+import {scenarioVitals} from './session-scenario.js';
 
 import {historyIndexKey as indexKey,readHistoryRun,removeHistoryRun,storeHistoryRun,
   validateHistoryIndex,versionedHistoryIndex} from './history-storage.js';
@@ -11,6 +13,7 @@ const events=globalThis.SimtactEvents;
 const {canonical:canonicalInterval,projection:projectionInterval,device:deviceInterval}=events.nativeIntervalsMs;
 const idPattern=/^[A-Za-z0-9_-]{1,64}$/;
 const validId=value=>typeof value==='string'&&idPattern.test(value);
+const ecgIdPattern=/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const failure=reason=>({reason});
 
 function lifecycle(type,state,reason) {
@@ -250,16 +253,37 @@ export class SessionHistory {
     return {...logbookView(id,mutation.run,now,actor),recent,logbookChanged:true};
   }
 
+  async examEcg(change,run,state,now,id) {
+    if(run.endedAt!==null)return {id,...failure('not-found')};
+    const eventKey='exam-ecg:'+id;
+    const previous=run.events.find(event=>event.operationId===eventKey);
+    const response={id,type:'exam-ecg',generation:run.generation};
+    if(previous)return {...response,ecg:previous.data.ecg};
+    if(events.hasEventKey(run,eventKey))return {id,...failure('not-found')};
+    const patient=scenarioVitals(state);
+    if(!patient||patient.leadsOff)return {id,...failure('unavailable')};
+    const ecg=globalThis.SimtactEcgReport.cleanSample({rhythm:patient.rhythm,isch:patient.isch??'',
+      hr:Math.round(patient.hr),pacerSpikes:patient.pacerSpikes===true,sampledDate:now});
+    if(!ecg)return {id,...failure('unavailable')};
+    const captured=this.append(run,{category:'diagnostics',type:'ecg12',kind:'accepted',role:'regia',source:'diagnostics',
+      data:{ecgId:id,ecg},eventKey},state,now);
+    if(!captured.events.some(event=>event.operationId===eventKey))return {id,...failure('history-capacity')};
+    this.updateRun(change,captured,run);
+    const recent=await this.commit(change);
+    return {...response,ecg,recent};
+  }
+
   async request(action,state,clock,now,actor) {
     const id=validId(action?.id)?action.id:null;
     if(isLogbookRequest(action))return this.logbook(action,now,actor);
     if(actor&&actor.role!=='regia')return {id,...failure('forbidden')};
     const type=action?.type;
     const allowed={list:[],get:['generation'],note:['generation','category','tone','text','observedAt'],
-      conclusion:['generation','text'],objectives:['generation','text'],delete:['generation'],finish:['generation']};
+      conclusion:['generation','text'],objectives:['generation','text'],delete:['generation'],finish:['generation'],'exam-ecg':[]};
     if (typeof type!=='string'||!Object.hasOwn(allowed,type)||
       !Object.keys(action).every(key=>key==='type'||key==='id'||allowed[type].includes(key))||
-      (action.id!==undefined&&!id)||(action.generation!==undefined&&!validId(action.generation))) {
+      (action.id!==undefined&&!id)||(action.generation!==undefined&&!validId(action.generation))||
+      (type==='exam-ecg'&&(!id||!ecgIdPattern.test(id)))) {
       return {id,...failure('invalid')};
     }
     const change=await this.changes(now);
@@ -269,12 +293,13 @@ export class SessionHistory {
     }
     const mutating=type!=='get';
     if (mutating&&!id) return {id,...failure('invalid')};
-    const receipt=mutating&&change.index.receipts.find(item=>item.id===id);
+    const receipt=mutating&&type!=='exam-ecg'&&change.index.receipts.find(item=>item.id===id);
     if (receipt) return {id,type:'ack',generation:receipt.generation};
     const generation=action.generation??change.index.active;
     if (!change.index.runs.some(run=>run.generation===generation)) return {id,...failure('not-found')};
     const existing=await this.loadRun(generation);
     if (!existing) return {id,...failure('not-found')};
+    if (type==='exam-ecg') return this.examEcg(change,existing,state,now,id);
     if (type==='get') {
       await this.commit(change);
       return {id,type:'run',run:events.viewRun(existing)};

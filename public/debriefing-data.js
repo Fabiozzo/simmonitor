@@ -27,6 +27,8 @@
   published:["Pubblicato","Veröffentlicht","Publié","Published"],
   unpublished:["Disponibile in regia","In der Regie verfügbar","Disponible en régie","Available to instructor"],
   generated:["Dal modello","Aus dem Modell","Issu du modèle","From the model"],
+  synthetic:["Sintetico didattico","Synthetischer Trainingswert","Synthétique pédagogique","Synthetic training value"],
+  programmed:["Previsto dallo scenario","Im Szenario vorgegeben","Prévu dans le scénario","Scenario-authored"],
   derived:["Calcolato","Berechnet","Calculé","Calculated"],
   estimated:["Stimato","Geschätzt","Estimé","Estimated"],
   manual:["Inserito dal formatore","Vom Ausbilder eingegeben","Saisi par le formateur","Entered by instructor"],
@@ -152,8 +154,8 @@
   const report=data.report??data.sample;
   if(report&&typeof report==="object")return report;
   if(!data.results||!stamp(data.sampledDate)||!stamp(data.issuedDate))return null;
-  const {sampleId:id,sampledDate,issuedDate,fio2,sampledAt,availableAt,results,manual,baseline,samplingQuality,template,units}=data;
-  return {id,sampleType:"arterial",sampledDate,issuedDate,fio2,sampledAt,availableAt,results,manual,baseline,samplingQuality,template,units};
+  const {sampleId:id,sampledDate,issuedDate,fio2,sampledAt,availableAt,results,manual,baseline,samplingQuality,source,sources,template,units}=data;
+  return {id,sampleType:"arterial",sampledDate,issuedDate,fio2,sampledAt,availableAt,results,manual,baseline,samplingQuality,source,sources,template,units};
  }
 
  function collectDiagnostics(events){

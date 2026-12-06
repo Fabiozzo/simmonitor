@@ -832,8 +832,6 @@ details.card[open] summary{margin-bottom:10px}
 .mtx b{font-size:14.5px;overflow-wrap:anywhere}
 .mtx small{color:var(--muted);font-size:12px}
 .mtx .row .btn{padding:7px 10px;font-size:13px}
-#rCaseMedia{display:flex;flex-wrap:wrap;gap:6px}
-#rCaseMedia .btn{padding:7px 10px;font-size:13px}
 .mprog{font-size:13px;color:var(--muted)}
 .labed{display:flex;flex-direction:column;gap:6px}
 .lrow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.1fr) auto;gap:4px;align-items:center}
@@ -1342,7 +1340,6 @@ details.card[open] summary{margin-bottom:10px}
     <div class="pnote" id="rPhaseNote"></div>
     <div class="navrow"><button class="btn" id="rPrev" type="button">◀ Indietro</button><button class="btn primary" id="rNext" type="button">Fase successiva ▶</button></div>
     <div class="branches" id="rBranches"></div>
-    <div id="rCaseMedia" hidden></div>
     <button class="btn" id="rCaseClose" type="button" style="font-size:13px;padding:8px">Chiudi caso</button>
   </div>
 
@@ -1427,16 +1424,13 @@ details.card[open] summary{margin-bottom:10px}
     </div>
   </div>
   <div class="tab" data-tab="media" hidden>
-    <section class="sec" id="rmDynamic"></section>
+    <div id="rmExams"><section class="sec" id="rmDynamic"></section></div>
     <section class="sec" id="rmMetabolic"></section>
     <div class="sec"><h3>Ora mostrato</h3>
       <div class="share" id="rmNow"></div>
       <button class="btn" id="rmHide" type="button" hidden>Togli dallo schermo</button>
       <div class="seg" id="rmTarget" aria-label="Dove mostrare"></div>
       <p class="note" style="margin:0">Scegli dove compare l'esame: sul monitor (a tutto schermo, i partecipanti possono chiuderlo) o sullo schermo partecipanti (proiettore o TV).</p>
-    </div>
-    <div class="sec" id="rmCaseSec" hidden><h3>Esami del caso</h3>
-      <div class="lib" id="rmCase"></div>
     </div>
     <div class="sec" id="rmArchive" hidden><h3>Archivio della struttura</h3>
       <div class="seg" id="rmFilter"></div>
@@ -1525,11 +1519,14 @@ details.card[open] summary{margin-bottom:10px}
 <script src="/scenario-core.js"></script>
 <script src="/scenario-examples.js"></script>
 <script src="/device-telemetry.js"></script>
+<script src="/regia-measurements.js"></script>
 <script src="/monitor-preview.js"></script>
 <script src="/therapy-panel.js"></script>
 <script src="/disease-panel.js"></script>
 <script src="/scenario-panel.js"></script>
 <script src="/diagnostic-reports.js"></script>
+<script src="/ecg-report.js"></script>
+<script src="/exam-workspace.js"></script>
 <script src="/event-core.js"></script>
 <script src="/logbook.js"></script>
 <script src="/debriefing-panel.js"></script>
@@ -1919,7 +1916,7 @@ function cleanLung(s,o){
 }
 
 const DEF = {isch:'',skin:'defib',dlay:'basso',pz:'ADULTO',bed:'LETTO 1',caseId:'',phaseIdx:0,rhythm:'sinus',hr:78,spo2:97,sys:125,dia:78,rr:14,etco2:36,co2u:'mmHg',temp10:369,co2On:false,artOn:false,spo2Bad:false,nibpFail:false,pacerSpikes:false,fxK:'',fxN:0,vtPulse:false,leadsOff:false,probeOff:false,
-  alarmAudio:true,trend:0,nibpReq:0,silenceReq:0,
+  alarmAudio:true,trend:0,nibpReq:0,silenceReq:0,nibpOff:false,respOff:false,tempOff:false,
   lim:{hrLo:50,hrHi:120,spo2Lo:90,sysLo:90,sysHi:160,rrLo:8,rrHi:30},
   lung:'normale',lC:50,lR:10,lShunt:5,lRecl:30,lVd:5,lVq:0,drive:0,hypo:false,vevt:'',vlink:true,vent:null,vAppl:{dSys:0,dHr:0,act:false},trk:{},hemo:null,show:null,rev:0};
 const LIMS = {hrLo:[0,300],hrHi:[0,300],spo2Lo:[50,100],sysLo:[30,250],sysHi:[30,280],rrLo:[0,150],rrHi:[0,150]};
@@ -1933,6 +1930,7 @@ function clean(o){
   s.etco2=Number.isFinite(Number(o.etco2)) ? Math.round(Math.min(120,Math.max(0,Number(o.etco2)))*100)/100 : DEF.etco2; s.co2u=o.co2u==='kPa'?'kPa':'mmHg'; s.temp10=num(o.temp10,250,450,DEF.temp10); s.co2On=o.co2On!==false; s.artOn=!!o.artOn;
   s.nibpReq=num(o.nibpReq,0,1e9,0); s.silenceReq=num(o.silenceReq,0,1e9,0);
   for(const k of ['vtPulse','leadsOff','probeOff','spo2Bad','nibpFail','pacerSpikes']) s[k]=!!o[k];
+  for(const k of ['nibpOff','respOff','tempOff']) s[k]=o[k]===true;
   s.fxK = ['shock','adenosine'].includes(o.fxK) ? o.fxK : ''; s.fxN=num(o.fxN,0,1e9,0);
   s.alarmAudio = o.alarmAudio!==false;
   const l=(o.lim&&typeof o.lim==='object')?o.lim:{};
@@ -2038,6 +2036,9 @@ function capnographyStatus(state,rr=state.rr){
   if(!state.co2On) return 'no-signal';
   return (state.modeledBreathing||state.resus||state.hemoHandoff||state.cardioPulmonary)&&rr<=0?'apnea':'measured';
 }
+function respiratoryMeasurementAvailable(state){
+  return !state.respOff&&(!state.leadsOff||state.co2On);
+}
 function canIntegratePhysiology(s){
   return !!s&&s.rhythm==='sinus'&&s.hr>0&&s.pz==='ADULTO'&&(!s.caseId||!!s.scenario);
 }
@@ -2060,7 +2061,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.32-dev';
+const APP_VERSION = '2.33-dev';
 const APP_DATE = '06/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -2169,8 +2170,10 @@ const Sync = {
         else if(this.role==='regia'&&this.wsOk&&['observer-invite-ack','observer-invite-rejected'].includes(m.t)) this.onObserverInvite?.(m.t,m.data);
         else if(this.role==='regia'&&this.wsOk&&['presentation-invite-ack','presentation-invite-rejected','presentation-invite-changed'].includes(m.t)) this.onPresentationInvite?.(m.t,m.data);
         else if(this.role==='regia'&&this.wsOk&&['history-logbook','logbook-changed'].includes(m.t)) this.onLogbook?.(m.t,m.data);
+        else if(this.role==='regia'&&this.wsOk&&m.t==='history-exam-ecg') this.onExamHistory?.(m.t,m.data);
         else if(this.role==='regia'&&this.wsOk&&['history-list','history-run','history-ack','history-rejected','history-recent'].includes(m.t)){
           this.onHistory?.(m.t,m.data);
+          this.onExamHistory?.(m.t,m.data);
           if(m.t==='history-rejected') this.onLogbook?.(m.t,m.data);
         }
         else if(m.t==='evt'){ if(this.onEvent) this.onEvent(m.data); }
@@ -2877,39 +2880,54 @@ const Monitor = {
     const pp=60/P.rate, ph=(((t-P.t0)%pp)+pp)%pp; return ph<0.008 ? 1.5 : 0;
   },
   /* 12-lead ECG: 10 s of the current rhythm computed from the same beat model, shown as 4 columns x 3 leads + rhythm strip II */
-  ecg12(){
+  ecg12(refresh=false){
     const s=this.s, $=id=>document.getElementById(id);
-    if(s.leadsOff){ this.say2(T('Collegare gli elettrodi'),5,true); this.render(); return; }
-    let ov=$('m12'); if(!ov){ ov=document.createElement('div'); ov.id='m12'; ov.innerHTML='<div class="h"><span></span><button type="button"></button></div><canvas></canvas><div class="f"></div>';
+    let ov=$('m12');
+    if(s.leadsOff){
+      if(ov) ov.hidden=true;
+      if(!refresh){ this.say2(T('Collegare gli elettrodi'),5,true); this.render(); }
+      return;
+    }
+    if(!ov){ ov=document.createElement('div'); ov.id='m12'; ov.innerHTML='<div class="h"><span></span><button type="button"></button></div><canvas></canvas><div class="f"></div>';
       views.monitor.append(ov); ov.querySelector('button').onclick=e=>{ e.stopPropagation(); ov.hidden=true; }; $('hHome').addEventListener('click',()=>{ ov.hidden=true; }); }
     ov.querySelector('button').textContent=T('Chiudi');
     const a=document.querySelector('#monitor .traces').getBoundingClientRect(), b=document.querySelector('#monitor .side').getBoundingClientRect(), m=views.monitor.getBoundingClientRect();
     const L=Math.min(a.left,b.left), T0=Math.min(a.top,b.top), Rr=Math.max(a.right,b.right), B=Math.max(a.bottom,b.bottom);
     Object.assign(ov.style,{left:(L-m.left)+'px',top:(T0-m.top)+'px',width:(Rr-L)+'px',height:(B-T0)+'px'}); ov.hidden=false;
-    // sample lead II for 10 s with a private copy of the beat scheduler
-    const keep={beats:this.beats,nextBeat:this.nextBeat,avI:this.avI,leadIdx:this.leadIdx,fx:this.fx}, SPS=250, N=SPS*10, t0=performance.now()/1000+1000, x=new Float32Array(N);
-    this.beats=[]; this.nextBeat=t0; this.leadIdx=0; this.fx=null; this.noIsch=true; const all=new Set();
-    for(let i=0;i<N;i++){ const t=t0+i/SPS; if(i%25===0){ this.scheduleBeats(t); for(const b of this.beats) all.add(b); } x[i]=this.ecgVal(t); }
-    this.noIsch=false; Object.assign(this, keep); const beats=[...all];
     const now=new Date(), hr=this.derived().hr;
     ov.querySelector('.h span').textContent=T('ECG 12 derivazioni')+'  '+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds())+'  ·  '+T('FC ')+(hr==null?'---':hr);
     ov.querySelector('.f').textContent='25 mm/s · 10 mm/mV · 0,5–40 Hz';
+    const cv=ov.querySelector('canvas'), dimensions=cv.getBoundingClientRect();
+    this.drawEcg12(cv,dimensions.width,dimensions.height,Math.min(2,window.devicePixelRatio||1));
+    if(!refresh) Sync.event({k:'ecg12', msg:T('ECG 12 derivazioni acquisito')});
+  },
+  drawEcg12(cv,W,H,dpr=1,t0=performance.now()/1000+1000){
+    if(W<1||H<1)return;
+    // Sample one rhythm strip and project the existing lead-specific ECG morphology.
+    const model=Object.assign(Object.create(this),{beats:[],nextBeat:t0,avI:0,leadIdx:0,fx:null,noIsch:true});
+    const SPS=250, N=SPS*10, x=new Float32Array(N), all=new Set();
+    for(let i=0;i<N;i++){
+      const t=t0+i/SPS;
+      if(i%25===0){ model.scheduleBeats(t); for(const b of model.beats) all.add(b); }
+      x[i]=model.ecgVal(t);
+    }
+    const beats=[...all];
     const G={I:.55,II:1,III:.45,aVR:-.75,aVL:.25,aVF:.7,V1:-.6,V2:-.35,V3:.35,V4:.9,V5:1.05,V6:.85};
     const cols=[['I','II','III'],['aVR','aVL','aVF'],['V1','V2','V3'],['V4','V5','V6']];
-    const cv=ov.querySelector('canvas'), r=cv.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
-    cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr); const c=cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0);
-    const W=r.width, H=r.height, rowH=H/4, mm=W/250; // 10 s at 25 mm/s = 250 mm
+    cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+    const c=cv.getContext('2d'); if(!c)return;
+    c.setTransform(dpr,0,0,dpr,0,0);
+    const rowH=H/4, mm=W/250; // 10 s at 25 mm/s = 250 mm
     c.strokeStyle='rgba(143,209,79,.16)'; c.lineWidth=1; c.beginPath();
     for(let gx=0;gx<=W;gx+=mm*5){ c.moveTo(gx,0); c.lineTo(gx,H); } for(let gy=0;gy<=H;gy+=mm*5){ c.moveTo(0,gy); c.lineTo(W,gy); } c.stroke();
     const amp=mm*10*0.9, draw=(lead,i0,i1,x0,y0)=>{ const g=G[lead]; c.beginPath();
-      for(let i=i0;i<i1;i++){ const t=t0+i/SPS; let st=0; if(s.isch) for(const b of beats){ const dt=t-b.t0; if(dt>0.15&&dt<1.3) st+=this.isch(dt,b,lead); }
+      for(let i=i0;i<i1;i++){ const t=t0+i/SPS; let st=0; if(model.s.isch) for(const b of beats){ const dt=t-b.t0; if(dt>0.15&&dt<1.3) st+=model.isch(dt,b,lead); }
         const px=x0+(i-i0)/SPS*25*mm, py=y0-(x[i]*g+st)*amp; i===i0?c.moveTo(px,py):c.lineTo(px,py); } c.stroke();
       c.fillText(lead,x0+4,y0-rowH*0.32); };
     c.strokeStyle=getCss('--ecg'); c.fillStyle='#fff'; c.lineWidth=1.4; c.font=Math.round(rowH*0.16)+'px Arimo,Arial,sans-serif';
     cols.forEach((col,ci)=>col.forEach((lead,ri)=>draw(lead,ci*N/4,(ci+1)*N/4,ci*W/4,rowH*(ri+0.62))));
     draw('II',0,N,0,rowH*3.62);
     c.strokeStyle='rgba(255,255,255,.5)'; c.beginPath(); for(let ci=1;ci<4;ci++){ c.moveTo(ci*W/4,0); c.lineTo(ci*W/4,rowH*3); } c.stroke();
-    Sync.event({k:'ecg12', msg:T('ECG 12 derivazioni acquisito')});
   },
   nextLead(){ this.leadIdx=(this.leadIdx+1)%LEADS.length; this.traces[0].lab.textContent=LEADS[this.leadIdx]; this.offerTelemetry(); },
   applySkin(){
@@ -2960,7 +2978,7 @@ const Monitor = {
     $('vSt').textContent = ecgOk && !['vt','paced'].includes(s.rhythm) ? '0.1' : Q;
     $('vPerf').textContent = pulse==null ? Q : (Math.max(0.2,Math.min(6,(this.disp.sys-60)/40))).toFixed(2);
     $('vPpv').textContent = d.art && d.pulse ? String(Math.round(Math.max(3,Math.min(25,6+(100-d.art.s)*0.3)))) : Q;
-    $('vTemp2').textContent=d.temp;
+    $('vTemp2').textContent=d.temp??Q;
     const ecg=this.traces&&this.traces[0]; if(ecg&&ecg.rlbl) ecg.rlbl.textContent=this.rhythmLabel(d.hr);
   },
   volUi(){
@@ -2986,12 +3004,20 @@ const Monitor = {
     this.lastRx=Date.now();
     if(!this.gotFirst){ this.gotFirst=true; this.s=n; this.applyTargets(true); this.render(); return; }
     this.s=n;
+    if(n.nibpOff&&this.nibp.phase!=='idle'){ Audio_.cuffStop(); this.nibp.phase='idle'; }
     if(n.nibpReq>prev.nibpReq) this.measureNibp();
     if(n.silenceReq>prev.silenceReq) this.silence();
     if(this.fx && this.fx.hold){ const now=performance.now()/1000; this.fx.until=Math.max(now,this.fx.t0+2.4); this.fx.hold=false; this.nextBeat=this.fx.until; this.beats=[]; }
     if(n.fxN>prev.fxN && n.fxK){ const t0=performance.now()/1000; this.fx={k:n.fxK, t0, until:t0+(n.fxK==='shock'?2.4:6.5)}; this.beats=[]; this.nextBeat=this.fx.until; }
     this.applyTargets(false, prev);
+    if(['leadsOff','probeOff','nibpOff','artOn','respOff','co2On','tempOff'].some(key=>n[key]!==prev[key])) this.alarmList=this.computeAlarms();
+    if(n.isch!==prev.isch&&!this.ms.freeze){
+      const trace=this.traces.find(item=>item.cfg.id==='ecg');
+      if(trace){ trace.lastX=null; trace.ctx.clearRect(0,0,trace.w,trace.h); }
+    }
     this.render();
+    const ecg=document.getElementById('m12');
+    if(ecg&&!ecg.hidden&&(n.isch!==prev.isch||n.rhythm!==prev.rhythm||n.leadsOff!==prev.leadsOff)) this.ecg12(true);
   },
   linkStatus(st){ this.link=st; },
   applyTargets(instant, prev){
@@ -3022,7 +3048,7 @@ const Monitor = {
     }
     this.render();
   },
-  measureNibp(){ if(this.nibp.phase!=='idle') return; Audio_.cuff(); this.nibp.phase='infl'; this.nibp.t0=Date.now(); this.nibp.cuff=0; this.render(); },
+  measureNibp(){ if(this.s.nibpOff||this.nibp.phase!=='idle') return; Audio_.cuff(); this.nibp.phase='infl'; this.nibp.t0=Date.now(); this.nibp.cuff=0; this.render(); },
   finishNibp(){
     const s=this.s, nb=this.nibp; nb.phase='idle';
     const d=new Date(); nb.at=d.getTime(); nb.time=pad(d.getHours())+':'+pad(d.getMinutes());
@@ -3047,16 +3073,17 @@ const Monitor = {
         art={s:sy,d:di,m:Math.round(di+(sy-di)/3)};
       } else art={s:16,d:13,m:14};
     }
-    const rr=Math.round(D.rr), hasCapnogram=capnographyStatus(s,rr)==='measured';
+    const breaths=Math.round(D.rr), hasCapnogram=capnographyStatus(s,breaths)==='measured';
+    const rr=respiratoryMeasurementAvailable(s)?breaths:null;
     return {pulse, pulseOx, hr, spo2, rr, etco2:hasCapnogram?Math.round(D.etco2):null, etco2v:hasCapnogram?D.etco2:null,
-      temp:(Math.round(D.temp10)/10).toFixed(1).replace('.',','), art};
+      temp:s.tempOff?null:(Math.round(D.temp10)/10).toFixed(1).replace('.',','), art};
   },
   telemetrySnapshot(d=this.derived(), now=Date.now(), spot=null){
     const s=this.s, nb=this.nibp, ms=this.ms, icu=s.skin==='icu';
     const circulation=monitorCirculation(s);
     const co2=d.etco2v==null?null:Number(co2Fmt(d.etco2v,s.co2u).replace(',','.'));
-    const values=spot?{hr:d.hr,spo2:d.spo2,rr:spot.rr,etco2:null,temp:spot.temp.v}:
-      {hr:d.hr,spo2:d.spo2,rr:d.rr,etco2:co2,temp:Number(d.temp.replace(',','.'))};
+    const values=spot?{hr:d.hr,spo2:d.spo2,rr:s.respOff?null:spot.rr,etco2:null,temp:s.tempOff?null:spot.temp.v}:
+      {hr:d.hr,spo2:d.spo2,rr:d.rr,etco2:co2,temp:d.temp==null?null:Number(d.temp.replace(',','.'))};
     const artBox=icu||s.dlay==='basso';
     const zeroing=now<ms.zeroUntil, zeroedDisplay=artBox&&zeroing, soloMedia=artBox&&!!ms.soloMedia;
     let art=null;
@@ -3067,7 +3094,8 @@ const Monitor = {
     return {
       values,
       ...(circulation?{circulation}:{}),
-      nibp:{phase:nb.phase,s:nb.sys,d:nb.dia,m:nb.map,at:nb.at,failed:!!nb.failed,cuff:nb.phase==='idle'?null:nb.cuff},
+      nibp:s.nibpOff?{phase:'idle',s:null,d:null,m:null,at:null,failed:false,cuff:null}:
+        {phase:nb.phase,s:nb.sys,d:nb.dia,m:nb.map,at:nb.at,failed:!!nb.failed,cuff:nb.phase==='idle'?null:nb.cuff},
       art,
       alarms:spot?[]:this.alarmList.map(a=>({code:a.code,priority:a.p})),
       audio:{enabled:!spot&&s.alarmAudio,silencedUntil:!spot&&now<this.silencedUntil?this.silencedUntil:null,
@@ -3075,7 +3103,10 @@ const Monitor = {
       config:{skin:s.skin,layout:s.dlay,lead:spot?null:LEADS[this.leadIdx],co2Unit:s.co2u,
         traces:spot?(spot.wave?['pleth']:[]):this.visibleTraces(),leadsOff:s.leadsOff,probeOff:s.probeOff,
         spo2Bad:s.spo2Bad,freeze:icu&&ms.freeze,artLabel:spot?null:ms.abpLabel,
-        soloMedia:!spot&&soloMedia,rhythm:s.rhythm,vtPulse:s.vtPulse,pacerSpikes:s.pacerSpikes}
+        soloMedia:!spot&&soloMedia,rhythm:s.rhythm,vtPulse:s.vtPulse,pacerSpikes:s.pacerSpikes,
+        nibpOff:!!s.nibpOff,respOff:!!s.respOff,tempOff:!!s.tempOff,
+        ...(!spot&&{isch:s.isch??''}),
+        ...(!spot&&s.co2On&&d.rr==null&&Number.isFinite(this.disp.rr)&&{capnographyRate:Math.round(this.disp.rr)})}
     };
   },
   offerTelemetry(d,now,spot){
@@ -3094,9 +3125,9 @@ const Monitor = {
     if(!s.probeOff && !d.pulseOx) A.push(monitorAlarm('med','SpO2 polso non rilevato','bSpo2'));
     else if(!s.probeOff && s.spo2Bad) A.push(monitorAlarm('low','SpO2 segnale debole','bSpo2'));
     const nb=this.nibp;
-    if(nb.sys!=null){ if(nb.sys>L.sysHi) A.push(monitorAlarm('med','NIBP sist. alta','bNibp')); else if(nb.sys<L.sysLo) A.push(monitorAlarm('med','NIBP sist. bassa','bNibp')); }
+    if(!s.nibpOff&&nb.sys!=null){ if(nb.sys>L.sysHi) A.push(monitorAlarm('med','NIBP sist. alta','bNibp')); else if(nb.sys<L.sysLo) A.push(monitorAlarm('med','NIBP sist. bassa','bNibp')); }
     const rb=this.rrBox();
-    if(d.rr>L.rrHi) A.push(monitorAlarm('med','FR alta',rb)); else if(d.rr<L.rrLo) A.push(monitorAlarm('med',d.rr===0?'Apnea':'FR bassa',rb));
+    if(d.rr!=null){ if(d.rr>L.rrHi) A.push(monitorAlarm('med','FR alta',rb)); else if(d.rr<L.rrLo) A.push(monitorAlarm('med',d.rr===0?'Apnea':'FR bassa',rb)); }
     if(s.leadsOff) A.push(monitorAlarm('low','Derivazione staccata','bHr'));
     if(s.probeOff) A.push(monitorAlarm('low','SpO2 controllare sensore','bSpo2'));
     return this.menuAlarms(A,d);
@@ -3130,20 +3161,22 @@ const Monitor = {
     $('mBed').textContent=T(s.bed); $('kCo2').setAttribute('aria-pressed', String(!!s.co2On));
     $('vHr').textContent = d.hr==null?'---':String(d.hr);
     $('vSpo2').textContent = d.spo2==null?'---':String(d.spo2);
-    $('vRr').textContent = String(d.rr); $('vBr').textContent=String(d.rr);
+    $('vRr').textContent = d.rr==null?'---':String(d.rr); $('vBr').textContent=$('vRr').textContent;
     $('vEtco2').textContent = d.etco2==null?'---':co2Fmt(d.etco2v,s.co2u);
     if(this.co2uShown!==s.co2u){ this.co2uShown=s.co2u; const k=s.co2u==='kPa'; document.querySelector('#bEtco2 .u').textContent=s.co2u;
       const tr=this.traces.find(x=>x.cfg.id==='co2'); if(tr) for(const [v,t,icu] of tr.ticks){ const b=t.querySelector('b'); if(b && !icu) b.textContent=k?String(Math.round(v/KPA)):String(v); } if(tr&&tr.sub) tr.sub.textContent=k?T('0 a 8 kPa'):tr.cfg.sub; }
-    $('vTemp').textContent = d.temp;
+    $('vTemp').textContent = d.temp??'---';
     const lim=(id,hi,lo)=>{ const e=$(id); e.textContent=''; e.append(String(hi),document.createElement('br'),String(lo)); };
     lim('lHr',L.hrHi,L.hrLo); lim('lSpo2',100,L.spo2Lo); lim('lNibp',L.sysHi,L.sysLo); lim('lRr',L.rrHi,L.rrLo);
     const nb=this.nibp;
-    if(nb.phase!=='idle'){ $('vNs').textContent=String(nb.cuff); $('vNd').textContent=''; $('vMap').textContent=''; $('vNibpMeta').textContent=nb.phase==='infl'?T('Gonfiaggio…'):T('Misurazione…'); }
+    $('kNibp').disabled=$('hNbp').disabled=s.nibpOff;
+    if(s.nibpOff){ $('vNs').textContent=$('vNd').textContent='---'; $('vMap').textContent='(---)'; $('vNibpMeta').textContent=''; }
+    else if(nb.phase!=='idle'){ $('vNs').textContent=String(nb.cuff); $('vNd').textContent=''; $('vMap').textContent=''; $('vNibpMeta').textContent=nb.phase==='infl'?T('Gonfiaggio…'):T('Misurazione…'); }
     else { $('vNs').textContent=nb.sys==null?'---':String(nb.sys); $('vNd').textContent=nb.dia==null?'---':String(nb.dia); $('vMap').textContent='('+(nb.map==null?'---':nb.map)+')'; $('vNibpMeta').textContent = nb.failed?(T('Misura non riuscita ')+(nb.time||'')):(nb.time||''); }
     const av=$('vArt'); av.textContent='';
     $('vAs').textContent=d.art?String(d.art.s):'---'; $('vAd').textContent=d.art?String(d.art.d):'---'; $('vAm').textContent='('+(d.art?d.art.m:'---')+')';
     lim('lAbp',this.ms.abpHi[this.ms.abpSrc],this.ms.abpLo[this.ms.abpSrc]);
-    if(now<this.ms.zeroUntil){ $('vAs').textContent='0'; $('vAd').textContent='0'; $('vAm').textContent='(0)'; }
+    if(d.art&&now<this.ms.zeroUntil){ $('vAs').textContent='0'; $('vAd').textContent='0'; $('vAm').textContent='(0)'; }
     $('bAbp').classList.toggle('solomedia', this.ms.soloMedia);
     { const pv=document.querySelector('#bC2d .ppvl'); if(pv) pv.style.visibility=this.ms.ppv?'':'hidden'; }
     if(s.skin!=='icu' && this.ms.menu) this.closeMenu();
@@ -3213,14 +3246,15 @@ const Monitor = {
   fxAt(t){ const f=this.fx; return (f && t>=f.t0 && t<f.until) ? f : null; },
   scheduleBeats(t){
     const s=this.s;
+    const random=this.ecgRandom??Math.random;
     if(this.fx && this.nextBeat<this.fx.until) this.nextBeat=this.fx.until;
     while(this.nextBeat < t+0.6){
       const hr=Math.max(1,this.disp.hr||1);
       let rr=60/hr;
       const kind=s.rhythm;
-      if(kind==='af') rr*=0.62+Math.random()*0.76;
-      else if(kind==='sinus'||kind==='pea') rr*=1+(Math.random()-0.5)*0.03;
-      else if(kind==='svt'||kind==='bav3') rr*=1+(Math.random()-0.5)*0.01;
+      if(kind==='af') rr*=0.62+random()*0.76;
+      else if(kind==='sinus'||kind==='pea') rr*=1+(random()-0.5)*0.03;
+      else if(kind==='svt'||kind==='bav3') rr*=1+(random()-0.5)*0.01;
       if(kind==='vf'||kind==='asys'||(this.disp.hr<=0)){ this.nextBeat=t+0.6; break; }
       if(kind==='bav1'||kind==='bav2a'||kind==='bav2b'){ // 4:3 conduction for second degree blocks: hr = mean ventricular rate
         const k2=kind!=='bav1', pp=k2 ? rr*3/4 : rr, i=this.avI=((this.avI||0)+1)%4;
@@ -3252,13 +3286,14 @@ const Monitor = {
   ecgVal(t){
     const s=this.s;
     if(s.leadsOff) return 0;
+    const random=this.ecgRandom??Math.random;
     let v=0;
     const fx=this.fxAt(t);
     if(fx){
       const dt=t-fx.t0;
-      if(fx.k==='shock') return dt<0.05 ? 3 : (dt<0.9 ? 1.6*Math.exp(-(dt-0.05)/0.18)-0.2*Math.exp(-(dt-0.05)/0.6) : 0) + (Math.random()-0.5)*0.03;
+      if(fx.k==='shock') return dt<0.05 ? 3 : (dt<0.9 ? 1.6*Math.exp(-(dt-0.05)/0.18)-0.2*Math.exp(-(dt-0.05)/0.6) : 0) + (random()-0.5)*0.03;
       const pp=0.62, ph=((dt%pp)+pp)%pp; // adenosine: P waves only, ventricular pause
-      return 0.14*this.g(ph,0.3,0.024) + (Math.random()-0.5)*0.015;
+      return 0.14*this.g(ph,0.3,0.024) + (random()-0.5)*0.015;
     }
     if(s.pacerSpikes && !this.pace.on){ const pp=60/70, ph=((t%pp)+pp)%pp; if(ph<0.008) v+=1.5; }
     v+=this.paceSpikeAt(t);
@@ -3276,7 +3311,7 @@ const Monitor = {
     }
     if(LEADS[this.leadIdx]==='aVR') v=-v;
     if(s.isch && !this.noIsch && !s.leadsOff) for(const b of this.beats) v+=this.isch(t-b.t0,b,LEADS[this.leadIdx]);
-    return v + (Math.random()-0.5)*0.015;
+    return v + (random()-0.5)*0.015;
   },
   isch(dt,b,lead){
     const P=ISCH[this.s.isch]; if(!P || b.drop || !['sinus','af','svt','bav1','bav2a','bav2b','bav3','pea'].includes(b.kind)) return 0;
@@ -3323,6 +3358,7 @@ const Monitor = {
     return ((this.respPhase0 + (t-this.respT0)*rr/60) % 1 + 1) % 1;
   },
   respVal(t){
+    if(this.s.respOff||this.s.leadsOff) return 0.45;
     const p=this.respAt(t); if(p==null) return 0.45;
     const insp=0.4;
     return p<insp ? 0.15+0.7*(0.5-0.5*Math.cos(Math.PI*p/insp)) : 0.15+0.7*(0.5+0.5*Math.cos(Math.PI*(p-insp)/(1-insp)));
@@ -3440,10 +3476,10 @@ const Spot = {
     for(const [k,lb] of [['home','Home'],['paz','Paziente'],['ries','Riesamina'],['imp','Impostazioni']]){
       const b=document.createElement('button'); b.type='button'; b.textContent=L(lb); b.dataset.k=k; b.onclick=()=>{ this.tab=k; this.pane(); }; $('spTabs').append(b); }
     const tap=(id,fn)=>{ $(id).onclick=e=>{ e.stopPropagation(); Audio_.unlock(); fn(); this.render(); }; };
-    tap('spAvvio',()=>{ const nb=Monitor.nibp; if(nb.phase!=='idle'){ Audio_.cuffStop(); nb.phase='idle'; } else { nb.sys=nb.dia=nb.map=nb.at=null; nb.failed=false; Monitor.measureNibp(); } });
+    tap('spAvvio',()=>{ if(Monitor.s.nibpOff) return; const nb=Monitor.nibp; if(nb.phase!=='idle'){ Audio_.cuffStop(); nb.phase='idle'; } else { nb.sys=nb.dia=nb.map=nb.at=null; nb.failed=false; Monitor.measureNibp(); } });
     tap('spSpo2',()=>{ this.wave=!this.wave; this.cvLast=null; });
-    tap('spTempT',()=>{ if(this.temp.st!=='meas'){ this.temp={st:'meas',t0:Date.now(),v:null}; } });
-    tap('spRrT',()=>this.keypad('rr',this.rr,v=>{ this.rr=v; this.render(); }));
+    tap('spTempT',()=>{ if(!Monitor.s.tempOff&&this.temp.st!=='meas'){ this.temp={st:'meas',t0:Date.now(),v:null}; } });
+    tap('spRrT',()=>{ if(!Monitor.s.respOff) this.keypad('rr',this.rr,v=>{ this.rr=v; this.render(); }); });
     tap('spCanc',()=>this.clear());
     tap('spSalva',()=>this.salva());
     setInterval(()=>this.render(),250);
@@ -3476,21 +3512,23 @@ const Spot = {
     const $=id=>document.getElementById(id), s=Monitor.s, nb=Monitor.nibp, lv=this.live(), now=new Date();
     $('spDev').textContent=T(s.bed); $('spClk').textContent=pad(now.getHours())+':'+pad(now.getMinutes());
     const pz=T(s.pz); $('spPz').textContent=pz.charAt(0)+pz.slice(1).toLowerCase();
-    const busy=nb.phase!=='idle';
+    const busy=!s.nibpOff&&nb.phase!=='idle';
+    $('spAvvio').disabled=s.nibpOff; $('spTempT').disabled=s.tempOff; $('spRrT').disabled=s.respOff;
     $('spAvL').textContent=busy?T('STOP'):T('AVVIO'); $('spAvvio').classList.toggle('on',busy);
-    $('spNb').textContent = busy ? String(nb.cuff) : nb.sys!=null ? nb.sys+'/'+nb.dia : '';
-    $('spMap').textContent = !busy && nb.sys!=null ? '('+nb.map+')' : '';
-    $('spNbN').textContent = !busy && nb.failed ? T('Misurazione non riuscita') : '';
+    $('spNb').textContent = busy ? String(nb.cuff) : !s.nibpOff&&nb.sys!=null ? nb.sys+'/'+nb.dia : '';
+    $('spMap').textContent = !s.nibpOff&&!busy&&nb.sys!=null ? '('+nb.map+')' : '';
+    $('spNbN').textContent = !s.nibpOff&&!busy&&nb.failed ? T('Misurazione non riuscita') : '';
     $('spPr').textContent = lv.hr==null ? '---' : String(lv.hr);
     const sat = lv.spo2==null ? '---' : String(lv.spo2);
     $('spSat').textContent=sat; $('spSat2').textContent=lv.spo2==null?'---':sat+'%';
     $('spIp').textContent = lv.spo2==null ? '' : '( IP '+Math.max(0.2,Math.min(6,(Monitor.disp.sys-55)/20)).toFixed(1)+' )';
     $('spNum').hidden=this.wave; $('spWave').hidden=!this.wave;
     const tp=this.temp;
+    if(s.tempOff&&tp.st==='meas') tp.st='idle';
     if(tp.st==='meas' && Date.now()-tp.t0>4000){ tp.st='idle'; tp.v=Math.round(Monitor.disp.temp10)/10; }
-    $('spTemp').textContent = tp.st==='meas' ? '' : tp.v!=null ? this.tFmt(tp.v) : '';
+    $('spTemp').textContent = s.tempOff||tp.st==='meas' ? '' : tp.v!=null ? this.tFmt(tp.v) : '';
     $('spTempN').textContent = tp.st==='meas' ? T('Misurazione…') : '';
-    $('spRr').textContent = this.rr==null ? '' : String(this.rr);
+    $('spRr').textContent = s.respOff||this.rr==null ? '' : String(this.rr);
     for(const e of document.querySelectorAll('#spot [data-a]')){ const v=this.ann[e.dataset.a]; e.textContent = v ? this.short(e.dataset.a,v) : '-----'; }
     if(this.toastT && Date.now()>this.toastT){ this.toastT=0; const t=$('spToast'); if(t) t.remove(); }
     Monitor.offerTelemetry(lv,now.getTime(),this);
@@ -3521,8 +3559,9 @@ const Spot = {
   toast(m){ const old=document.getElementById('spToast'); if(old) old.remove(); const t=document.createElement('div'); t.className='sp-toast'; t.id='spToast'; t.textContent=m; document.getElementById('spot').append(t); this.toastT=Date.now()+2500; },
   /* ---------- Salva: Modific. -> Parametri aggiuntivi -> record ---------- */
   salva(){
-    const nb=Monitor.nibp, lv=this.live();
-    this.draft={ nibp: nb.phase==='idle'&&nb.sys!=null ? {s:nb.sys,d:nb.dia} : null, spo2:lv.spo2, hr:lv.hr, temp:this.temp.st==='idle'?this.temp.v:null, rr:this.rr, ann:Object.assign({},this.ann) };
+    const nb=Monitor.nibp, s=Monitor.s, lv=this.live();
+    this.draft={ nibp: !s.nibpOff&&nb.phase==='idle'&&nb.sys!=null ? {s:nb.sys,d:nb.dia} : null, spo2:lv.spo2, hr:lv.hr,
+      temp:!s.tempOff&&this.temp.st==='idle'?this.temp.v:null, rr:s.respOff?null:this.rr, ann:Object.assign({},this.ann) };
     this.modific();
   },
   dlg(title){ this.close(); const d=document.createElement('div'); d.className='sp-dlg'; d.id='spDlg'; const w=document.createElement('div'); w.className='sp-win';
@@ -5444,7 +5483,7 @@ Object.assign(Monitor, {
     if(d.etco2!=null && s.co2On){ if(d.etco2>m.co2Hi) A.push(monitorAlarm('med','EtCO2 alta','bEtco2')); else if(d.etco2<m.co2Lo && d.etco2>0) A.push(monitorAlarm('med','EtCO2 bassa','bEtco2')); }
     if(d.spo2!=null && d.spo2<m.desat){ const i=A.findIndex(a=>a.box==='bSpo2'&&a.p==='med'); if(i>=0) A.splice(i,1); A.push(monitorAlarm('hi','Desat','bSpo2')); }
     else if(d.spo2!=null && d.spo2>m.spo2Hi) A.push(monitorAlarm('med','SpO2 alta','bSpo2'));
-    const t=s.temp10/10; { if(t>m.tHi) A.push(monitorAlarm('med','Temp alta','bTemp')); else if(t<m.tLo) A.push(monitorAlarm('med','Temp bassa','bTemp')); }
+    if(d.temp!=null){ const t=s.temp10/10; if(t>m.tHi) A.push(monitorAlarm('med','Temp alta','bTemp')); else if(t<m.tLo) A.push(monitorAlarm('med','Temp bassa','bTemp')); }
     return A.filter(a=>{ const g=grp[a.box]; return a.p==='hi' || !(g && m.off[g]); });
   },
 });
@@ -5626,6 +5665,7 @@ const MEDIA_KINDS = {rx:T('Radiografia / TC'), ecg:T('ECG 12 derivazioni'), eco:
 const MEDIA_ID = /^m[0-9a-f]{24}$/;
 function cleanShow(o){
   if(o?.report) return globalThis.SimtactDiagnosticReports?.cleanPublication(o)??null;
+  if(o?.ecg) return globalThis.SimtactEcgReport?.cleanPublication(o)??null;
   if(!o || typeof o!=='object' || !MEDIA_ID.test(o.id)) return null;
   return {id:o.id, to:['monitor','schermo','tutti'].includes(o.to)?o.to:'tutti', n:num(o.n,0,1e15,0),
     ...(o.source==='scenario'?{source:'scenario'}:{})};
@@ -5773,6 +5813,28 @@ const MediaLib = {
   }
 };
 
+function renderTwelveLeadReport(raw){
+  const sample=globalThis.SimtactEcgReport.cleanSample(raw);
+  if(!sample)return null;
+  const title=scenarioText('ECG a 12 derivazioni','12-Kanal-EKG','ECG à 12 dérivations','12-lead ECG');
+  const report=document.createElement('figure'); report.className='dr-ecg-report'; report.dataset.ischemia=sample.isch;
+  const caption=document.createElement('figcaption');
+  const stamp=new Intl.DateTimeFormat(LANG,{dateStyle:'short',timeStyle:'medium'}).format(sample.sampledDate);
+  const rate=['vf','asys'].includes(sample.rhythm)?'—':sample.hr;
+  caption.textContent=[stamp,T('FC ')+rate,RHYTHMS[sample.rhythm]?.label,ISCH[sample.isch]?.label].filter(Boolean).join(' · ');
+  const canvas=document.createElement('canvas');
+  canvas.setAttribute('role','img');canvas.setAttribute('aria-label',title);
+  let seed=(sample.sampledDate|0)||1;
+  const ecgRandom=()=>{
+    seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+    return (seed>>>0)/4294967296;
+  };
+  const model=Object.assign(Object.create(Monitor),{s:sample,disp:{hr:sample.hr},pace:{on:false},ecgRandom});
+  model.drawEcg12(canvas,960,480,1,1000+sample.sampledDate%997/1000);
+  report.append(caption,canvas);
+  return report;
+}
+
 /* one shown item, full screen on the monitor and on the participants' screen */
 const MediaView = {
   key:'', hiddenKey:'', role:'monitor', el:null,
@@ -5795,14 +5857,21 @@ const MediaView = {
     o.querySelector('#mvClose').hidden = role!=='monitor';
     if(role==='screen') document.getElementById('scrIdle').hidden=!!k;
     if(!k){ o.hidden=true; chip.hidden=true; o.querySelector('#mvBody').textContent=''; return; }
-    o.hidden=false; chip.hidden=true; this.render(show.id,k,show.report);
+    o.hidden=false; chip.hidden=true; this.render(show,k);
   },
-  async render(id,k,report){
+  async render({id,report,ecg},k){
     const body=document.getElementById('mvBody'); body.textContent='';
     if(report){
       document.getElementById('mvKind').textContent=MEDIA_KINDS.lab;
       document.getElementById('mvName').textContent=T('Emogasanalisi arteriosa');
       body.append(SimtactDiagnosticReports.render(report,{language:LANG,facility:Account.tenant?.name,session:Sync.code}));
+      return;
+    }
+    if(ecg){
+      document.getElementById('mvKind').textContent=MEDIA_KINDS.ecg;
+      document.getElementById('mvName').textContent='';
+      const sheet=renderTwelveLeadReport(ecg);
+      if(sheet)body.append(sheet);
       return;
     }
     document.getElementById('mvKind').textContent=''; document.getElementById('mvName').textContent=T('Caricamento…');
@@ -5872,6 +5941,20 @@ Object.assign(Regia, {
       facility:()=>Account.tenant?.name,session:()=>this.code,language:LANG});
     Sync.onEgaResult=(message,status)=>this.diagnostics?.status(message,status==='ega-ack');
     Sync.onMetabolismResult=(message,status)=>this.diagnostics?.status(message,status==='metabolism-ack');
+    this.examWorkspace=globalThis.SimtactExamWorkspace?.mount({
+      host:$('rmExams'),ega:$('rmDynamic'),language:LANG,getState:()=>this.s,getCase:id=>this.findCase(id),
+      getMedia:id=>MediaLib.get(id),renderMedia:item=>MediaView.node(item),renderEcg:renderTwelveLeadReport,
+      getTarget:()=>this.mTarget,setTarget:target=>{this.mTarget=target;this.renderMedia();},
+      send:(type,data)=>Sync.command(type,data),canSend:()=>Sync.wsOk,session:this.code,facility:Account.tenant?.name,
+      selectEga:id=>this.diagnostics?.selectSample(id),
+      publish:({id,ecg},to)=>{
+        if(!Sync.wsOk)return;
+        if(ecg)this.set({show:{id,to,n:Math.max(Date.now(),(this.s.show?.n??0)+1),ecg}});
+        else this.showMedia(id);
+      },
+      withdraw:()=>this.set({show:null})
+    });
+    Sync.onExamHistory=(type,data)=>this.examWorkspace?.receive(type,data);
     this.renderMedia();
     if(!Account.multi||Account.demo)return;
     $('rmArchive').hidden=$('rmAdd').hidden=false;
@@ -5982,20 +6065,17 @@ Object.assign(Regia, {
     if(!Account.trainer()||!this.diagnostics)return;
     const $=id=>document.getElementById(id), sh=this.s.show;
     this.diagnostics.refresh();
+    this.examWorkspace?.refresh();
     for(const b of $('rmTarget').children) b.classList.toggle('on', b.dataset.v===this.mTarget);
     const cur=sh&&MediaLib.get(sh.id);
     const source=sh?.report?scenarioText('Campione generato','Simulierte Probe','Prélèvement simulé','Simulated sample'):
       sh?.source==='scenario'?scenarioText('Reperto del caso','Szenariobefund','Examen du scénario','Scenario result'):'';
-    $('rmNow').textContent = sh ? [sh.report?T('Emogasanalisi arteriosa'):cur?.name||T('Esame'),source,
+    $('rmNow').textContent = sh ? [sh.report?T('Emogasanalisi arteriosa'):sh.ecg?MEDIA_KINDS.ecg:cur?.name||T('Esame'),source,
       {monitor:T('sul monitor'),schermo:T('sullo schermo'),tutti:T('su monitor e schermo')}[sh.to]].filter(Boolean).join(' · ')
       : T('Niente: il monitor mostra solo i parametri.');
     $('rmHide').hidden=!sh;
     if(!Account.multi||Account.demo)return;
     for(const b of $('rmFilter').children) b.classList.toggle('on', b.dataset.v===this.mFilter);
-    // case media
-    const c=this.findCase(this.s.caseId), cm=$('rmCase'); cm.textContent='';
-    const ids=(c&&c.media)||[]; $('rmCaseSec').hidden=!ids.length;
-    for(const id of ids){ const m=MediaLib.get(id); if(m) cm.append(this.mediaCard(m,{compact:true})); }
     // archive
     const lib=$('rmLib'); lib.textContent='';
     const list=MediaLib.items.filter(m=>(!this.mFilter || (this.mFilter==='foto' ? ['foto','doc'].includes(m.kind) : m.kind===this.mFilter)) && (!this.mQuery || (m.name+' '+(m.note||'')).toLowerCase().includes(this.mQuery)));
@@ -6003,17 +6083,9 @@ Object.assign(Regia, {
     if(!list.length){ const p=document.createElement('p'); p.className='note'; p.style.margin='0'; p.textContent=MediaLib.loaded?T('Nessun esame. Carica immagini, filmati o PDF, oppure crea esami di laboratorio.'):T('Caricamento…'); lib.append(p); }
     const u=MediaLib.usage; $('rmUsage').textContent = u ? T('Spazio usato: ')+MediaLib.size(u.bytes)+T(' di ')+MediaLib.quotaMb+' MB' : '';
     $('rmUp').hidden=!MediaLib.storage; $('rmNoStore').hidden=MediaLib.storage||!MediaLib.loaded;
-    this.caseMediaBar();
-  },
-  /* chips under the running case: one tap shows the item */
-  caseMediaBar(){
-    const el=document.getElementById('rCaseMedia'); if(!el) return; el.textContent='';
-    const c=this.findCase(this.s.caseId), ids=(c&&c.media)||[];
-    el.hidden=!ids.length || !Account.multi;
-    for(const id of ids){ const m=MediaLib.get(id); if(!m) continue; const b=document.createElement('button'); b.type='button'; b.className='btn'+(this.s.show&&this.s.show.id===id?' primary':''); b.textContent=m.name; b.onclick=()=>{ if(this.s.show&&this.s.show.id===id) this.set({show:null}); else this.showMedia(id); }; el.append(b); }
   }
 });
-{ const o=Regia.status; Regia.status=function(st){ o.call(this,st); this.diagnostics?.refresh(); if(st.screens>0){ const tx=document.getElementById('rStatusTxt'); tx.textContent+=' · '+T('schermo'); } }; }
+{ const o=Regia.status; Regia.status=function(st){ o.call(this,st); this.diagnostics?.refresh(); this.examWorkspace?.refresh(); }; }
 { const o=Regia.sync; Regia.sync=function(){ o.call(this); this.renderMedia(); }; }
 { const o=Regia.start; Regia.start=function(code){ o.call(this,code); this.initMedia(); }; }
 { const o=Regia.applyPhase; Regia.applyPhase=function(c,i,extra){

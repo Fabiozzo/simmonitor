@@ -32,6 +32,14 @@ test('manual, phase, rhythm and ventilation edits revoke the clock', () => {
   assert.deepEqual(unrelated.state.hemo,state.hemo);
 });
 
+test('measurement and ischemia presentation edits leave physiology and clock unchanged',()=>{
+  const {state,clock}=activate();
+  const display={isch:'inf',leadsOff:true,probeOff:true,tempOff:true,respOff:true,nibpOff:true,artOn:true,co2On:false};
+  const result=applySessionEdit(state,display,clock);
+  assert.deepEqual(result.state,{...state,...display});
+  assert.equal(result.clock,clock);
+});
+
 test('disconnect and timeout freeze targets until explicit activation by a new owner', () => {
   const {state,clock} = activate();
   const timedOut = tickCompensation(state,clock,'owner',5000);

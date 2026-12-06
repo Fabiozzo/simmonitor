@@ -236,6 +236,8 @@
   'diagnostics:sample':["Prelievo EGA","BGA entnommen","Prélèvement de gaz du sang","Blood gas sampled"],
   'diagnostics:ready':["EGA disponibile","BGA verfügbar","Gaz du sang disponibles","Blood gas ready"],
   'diagnostics:publish':["Referto pubblicato","Befund veröffentlicht","Compte rendu publié","Report published"],
+  'diagnostics:ecg12':["ECG a 12 derivazioni acquisito","12-Kanal-EKG aufgenommen","ECG à 12 dérivations acquis","12-lead ECG acquired"],
+  'diagnostics:ecg12-publish':["ECG a 12 derivazioni pubblicato","12-Kanal-EKG veröffentlicht","ECG à 12 dérivations publié","12-lead ECG published"],
   'diagnostics:show':["Reperto mostrato","Befund angezeigt","Examen affiché","Finding shown"],
   'diagnostics:hide':["Reperto ritirato","Befund ausgeblendet","Examen masqué","Finding hidden"],
   'diagnostics:supplement':["Referto integrato","Befund ergänzt","Compte rendu complété","Report supplemented"],

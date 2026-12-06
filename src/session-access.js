@@ -1,7 +1,9 @@
+import "../public/ecg-report.js";
+
 // Only fields required for the participant instruments cross the role boundary.
 const monitorFields = [
   "isch","skin","dlay","pz","bed","rhythm","hr","spo2","sys","dia","rr","etco2","co2u","temp10",
-  "co2On","artOn","spo2Bad","nibpFail","pacerSpikes","fxK","fxN","vtPulse","leadsOff","probeOff",
+  "co2On","artOn","spo2Bad","nibpFail","nibpOff","respOff","tempOff","pacerSpikes","fxK","fxN","vtPulse","leadsOff","probeOff",
   "alarmAudio","trend","nibpReq","silenceReq","pulseOxUsable","rev",
 ];
 const ventilatorFields = ["pz","bed","rhythm","vtPulse","hr","spo2","sys","dia","rr","etco2",
@@ -99,6 +101,7 @@ export function publishedFor(show, role) {
 
 export function liveEdit(input) {
   const patch=flags(input,editableFields);
+  for (const key of ["nibpOff","respOff","tempOff"]) if (typeof patch[key]!=="boolean") delete patch[key];
   if (typeof patch.bed==="string") patch.bed=patch.bed.slice(0,16);
   if (typeof patch.caseId==="string"&&patch.caseId!==""&&!/^[A-Za-z0-9_-]{1,40}$/.test(patch.caseId)) delete patch.caseId;
   for (const [key,fields] of [["lim",Object.keys(limits)],["trk",trendFields],["vent",settingFields],
@@ -112,7 +115,10 @@ export function liveEdit(input) {
   }
   if (input.hemo===null||input.hemo&&typeof input.hemo==="object"&&!Array.isArray(input.hemo)) patch.hemo=input.hemo;
   if (input.show===null) patch.show=null;
-  else if (mediaId.test(input.show?.id??"")&&["monitor","schermo","tutti"].includes(input.show?.to)&&
+  else if (Object.hasOwn(input.show??{},"ecg")) {
+    const show=globalThis.SimtactEcgReport.cleanPublication(input.show);
+    if(show)patch.show=show;
+  } else if (mediaId.test(input.show?.id??"")&&["monitor","schermo","tutti"].includes(input.show?.to)&&
       Number.isSafeInteger(input.show?.n)&&input.show.n>=0&&!Object.hasOwn(input.show,"report")) {
     patch.show=flags(input.show,["id","to","n"]);
   }
@@ -122,7 +128,8 @@ export function liveEdit(input) {
 export function deviceState(state,role) {
   if (!state) return state;
   const publication=publishedFor(state.show,role);
-  const show=publication?.report ? publication : mediaId.test(publication?.id??"")
+  const show=publication?.report ? publication : publication?.ecg ? globalThis.SimtactEcgReport.cleanPublication(publication) :
+    mediaId.test(publication?.id??"")
     ? flags(publication,["id","to","n","source"]) : null;
   if (role==="screen") return {rev:state.rev,show};
   if (role!=="monitor"&&role!=="vent") return null;

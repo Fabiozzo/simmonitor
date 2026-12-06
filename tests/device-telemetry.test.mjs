@@ -54,6 +54,18 @@ test('coalesces repeated measurements, permits timely events and maintains fresh
   assert.equal(telemetry.canSend(previous,telemetry.mark(snapshot,200)),true);
 });
 
+test('measurement metadata is optional, validated and relayed on the change cadence',()=>{
+  const snapshot=sample(), previous=telemetry.mark(snapshot,0);
+  snapshot.values.rr=null;
+  Object.assign(snapshot.config,{isch:'post',respOff:true,tempOff:false,nibpOff:false,capnographyRate:14});
+  assert.ok(telemetry.validateSnapshot(snapshot));
+  assert.equal(telemetry.sendInterval(previous,telemetry.mark(snapshot,200)),200);
+  for(const config of [{isch:'unknown'},{respOff:1},{capnographyRate:151},
+    {traces:['ecg','resp']},{traces:{includes:false}}]){
+    assert.equal(telemetry.validateSnapshot({...snapshot,config:{...snapshot.config,...config}}),false);
+  }
+});
+
 test('registry rejects stale sequences and epochs, preserves device identity across reconnects', () => {
   const registry=new Map();
   const id=crypto.randomUUID(), connection=crypto.randomUUID();

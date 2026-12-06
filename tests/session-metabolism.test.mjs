@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {issueBloodGas} from '../src/session-blood-gas.js';
 import {issueMetabolicSettings} from '../src/session-metabolism.js';
+import {programmedBloodGas} from '../src/synthetic-blood-gas.js';
 import {
   applySessionEdit, issueResuscitation, issueTherapy, pausePhysiology, requestCompensation,
   setIntegratedVentilator, tickPhysiology, validatedVentilator
@@ -65,15 +66,16 @@ test('an EGA keeps sample-time results across concurrent changes and simulated p
   const first=draw(activate(),1);
   const original=structuredClone(first.state.egaSamples[0]);
   assert.deepEqual(draw(first,1),{duplicate:true});
-  assert.equal(original.issuedDate,null);
-  assert.deepEqual(issueBloodGas(first.state,first.clock,{type:'publish',id:original.id,to:'tutti'},epoch),{reason:'unavailable'});
+  assert.equal(original.issuedDate,original.sampledDate);
+  assert.equal(original.availableAt,original.sampledAt);
+  assert.equal(first.state.show,undefined);
   let working=advance(change(edit(first,{drive:0}),{hemoglobin:7,apneicFio2:0.75}),12);
   const second=draw(working,2);
   assert.equal(second.state.egaSamples[1].fio2,0.75);
   assert.equal(second.state.egaSamples[1].results.hb,7);
   const paused=pausePhysiology(second.state);
   assert.equal(paused.metabolism.elapsed,6);
-  assert.equal(paused.egaSamples[0].issuedDate,null);
+  assert.equal(paused.egaSamples[0].issuedDate,original.issuedDate);
   assert.equal(tickPhysiology(paused,null,owner,epoch+100_000),null);
   const resumed=requestCompensation(paused,{metabolism:true},null,owner,epoch+100_000,'resume');
   assert.deepEqual(resumed.state.metabolism,paused.metabolism);
@@ -81,14 +83,16 @@ test('an EGA keeps sample-time results across concurrent changes and simulated p
   const [firstResult,secondResult]=working.state.egaSamples;
   assert.deepEqual(firstResult.results,original.results);
   assert.deepEqual(firstResult.snapshot,original.snapshot);
-  assert.equal(firstResult.issuedDate,resumed.clock.at+9_000);
-  assert.equal(secondResult.issuedDate,resumed.clock.at+15_000);
+  assert.equal(firstResult.issuedDate,original.issuedDate);
+  assert.equal(secondResult.issuedDate,second.clock.at);
   assert.notEqual(firstResult.results.paco2,secondResult.results.paco2);
 
   const supplemented=issueBloodGas(working.state,working.clock,{type:'supplement',id:original.id,values:{na:138}},working.clock.at);
   assert.deepEqual(supplemented.state.egaSamples[0].manual,{na:138});
   const updatedResults={...original.results,anionGap:138-(original.baseline.cl+original.results.hco3)};
   assert.deepEqual(supplemented.state.egaSamples[0].results,updatedResults);
+  assert.deepEqual(supplemented.state.egaSamples[0].snapshot.results,original.results);
+  assert.deepEqual(supplemented.state.egaSamples[0].snapshot.baseline,original.baseline);
   const publish=issueBloodGas(supplemented.state,supplemented.clock,
     {type:'publish',id:original.id,to:'schermo',template:'poct',units:'si'},supplemented.clock.at);
   assert.equal(Object.hasOwn(publish.state.show.report,'snapshot'),false);
@@ -104,7 +108,9 @@ test('an EGA keeps sample-time results across concurrent changes and simulated p
 
 test('an immediate EGA stores the authoritative snapshot ready to preview while paused',()=>{
   const pending=draw(advance(activate(),3),1);
-  const paused=pausePhysiology(pending.state);
+  const [collectedBeforeUpgrade]=pending.state.egaSamples;
+  const legacy={...collectedBeforeUpgrade,issuedDate:null,availableAt:collectedBeforeUpgrade.sampledAt+15};
+  const paused=pausePhysiology({...pending.state,egaSamples:[legacy]});
   const command={type:'sample',id:commandId(2),sampleType:'arterial',immediate:true};
   const now=epoch+4_000;
   const collected=issueBloodGas(paused,null,command,now);
@@ -116,6 +122,7 @@ test('an immediate EGA stores the authoritative snapshot ready to preview while 
   assert.equal(ready.sampledDate,now);
   assert.equal(ready.results.paco2,paused.metabolism.gas.paco2);
   assert.equal(ready.results.ph,paused.metabolism.acidBase.ph);
+  assert.equal(ready.source,'physiological');
   assert.deepEqual(ready.snapshot.stores,paused.metabolism.stores);
   assert.notEqual(ready.snapshot.stores,paused.metabolism.stores);
   assert.equal(collected.state.metabolism,paused.metabolism);
@@ -127,19 +134,92 @@ test('an immediate EGA stores the authoritative snapshot ready to preview while 
   const published=issueBloodGas(restored,null,{type:'publish',id:ready.id,to:'schermo',template:'poct'},now+1);
   assert.deepEqual(published.state.show.report.results,ready.results);
   assert.equal(published.state.show.report.snapshot,undefined);
+  assert.equal(published.state.show.report.source,'physiological');
   assert.equal(published.state.show.to,'schermo');
 });
 
-test('immediate sample requests require authoritative metabolism and never infer gas from vital signs',()=>{
-  const command={type:'sample',id:commandId(1),immediate:true};
-  assert.deepEqual(issueBloodGas(adult,null,command,epoch),{reason:'unavailable'});
+test('a stable manually controlled patient has immediate synthetic EGA without any state edits or evolution',()=>{
+  const command={type:'sample',id:commandId(1)};
+  const context={generation:'fixed-exercise',startedAt:epoch};
+  const taken=issueBloodGas(adult,null,command,epoch,context);
+  const {egaSamples,...preserved}=taken.state;
+  assert.deepEqual(preserved,adult);
+  assert.equal(taken.clock,null);
+  const [sample]=egaSamples;
+  assert.equal(sample.source,'synthetic');
+  assert.equal(sample.sampledDate,sample.issuedDate);
+  assert.equal(sample.sampledAt,sample.availableAt);
+  assert.equal(sample.fio2,0.21);
+  assert.deepEqual(sample.manual,{});
+  const values=sample.results;
+  assert.ok(values.ph>=7.35&&values.ph<=7.45);
+  assert.ok(values.paco2>=35&&values.paco2<=45);
+  assert.ok(values.pao2>=80&&values.pao2<=100);
+  assert.equal(values.ph,6.1+Math.log10(values.hco3/(0.0307*values.paco2)));
+  assert.equal(values.hct,3*values.hb);
+  assert.equal(values.anionGap,sample.baseline.na-(sample.baseline.cl+values.hco3));
+  assert.deepEqual(sample.baseline,{na:140,k:4,cl:104,ica:1.2,glucose:5});
+  assert.deepEqual(issueBloodGas(taken.state,null,command,epoch+100,context),{duplicate:true});
+  const second=issueBloodGas(JSON.parse(JSON.stringify(taken.state)),null,{...command,id:commandId(2),immediate:false},epoch+60_000,context);
+  const later=second.state.egaSamples.at(-1);
+  assert.equal(later.issuedDate,epoch+60_000);
+  assert.equal(later.sampledAt,60);
+  assert.equal(later.results.hb,values.hb);
+  assert.ok(Math.abs(later.results.paco2-values.paco2)<=0.8);
+  assert.ok(Math.abs(later.results.lactate-values.lactate)<=0.2);
+  assert.deepEqual(second.state.egaSamples[0],sample);
+  assert.notDeepEqual(issueBloodGas(adult,null,command,epoch,{...context,generation:'other-exercise'}).state.egaSamples[0].results,values);
+
   const cardiopulmonary=activate(adult,{cardiopulmonary:true});
-  assert.deepEqual(issueBloodGas(cardiopulmonary.state,cardiopulmonary.clock,command,epoch),{reason:'unavailable'});
+  assert.equal(issueBloodGas(cardiopulmonary.state,cardiopulmonary.clock,command,epoch).state.egaSamples[0].source,'synthetic');
   const manually=edit(activate(),{spo2:88});
   assert.ok(manually.state.metabolism);
-  assert.deepEqual(issueBloodGas(manually.state,manually.clock,command,epoch),{reason:'unavailable'});
+  const manual=issueBloodGas(manually.state,manually.clock,command,epoch).state.egaSamples[0];
+  assert.equal(manual.source,'synthetic');
+  assert.ok(manual.results.pao2<values.pao2);
+  const critical=issueBloodGas({...adult,rhythm:'asys',hr:0,sys:0,dia:0,rr:0,etco2:0,spo2:30},null,command,epoch,context).state.egaSamples[0];
+  assert.ok(critical.results.ph<values.ph&&critical.results.lactate>values.lactate);
+  assert.ok(critical.results.pao2<manual.results.pao2&&critical.results.paco2>values.paco2);
+  assert.equal(critical.samplingQuality,'stagnant');
   const model=activate();
   assert.deepEqual(issueBloodGas(model.state,model.clock,{...command,immediate:'yes'},epoch),{reason:'invalid'});
+});
+
+test('programmed case blood gas honors authored values and fills gaps without overwriting physiological results',()=>{
+  const row=(test,value,unit='')=>({test,value,unit});
+  const authored={sample:'sangue arterioso',rows:[row('pH','7,29'),row('PaCO₂','5,2','kPa'),row('Na+','130','mmol/L'),
+    row('Hémoglobine','102','g/L'),row('Lattati','3,2','mmol/L'),row('Glucosio','108','mg/dL')]};
+  assert.equal(programmedBloodGas({...authored,sample:'venous'}),null);
+  assert.equal(programmedBloodGas({rows:[row('Glucose','7')]}),null);
+  const programmed=programmedBloodGas(authored);
+  const context={programmed,generation:'case',startedAt:epoch};
+  const command={type:'sample',id:commandId(1)};
+  const state={...adult,metabolismSettings:{k:5.5,cl:100,ica:1.1}};
+  const saved=issueBloodGas(state,null,command,epoch,context);
+  const [sample]=saved.state.egaSamples;
+  assert.equal(sample.source,'programmed');
+  assert.equal(sample.results.ph,7.29);
+  assert.equal(sample.results.paco2,5.2*7.50062);
+  assert.equal(sample.results.hco3,0.0307*sample.results.paco2*10**(7.29-6.1));
+  assert.equal(sample.results.hb,10.2);
+  assert.equal(sample.results.lactate,3.2);
+  assert.equal(sample.baseline.na,130);
+  assert.equal(sample.baseline.k,5.5);
+  assert.ok(Math.abs(sample.baseline.glucose-6)<0.02);
+  assert.equal(sample.sources.ph,'programmed');
+  assert.equal(sample.sources.hco3,'derived');
+  assert.equal(sample.sources.pao2,'synthetic');
+  assert.equal(sample.results.anionGap,130-(100+sample.results.hco3));
+  const modeled=activate(state);
+  const physiological=issueBloodGas(modeled.state,modeled.clock,command,epoch,context).state.egaSamples[0];
+  assert.equal(physiological.source,'physiological');
+  assert.equal(physiological.results.ph,modeled.state.metabolism.acidBase.ph);
+  const hybrid={...modeled.state,scenario:{mode:'hybrid',elapsed:2,override:{values:{spo2:85}}}};
+  const projected=issueBloodGas(hybrid,modeled.clock,command,epoch,{generation:'case'});
+  assert.equal(projected.state.egaSamples[0].source,'physiological');
+  assert.equal(projected.state.egaSamples[0].results.sao2,modeled.state.metabolism.gas.sao2);
+  assert.equal(projected.state.metabolism,modeled.state.metabolism);
+  assert.equal(projected.state.spo2,modeled.state.spo2);
 });
 
 test('baseline chemistry survives ticks and reconnect without changing the model or earlier samples',()=>{
@@ -214,16 +294,23 @@ test('legacy sampled records omit unsampled baselines and derive a gap only with
   assert.deepEqual(reset.state.egaSamples[0],legacy);
 });
 
-test('pending EGA space is bounded without dropping unfinished requests',()=>{
+test('new EGA space is bounded and a full historic queue can still yield an immediate sample',()=>{
   let working=activate();
   for(let index=0;index<24;index++)working=draw(working,index);
-  assert.deepEqual(draw(working,24),{reason:'capacity'});
   assert.equal(working.state.egaSamples.length,24);
-  working=advance(working,30);
+  const expanded=draw(working,24);
+  assert.equal(expanded.state.egaSamples.length,24);
+  assert.equal(expanded.state.egaSamples[0].id,commandId(1));
+  working.state={...working.state,egaSamples:working.state.egaSamples.map(sample=>({...sample,availableAt:15,issuedDate:null}))};
   working=draw(working,24);
+  working=draw(working,25);
+  assert.equal(working.state.egaSamples.length,25);
+  assert.equal(working.state.egaSamples.filter(sample=>sample.issuedDate===null).length,24);
+  assert.equal(working.state.egaSamples.at(-1).issuedDate,epoch);
+  working=draw(advance(working,30),26);
   assert.equal(working.state.egaSamples.length,24);
-  assert.equal(working.state.egaSamples[0].id,commandId(1));
-  assert.equal(working.state.egaSamples.at(-1).issuedDate,null);
+  assert.equal(working.state.egaSamples[0].id,commandId(2));
+  assert.equal(working.state.egaSamples.at(-1).issuedDate,working.clock.at);
 });
 
 test('mechanical compression, hand ventilation, ROSC and handoff share one metabolic clock',()=>{

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import '../public/diagnostic-reports.js';
+import {deviceState,liveEdit} from '../src/session-access.js';
 
 const reports=globalThis.SimtactDiagnosticReports;
 const id='2278c990-56fa-4c31-a62d-b72351cc8617';
@@ -13,6 +14,30 @@ const sample=Object.freeze({
 });
 const share=(report=sample)=>({id,to:'tutti',n:sample.issuedDate,report});
 const keyed=rows=>Object.fromEntries(rows.map(row=>[row.key,row]));
+
+test('public reports retain authored, synthetic and derived provenance per analyte',()=>{
+  const {report}=reports.cleanPublication(share({...sample,source:'programmed',
+    baseline:{na:138,k:4},sources:{paco2:'programmed',pao2:'synthetic',ph:'derived',k:'programmed',unknown:'programmed'}}));
+  assert.equal(report.source,'programmed');
+  assert.deepEqual(report.sources,{ph:'derived',paco2:'programmed',pao2:'synthetic',k:'programmed'});
+  const rows=keyed(reports.modelRows(report));
+  assert.equal(rows.paco2.source,'programmed');
+  assert.equal(rows.pao2.source,'synthetic');
+  assert.equal(rows.ph.source,'derived');
+  assert.equal(rows.k.source,'manual');
+});
+
+test('published ECG contains only the acquired waveform inputs and reaches only its recipient',()=>{
+  const ecg={rhythm:'sinus',hr:82,isch:'inf',pacerSpikes:false,sampledDate};
+  const expected={id,to:'schermo',n:sampledDate+1000,ecg};
+  const {show}=liveEdit({show:{...expected,notes:'private',ecg:{...ecg,notes:'private'}}});
+  assert.deepEqual(show,expected);
+  assert.equal(deviceState({show},'monitor').show,null);
+  assert.deepEqual(deviceState({show},'screen').show,expected);
+  assert.equal(liveEdit({show:{...expected,to:'regia'}}).show,undefined);
+  assert.equal(liveEdit({show:{...expected,ecg:{...ecg,isch:'unknown'}}}).show,undefined);
+  assert.equal(liveEdit({show:{...expected,report:sample}}).show,undefined);
+});
 
 test('templates, units and recipients do not change the stored sample',()=>{
   const canonical=reports.cleanPublication(share());
