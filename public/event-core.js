@@ -5,7 +5,7 @@
   const limits=Object.freeze({
     maxRuns:15,maxAgeMs:7*24*60*60*1000,maxEvents:384,maxTrends:600,maxBuckets:360,maxDevices:3,
     maxEventBytes:112*1024,maxTrendBytes:192*1024,maxBytes:384*1024,maxReceipts:256,
-    maxEventDataBytes:1200,maxEpisodes:12,maxNoteLength:280,maxConclusionLength:600
+    maxEventDataBytes:1200,maxEpisodes:12,maxNoteLength:280,maxConclusionLength:600,maxObjectivesLength:1200
   });
   const sampling=Object.freeze({rawWindowMs:300_000,fineWindowMs:1_800_000,
     fineResolutionMs:60_000,coarseResolutionMs:300_000,pressureResolutionMs:900_000,
@@ -410,6 +410,13 @@
     return {...run,updatedAt:Math.max(run.updatedAt,registeredAt),conclusion};
   }
 
+  function setObjectives(run,raw,registeredAt){
+    if(!isRun(run)||!isTime(registeredAt)||registeredAt<run.startedAt||typeof raw!=='string')return run;
+    const text=trimmed(raw,limits.maxObjectivesLength).trim();
+    const objectives=text?{text,registeredAt}:null;
+    return {...run,updatedAt:Math.max(run.updatedAt,registeredAt),objectives};
+  }
+
   function sumCounters(a,b){
     return {noFlow:a.noFlow+b.noFlow,lowFlow:a.lowFlow+b.lowFlow,compressions:a.compressions+b.compressions,
       interruptions:a.interruptions+b.interruptions};
@@ -487,6 +494,62 @@
     return [...observations.values()].map(entry=>({...entry,confirmed:official.has(entry.related)}));
   }
 
+  const actionEvent=(category,action)=>({category,action});
+  const logbookResuscitation={cpr:actionEvent('cpr','start'),'stop-cpr':actionEvent('cpr','stop'),
+    analysis:actionEvent('rhythm','check'),rhythm:actionEvent('rhythm','adjust'),shock:actionEvent('defibrillation','shock'),
+    rosc:actionEvent('assessment','rosc'),pace:actionEvent('procedure','perform')};
+  const logbookDiagnostics={sample:actionEvent('diagnostics','sample'),publish:actionEvent('diagnostics','result'),
+    ecg12:actionEvent('diagnostics','perform'),spot:actionEvent('diagnostics','check')};
+
+  function logbookEvent({category,type,data,kind}){
+    if(!['accepted','observed'].includes(kind))return null;
+    if(category==='resuscitation')return Object.hasOwn(logbookResuscitation,type)?logbookResuscitation[type]:null;
+    if(category==='diagnostics')return Object.hasOwn(logbookDiagnostics,type)?logbookDiagnostics[type]:null;
+    if(category==='therapy'&&['dose','start','rate','stop'].includes(type)){
+      return {...(type==='dose'?actionEvent('medication','administer'):actionEvent('infusion',type==='rate'?'adjust':type)),
+        ...(typeof data.drug==='string'&&{medication:data.drug}),...(Number.isFinite(data.dose)&&{dose:data.dose}),
+        ...(typeof data.unit==='string'&&{unit:data.unit}),...(typeof data.route==='string'&&{route:data.route})};
+    }
+    if(category==='respiration'){
+      if(type==='ventilator')return actionEvent('ventilation','adjust');
+      if(type==='capnography')return actionEvent('diagnostics',data.on?'start':'stop');
+      if(type!=='airway')return null;
+      const {settings}=data;
+      if(typeof settings?.bagging==='boolean')return actionEvent('ventilation',settings.bagging?'start':'stop');
+      if(Number.isFinite(settings?.fio2))return actionEvent('oxygen',settings.fio2===0.21?'stop':'adjust');
+      if(typeof settings?.airwayObstructed==='boolean')return actionEvent('airway','adjust');
+    }
+    return null;
+  }
+
+  function logbookSource(row){
+    if(!row)return null;
+    const event=logbookEvent(row);
+    if(!event)return null;
+    const {id,kind,role,source,registeredAt}=row;
+    return {id,kind,role,source,registeredAt,observedAt:registeredAt,event:{...event}};
+  }
+
+  const sameText=(a,b)=>a.normalize('NFKC').toLowerCase()===b.normalize('NFKC').toLowerCase();
+  const logbookMatchWindowMs=15_000;
+
+  function logbookMatches(observation,official){
+    const a=observation.event,b=official.event;
+    if(a.category!==b.category||!a.action||a.action!==b.action||
+      Math.abs(observation.observedAt-official.observedAt)>logbookMatchWindowMs)return false;
+    if(['medication','infusion'].includes(a.category)&&
+      (!a.medication||!b.medication||!sameText(a.medication,b.medication)))return false;
+    for(const field of ['unit','route'])if(a[field]&&b[field]&&!sameText(a[field],b[field]))return false;
+    return a.dose===undefined||b.dose===undefined||a.dose===b.dose;
+  }
+
+  function logbookCandidates(run,groups=logbookGroups(run),sources){
+    if(!isRun(run))return new Map();
+    const official=sources??run.events.map(logbookSource).filter(Boolean);
+    return new Map(groups.map(entry=>[entry.id,official.filter(row=>logbookMatches(entry,row)).sort((a,b)=>
+      Math.abs(entry.observedAt-a.observedAt)-Math.abs(entry.observedAt-b.observedAt)).slice(0,5).map(row=>row.id)]));
+  }
+
   function summary(run){
     if(!isRun(run))return null;
     const {session,generation,scenario,startedAt,endedAt,updatedAt,simulatedSeconds}=run;
@@ -545,17 +608,18 @@
   function viewRun(run){
     if(!isRun(run))return null;
     const {receipts,connectionReceipts,accounting,resuscitation:{cursor,...resuscitation},...visible}=run;
-    return {...visible,resuscitation,dropped:losses(run),trendBuckets:run.trendBuckets??[]};
+    return {...visible,resuscitation,dropped:losses(run),trendBuckets:run.trendBuckets??[],objectives:run.objectives??null};
   }
 
   function report(run){
     if(!isRun(run))return null;
-    const {events,trends,conclusion}=run;
+    const {events,trends,conclusion,objectives}=run;
     return {version:1,kind:'simtact-simulation-report',purpose:'simulation',simulation:true,
       summary:summary(run),metrics:metrics(run),events,trends,trendBuckets:run.trendBuckets??[],retention:retention(run),
       interventions:events.filter(event=>['resuscitation','therapy','respiration','disease'].includes(event.category)),
       diagnostics:events.filter(event=>event.category==='diagnostics'),
-      observations:events.filter(event=>event.kind==='note'||event.category==='logbook'),conclusion:conclusion??null};
+      observations:events.filter(event=>event.kind==='note'||event.category==='logbook'),conclusion:conclusion??null,
+      objectives:objectives??null};
   }
 
   function csvCell(value){
@@ -592,7 +656,7 @@
 
   root.SimtactEvents=Object.freeze({
     limits,sampling,nativeIntervalsMs,categories,crmCategories,tones,streams,units,createRun,cleanNote,validNote:raw=>!!cleanNote(raw),
-    hasEventKey,appendEvent,appendTrend,lastTrendAt,endRun,setConclusion,setResuscitation,summary,retention,metrics,
-    logbookGroups,viewRun,report,eventsCsv
+    hasEventKey,appendEvent,appendTrend,lastTrendAt,endRun,setConclusion,setObjectives,setResuscitation,
+    summary,retention,metrics,logbookGroups,logbookSource,logbookMatches,logbookCandidates,viewRun,report,eventsCsv
   });
 })(globalThis);

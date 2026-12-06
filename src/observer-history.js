@@ -20,9 +20,7 @@ const rowId=value=>typeof value==='string'&&/^[A-Za-z0-9._:/-]{1,128}$/.test(val
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const textValue=value=>typeof value==='string'
   ? value.trim().replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,'').trim() : '';
-const selected=(category,action)=>({category,action});
 const encoder=new TextEncoder();
-const matchWindowMs=15_000;
 
 export const isLogbookRequest=action=>typeof action?.type==='string'&&Object.hasOwn(requestFields,action.type);
 
@@ -73,68 +71,19 @@ function cleanEvent(raw){
   return fields;
 }
 
-const resuscitation={cpr:selected('cpr','start'),'stop-cpr':selected('cpr','stop'),
-  analysis:selected('rhythm','check'),rhythm:selected('rhythm','adjust'),shock:selected('defibrillation','shock'),
-  rosc:selected('assessment','rosc'),
-  pace:selected('procedure','perform')};
-const diagnostics={sample:selected('diagnostics','sample'),publish:selected('diagnostics','result'),
-  ecg12:selected('diagnostics','perform'),spot:selected('diagnostics','check')};
-
-function officialEvent(row){
-  const {category,type,data,kind}=row;
-  if(!['accepted','observed'].includes(kind))return null;
-  if(category==='resuscitation')return Object.hasOwn(resuscitation,type)?resuscitation[type]:null;
-  if(category==='diagnostics')return Object.hasOwn(diagnostics,type)?diagnostics[type]:null;
-  if(category==='therapy'&&['dose','start','rate','stop'].includes(type)){
-    return {...(type==='dose'?selected('medication','administer'):selected('infusion',type==='rate'?'adjust':type)),
-      ...(typeof data.drug==='string'&&{medication:data.drug}),...(Number.isFinite(data.dose)&&{dose:data.dose}),
-      ...(typeof data.unit==='string'&&{unit:data.unit}),...(typeof data.route==='string'&&{route:data.route})};
-  }
-  if(category==='respiration'){
-    if(type==='ventilator')return selected('ventilation','adjust');
-    if(type==='capnography')return selected('diagnostics',data.on?'start':'stop');
-    if(type!=='airway')return null;
-    const {settings}=data;
-    if(typeof settings?.bagging==='boolean')return selected('ventilation',settings.bagging?'start':'stop');
-    if(Number.isFinite(settings?.fio2))return selected('oxygen',settings.fio2===0.21?'stop':'adjust');
-    if(typeof settings?.airwayObstructed==='boolean')return selected('airway','adjust');
-  }
-  return null;
-}
-
-function officialRow(row){
-  const event=officialEvent(row);
-  if(!event)return null;
-  const {id,kind,role,source,registeredAt}=row;
-  return {id,kind,role,source,registeredAt,observedAt:registeredAt,event};
-}
-
-const sameText=(a,b)=>a.normalize('NFKC').toLowerCase()===b.normalize('NFKC').toLowerCase();
-
-function matches(observation,official){
-  const a=observation.event,b=official.event;
-  if(a.category!==b.category||!a.action||a.action!==b.action||
-    Math.abs(observation.observedAt-official.observedAt)>matchWindowMs)return false;
-  if(['medication','infusion'].includes(a.category)&&
-    (!a.medication||!b.medication||!sameText(a.medication,b.medication)))return false;
-  for(const field of ['unit','route'])if(a[field]&&b[field]&&!sameText(a[field],b[field]))return false;
-  return a.dose===undefined||b.dose===undefined||a.dose===b.dose;
-}
-
 function editable(entry,actor){
   return actor.role==='regia'||entry.role===actor.role&&entry.actorId===actor.id;
 }
-
-const officials=run=>run.events.map(officialRow).filter(Boolean);
 
 export function logbookView(id,run,now,actor){
   if(!run)return {id,type:'logbook',run:null,serverNow:now,events:[]};
   const {generation,startedAt,endedAt}=run;
   const {id:scenarioId,title,mode}=run.scenario;
-  const official=officials(run);
-  const observations=core.logbookGroups(run).map(({actorId,confirmed,...entry})=>{
-    const candidates=official.filter(row=>matches(entry,row)).sort((a,b)=>
-      Math.abs(entry.observedAt-a.observedAt)-Math.abs(entry.observedAt-b.observedAt)).slice(0,5).map(row=>row.id);
+  const official=run.events.map(core.logbookSource).filter(Boolean);
+  const groups=core.logbookGroups(run);
+  const byObservation=core.logbookCandidates(run,groups,official);
+  const observations=groups.map(({actorId,confirmed,...entry})=>{
+    const candidates=byObservation.get(entry.id);
     return {...entry,canEdit:editable({...entry,actorId},actor),candidates,
       correlation:confirmed?'confirmed':candidates.length?'ambiguous':'none'};
   });
@@ -157,8 +106,8 @@ export function appendLogbook(run,request,now,actor){
   const data={actorId:actor.id,requestId:id,...(existing&&{target,expected})};
   if(type==='log-link'){
     if(related!==null){
-      const official=officialRow(run.events.find(row=>row.id===related)??{});
-      if(!official||!matches(existing,official))return {reason:'not-related'};
+      const official=core.logbookSource(run.events.find(row=>row.id===related));
+      if(!official||!core.logbookMatches(existing,official))return {reason:'not-related'};
       if(observations.some(entry=>entry.id!==target&&entry.related===related))return {reason:'logbook-conflict'};
     }
     data.related=related;

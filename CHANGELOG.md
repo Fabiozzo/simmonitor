@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.31-dev — 2026-12-06
+
+- Semplifica il Debriefing con cronologia sintetica, feedback di Regia e Observer, conclusioni e obiettivi formativi. Mantiene visibili le possibili corrispondenze e le correzioni.
+- Sposta terapie, procedure, confronto EGA e trend in sezioni a richiesta. Mostra i campioni conservati prima e dopo l’intervento con origine e orario.
+- Aggiunge una vista da proiettare, un invito privato e revocabile per una singola esercitazione conclusa e un rapporto stampabile. Mantiene le esportazioni JSON e CSV. [Guida e verifiche](docs/DEBRIEFING.md)
+
 ## 2.30-dev — 2026-12-06
 
 - Aggiunge Observer con invito privato revocabile, cronometro sincronizzato dell’esercitazione e registrazione da smartphone, tablet e desktop.

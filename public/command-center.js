@@ -676,7 +676,10 @@ function mount(regia){
    return response.ok?response.json():null;
   }
  });
- if(debrief){regia.debriefing=debrief;Sync.onHistory=(type,data)=>debrief.receive(type,data);}
+ if(debrief){
+  regia.debriefing=debrief;
+  Sync.onHistory=Sync.onPresentationInvite=(type,data)=>debrief.receive(type,data);
+ }
  new MutationObserver(()=>{emptyLog.hidden=!log.hidden;}).observe(log,{attributes:true,attributeFilter:["hidden"]});
  actions.classList.add("cc-panel");
  const tech=node("div","cc-technical");

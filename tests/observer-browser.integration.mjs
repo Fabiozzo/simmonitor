@@ -6,7 +6,8 @@ const local=origin.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].include
 assert.ok(local||origin.origin==='https://simtact-dev-229.fabiolanzi.workers.dev');
 const playwright=process.env.SIMTACT_PLAYWRIGHT_MODULE;
 const {chromium}=await import(playwright?pathToFileURL(playwright):'playwright');
-const browser=await chromium.launch();
+const executablePath=process.env.SIMTACT_BROWSER_BINARY;
+const browser=await chromium.launch(executablePath?{executablePath}:{});
 const errors=[];
 const redacted=text=>String(text).replace(/[0-9a-f]{64}/gi,'[redacted]');
 const category=(page,name)=>page.locator('.lb-category[data-category="'+name+'"]');
@@ -35,7 +36,7 @@ try {
   const owner=await pageAt(1366,768);
   await owner.goto(origin.href);
   await owner.locator('#btnNew').click();
-  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.30-dev');
+  await owner.waitForFunction(()=>Sync.wsOk&&Sync.wsState&&APP_VERSION==='2.31-dev');
   const code=await owner.evaluate(()=>Regia.code);
   await owner.locator('.cc-config > summary').click();
   await owner.locator('#rObserverInvite > summary').click();
@@ -122,7 +123,7 @@ try {
   await owner.locator('#rTabDebrief').click();
   const entries=owner.locator('.deb-event');
   await entries.filter({hasText:'Farmaci · Somministrazione'}).click();
-  await owner.getByText('Osservazione corretta',{exact:true}).waitFor();
+  await owner.locator('#debDetails').getByText('Osservazione corretta',{exact:true}).waitFor();
   assert.equal(await entries.filter({hasText:'Osservazione collegata'}).count(),1);
   assert.ok(!JSON.stringify(frames).includes('"actorId"'));
   assert.ok(frames.every(frame=>['init','history-logbook','logbook-changed','history-rejected'].includes(frame.t)));

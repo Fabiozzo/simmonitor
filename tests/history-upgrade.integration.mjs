@@ -11,6 +11,7 @@ import {convertV4MiniflareOptions,Miniflare} from 'miniflare';
 const baseline=process.env.SIMTACT_BASELINE_WORKER;
 const egaBaseline=process.env.SIMTACT_EGA_BASELINE_WORKER;
 const observerBaseline=process.env.SIMTACT_OBSERVER_BASELINE_WORKER;
+const debriefBaseline=process.env.SIMTACT_DEBRIEF_BASELINE_WORKER;
 const origin='https://demo-upgrade.simtact.test';
 
 async function bundle(entry) {
@@ -248,6 +249,75 @@ test('2.30 reopens a 2.29.1 SQLite room with published EGA, then persists Observ
     assert.deepEqual(saved.events.filter(row=>row.category==='logbook').map(row=>row.type),['observation','correction']);
     recovered.ws.close(1000);
     owner.ws.close(1000);
+  } finally {
+    await mf?.dispose();
+    await rm(directory,{force:true,recursive:true});
+  }
+});
+
+test('2.31 reopens the 2.30 SQLite exercise and retains earlier notes and Observer revisions with new objectives',
+  {skip:!debriefBaseline&&'Pass the worker path from an isolated archive of 2.30-dev (7b027ef)'},async()=>{
+  const [before,after]=await Promise.all([bundle(debriefBaseline),bundle('src/worker.js')]);
+  const directory=await mkdtemp(join(tmpdir(),'simtact-debrief-upgrade-'));
+  const send=(peer,t,data)=>peer.ws.send(JSON.stringify({t,data}));
+  let mf;
+  try {
+    mf=runtime(before,directory);
+    const response=await mf.dispatchFetch(origin+'/api/demo-room',{method:'POST',headers:{Origin:origin,'x-sm':'1'}});
+    assert.equal(response.status,201);
+    const room=await response.json();
+    const instructor=await connect(mf,room);
+    send(instructor,'seed',{hr:78,sys:125,dia:78,rhythm:'sinus',pz:'ADULTO'});
+    await instructor.capture(frame=>frame.t==='state'&&frame.data?.hr===78);
+    const {active:generation}=await instructor.history('list','active-history');
+    await instructor.history('note','historical-note',{generation,category:'safety',text:'Annotazione 2.30'});
+    await instructor.history('conclusion','historical-conclusion',{generation,text:'Conclusione 2.30'});
+    send(instructor,'observer-invite',{type:'create',id:'baseline-invite'});
+    const {key}=await instructor.capture(frame=>frame.t==='observer-invite-ack'&&frame.data?.id==='baseline-invite');
+    const observer=await connect(mf,room,key);
+    const beforeLog=await observer.history('log-get','original-logbook');
+    const event={category:'help',action:'call',text:'Contatto iniziale'};
+    const added=await observer.history('log-add','historical-observation',{generation,event,observedAt:beforeLog.run.startedAt});
+    const original=added.events.find(row=>row.source==='logbook');
+    const correction={...event,text:'Contatto e richiesta di aiuto'};
+    await observer.history('log-correct','historical-correction',{generation,target:original.id,expected:original.revision,
+      event:correction});
+    await instructor.history('finish','finish-baseline',{generation});
+    const {run:old}=await instructor.history('get','baseline-history',{generation});
+    assert.ok(old.endedAt);
+    assert.equal(Object.hasOwn(old,'objectives'),false);
+    observer.ws.close(1000);
+    instructor.ws.close(1000);
+    await mf.dispose();
+
+    mf=runtime(after,directory);
+    const upgraded=await connect(mf,room);
+    const {run:incoming}=await upgraded.history('get','upgraded-history',{generation});
+    assert.equal(incoming.objectives,null);
+    assert.deepEqual(incoming.events,old.events);
+    const text='Condividere il piano\nValutare la risposta '+'🧪'.repeat(1100);
+    assert.ok(Buffer.byteLength(text)>4096);
+    await upgraded.history('objectives','new-objectives',{generation,text});
+    const {run:written}=await upgraded.history('get','written-history',{generation});
+    assert.equal(written.objectives.text,text);
+    upgraded.ws.close(1000);
+    await mf.dispose();
+
+    mf=runtime(after,directory);
+    const recovered=await connect(mf,room);
+    const {run:saved}=await recovered.history('get','reopened-history',{generation});
+    assert.deepEqual(saved.objectives,written.objectives);
+    assert.deepEqual(saved.conclusion,old.conclusion);
+    assert.deepEqual(saved.events,old.events);
+    const recoveredObserver=await connect(mf,room,key);
+    const {run,events}=await recoveredObserver.history('log-get','reopened-logbook');
+    assert.equal(Object.hasOwn(run,'objectives'),false);
+    const retained=events.find(row=>row.id===original.id);
+    assert.deepEqual(retained.original.event,event);
+    assert.deepEqual(retained.event,correction);
+    assert.deepEqual(retained.trail.map(revision=>[revision.type,revision.role]),[['correction','observer']]);
+    recoveredObserver.ws.close(1000);
+    recovered.ws.close(1000);
   } finally {
     await mf?.dispose();
     await rm(directory,{force:true,recursive:true});

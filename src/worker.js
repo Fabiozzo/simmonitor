@@ -19,8 +19,9 @@ import {checkedMediaBody,deleteMedia,mediaOperationSchema,uploadMedia} from "./m
 import {SessionHistory} from "./session-history.js";
 import {isLogbookRequest} from "./observer-history.js";
 import {alarmEvent,connectionEvent,observedDeviceEvent,ventilatorEvent} from "./history-capture.js";
-import {demoAddressBucket,demoCredential,deviceState,liveEdit,liveProtocol,monitorNotice,
-  observerInviteCommand,publishedFor,roomCode,socketCredential} from "./session-access.js";
+import {demoAddressBucket,demoCredential,deviceState,historyGeneration,liveEdit,liveProtocol,monitorNotice,
+  observerInviteCommand,presentationInviteCommand,presentationView,privateGuestRole,publishedFor,roomCode,
+  socketCredential} from "./session-access.js";
 import {isNeuroRespiratoryAdministration} from "./session-therapy.js";
 import "../public/device-telemetry.js";
 import "../public/scenario-examples.js";
@@ -164,27 +165,29 @@ async function reserveDemoRoom(request,env,url,prefix) {
   return err("room_unavailable",503);
 }
 
-async function observerSocket(request,env,name) {
-  const key=socketCredential(request.headers.get("sec-websocket-protocol"),"simtact.observer.");
+async function guestSocket(request,env,name,role) {
+  const key=socketCredential(request.headers.get("sec-websocket-protocol"),"simtact."+role+".");
   if (!key) return err("forbidden",403);
   const headers=new Headers(request.headers);
   headers.delete("sec-websocket-protocol");
   headers.delete(liveAuthHeader);
   headers.delete(liveExpiryHeader);
   headers.delete("x-simtact-digest");
-  headers.set(observerDigestHeader,await sha256hex(key));
+  headers.delete(observerDigestHeader);
+  headers.delete(presentationDigestHeader);
+  headers.set(role==="observer" ? observerDigestHeader : presentationDigestHeader,await sha256hex(key));
   return sessionStub(env,name).fetch(new Request(request,{headers}));
 }
 
 async function demoSocket(request,env,code,prefix) {
   const url=new URL(request.url);
   const role=url.searchParams.get("role");
-  if (role!=="regia"&&role!=="observer"&&!WS_ROLES.includes(role)) return err("forbidden",403);
+  if (role!=="regia"&&!privateGuestRole(role)&&!WS_ROLES.includes(role)) return err("forbidden",403);
   const headers=new Headers(request.headers);
-  if (role==="observer") {
+  if (privateGuestRole(role)) {
     headers.set(demoAccessHeader,"1");
     headers.delete(scenarioTenantHeader);
-    return observerSocket(new Request(request,{headers}),env,prefix+code);
+    return guestSocket(new Request(request,{headers}),env,prefix+code,role);
   }
   const key=role==="regia" ? socketCredential(headers.get("sec-websocket-protocol"),"simtact.key.") : null;
   if (role==="regia"&&!key) return err("forbidden",403);
@@ -193,6 +196,7 @@ async function demoSocket(request,env,code,prefix) {
   headers.delete(liveExpiryHeader);
   headers.delete(scenarioTenantHeader);
   headers.delete(observerDigestHeader);
+  headers.delete(presentationDigestHeader);
   headers.delete("x-simtact-digest");
   headers.set(demoAccessHeader,"1");
   if (key) headers.set("x-simtact-digest",await sha256hex(key));
@@ -399,20 +403,21 @@ async function multi(request, env, url) {
     if (a.role === "super") return json({ multi: true, auth: true, super: true, user: { username: "admin", name: "Super-admin", role: "super" }, media: !!env.MEDIA, baseDomain: env.BASE_DOMAIN || "" });
     return json({ multi: true, auth: true, hostTenant: !!hs, user: a.user, tenant: publicTenant(a.tenant), media: !!env.MEDIA, mail: mailOn(env) });
   }
-  const observer=url.searchParams.get("role")==="observer";
+  const role=url.searchParams.get("role");
+  const guest=privateGuestRole(role);
   // public demo: live sessions only (built-in cases), nothing saved, no client data
-  if ((!a||observer) && (m = p.match(/^\/ws\/(\d{4})$/)) && url.searchParams.get("demo") === "1") {
+  if ((!a||guest) && (m = p.match(/^\/ws\/(\d{4})$/)) && url.searchParams.get("demo") === "1") {
     const invalid = invalidSocketUpgrade(request,url);
     if (invalid) return invalid;
     return demoSocket(scopedSocketRequest(request,"demo"),env,m[1],"demo-");
   }
-  if (observer && (m=p.match(/^\/ws\/(\d{4})$/))) {
+  if (guest && (m=p.match(/^\/ws\/(\d{4})$/))) {
     const invalid=invalidSocketUpgrade(request,url);
     if (invalid) return invalid;
     const slug=hostSlug(env,url)||url.searchParams.get("c");
     const tenant=slug ? await tenantBySlug(env,slug) : a?.tenant;
     if (!tenant?.active) return err("forbidden",403);
-    return observerSocket(scopedSocketRequest(request,tenant.id),env,"t-"+tenant.id+"-"+m[1]);
+    return guestSocket(scopedSocketRequest(request,tenant.id),env,"t-"+tenant.id+"-"+m[1],role);
   }
   if (!a) return p.startsWith("/ws/") ? new Response("Accesso richiesto", { status: 401 }) : err("auth", 401);
 
@@ -949,13 +954,17 @@ const demoAccessHeader="x-simtact-demo-access";
 const liveAuthHeader="x-simtact-session-auth";
 const liveExpiryHeader="x-simtact-session-expiry";
 const observerDigestHeader="x-simtact-observer-digest";
+const presentationDigestHeader="x-simtact-presentation-digest";
 const observerInviteStorage="observerInvite";
+const presentationInvitePrefix="presentationInvite:";
+const presentationInviteKey=generation=>presentationInvitePrefix+generation;
 function scopedSocketRequest(request,tenant,sid,expires) {
   const headers=new Headers(request.headers);
   headers.set(scenarioTenantHeader,tenant);
   headers.delete(demoAccessHeader);
   headers.delete("x-simtact-digest");
   headers.delete(observerDigestHeader);
+  headers.delete(presentationDigestHeader);
   if (sid) headers.set(liveAuthHeader,sid);
   if (expires) headers.set(liveExpiryHeader,String(expires));
   else headers.delete(liveExpiryHeader);
@@ -969,9 +978,10 @@ function mayReceive(peer) {
   catch { return false; }
 }
 
-function revokeObserver(peer) {
+const guestTenant=attachment=>attachment?.guestTenant??attachment?.observerTenant;
+function revokeGuest(peer) {
   try {
-    peer.serializeAttachment({...peer.deserializeAttachment(),observerTenant:null,revoked:true});
+    peer.serializeAttachment({...peer.deserializeAttachment(),observerTenant:null,guestTenant:null,revoked:true});
     peer.send(JSON.stringify({t:"access-revoked"}));
   } catch {}
   try { peer.close(1008,"access"); } catch {}
@@ -1023,7 +1033,7 @@ export class Session extends DurableObject {
     for (const peer of this.ctx.getWebSockets()) {
       try {
         const attachment=peer.deserializeAttachment();
-        deadline=Math.min(deadline,attachment?.auth?.next??Infinity,attachment?.observerTenant?.next??Infinity);
+        deadline=Math.min(deadline,attachment?.auth?.next??Infinity,guestTenant(attachment)?.next??Infinity);
       } catch {}
     }
     if (this.scheduledAt===undefined) this.scheduledAt=await this.ctx.storage.getAlarm?.()??null;
@@ -1033,7 +1043,7 @@ export class Session extends DurableObject {
   }
 
   async checkLiveAccess(now) {
-    await this.checkObserverTenant(now);
+    await this.checkGuestTenant(now);
     const due=new Map();
     for (const peer of this.ctx.getWebSockets()) {
       let attachment;
@@ -1075,21 +1085,21 @@ export class Session extends DurableObject {
     }
   }
 
-  async checkObserverTenant(now) {
-    const peers=this.ctx.getWebSockets("observer").filter(mayReceive);
-    if (!peers.some(peer=>(peer.deserializeAttachment()?.observerTenant?.next??Infinity)<=now)) return;
+  async checkGuestTenant(now) {
+    const peers=[...this.ctx.getWebSockets("observer"),...this.ctx.getWebSockets("presentation")].filter(mayReceive);
+    if (!peers.some(peer=>(guestTenant(peer.deserializeAttachment())?.next??Infinity)<=now)) return;
     let active,tenant;
     try {
       tenant=await this.ctx.storage.get("scenarioTenant");
       active=tenant&&await this.env.DB.prepare("SELECT active FROM tenants WHERE id=?").bind(tenant).first();
-    } catch { /* Observer access requires an active tenant. */ }
+    } catch { /* Guest access requires an active tenant. */ }
     for (const peer of peers) {
       try {
         const attachment=peer.deserializeAttachment();
-        const access=attachment?.observerTenant;
+        const access=guestTenant(attachment);
         if (!access) continue;
-        if (!active?.active||access.id!==tenant) revokeObserver(peer);
-        else peer.serializeAttachment({...attachment,observerTenant:{id:tenant,next:now+LIVE_AUTH_MS}});
+        if (!active?.active||access.id!==tenant) revokeGuest(peer);
+        else peer.serializeAttachment({...attachment,observerTenant:null,guestTenant:{id:tenant,next:now+LIVE_AUTH_MS}});
       } catch {}
     }
   }
@@ -1151,6 +1161,7 @@ export class Session extends DurableObject {
     const params = url.searchParams;
     const r = params.get("role");
     if (r==="observer") return this.ctx.blockConcurrencyWhile(()=>this.connectObserver(request));
+    if (r==="presentation") return this.ctx.blockConcurrencyWhile(()=>this.connectPresentation(request,params.get("run")));
     const role = WS_ROLES.includes(r) ? r : "regia";
     return this.ctx.blockConcurrencyWhile(async () => {
       const storage=this.ctx.storage;
@@ -1165,7 +1176,7 @@ export class Session extends DurableObject {
           return err("not_found",404);
         }
       } else if (this.env.DB&&!sid) return err("forbidden",403);
-      const peers=this.ctx.getWebSockets().filter(peer=>mayReceive(peer)&&!this.ctx.getTags(peer).includes("observer"));
+      const peers=this.ctx.getWebSockets().filter(peer=>mayReceive(peer)&&!this.ctx.getTags(peer).some(privateGuestRole));
       const instructors=peers.filter(peer=>this.ctx.getTags(peer).includes("regia")).length;
       if (role==="regia" ? instructors>=4 : peers.length-instructors>=20) {
         return err("room_full",429);
@@ -1242,7 +1253,7 @@ export class Session extends DurableObject {
     const [client,server]=Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server,["observer"]);
     server.serializeAttachment({observerActor:invite.actor,
-      observerTenant:demo ? null : {id:tenant,next:now+LIVE_AUTH_MS}});
+      guestTenant:demo ? null : {id:tenant,next:now+LIVE_AUTH_MS}});
     server.send(JSON.stringify({t:"init",data:null,serverNow:now}));
     await this.scheduleAlarm(roomUntil);
     return new Response(null,{status:101,webSocket:client,headers:{"Sec-WebSocket-Protocol":liveProtocol}});
@@ -1260,9 +1271,77 @@ export class Session extends DurableObject {
       const key=type==="create" ? rid(32) : null;
       const invite=key ? {requests,digest:await sha256hex(key),actor:rid()} : {requests};
       await this.ctx.storage.put(observerInviteStorage,invite);
-      for (const peer of this.ctx.getWebSockets("observer")) revokeObserver(peer);
+      for (const peer of this.ctx.getWebSockets("observer")) revokeGuest(peer);
       send("ack",{id,...(key&&{key})});
     });
+  }
+
+  async connectPresentation(request,generation) {
+    if (!historyGeneration.test(generation??"")) return err("forbidden",403);
+    const stored=await this.ctx.storage.get([presentationInviteKey(generation),"scenarioTenant"]);
+    const invite=stored.get(presentationInviteKey(generation));
+    const now=Date.now();
+    if (!sameStr(invite?.digest,request.headers.get(presentationDigestHeader))||invite.expiresAt<=now) return err("forbidden",403);
+    const demo=request.headers.get(demoAccessHeader)==="1";
+    const tenant=request.headers.get(scenarioTenantHeader);
+    if (!demo&&(!tenant||tenant!==stored.get("scenarioTenant"))) return err("forbidden",403);
+    if (this.ctx.getWebSockets("presentation").filter(mayReceive).length>=4) return err("room_full",429);
+    const run=await this.presentationRun(generation,now);
+    if (run?.endedAt==null) return err("forbidden",403);
+    const [client,server]=Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server,["presentation"]);
+    server.serializeAttachment({presentationGeneration:generation,
+      guestTenant:demo ? null : {id:tenant,next:now+LIVE_AUTH_MS}});
+    server.send(JSON.stringify({t:"presentation",data:presentationView(run)}));
+    await this.scheduleAlarm(invite.expiresAt);
+    return new Response(null,{status:101,webSocket:client,headers:{"Sec-WebSocket-Protocol":liveProtocol}});
+  }
+
+  async presentationRun(generation,now) {
+    const {run}=await this.history().request({type:"get",generation},null,null,now);
+    return run;
+  }
+
+  closePresentations(generation) {
+    for (const peer of this.ctx.getWebSockets("presentation")) {
+      try {
+        if (peer.deserializeAttachment()?.presentationGeneration===generation) revokeGuest(peer);
+      } catch {}
+    }
+  }
+
+  async changePresentationInvite(ws,command) {
+    const send=(type,data)=>ws.send(JSON.stringify({t:"presentation-invite-"+type,data}));
+    if (!presentationInviteCommand(command)) return send("rejected",{id:null,reason:"invalid"});
+    const {id,type,generation}=command;
+    await this.ctx.blockConcurrencyWhile(async () => {
+      if (!mayReceive(ws)) return;
+      const now=Date.now();
+      const run=await this.presentationRun(generation,now);
+      if (run?.endedAt==null) return send("rejected",{id,generation,reason:run ? "active" : "not-found"});
+      const storageKey=presentationInviteKey(generation);
+      const previous=await this.ctx.storage.get(storageKey);
+      if (type==="status") {
+        return send("ack",{id,type,generation,active:!!previous?.digest&&previous.expiresAt>now});
+      }
+      if (previous?.requests?.includes(id)) return send("rejected",{id,generation,reason:"duplicate"});
+      const requests=[...(previous?.requests??[]).slice(-15),id];
+      const expiresAt=run.endedAt+globalThis.SimtactEvents.limits.maxAgeMs;
+      const key=type==="create" ? rid(32) : null;
+      await this.ctx.storage.put(storageKey,{requests,expiresAt,...(key&&{digest:await sha256hex(key)})});
+      this.closePresentations(generation);
+      this.relayTelemetry({t:"presentation-invite-changed",data:{generation,active:!!key}});
+      send("ack",{id,type,generation,active:!!key,...(key&&{key})});
+    });
+  }
+
+  async retirePresentationInvites(now) {
+    const stale=await this.ctx.storage.list({prefix:presentationInvitePrefix});
+    for (const [key,invite] of stale) {
+      if (invite.expiresAt>now) continue;
+      await this.ctx.storage.delete(key);
+      this.closePresentations(key.slice(presentationInvitePrefix.length));
+    }
   }
 
   async loadScenarioCase(id) {
@@ -1362,7 +1441,7 @@ export class Session extends DurableObject {
       try {
         if (!mayReceive(peer)) continue;
         const [role] = this.ctx.getTags(peer);
-        if (role==="observer") continue;
+        if (privateGuestRole(role)) continue;
         if (peer === editor) peer.send(JSON.stringify({...packet,ack:editId}));
         else if (role === "regia") peer.send(out);
         else {
@@ -1432,16 +1511,17 @@ export class Session extends DurableObject {
   async webSocketMessage(ws, message) {
     if (typeof message!=="string"||message.length>MAX_STATE||telemetryEncoder.encode(message).byteLength>MAX_STATE) return;
     if (!mayReceive(ws)) return;
+    const [role]=this.ctx.getTags(ws);
+    if (role==="presentation") return;
     let m;
     try { m = JSON.parse(message); } catch { return; }
     if (!m||typeof m!=="object") return;
     const now=Date.now();
     const attachment=ws.deserializeAttachment();
-    if (Math.min(attachment?.auth?.next??Infinity,attachment?.observerTenant?.next??Infinity)<=now) {
+    if (Math.min(attachment?.auth?.next??Infinity,guestTenant(attachment)?.next??Infinity)<=now) {
       await this.ctx.blockConcurrencyWhile(()=>this.checkLiveAccess(now));
       if (!mayReceive(ws)) return;
     }
-    const [role]=this.ctx.getTags(ws);
     const instructor=role==="regia";
     const capacity=instructor ? 48 : 20;
     const replenishment=instructor ? 0.012 : 0.008;
@@ -1456,14 +1536,20 @@ export class Session extends DurableObject {
     }
     if (m.t === "history") {
       const logbook=isLogbookRequest(m.data);
-      if (!(instructor||role==="observer"&&logbook) || message.length>MAX_HISTORY_COMMAND ||
-        telemetryEncoder.encode(message).byteLength>MAX_HISTORY_COMMAND) return;
+      const limit=instructor&&m.data?.type==="objectives" ? MAX_STATE : MAX_HISTORY_COMMAND;
+      if (!(instructor||role==="observer"&&logbook) || message.length>limit ||
+        telemetryEncoder.encode(message).byteLength>limit) return;
       await this.ctx.blockConcurrencyWhile(async () => {
         if (!mayReceive(ws)) return;
         const stored=await this.ctx.storage.get(["state","clock"]);
         const actor=logbook ? {role,id:instructor ? "regia" : attachment.observerActor} : undefined;
         const {type,reason,recent,logbookChanged,...data}=
           await this.history().request(m.data,stored.get("state"),stored.get("clock"),Date.now(),actor);
+        if (!reason&&m.data?.type==="delete"&&data.generation&&!await this.presentationRun(data.generation,Date.now())) {
+          await this.ctx.storage.delete(presentationInviteKey(data.generation));
+          this.closePresentations(data.generation);
+          this.relayTelemetry({t:"presentation-invite-changed",data:{generation:data.generation,active:false}});
+        }
         ws.send(JSON.stringify({t:reason?"history-rejected":"history-"+type,data:reason?{...data,reason}:data}));
         this.historyRecent(recent,logbookChanged);
       });
@@ -1472,6 +1558,10 @@ export class Session extends DurableObject {
     if (role==="observer") return;
     if (m.t==="observer-invite") {
       if (instructor) await this.changeObserverInvite(ws,m.data);
+      return;
+    }
+    if (m.t==="presentation-invite") {
+      if (instructor) await this.changePresentationInvite(ws,m.data);
       return;
     }
     if (m.t === "telemetry") {
@@ -1652,7 +1742,7 @@ export class Session extends DurableObject {
     let source,role;
     try { source = ws.deserializeAttachment(); } catch {}
     try { [role]=this.ctx.getTags(ws); } catch {}
-    if (source?.revoked||source?.observerActor||role==="observer") return;
+    if (source?.revoked||source?.observerActor||source?.presentationGeneration||privateGuestRole(role)) return;
     if (telemetry.isDeviceId(source?.id)) {
       if (telemetry.isDeviceId(source?.id) && !source.offline) {
         const {id,connection,startedAt} = source;
@@ -1706,7 +1796,7 @@ export class Session extends DurableObject {
 
   broadcastPeers(leaving) {
     const active=peer=>peer!==leaving&&mayReceive(peer);
-    const all=this.ctx.getWebSockets().filter(peer=>active(peer)&&!this.ctx.getTags(peer).includes("observer"));
+    const all=this.ctx.getWebSockets().filter(peer=>active(peer)&&!this.ctx.getTags(peer).some(privateGuestRole));
     const n=tag=>this.ctx.getWebSockets(tag).filter(active).length;
     const out = JSON.stringify({ t: "peers", monitors: n("monitor"), vents: n("vent"), screens: n("screen") });
     for (const w of all) { try { w.send(out); } catch {} }
@@ -1726,6 +1816,7 @@ export class Session extends DurableObject {
         throw error;
       }
       await audit.expire(now);
+      await this.retirePresentationInvites(now);
       await this.checkLiveAccess(now);
       const {state,clock}=await this.loadLive();
       const stored=await this.ctx.storage.get(["demoRoom","emptyRoomUntil","allocation"]);

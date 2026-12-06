@@ -18,6 +18,8 @@ const eventId = /^[A-Za-z0-9_.:-]{1,100}$/;
 export const demoCredential = /^[0-9a-f]{64}$/;
 export const roomCode = /^\d{4}$/;
 export const liveProtocol = "simtact.v1";
+export const historyGeneration = /^[A-Za-z0-9_-]{1,64}$/;
+export const privateGuestRole = role=>role==="observer"||role==="presentation";
 
 export function socketCredential(header,prefix) {
   const protocols=(header??"").split(",").map(value=>value.trim());
@@ -32,6 +34,12 @@ export function observerInviteCommand(data) {
     (data.type==="create"||data.type==="revoke")&&Object.keys(data).every(key=>key==="id"||key==="type");
 }
 
+export function presentationInviteCommand(data) {
+  return data&&typeof data.id==="string"&&historyGeneration.test(data.id)&&
+    typeof data.generation==="string"&&historyGeneration.test(data.generation)&&
+    ["create","revoke","status"].includes(data.type)&&
+    Object.keys(data).every(key=>key==="id"||key==="type"||key==="generation");
+}
 export function demoAddressBucket(address) {
   if (typeof address!=='string') return 'local';
   const ip=address.trim().toLowerCase();
@@ -58,6 +66,31 @@ export function demoAddressBucket(address) {
 
 const flags = (object,keys) => Object.fromEntries(keys.flatMap(key =>
   ["number","boolean","string"].includes(typeof object?.[key]) ? [[key,object[key]]] : []));
+
+const presentationCategories=["scenario","resuscitation","therapy","respiration","diagnostics","disease","logbook","crm"];
+const presentationFields=["phase","status","reason","drug","dose","unit","canonicalDose","canonicalUnit","route","initial",
+  "profile","rhythm","rate","energyJ","sync","capture","from","to","on","result","observedAt","target","expected","related"];
+const logbookFields=["category","action","text","medication","dose","unit","route","crmCategory","tone"];
+
+export function presentationView(run) {
+  const {version,generation,scenario,startedAt,endedAt,updatedAt,simulatedSeconds,resuscitation,totals,dropped,
+    conclusion,objectives}=run;
+  const events=run.events.filter(event=>presentationCategories.includes(event.category)).map(event=>{
+    const {id,sequence,registeredAt,simulatedAt,category,type,kind,role,source,note}=event;
+    const data=flags(event.data,presentationFields);
+    if (category==="respiration"&&type==="airway"&&event.data?.settings) {
+      data.settings=flags(event.data.settings,["bagging","fio2","airwayObstructed"]);
+    }
+    if (category==="logbook") {
+      if (event.data.event) data.event=flags(event.data.event,logbookFields);
+      if (event.data.related===null) data.related=null;
+    }
+    return {id,sequence,registeredAt,simulatedAt,category,type,kind,role,source,data,...(note&&{note})};
+  });
+  return {version,session:generation,generation,scenario:flags(scenario,["title","mode"]),
+    startedAt,endedAt,updatedAt,simulatedSeconds,events,trends:[],trendBuckets:[],resuscitation,totals,dropped,
+    conclusion,objectives};
+}
 
 export function publishedFor(show, role) {
   const audience = role==="monitor" ? "monitor" : role==="screen" ? "schermo" : null;

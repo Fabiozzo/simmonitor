@@ -36,7 +36,7 @@
 #regia .deb-cursor input{box-sizing:border-box;width:100%;min-height:44px;margin:0;accent-color:var(--ui-accent)}
 #regia .deb-cursor-time{line-height:44px;color:var(--ui-accent);font-family:var(--f-mon);font-variant-numeric:tabular-nums}
 #regia .deb-timeline,#regia .deb-notes,#regia .deb-recent{margin:8px 0;padding:0;list-style:none;display:grid;gap:6px}
-#regia .deb-timeline{max-height:490px;overflow:auto;padding:2px 3px 4px;scrollbar-color:#50687c var(--ui-bg)}
+#regia .deb-timeline{padding:2px 0 4px}
 #regia .deb-timeline li{min-width:0}
 #regia .deb-event{padding:9px;border-radius:8px;border:1px solid var(--line);width:100%;min-height:44px;background:#142330;color:var(--text);cursor:pointer;text-align:start;display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:1px 9px;font:inherit}
 #regia .deb-event[aria-pressed=true]{border-color:var(--ui-accent);background:#1b3d3b}
@@ -62,9 +62,60 @@
 #regia .deb-crm-quick{border-top:1px solid var(--line);margin-top:7px}
 #regia .deb-crm-quick>summary{padding:10px 0;min-height:44px}
 #regia .deb-crm-quick .deb-controls{margin-top:0}
+#regia .deb-stack,#regia .deb-review{display:grid;min-width:0;gap:12px;align-content:start}
+#regia .deb-review{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#regia .deb-review .deb-trend-card,#regia .deb-review .deb-report-options{grid-column:1/-1}
+#regia .deb-overview-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#regia .deb-overview-top h3{margin:0;font-size:clamp(20px,4vw,27px);line-height:1.18}
+#regia .deb-overview-actions,#regia .deb-candidates{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+#regia .deb-candidates h4{flex-basis:100%}
+#regia .deb-before-after{margin-block:8px}
+#regia .deb-event .deb-duplicate,#regia .deb-duplicate,.deb-public-facets{color:#f2c877}
+#regia .deb-provenance{font-size:.77rem}
+#regia .deb-expand{padding-block:5px}
+#regia .deb-expand[open]{padding-bottom:13px}
+#regia .deb-expand>summary,#regia .deb-inline-details>summary{
+ min-height:44px;cursor:pointer;padding:11px 1px;font-weight:650;line-height:1.4
+}
+#regia .deb-inline-details>summary{color:var(--muted)}
+#regia .deb-filters>summary{border-bottom:1px solid var(--line);margin-bottom:5px}
+#regia .deb-notes>li{padding:9px 10px}
+#regia .deb-feedback-group+.deb-feedback-group{margin-top:15px}
+#regia .deb-feedback-group h4{font-size:14px;color:var(--muted)}
+#regia .deb-event-context,#regia .deb-trend-card{scroll-margin-block-start:var(--cc-sticky-clearance,96px)}
+#regia .deb-overview-actions .btn,#regia .deb-expand .btn,#regia .deb-event-context .btn,
+#regia .deb-inline-details .btn{min-height:44px}
+#regia .deb-invite-host{margin-top:8px}
+#regia .deb-invite-host .row{flex-wrap:wrap}
+#regia .deb-invite-host input{flex:1 1 200px;min-width:0;max-width:100%}
+.deb-presentation-dialog{box-sizing:border-box;position:fixed;inset:0;width:min(100%,80rem);max-width:100%;max-height:100%;
+ height:100dvh;margin:auto;border:1px solid var(--line);background:var(--ui-bg);color:var(--text);padding:0;overflow:auto}
+.deb-presentation-dialog::backdrop{background:#050b12d9}
+.deb-presentation-bar{display:flex;justify-content:flex-end;position:sticky;top:0;background:var(--ui-bg);z-index:1;padding:8px 14px}
+.deb-presentation-bar .btn,#presentation .observer-header .btn{min-height:44px}
+#presentation{width:min(100%,78rem);margin-inline:auto;padding:12px clamp(10px,2.4vw,26px)}
+.deb-public{color:var(--text);max-width:72rem;margin-inline:auto;display:grid;gap:clamp(12px,2vw,24px);padding:clamp(10px,2.5vw,28px);overflow-wrap:anywhere}
+.deb-public .deb-card{background:var(--ui-card);padding:clamp(12px,2vw,24px);border:1px solid var(--line);border-radius:11px;min-width:0}
+.deb-public-heading h1{font-size:clamp(1.7rem,5vw,3rem);margin:.35em 0;line-height:1.12}
+.deb-public-heading p{margin:5px 0;color:var(--muted);font-size:clamp(.94rem,2vw,1.22rem)}
+.deb-public .deb-public-kicker{font-size:.85rem}
+.deb-public .deb-loss{color:#f2c877}
+.deb-public h3,.deb-public h4{margin:0 0 .45em}
+.deb-public h3{font-size:clamp(1.18rem,2.4vw,1.65rem)}
+.deb-public h4{margin-top:.7em}
+.deb-public .deb-note-text{line-height:1.45;white-space:pre-wrap;margin:5px 0}
+.deb-public .deb-notes,.deb-public-timeline{display:grid;list-style:none;padding:0;margin:0;gap:8px}
+.deb-public .deb-notes>li,.deb-public-row{padding:9px 0;border-bottom:1px solid var(--line)}
+.deb-public .deb-notes small,.deb-public-row small{display:block;color:var(--muted);font-size:.86em}
+.deb-public-row{display:grid;grid-template-columns:minmax(5ch,max-content) minmax(0,1fr);gap:clamp(10px,2vw,22px);font-size:clamp(.96rem,2vw,1.15rem)}
+.deb-public-row time{color:var(--ui-accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.deb-public .deb-public-facets{color:#f2c877}
+.deb-public .deb-inline-details summary{cursor:pointer;min-height:44px;padding-block:10px}
+.deb-public .dbr-units{display:none}
+.deb-print{display:none}
 @media(max-width:700px){
  #regia .deb-grid{grid-template-columns:minmax(0,1fr)}
- #regia .deb-timeline{max-height:320px}
+ #regia .deb-review{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:430px){
  #regia #rTabs:has(#rTabDebrief:not([hidden])) [data-t="vent"]{flex-grow:1.1}
@@ -74,14 +125,17 @@
  #regia .deb-export .deb-delete{margin-inline-start:0}
 }
 @media print{
- #regia:has(#rDebrief:not([hidden])) .cc-top,#regia:has(#rDebrief:not([hidden])) .tab:not([data-tab="debrief"]){display:none!important}
- #regia #rDebrief{color:#111;background:#fff;margin:0;max-width:none}
- #regia #rDebrief .deb-card,#regia #rDebrief .deb-summary>div,#regia #rDebrief .deb-data>div,#regia #rDebrief .deb-notes li{background:#fff;color:#111;border-color:#aaa}
- #regia #rDebrief h2,#regia #rDebrief h3,#regia #rDebrief dt,#regia #rDebrief dd,#regia #rDebrief .note,#regia #rDebrief .deb-purpose{color:#111}
- #regia #rDebrief .deb-header-controls,#regia #rDebrief .deb-export,#regia #rDebrief .deb-note-form,#regia #rDebrief .deb-controls,#regia #rDebrief .deb-cursor{display:none}
- #regia #rDebrief .deb-grid{display:block}
- #regia #rDebrief .deb-timeline{max-height:none;overflow:visible}
- #regia #rDebrief .deb-event{background:#fff;color:#111;border-color:#aaa;break-inside:avoid}
- #regia #rDebrief .deb-event small,#regia #rDebrief .deb-event time,#regia #rDebrief .deb-legend{color:#111}
- #regia #rDebrief canvas{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body:has(.deb-print){background:white!important;color:#111!important;height:auto}
+ body:has(.deb-print)>:not(.deb-print){display:none!important}
+ body .deb-print{display:block;color:#111;background:#fff}
+ .deb-print .deb-public{display:block;color:#111;max-width:none;padding:0;font-size:10pt}
+ .deb-print .deb-public .deb-card{background:#fff;color:#111;border:0;border-bottom:1px solid #999;border-radius:0;padding:10pt 0}
+ .deb-print .deb-public h1{font-size:22pt}
+ .deb-print .deb-public h3{font-size:15pt}
+ .deb-print .deb-public :is(h1,h3,h4){break-after:avoid}
+ .deb-print .deb-public :is(p,small,time,.deb-loss,.note){color:#111}
+ .deb-print .deb-public-row,.deb-print .deb-notes li{border-color:#ccc;break-inside:avoid;font-size:10pt}
+ .deb-print .deb-public-row{display:grid;padding:4pt 0}
+ .deb-print .deb-public .dr-report{break-inside:avoid;color:#111}
+ .deb-print .deb-public .dr-report :is(button,input,select){display:none}
 }

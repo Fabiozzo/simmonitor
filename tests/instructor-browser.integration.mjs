@@ -503,6 +503,22 @@ async function checkEducationalWorkflow(owner,monitor){
   await status(owner,'manual');
   await tab(owner,'debrief');
   await owner.locator('#debTimeline').getByText('Osservazione CRM fittizia 2.28',{exact:false}).first().waitFor();
+  await owner.locator('#debInterventions > summary').click();
+  const crystalloid=owner.locator('#debInterventions .dbr-intervention').filter({hasText:'Cristalloidi'});
+  assert.match(await crystalloid.innerText(),/250 mL/);
+  await crystalloid.locator('button').click();
+  const beforeAfter=owner.locator('#debDetails .deb-before-after');
+  await beforeAfter.locator('summary').click();
+  await beforeAfter.locator('.dbr-sample-context').waitFor();
+  assert.ok(!await owner.locator('#debTrends').evaluate(element=>element.open));
+  await owner.locator('#debDetails').getByRole('button',{name:'Vedi nei trend'}).click();
+  assert.ok(await owner.locator('#debTrends canvas').isVisible());
+  await owner.locator('#debDiagnostics > summary').click();
+  const comparison=owner.locator('#debDiagnostics .dbr-comparison');
+  await comparison.locator('summary').click();
+  assert.ok((await comparison.locator('thead th').count())>=3);
+  assert.match(await comparison.innerText(),/Cl/);
+  await owner.locator('#debReportOptions > summary').click();
   for(const id of ['debJson','debCsv']){
     const [download]=await Promise.all([owner.waitForEvent('download'),owner.locator('#'+id).click()]);
     assert.equal(await download.failure(),null);

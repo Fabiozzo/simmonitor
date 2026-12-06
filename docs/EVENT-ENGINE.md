@@ -14,6 +14,7 @@ Il modulo `public/event-core.js` definisce il contratto versione 1, con funzioni
 | `events`, `trends`, `trendBuckets` | Eventi, campioni originali e finestre storiche aggregate. |
 | `dropped` | Contatori degli eventi, delle perdite prioritarie e dei campioni rimossi. Include la compattazione forzata di punti di contesto e di transizioni del segnale. |
 | `conclusion` | Nota conclusiva della regia, con timestamp di registrazione. |
+| `objectives` | Obiettivi formativi facoltativi per la singola esercitazione, separati dalla conclusione. La Regia può modificarli con timestamp di registrazione. |
 
 L'identificativo dell'evento combina `generation` e `sequence`. La sequenza cresce nella sezione serializzata del Durable Object e conserva l'ordine di registrazione anche quando più operazioni condividono un timestamp. `registeredAt` è il tempo UTC del server. `simulatedAt` è il tempo in secondi già disponibile nello stato autorevole. Nelle sessioni manuali prive di modello il tempo simulato è assente, mentre la durata dell'esercitazione resta leggibile dai timestamp del server. Le pause e le riprese sono eventi del registro. La cronologia legge il clock già in uso e può campionare durante una pausa senza avanzare la fisiologia.
 
@@ -59,6 +60,12 @@ L'accesso passa dal WebSocket della sessione. Tenant e sessioni sono isolati nei
 ### Osservazioni dalla 2.30
 
 Le righe del registro hanno categoria e sorgente `logbook`, tipo `observation`, `correction` o `link` e ruolo `observer` o `regia`. Una correzione aggiunge una riga riferita all'originale e alla revisione corrente. L'originale rimane disponibile per verifica. Il registro conserva l'istante osservato, eventualmente retrospettivo, e l'istante di registrazione del server. I collegamenti richiedono una conferma esplicita a un evento compatibile del simulatore. Una vicinanza temporale genera un possibile duplicato, che rimane separato finché non viene verificato. Le osservazioni non concorrono alle metriche fisiologiche, ai contatori dei dispositivi o agli intervalli dei farmaci del simulatore.
+
+### Obiettivi e presentazione dalla 2.31
+
+`objectives` è un campo aggiuntivo del rapporto JSON e del run esistente. Contiene testo e data di registrazione, con un limite di 1200 caratteri Unicode. L'apertura di run precedenti senza questo campo restituisce `null`. La Regia può modificare gli obiettivi anche a esercitazione conclusa. L'Observer continua a ricevere il solo registro delle osservazioni.
+
+Un invito alla presentazione è una credenziale separata per il ruolo di sola lettura. Vale per una singola esercitazione conclusa e il server conserva la sua impronta. All'accesso il server invia una sintesi senza trend, valori EGA, allegati o identificativi dei dispositivi. Revoca, rotazione, rimozione o scadenza dell'esercitazione chiudono anche le connessioni interessate. [Percorso per i formatori](DEBRIEFING.md#proiezione-da-un-secondo-dispositivo)
 
 ## Rapporti e metriche
 

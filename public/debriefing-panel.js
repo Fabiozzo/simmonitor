@@ -34,8 +34,8 @@
   noEvents:["Nessun evento corrispondente.","Keine passenden Ereignisse.","Aucun événement correspondant.","No matching events."],
   cursor:["Cursore del tempo reale","Zeitregler für die reale Zeit","Curseur du temps réel","Wall-clock time cursor"],
   parameter:["Parametro","Parameter","Paramètre","Parameter"],
-  canonical:["Fisiologia canonica","Kanonische Physiologie","Physiologie canonique","Canonical physiology"],
-  projection:["Override temporaneo","Temporäre Vorgabe","Valeur temporaire","Temporary override"],
+  canonical:["Stato simulato","Simulierter Zustand","État simulé","Simulated state"],
+  projection:["Valori impostati temporaneamente","Vorübergehend eingestellte Werte","Valeurs réglées temporairement","Temporarily configured values"],
   device:["Misure visualizzate dal dispositivo","Am Gerät angezeigte Messwerte","Mesures affichées par le dispositif","Device-displayed measurements"],
   monitor:["Monitor","Monitor","Moniteur","Monitor"],
   stream:["Serie","Reihe","Série","Series"],
@@ -44,6 +44,10 @@
   diagnostic:["EGA e reperti pubblicati","BGA und veröffentlichte Befunde","Gaz du sang et examens publiés","Blood gases and published findings"],
   noDiagnostic:["Nessun reperto o referto registrato.","Keine Befunde erfasst.","Aucun examen ou compte rendu enregistré.","No findings or reports recorded."],
   bloodGas:["Emogasanalisi","Blutgasanalyse","Gazométrie","Blood gas"],
+  collected:["Prelievo registrato","Entnahme erfasst","Prélèvement enregistré","Sample recorded"],
+  previewResults:["Disponibile in regia","In der Regie verfügbar","Disponible en régie","Available to instructor"],
+  released:["Pubblicato","Veröffentlicht","Publié","Published"],
+  allDevices:["Tutti i dispositivi","Alle Geräte","Tous les appareils","All devices"],
   finding:["Reperto del caso","Fallbefund","Examen du cas","Case finding"],
   unavailable:["Reperto non disponibile.","Befund nicht verfügbar.","Examen indisponible.","Finding unavailable."],
   openFinding:["Apri il reperto","Befund öffnen","Ouvrir l’examen","Open finding"],
@@ -168,6 +172,37 @@
   initialTherapy:["Terapia iniziale del caso","Ausgangstherapie des Falls","Traitement initial du cas","Authored initial therapy"],
   caseSource:["Impostazioni del caso","Falleinstellungen","Paramètres du cas","Authored case settings"],
   observationTimeError:["Scegli un momento compreso nell’esecuzione.","Wähle einen Zeitpunkt innerhalb des Durchlaufs.","Choisissez un moment compris dans l’exercice.","Choose a time within the run."],
+  continued:["Mostra altri eventi","Weitere Ereignisse anzeigen","Afficher plus d’événements","Show more events"],
+  filters:["Filtra la cronologia","Verlauf filtern","Filtrer la chronologie","Filter timeline"],
+  technical:["Includi eventi tecnici","Technische Ereignisse einbeziehen","Inclure les événements techniques","Include technical events"],
+  possibleDuplicate:["Possibile duplicato","Mögliches Duplikat","Doublon possible","Possible duplicate"],
+  sourceCommand:["Comando applicato","Angewendeter Befehl","Commande appliquée","Applied command"],
+  sourceDevice:["Evento del dispositivo","Geräteereignis","Événement de l’appareil","Device event"],
+  sourceObservation:["Osservazione umana","Menschliche Beobachtung","Observation humaine","Human observation"],
+  monitorRole:["Monitor","Monitor","Moniteur","Monitor"],
+  feedback:["Osservazioni e feedback","Beobachtungen und Feedback","Observations et retours","Observations and feedback"],
+  strengths:["Punti positivi","Stärken","Points positifs","Strengths"],
+  discussionTopics:["Aspetti da discutere","Diskussionspunkte","Points à discuter","Discussion points"],
+  otherObservations:["Altre osservazioni","Weitere Beobachtungen","Autres observations","Other observations"],
+  noFeedback:["Nessuna osservazione registrata.","Keine Beobachtungen erfasst.","Aucune observation enregistrée.","No observations recorded."],
+  moreFeedback:["Altre osservazioni registrate","Weitere erfasste Beobachtungen","Autres observations enregistrées","More recorded observations"],
+  addFeedback:["Aggiungi osservazione","Beobachtung hinzufügen","Ajouter une observation","Add observation"],
+  learning:["Conclusioni e apprendimento","Fazit und Lernziele","Conclusions et apprentissage","Conclusions and learning"],
+  objectives:["Obiettivi di apprendimento","Lernziele","Objectifs d’apprentissage","Learning objectives"],
+  editLearning:["Modifica conclusioni e obiettivi","Fazit und Lernziele bearbeiten","Modifier les conclusions et objectifs","Edit conclusions and objectives"],
+  noLearning:["Conclusioni e obiettivi da definire.","Fazit und Lernziele sind noch offen.","Conclusions et objectifs à définir.","Conclusions and objectives to be defined."],
+  objectiveLimit:["Usa al massimo 1200 caratteri.","Verwende höchstens 1200 Zeichen.","Utilisez au maximum 1200 caractères.","Use at most 1200 characters."],
+  interventions:["Terapie e procedure","Therapien und Massnahmen","Traitements et interventions","Therapies and procedures"],
+  trendLink:["Vedi nei trend","In den Verläufen anzeigen","Voir dans les tendances","View in trends"],
+  beforeAfter:["Parametri prima e dopo","Werte davor und danach","Paramètres avant et après","Values before and after"],
+  cprMetrics:["Metriche RCP","HLW-Messgrössen","Indicateurs RCP","CPR metrics"],
+  presentation:["Presenta","Präsentieren","Présenter","Present"],
+  closePresentation:["Chiudi presentazione","Präsentation schliessen","Fermer la présentation","Close presentation"],
+  reportOptions:["Rapporto e opzioni","Bericht und Optionen","Rapport et options","Report and options"],
+  printPdf:["Stampa / PDF","Drucken / PDF","Imprimer / PDF","Print / PDF"],
+  incomplete:["Dati conservati parzialmente","Daten teilweise erhalten","Données partiellement conservées","Partially retained data"],
+  findingsList:["Reperti pubblicati","Veröffentlichte Befunde","Examens publiés","Published findings"],
+  caseDuration:["Durata dell’esercitazione","Übungsdauer","Durée de l’exercice","Exercise duration"],
   yes:["Sì","Ja","Oui","Yes"],
   no:["No","Nein","Non","No"]
  };
@@ -271,6 +306,9 @@
  function box(title,cls=""){
   const section=node("section","deb-card "+cls);section.append(node("h3","",title));return section;
  }
+ function expandable(title,cls=""){
+  const details=node("details","deb-card deb-expand "+cls);details.append(node("summary","",title));return details;
+ }
  function listEntry(list,key,value){
   const group=node("div");group.append(node("dt","",key),node("dd","",value));list.append(group);
  }
@@ -284,6 +322,224 @@
   const url=URL.createObjectURL(new Blob([value],{type}));
   const link=node("a");link.href=url;link.download=filename;
   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+ }
+ function observedTime(entry){
+  const at=entry.note?.observedAt??(entry.category==="logbook"&&entry.type==="observation"?entry.data.observedAt:null);
+  return date(at)?at:entry.registeredAt;
+ }
+ function describes(event,language,t){
+  if(event.category==="logbook"){
+   const description=event.data?.event&&root.SimtactLogbook?.describe(event,language);
+   if(event.type==="observation")return description||t("observation");
+   if(event.type==="correction")return [t("correction"),description].filter(Boolean).join(" · ");
+   if(event.type==="link")return t(event.data.related?"matched":"unlinked");
+  }
+  return verbs[event.category+":"+event.type]?.[languageIndex[language]??0]??
+   (event.note?t(event.note.category):null)??t(event.type)??t(event.kind)??t("events");
+ }
+ function provenance(event,t){
+  const role=t(event.role==="monitor"?"monitorRole":event.role);
+  const source=t(event.category==="logbook"||event.note?"sourceObservation":
+   event.kind==="accepted"?"sourceCommand":event.kind==="observed"?"sourceDevice":event.kind);
+  return [source,role].filter(Boolean).join(" · ");
+ }
+ function relevant(event){
+  if(event.category==="devices")return !["connected","disconnected"].includes(event.type);
+  if(event.category==="physiology")return ["start","resume"].includes(event.type);
+  if(event.category==="vitals")return ["override-start","override-end"].includes(event.type);
+  if(event.category==="therapy")return !["clear","weight"].includes(event.type);
+  return event.category!=="alarms";
+ }
+ function exerciseTimeline(run,core){
+  const groups=core.logbookGroups(run);
+  const byId=new Map(groups.map(entry=>[entry.id,entry]));
+  const linked=new Map(groups.filter(entry=>entry.confirmed).map(entry=>[entry.related,entry]));
+  const candidates=core.logbookCandidates?.(run,groups)??new Map();
+  const suggestedBy=new Map();
+  for(const [observation,ids] of candidates){
+   if(byId.get(observation)?.confirmed)continue;
+   for(const id of ids){
+    const peers=suggestedBy.get(id)??[];
+    peers.push(observation);suggestedBy.set(id,peers);
+   }
+  }
+  const timeline=run.events.flatMap(event=>{
+   if(event.category!=="logbook"){
+    const observation=linked.get(event.id);
+    const peers=suggestedBy.get(event.id);
+    return [observation||peers?{...event,observation,candidates:peers}:event];
+   }
+   const observation=byId.get(event.id);
+   if(!observation||observation.confirmed)return [];
+   return [{...event,data:{event:observation.event,observedAt:observation.observedAt},observation,candidates:candidates.get(event.id)}];
+  }).sort((a,b)=>observedTime(a)-observedTime(b)||a.sequence-b.sequence);
+  return {timeline,groups,linkedIds:byId};
+ }
+ function retainedWarnings(run,core,t,number){
+  const {losses}=core.retention(run);
+  const warnings=[
+   ["droppedEvents",losses.events],["droppedPriority",losses.priorityEvents],["droppedTrend",losses.trends],
+   ["foldedAnchors",losses.foldedAnchors],["foldedBoundaries",losses.foldedBoundaries]
+  ].filter(([,count])=>count).map(([label,count])=>t(label)+" "+number.format(count));
+  if(losses.legacyEvents||losses.legacyTrends)warnings.push(t("legacyLoss"));
+  return warnings;
+ }
+ function feedbackEntries(run,groups,t,language){
+  return [
+   ...run.events.filter(item=>item.note).map(item=>({
+    ...item.note,title:t(item.note.category),role:item.role,registeredAt:item.registeredAt
+   })),
+   ...groups.map(item=>({...item.event,title:root.SimtactLogbook?.describe(item,language)||t("observation"),
+    role:item.role,observedAt:item.observedAt,registeredAt:item.registeredAt
+   }))
+  ].sort((a,b)=>(a.observedAt??a.registeredAt)-(b.observedAt??b.registeredAt));
+ }
+ function relativeTime(run,stamp){return seconds((stamp-run.startedAt)/1000);}
+ function renderFeedback(host,entries,run,t,calendar,{limit=6,showRecorded=false}={}){
+  host.replaceChildren();
+  if(!entries.length){host.append(node("p","note",t("noFeedback")));return;}
+  for(const [heading,filter] of [["strengths",row=>row.tone==="positive"],["discussionTopics",row=>row.tone==="discussion"],
+    ["otherObservations",row=>!["positive","discussion"].includes(row.tone)]]){
+   const items=entries.filter(filter);
+   if(!items.length)continue;
+   const group=node("section","deb-feedback-group");
+   const list=node("ul","deb-notes");
+   const row=entry=>{
+    const item=node("li");
+    const byline=[relativeTime(run,entry.observedAt??entry.registeredAt),t(entry.role)].filter(Boolean);
+    if(showRecorded&&date(entry.registeredAt))byline.push(t("recordedAt")+" "+calendar.format(entry.registeredAt));
+    item.append(node("strong","",entry.title),node("small","",byline.join(" · ")));
+    if(entry.text)item.append(node("p","deb-note-text",entry.text));
+    return item;
+   };
+   list.append(...items.slice(0,limit).map(row));
+   group.append(node("h4","",t(heading)),list);
+   if(items.length>limit){
+    const more=node("details","deb-inline-details"),rest=node("ul","deb-notes");
+    rest.append(...items.slice(limit).map(row));
+    more.append(node("summary","",t("moreFeedback")+" ("+(items.length-limit)+")"),rest);
+    group.append(more);
+   }
+   host.append(group);
+  }
+ }
+ function mountPresentation({host,run,language="it",report=false,getMedia}){
+  const core=root.SimtactEvents,data=root.SimtactDebriefingData;
+  const summary=core?.summary(run);
+  if(!host||!summary)return false;
+  const index=languageIndex[language]??0;
+  const t=key=>words[key]?.[index];
+  const locale=["it-CH","de-CH","fr-CH","en-GB"][index];
+  const number=Intl.NumberFormat(locale,{maximumFractionDigits:2});
+  const calendar=Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"medium"});
+  const formatEvent=event=>describes(event,language,t);
+  const drugName=key=>drugs[key]?.[index]??key;
+  const {timeline,groups}=exerciseTimeline(run,core);
+  const art=node("article","deb-public");
+  const heading=node("header","deb-public-heading");
+  heading.append(node("p","deb-public-kicker",t("training")),node("h1","",summary.scenario?.title||t("free")),
+   node("p","",[t("caseDuration")+" "+seconds(summary.durationSeconds),t(summary.scenario?.mode)??t("manual"),
+    date(run.startedAt)?calendar.format(run.startedAt):null].filter(Boolean).join(" · ")));
+  const warnings=retainedWarnings(run,core,t,number);
+  if(warnings.length)heading.append(node("p","deb-loss",t("incomplete")+" · "+warnings.join(" · ")));
+  art.append(heading);
+
+  const chronology=box(t("timeline"));
+  const list=node("ol","deb-public-timeline");
+  const included=report?timeline:timeline.filter(relevant);
+  for(const entry of included){
+   const row=node("li","deb-public-row"),content=node("div");
+   const title=node("strong","",formatEvent(entry));
+   const source=node("small","deb-provenance",provenance(entry,t));
+   content.append(title,source);
+   const facets=[entry.observation?.confirmed?t("matched"):null,entry.candidates?.length?t("possibleDuplicate"):null,
+    entry.aggregate?"×"+number.format(entry.aggregate.count):null].filter(Boolean);
+   if(facets.length)content.append(node("small","deb-public-facets",facets.join(" · ")));
+   if(entry.note?.text)content.append(node("p","deb-note-text",entry.note.text));
+   if(entry.observation?.event?.text)content.append(node("p","deb-note-text",entry.observation.event.text));
+   if(entry.data?.drug)content.append(node("p","deb-note-text",formatTherapy(entry.data,drugName,number)));
+   if(entry.observation?.event?.medication)content.append(node("p","deb-note-text",formatTherapy(entry.observation.event,drugName,number)));
+   if(report){
+    const observed=entry.observation?.observedAt??entry.note?.observedAt;
+    const stamps=[
+     date(observed)?t("observedAt")+" "+relativeTime(run,observed):null,
+     date(entry.registeredAt)?t("recordedAt")+" "+calendar.format(entry.registeredAt):null,
+     Number.isFinite(entry.simulatedAt)?t("sim")+" "+seconds(entry.simulatedAt):null
+    ].filter(Boolean);
+    if(stamps.length)content.append(node("small","deb-public-time",stamps.join(" · ")));
+    if(entry.observation?.trail.length)content.append(auditList(entry.observation,run,t,calendar,language));
+   }
+   const at=node("time","",relativeTime(run,observedTime(entry)));
+   row.append(at,content);
+   list.append(row);
+  }
+  chronology.append(included.length?list:node("p","note",t("noEvents")));
+  art.append(chronology);
+
+  const feedback=box(t("feedback")),observations=node("div");
+  renderFeedback(observations,feedbackEntries(run,groups,t,language),run,t,calendar,
+   {limit:report?Infinity:8,showRecorded:report});
+  feedback.append(observations);art.append(feedback);
+
+  const learning=box(t("learning"));
+  renderLearning(learning,run,t);
+  art.append(learning);
+  if(data){
+   const treatments=box(t("interventions"));
+   const rendered=data.renderInterventions({run,events:timeline,language,formatEvent,drugName});
+   if(rendered){treatments.append(rendered);art.append(treatments);}
+   const {bloodGases,findings}=data.collectDiagnostics(run.events);
+   if(bloodGases.length||findings.length){
+    const exams=box(t("diagnostic"));
+    const comparison=data.renderBloodGasComparison({entries:bloodGases,language,startedAt:run.startedAt,expand:report});
+    if(comparison)exams.append(comparison);
+    if(!comparison||report) for(const entry of bloodGases){
+     const title=node("h4","",t("bloodGas")+" · "+relativeTime(run,entry.collectedAt??entry.registeredAt));
+     exams.append(title);
+     const values=root.SimtactDiagnosticReports?.render(entry.report,{language});
+     if(values)exams.append(values);
+    }
+    if(findings.length){
+     exams.append(node("h4","",t("findingsList")));
+     const items=node("ul","deb-notes");
+     for(const finding of findings)items.append(node("li","",[relativeTime(run,finding.registeredAt),
+      getMedia?.(finding.mediaId)?.name||t("finding"),targetLabel(finding.audience,t)].filter(Boolean).join(" · ")));
+     exams.append(items);
+    }
+    art.append(exams);
+   }
+  }
+  host.replaceChildren(art);
+  return true;
+ }
+ function targetLabel(audience,t){
+  return t(({monitor:"monitorRole",schermo:"screen",tutti:"allDevices"})[audience]??audience);
+ }
+ function renderLearning(host,run,t){
+  for(const key of ["conclusion","objectives"]){
+   const text=run[key]?.text;
+   if(text)host.append(node("h4","",t(key)),node("p","deb-note-text",text));
+  }
+  if(!run.conclusion?.text&&!run.objectives?.text)host.append(node("p","note",t("noLearning")));
+ }
+ function formatTherapy(data,drugName,number){
+  return [drugName(data.drug??data.medication),Number.isFinite(data.dose)?
+   [number.format(data.dose),data.unit].filter(Boolean).join(" "):null,data.route?.toUpperCase()].filter(Boolean).join(" · ");
+ }
+ function auditList(observation,run,t,calendar,language){
+  const description=event=>root.SimtactLogbook?.describe({event},language)??t("observation");
+  const number=Intl.NumberFormat(["it-CH","de-CH","fr-CH","en-GB"][languageIndex[language]??0],{maximumFractionDigits:2});
+  const list=node("ol","deb-notes deb-audit");
+  const line=(label,entry)=>node("li","",[label,entry.event&&description(entry.event),
+   entry.event?.medication&&formatTherapy(entry.event,value=>value,number),entry.event?.text,
+   t(entry.role),date(entry.observedAt)?t("observedAt")+" "+relativeTime(run,entry.observedAt):null,
+   date(entry.registeredAt)?t("recordedAt")+" "+calendar.format(entry.registeredAt):null].filter(Boolean).join(" · "));
+  list.append(line(t("original"),{...observation.original,role:observation.role,registeredAt:observation.registeredAt}));
+  for(const revision of observation.trail){
+   const label=revision.type==="correction"?t("correction"):t(revision.related?"matched":"unlinked");
+   list.append(line(label,revision));
+  }
+  return list;
  }
 
  function observationComposer(prefix,retro,t){
@@ -314,24 +570,16 @@
   const tr=(...labels)=>labels[index];
   if(tab)tab.textContent=t("debrief");
   const number=Intl.NumberFormat(locale,{maximumFractionDigits:2});
-  const calendar=Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"short"});
+  const calendar=Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"medium"});
   const metricLabel=key=>metrics[key][index]+(metrics[key][4]?" · "+metrics[key][4]:"");
   const drugName=key=>drugs[key]?.[index]??(typeof key==="string"?key.charAt(0).toUpperCase()+key.slice(1):"");
-  function formatEvent(event){
-   if(event.category==="logbook"){
-    const description=root.SimtactLogbook?.describe(event,language);
-    if(event.type==="observation")return description||t("observation");
-    if(event.type==="correction")return [t("correction"),description].filter(Boolean).join(" · ");
-    if(event.type==="link")return t(event.data.related?"matched":"unlinked");
-   }
-   return verbs[event.category+":"+event.type]?.[index]??
-    (event.note?t(event.note.category):null)??t(event.type)??t(event.kind)??t("events");
-  }
+  const formatEvent=event=>describes(event,language,t);
   const categoryLabel=key=>t(key)??t("events");
   const displayValue=value=>Number.isFinite(value)?number.format(value):typeof value==="boolean"?t(value?"yes":"no"):
    t(value)??String(value);
-  let visible=false, socket=null, requests=new Map(), pending=null, active=null, runs=[], selected=null, run=null, timelineEvents=[], followLatest=true,
-      selectedEventId=null, cursorAt=0, followCursor=true, changedNotice=false, selectedDevice=null, refreshTimer, logbookTimer, diagnosticKey;
+  let visible=false, socket=null, requests=new Map(), pending=null, active=null, runs=[], selected=null, run=null, timelineEvents=[], observationGroups=[], followLatest=true,
+      selectedEventId=null, cursorAt=0, followCursor=true, changedNotice=false, selectedDevice=null, refreshTimer, logbookTimer, diagnosticKey,
+      timelineLimit=14, objectivesDirty=false, printArea=null;
 
   const header=node("header","deb-header");
   const headline=node("div");headline.append(node("h2","",t("debrief")),node("p","deb-purpose",t("training")));
@@ -350,19 +598,37 @@
   const overview=node("section","deb-card deb-overview");
   const overviewHeading=node("h3"),overviewList=node("dl","deb-summary");
   const dropped=node("p","note");dropped.hidden=true;
+  const overviewActions=node("div","deb-overview-actions");
+  const presentation=node("dialog","deb-presentation-dialog"),publicView=node("div","deb-presentation-content");
+  const closePresentation=button("debPresentationClose",t("closePresentation"),()=>presentation.close());
+  const presentationBar=node("div","deb-presentation-bar");presentationBar.append(closePresentation);
+  presentation.append(presentationBar,publicView);
+  presentation.setAttribute("aria-label",t("debrief"));
+  const present=button("debPresent",t("presentation"),()=>{
+   if(mountPresentation({host:publicView,run,language,getMedia})){
+    presentation.showModal();presentation.scrollTop=0;
+   }
+  });
+  const toolOptions=expandable(t("reportOptions"),"deb-report-options");toolOptions.id="debReportOptions";
   const tools=node("div","deb-export");
   const exportJson=button("debJson","JSON",()=>saveExport("json"));
   const exportCsv=button("debCsv",t("csv"),()=>saveExport("csv"));
-  const print=button("debPrint",t("print"),()=>root.print());
+  const print=button("debPrint",t("printPdf"),()=>root.print());
   const finish=button("debFinish",t("finish"),()=>{if(run)mutate("finish",{generation:run.generation});});
   const remove=button("debDelete",t("remove"),()=>{
    if(run?.endedAt&&root.confirm(t("removeConfirm")))mutate("delete",{generation:run.generation});
   });
   remove.classList.add("deb-delete");
-  tools.append(exportJson,exportCsv,print,finish,remove);
-  overview.append(overviewHeading,overviewList,dropped,tools);
+  tools.append(exportJson,exportCsv,print,remove);
+  const shareHost=node("div","deb-invite-host");
+  toolOptions.append(tools,shareHost);
+  const invitation=root.SimtactDebriefingShare?.mountInvite({host:shareHost,language,session,send,canSend,getRun:()=>run});
+  overviewActions.append(present,finish);
+  const overviewTop=node("div","deb-overview-top");overviewTop.append(overviewHeading,overviewActions);
+  overview.append(overviewTop,overviewList,dropped);
+  host.append(presentation);
 
-  const graph=box(t("trends"));
+  const graph=expandable(t("trends"),"deb-trend-card");graph.id="debTrends";
   const metric=select("debMetric",Object.keys(metrics).map(key=>[key,metricLabel(key)]));
   const series=select("debDevice",[["",t("noDevice")]]);
   const trendControls=node("div","deb-controls");
@@ -378,36 +644,82 @@
   const atOutput=node("output","deb-cursor-time");atOutput.setAttribute("for",cursor.id);
   const cursorControls=node("div","deb-cursor");cursorControls.append(field(t("cursor"),cursor),atOutput);
   const resolution=node("p","note");resolution.id="debResolution";
-  graph.append(trendControls,legend,canvas,noTrend,cursorControls,node("p","note",t("chartNote")),resolution);
+  const trendDetails=node("div","deb-trend-context");
+  graph.append(trendControls,legend,canvas,noTrend,cursorControls,node("p","note",t("chartNote")),resolution,trendDetails);
+  graph.ontoggle=()=>{if(graph.open&&run)renderCursor();};
 
   const timeline=box(t("timeline"));
+  const filterBox=node("details","deb-inline-details deb-filters");filterBox.append(node("summary","",t("filters")));
   const filters=node("div","deb-controls");
   const category=select("debCategory",[["",t("all")]]);
   const search=node("input");search.type="search";search.id="debSearch";search.maxLength=80;
   filters.append(field(t("category"),category),field(t("search"),search));
+  const technical=node("input");technical.type="checkbox";technical.id="debTechnical";
+  const technicalLabel=node("label","deb-note-check");technicalLabel.append(technical,document.createTextNode(t("technical")));
+  filterBox.append(filters,technicalLabel);
   const events=node("ol","deb-timeline");events.id="debTimeline";
   const noEvents=node("p","note",t("noEvents"));
-  timeline.append(filters,events,noEvents);
-  const context=box(t("context"));
+  const seeMore=button("debMoreEvents",t("continued"),()=>{timelineLimit+=14;renderTimeline();});
+  timeline.append(filterBox,events,seeMore,noEvents);
+  const context=box(t("context"),"deb-event-context");context.hidden=true;
+  context.tabIndex=-1;
   const details=node("div");details.id="debDetails";context.append(details);
-  const mainGrid=node("div","deb-grid");mainGrid.append(timeline,context);
-  const metricsBox=box(t("resuscitation"));
+  const timelineColumn=node("div","deb-stack");timelineColumn.append(timeline,context);
+  const mainGrid=node("div","deb-grid");
+  const metricsBox=expandable(t("cprMetrics"));metricsBox.id="debCprMetrics";
   const metricsBody=node("div");metricsBox.append(metricsBody);
-  const diagnostic=box(t("diagnostic"));
-  const reports=node("div","deb-findings");diagnostic.append(reports);
-  const notes=box(t("observations"));
-  const noteList=node("ul","deb-notes");
+  const therapy=expandable(t("interventions"));therapy.id="debInterventions";
+  const therapyBody=node("div");therapy.append(therapyBody);
+  therapy.ontoggle=()=>{if(therapy.open&&run)renderTherapies();};
+  const diagnostic=expandable(t("diagnostic"));diagnostic.id="debDiagnostics";
+  const reports=node("div","deb-findings");
+  diagnostic.append(reports);
+  diagnostic.ontoggle=()=>{if(diagnostic.open&&run)renderDiagnostics();};
+  const notes=box(t("feedback"));
+  const noteList=node("div","deb-feedback");
   const retrospective=createNoteForm("debNote",true);
-  notes.append(retrospective.form,noteList);
-  const conclusion=node("details","deb-card deb-conclusion");
+  const noteEditor=node("details","deb-inline-details");
+  noteEditor.append(node("summary","",t("addFeedback")),retrospective.form);
+  notes.append(noteList,noteEditor);
+  const conclusion=box(t("learning"),"deb-conclusion");
+  const learningText=node("div","deb-learning");
+  const learningEdit=node("details","deb-inline-details");
+  learningEdit.append(node("summary","",t("editLearning")));
   const closing=node("textarea");closing.rows=3;closing.id="debConclusion";closing.maxLength=600;
   const closingSave=button("debConclusionSave",t("save"),()=>{
-   if(run)mutate("conclusion",{generation:run.generation,text:closing.value.trim()},()=>{closingDirty=false;});
+   if(run){
+    const text=closing.value.trim();
+    mutate("conclusion",{generation:run.generation,text},()=>{
+     closingDirty=closing.value.trim()!==text;warnings.textContent=t("saved");
+    },warnings);
+   }
   });
+  const objectives=node("textarea");objectives.rows=3;objectives.id="debObjectives";objectives.maxLength=2400;
+  const objectivesSave=button("debObjectivesSave",t("save"),()=>{
+   if(run){
+    const text=objectives.value.trim();
+    if([...text].length>1200){warnings.textContent=t("objectiveLimit");objectives.focus();return;}
+    mutate("objectives",{generation:run.generation,text},()=>{
+     objectivesDirty=objectives.value.trim()!==text;warnings.textContent=t("saved");
+    },warnings);
+   }
+  });
+  const warnings=node("p","note");warnings.setAttribute("role","status");
   let closingDirty=false;
   closing.oninput=()=>{closingDirty=true;syncControls();};
-  conclusion.append(node("summary","",t("conclusion")),field(t("conclusion"),closing),closingSave);
-  body.append(overview,graph,mainGrid,metricsBox,diagnostic,notes,conclusion);
+  objectives.oninput=()=>{objectivesDirty=true;syncControls();};
+  learningEdit.append(field(t("conclusion"),closing),closingSave,field(t("objectives"),objectives),objectivesSave,warnings);
+  conclusion.append(learningText,learningEdit);
+  const feedbackColumn=node("div","deb-stack");feedbackColumn.append(notes,conclusion);
+  mainGrid.append(timelineColumn,feedbackColumn);
+  const review=node("div","deb-review");review.append(therapy,diagnostic,graph,metricsBox,toolOptions);
+  body.append(overview,mainGrid,review);
+  root.addEventListener("beforeprint",()=>{
+   if(!visible||!run||printArea)return;
+   printArea=node("div","deb-print");
+   if(mountPresentation({host:printArea,run,language,report:true,getMedia}))document.body.append(printArea);
+  });
+  root.addEventListener("afterprint",()=>{printArea?.remove();printArea=null;});
 
   const quick=node("details","deb-crm-quick");quick.id="ccCrmQuick";
   const quickNote=createNoteForm("debQuick",false);
@@ -455,6 +767,7 @@
    refresh.disabled=!online;
    for(const noteForm of [quickNote,retrospective])noteForm.save.disabled=!online||!!pending;
    closingSave.disabled=!online||!!pending||!closingDirty;
+   objectivesSave.disabled=!online||!!pending||!objectivesDirty;
    finish.hidden=!(run&&run.generation===active&&run.scenario.mode==="manual"&&!date(run.endedAt)&&!getState?.()?.hemoRun);
    finish.disabled=!online||!!pending;
    remove.hidden=!(run&&date(run.endedAt));
@@ -482,6 +795,7 @@
    const next=canSend()?getSocket():null;
    if(socket===next){syncControls();return;}
    socket=next;requests.clear();
+   invitation?.refresh();
    if(socket){
     if(message.textContent===t("offline"))message.textContent="";
     if(pending&&!send("history",pending.data)){pending.notice.textContent=t("offline");pending=null;}
@@ -489,20 +803,20 @@
    } else if(visible)message.textContent=t("offline");
    syncControls();
   }
-  function latestEvent(entry){
-   const observedAt=entry.note?.observedAt??(entry.category==="logbook"&&entry.type==="observation"?entry.data.observedAt:null);
-   return date(observedAt)?observedAt:entry.registeredAt;
-  }
   function latestTime(){
    if(!run)return 0;
    if(date(run.endedAt))return run.endedAt;
    return Math.max(run.startedAt,run.updatedAt??run.startedAt,
-    ...run.events.map(latestEvent),...run.trends.map(item=>item.at));
+    ...run.events.map(observedTime),...run.trends.map(item=>item.at));
+  }
+  function resetRun(){
+   run=null;selectedEventId=null;selectedDevice=null;followCursor=true;closingDirty=false;objectivesDirty=false;
+   warnings.textContent="";timelineLimit=14;invitation?.refresh();
   }
   function openRun(generation){
    if(!generation)return;
    if(selected!==generation){
-    selected=generation;run=null;selectedEventId=null;selectedDevice=null;followCursor=true;closingDirty=false;
+    selected=generation;resetRun();
     changedNotice=false;body.hidden=true;message.textContent=t("loading");
    }
    request("get",selected);
@@ -510,6 +824,7 @@
   let historyWarning="";
   function receive(type,data){
    if(!data)return;
+   if(type.startsWith("presentation-invite-")){invitation?.receive(type,data);return;}
    if(type==="history-capacity"){
     notify?.(tr("Registro pieno. Esporta e rimuovi una prova conclusa in Debriefing.",
      "Verlauf voll. Exportiere und entferne eine abgeschlossene Übung im Debriefing.",
@@ -560,14 +875,15 @@
      option.value=item.generation;return option;
     }));
     runSelect.disabled=!runs.length;
-    if(!selected){run=null;body.hidden=true;message.textContent=t("empty");return;}
+    if(!selected){resetRun();body.hidden=true;message.textContent=t("empty");return;}
     runSelect.value=selected;
-    if(previous!==selected){run=null;selectedEventId=null;selectedDevice=null;followCursor=true;closingDirty=false;}
+    if(previous!==selected)resetRun();
     if(!run)message.textContent=t("loading");
     request("get",selected);return;
    }
    if(type!=="history-run"||data.run?.generation!==selected)return;
    run=data.run;
+   invitation?.refresh();
    runSelect.value=selected;
    body.hidden=false;
    if(!changedNotice){
@@ -587,32 +903,17 @@
   }
   function render(){
    const summary=core.summary(run);
-   const logbook=new Map(core.logbookGroups(run).map(entry=>[entry.id,entry]));
-   const linked=new Map([...logbook.values()].filter(entry=>entry.confirmed).map(entry=>[entry.related,entry]));
-   timelineEvents=run.events.flatMap(event=>{
-    if(event.category!=="logbook"){
-     const observation=linked.get(event.id);
-     return [observation?{...event,observation}:event];
-    }
-    const observation=logbook.get(event.id);
-    if(!observation||observation.confirmed)return [];
-    return [{...event,data:{event:observation.event,observedAt:observation.observedAt},observation}];
-   });
-   if(logbook.get(selectedEventId)?.confirmed)selectedEventId=logbook.get(selectedEventId).related;
+   const {timeline,groups,linkedIds}=exerciseTimeline(run,core);
+   timelineEvents=timeline;observationGroups=groups;
+   const linked=linkedIds.get(selectedEventId);
+   if(linked?.confirmed)selectedEventId=linked.related;
    overviewHeading.textContent=summary.scenario?.title||t("free");
    overviewList.replaceChildren();
-   listEntry(overviewList,t("mode"),t(summary.scenario?.mode)??t("manual"));
    listEntry(overviewList,t("duration"),seconds(summary.durationSeconds));
-   if(Number.isFinite(summary.simulatedSeconds))listEntry(overviewList,t("sim"),seconds(summary.simulatedSeconds));
-   listEntry(overviewList,t("events"),number.format(summary.eventCount));
-   const retention=core.retention(run),loss=retention.losses;
-   const warnings=[
-    ["droppedEvents",loss.events],["droppedPriority",loss.priorityEvents],["droppedTrend",loss.trends],
-    ["foldedAnchors",loss.foldedAnchors],["foldedBoundaries",loss.foldedBoundaries]
-   ].filter(([,count])=>count).map(([label,count])=>t(label)+" "+number.format(count));
-   if(loss.legacyEvents||loss.legacyTrends)warnings.push(t("legacyLoss"));
-   dropped.textContent=warnings.join(" · ");dropped.hidden=!warnings.length;
-   if(retention.aggregatedEvents)listEntry(overviewList,t("repeated"),number.format(retention.aggregatedEvents));
+   listEntry(overviewList,t("mode"),t(summary.scenario?.mode)??t("manual"));
+   listEntry(overviewList,t("exercise"),t(date(run.endedAt)?"finished":"active"));
+   const loss=retainedWarnings(run,core,t,number);
+   dropped.textContent=loss.length?t("incomplete")+" · "+loss.join(" · "):"";dropped.hidden=!loss.length;
    const known=[...new Set(run.events.map(event=>event.category))];
    const previous=category.value;
    category.replaceChildren(...[["",t("all")],...known.map(key=>[key,categoryLabel(key)])].map(([key,title])=>{
@@ -628,7 +929,12 @@
    series.disabled=devices.length<2;
    series.value=selectedDevice??"";
    if(!closingDirty)closing.value=run.conclusion?.text??"";
-   renderTimeline();renderDiagnostics();renderMetrics();renderNotes();renderCursor();syncControls();
+   if(!objectivesDirty)objectives.value=run.objectives?.text??"";
+   learningText.replaceChildren();renderLearning(learningText,run,t);
+   renderTimeline();
+   if(therapy.open)renderTherapies();
+   if(diagnostic.open)renderDiagnostics();
+   renderMetrics();renderNotes();renderCursor();syncControls();
   }
   function eventSearch(event){
    const observed=event.observation?.event;
@@ -637,24 +943,27 @@
   }
   function filteredEvents(){
    const query=search.value.trim().toLocaleLowerCase(locale);
-   return timelineEvents.filter(event=>(!category.value||event.category===category.value||
-    category.value==="logbook"&&event.observation)&&(!query||eventSearch(event).includes(query)))
-    .sort((left,right)=>latestEvent(left)-latestEvent(right));
+   return timelineEvents.filter(event=>(technical.checked||category.value||query||relevant(event)||
+      event.candidates?.length||event.observation?.confirmed)&&
+    (!category.value||event.category===category.value||category.value==="logbook"&&event.observation)&&
+    (!query||eventSearch(event).includes(query)));
   }
   function renderTimeline(){
    if(!run)return;
    const focused=events.contains(document.activeElement)?document.activeElement?.closest("li")?.dataset.eventId:null;
    const matches=filteredEvents();noEvents.hidden=!!matches.length;
-   events.replaceChildren(...matches.map(event=>{
+   seeMore.hidden=matches.length<=timelineLimit;
+   events.replaceChildren(...matches.slice(0,timelineLimit).map(event=>{
     const item=node("li");item.dataset.eventId=event.id;
     const entry=node("button","deb-event");entry.type="button";
     entry.setAttribute("aria-pressed",String(event.id===selectedEventId));
-    entry.append(node("time","",seconds((latestEvent(event)-run.startedAt)/1000)),node("span","deb-event-name",formatEvent(event)),
-     node("small","",categoryLabel(event.category)));
-    if(event.data?.drug)entry.append(node("small","deb-event-note",drugName(event.data.drug)+
-     (Number.isFinite(event.data.dose)&&event.data.unit?(" · "+number.format(event.data.dose)+" "+event.data.unit):"")));
+    entry.append(node("time","",relativeTime(run,observedTime(event))),node("span","deb-event-name",formatEvent(event)),
+     node("small","deb-provenance",provenance(event,t)));
+    if(event.data?.drug)entry.append(node("small","deb-event-note",formatTherapy(event.data,drugName,number)));
+    if(event.observation?.event?.medication)entry.append(node("small","deb-event-note",formatTherapy(event.observation.event,drugName,number)));
     if(event.note)entry.append(node("small","deb-event-note",event.note.text));
     if(event.observation?.confirmed)entry.append(node("small","deb-event-note",t("matched")));
+    if(event.candidates?.length)entry.append(node("small","deb-duplicate",t("possibleDuplicate")));
     if(event.aggregate)entry.append(node("small","","×"+number.format(event.aggregate.count)));
     entry.onclick=()=>selectEvent(event);
     item.append(entry);return item;
@@ -663,9 +972,10 @@
    draw();
   }
   function selectEvent(event){
-   selectedEventId=event.id;cursorAt=latestEvent(event);followCursor=false;
+   selectedEventId=event.id;cursorAt=observedTime(event);followCursor=false;
    for(const row of events.children)row.firstElementChild.setAttribute("aria-pressed",String(row.dataset.eventId===event.id));
    renderCursor();
+   context.focus({preventScroll:true});context.scrollIntoView({block:"nearest"});
   }
   function setCursor(stamp){
    cursorAt=Math.max(run.startedAt,Math.min(latestTime(),stamp));selectedEventId=null;followCursor=false;
@@ -678,7 +988,8 @@
    atOutput.textContent=seconds((cursorAt-run.startedAt)/1000);
    cursor.setAttribute("aria-valuetext",atOutput.textContent);
    retrospective.stamp.textContent=atOutput.textContent;
-   renderContext();draw();
+   renderContext();
+   if(graph.open){renderTrendContext();draw();}
   }
   function contextSamples(at){
    const samples=new Map();
@@ -691,38 +1002,66 @@
   }
   function renderContext(){
    const event=timelineEvents.find(item=>item.id===selectedEventId);
+   const auditOpen=details.dataset.eventId===event?.id&&details.querySelector(".deb-audit-details")?.open;
+   const sampleOpen=details.dataset.eventId===event?.id&&details.querySelector(".deb-before-after")?.open;
    details.replaceChildren();
-   if(!event)details.append(node("p","note",t("chooseEvent")));
-   if(event){
-    details.append(node("h4","",formatEvent(event)));
-    const info=node("dl","deb-data");
-    listEntry(info,t("recordedAt"),date(event.registeredAt)?calendar.format(event.registeredAt):"—");
-    if(Number.isFinite(event.simulatedAt))listEntry(info,t("sim"),seconds(event.simulatedAt));
-    listEntry(info,t("source"),[t(event.kind)??(event.kind==="note"?t("manualNote"):null),t(event.source)].filter(Boolean).join(" · ")||categoryLabel(event.category));
-    if(t(event.role))listEntry(info,t("role"),t(event.role));
-    renderEventData(info,event);
-    if(event.note){
-     if(date(event.note.observedAt))listEntry(info,t("observedAt"),calendar.format(event.note.observedAt));
-     if(t(event.note.tone))listEntry(info,t("tone"),t(event.note.tone));
-    }
-    if(event.aggregate){
-     listEntry(info,t("repeated"),number.format(event.aggregate.count));
-     listEntry(info,t("firstOccurrence"),calendar.format(event.aggregate.firstAt));
-    }
-    details.append(info);
-    if(event.observation)renderObservation(event.observation,event.category!=="logbook");
-    if(event.note?.text)details.append(node("p","deb-note-text",event.note.text));
+   context.hidden=!event;
+   if(!event){delete details.dataset.eventId;return;}
+   details.dataset.eventId=event.id;
+   details.append(node("h4","",formatEvent(event)));
+   const info=node("dl","deb-data");
+   listEntry(info,t("source"),provenance(event,t)||categoryLabel(event.category));
+   listEntry(info,t("recordedAt"),date(event.registeredAt)?calendar.format(event.registeredAt):"—");
+   if(Number.isFinite(event.simulatedAt))listEntry(info,t("sim"),seconds(event.simulatedAt));
+   renderEventData(info,event);
+   if(event.note){
+    if(date(event.note.observedAt))listEntry(info,t("observedAt"),relativeTime(run,event.note.observedAt)+" · "+calendar.format(event.note.observedAt));
+    if(t(event.note.tone))listEntry(info,t("tone"),t(event.note.tone));
    }
+   if(event.aggregate){
+    listEntry(info,t("repeated"),number.format(event.aggregate.count));
+    listEntry(info,t("firstOccurrence"),calendar.format(event.aggregate.firstAt));
+   }
+   details.append(info);
+   if(event.observation)renderObservation(event.observation,event.category!=="logbook",auditOpen);
+   if(event.note?.text)details.append(node("p","deb-note-text",event.note.text));
+   if(event.candidates?.length){
+    const duplicates=node("section","deb-candidates");
+    duplicates.append(node("h4","deb-duplicate",t("possibleDuplicate")));
+    for(const id of event.candidates){
+     const candidate=timelineEvents.find(item=>item.id===id);
+     if(candidate)duplicates.append(button(null,[relativeTime(run,observedTime(candidate)),formatEvent(candidate),
+      provenance(candidate,t)].join(" · "),()=>selectEvent(candidate)));
+    }
+    details.append(duplicates);
+   }
+   const samples=node("details","deb-inline-details deb-before-after");
+   const contents=node("div");
+   samples.append(node("summary","",t("beforeAfter")),contents);
+   const eventSamples=()=>root.SimtactDebriefingData?.renderEventSamples({
+    run,at:cursorAt,deviceId:selectedDevice,language
+   })??node("p","note",t("noContext"));
+   const loadSamples=()=>{if(samples.open&&!contents.childElementCount)contents.append(eventSamples());};
+   samples.ontoggle=loadSamples;
+   samples.open=!!sampleOpen;loadSamples();
+   details.append(samples,button(null,t("trendLink"),()=>{
+    graph.open=true;
+    graph.querySelector("summary").focus({preventScroll:true});
+    graph.scrollIntoView({block:"start"});
+   }));
+  }
+  function renderTrendContext(){
+   trendDetails.replaceChildren();
    const samples=contextSamples(cursorAt);
    const bins=selectedBuckets(metric.value).filter(bucket=>!samples.has(bucket.stream)&&
     cursorAt>=bucket.at&&cursorAt<bucket.at+bucket.resolutionMs);
-   if(!samples.size&&!bins.length){details.append(node("p","note",t("noContext")));return;}
+   if(!samples.size&&!bins.length){trendDetails.append(node("p","note",t("noContext")));return;}
    for(const [kind,item] of samples){
     const group=node("section","deb-sample-summary");
     group.append(node("h4","",t(kind)+" · "+seconds((item.at-run.startedAt)/1000)));
     const values=node("dl","deb-data");
     for(const [key,value] of Object.entries(item.values??{}))if(metrics[key]&&Number.isFinite(value))listEntry(values,metricLabel(key),number.format(value));
-    group.append(values.childElementCount?values:node("p","note",t("missingValues")));details.append(group);
+    group.append(values.childElementCount?values:node("p","note",t("missingValues")));trendDetails.append(group);
    }
    for(const bucket of bins){
     const [min,minAt,max,maxAt,missing]=bucket.ranges[metric.value];
@@ -733,10 +1072,10 @@
     if(Number.isFinite(min))group.append(node("p","note",metricLabel(metric.value)+" · "+
      number.format(min)+" ("+rangeAt(minAt)+") – "+number.format(max)+" ("+rangeAt(maxAt)+")"));
     if(missing)group.append(node("p","note",t("unavailableSamples")+" "+number.format(missing)));
-    details.append(group);
+    trendDetails.append(group);
    }
   }
-  function renderObservation(observation,linked){
+  function renderObservation(observation,linked,open){
    const description=event=>root.SimtactLogbook?.describe({event},language)??t("observation");
    if(linked){
     const info=node("dl","deb-data");
@@ -745,22 +1084,16 @@
     details.append(info);
    }
    if(!observation.trail.length)return;
-   const audit=node("details","deb-sample-summary"),list=node("ul","deb-notes");
-   audit.append(node("summary","",t("audit")),list);
-   const line=(label,entry)=>node("li","",[label,entry.event&&description(entry.event),entry.event?.text,
-    t(entry.role),date(entry.observedAt)?t("observedAt")+" "+seconds((entry.observedAt-run.startedAt)/1000):null,
-    date(entry.registeredAt)?t("recordedAt")+" "+calendar.format(entry.registeredAt):null].filter(Boolean).join(" · "));
-   list.append(line(t("original"),{...observation.original,role:observation.role,registeredAt:observation.registeredAt}));
-   for(const revision of observation.trail){
-    const label=revision.type==="correction"?t("correction"):t(revision.related?"matched":"unlinked");
-    list.append(line(label,revision));
-   }
+   const audit=node("details","deb-inline-details deb-audit-details");
+   audit.open=!!open;
+   audit.append(node("summary","",t("audit")),auditList(observation,run,t,calendar,language));
    details.append(audit);
   }
   function renderEventData(list,{data:raw,category:kind}){
    const data=raw??{};
    if(kind==="logbook"){
-    if(date(data.observedAt))listEntry(list,t("observedAt"),calendar.format(data.observedAt));
+    if(date(data.observedAt))listEntry(list,t("observedAt"),relativeTime(run,data.observedAt)+" · "+calendar.format(data.observedAt));
+    if(date(data.registeredAt))listEntry(list,t("recordedAt"),calendar.format(data.registeredAt));
     if(data.event?.medication)listEntry(list,t("drug"),data.event.medication);
     if(Number.isFinite(data.event?.dose))listEntry(list,t("dose"),[number.format(data.event.dose),data.event.unit].filter(Boolean).join(" "));
     if(data.event?.route)listEntry(list,t("route"),displayValue(data.event.route));
@@ -804,32 +1137,37 @@
    }
   }
 
-  function renderDiagnostics(){
-   const findings=new Map();
-   for(const event of run.events){
-    if(event.category!=="diagnostics")continue;
-    const data=event.data??{};
-    const report=data.report??data.sample??(data.results&&date(data.sampledDate)&&date(data.issuedDate)?
-     {id:data.sampleId,sampleType:"arterial",sampledDate:data.sampledDate,issuedDate:data.issuedDate,fio2:data.fio2,
-      sampledAt:data.sampledAt,availableAt:data.availableAt,results:data.results,manual:data.manual,baseline:data.baseline,
-      samplingQuality:data.samplingQuality}:null);
-    const id=report?.id??data.sampleId??data.mediaId;
-    if(!id)continue;
-    const current=findings.get(id)??{};
-    const supplement=event.type==="supplement"&&data.manual&&!current.published&&current.report;
-    findings.set(id,{...current,report:supplement?{...current.report,manual:data.manual,results:data.results??current.report.results}:report??current.report,
-     published:event.type==="publish"||current.published,mediaId:data.mediaId??current.mediaId,
-     sampleId:data.sampleId??current.sampleId,results:data.results??current.results,registeredAt:event.registeredAt});
+  function renderTherapies(){
+   const data=root.SimtactDebriefingData;
+   therapyBody.replaceChildren();
+   if(data)therapyBody.append(data.renderInterventions({run,events:timelineEvents,language,onSelect:selectEvent,formatEvent,drugName}));
+   const {therapyIntervals}=core.metrics(run);
+   if(therapyIntervals.length){
+    const intervalList=node("ul","deb-notes");
+    for(const entry of therapyIntervals)intervalList.append(node("li","",drugName(entry.drug)+" · "+
+     seconds(entry.seconds)+" · "+t(entry.basis==="simulation"?"sim":"duration")));
+    const intervals=node("details","deb-inline-details");
+    intervals.append(node("summary","",t("intervals")),intervalList);
+    therapyBody.append(intervals);
    }
-   const key=run.generation+JSON.stringify([...findings]);
+  }
+  function renderDiagnostics(){
+   const data=root.SimtactDebriefingData;
+   if(!data)return;
+   const {bloodGases,findings}=data.collectDiagnostics(run.events);
+   const key=run.generation+JSON.stringify([bloodGases,findings]);
    if(key===diagnosticKey)return;
    diagnosticKey=key;
    reports.replaceChildren();
-   if(!findings.size){reports.append(node("p","note",t("noDiagnostic")));return;}
-   for(const entry of findings.values()){
+   if(!bloodGases.length&&!findings.length){reports.append(node("p","note",t("noDiagnostic")));return;}
+   const comparison=data.renderBloodGasComparison({entries:bloodGases,language,startedAt:run.startedAt});
+   if(comparison)reports.append(comparison);
+   for(const entry of [...bloodGases,...findings]){
     const details=node("details","deb-finding");
-    const summary=node("summary","",(entry.mediaId?(getMedia?.(entry.mediaId)?.name??t("finding")):t("bloodGas"))+
-     " · "+seconds((entry.registeredAt-run.startedAt)/1000));
+    const title=entry.mediaId?getMedia?.(entry.mediaId)?.name??t("finding"):t("bloodGas");
+    const stamp=entry.collectedAt??entry.registeredAt;
+    const state=t(entry.published?"released":entry.results?"previewResults":"collected");
+    const summary=node("summary","",[title,relativeTime(run,stamp),state,targetLabel(entry.audience,t)].filter(Boolean).join(" · "));
     details.append(summary);
     if(entry.report){
      const diagnostic=root.SimtactDiagnosticReports?.render(entry.report,{language,session});
@@ -848,7 +1186,7 @@
       if(media&&renderMedia)details.append(renderMedia(media));
       else details.append(node("p","note",t("unavailable")));
      };
-    } else details.append(node("p","note",t("noDiagnostic")));
+    } else details.append(node("p","note",t("collected")));
     reports.append(details);
    }
   }
@@ -864,10 +1202,10 @@
    host.append(values);
   }
   function renderMetrics(){
-   const {resuscitation:metrics,therapyIntervals}=core.metrics(run);
+   const {resuscitation:metrics}=core.metrics(run);
    metricsBody.replaceChildren();
    const {episodes,arrestSeconds,noFlow,lowFlow,compressionFraction,interruptions,acceptedShocks,observedShocks}=metrics;
-   if(!episodes.length&&!acceptedShocks&&!observedShocks&&!therapyIntervals.length){metricsBox.hidden=true;return;}
+   if(!episodes.length&&!arrestSeconds){metricsBox.hidden=true;return;}
    metricsBox.hidden=false;
    const list=node("dl","deb-data");
    for(const [key,value] of [["arrestDuration",arrestSeconds],["noFlow",noFlow],["lowFlow",lowFlow]]){
@@ -881,20 +1219,13 @@
    const rosc=episodes.map(episode=>episode.timeToRosc).filter(Number.isFinite);
    if(rosc.length)listEntry(list,t("timeToRosc"),rosc.map(seconds).join(" · "));
    metricsBody.append(node("p","note",t("modelled")),list,node("p","note",t("provenance")));
-   if(therapyIntervals.length){
-    metricsBody.append(node("h4","",t("intervals")));
-    const intervals=node("ul","deb-notes");
-    for(const item of therapyIntervals)intervals.append(node("li","",drugName(item.drug)+" · "+seconds(item.seconds)+" · "+t(item.basis==="simulation"?"sim":"duration")));
-    metricsBody.append(intervals);
-   }
   }
   function renderNotes(){
-   noteList.replaceChildren(...run.events.filter(event=>event.note).map(event=>{
-    const item=node("li");item.append(node("strong","",t(event.note.category)),node("small","",[
-     date(event.note.observedAt)?t("observedAt")+" "+seconds((event.note.observedAt-run.startedAt)/1000):null,
-     t("recordedAt")+" "+calendar.format(event.registeredAt),t(event.note.tone)
-    ].filter(Boolean).join(" · ")),node("p","deb-note-text",event.note.text));return item;
-   }));
+   const opened=[...noteList.querySelectorAll(".deb-feedback-group")].map(group=>group.querySelector("details")?.open);
+   renderFeedback(noteList,feedbackEntries(run,observationGroups,t,language),run,t,calendar);
+   [...noteList.querySelectorAll(".deb-feedback-group")].forEach((group,index)=>{
+    const more=group.querySelector("details");if(more&&opened[index])more.open=true;
+   });
   }
 
   const chartBounds={left:46,right:15,top:15,bottom:29};
@@ -903,7 +1234,7 @@
     (bucket.stream!=="device"||bucket.deviceId===selectedDevice));
   }
   function draw(){
-   if(!run||!visible||!body.isConnected)return;
+   if(!run||!visible||!graph.open||!body.isConnected)return;
    const width=Math.floor(canvas.clientWidth),height=Math.floor(canvas.clientHeight);
    if(width<100||height<100)return;
    const ratio=Math.min(2,root.devicePixelRatio||1);
@@ -944,7 +1275,7 @@
     if(values.length)chartLabel(number.format(value),left-5,y+4,"right");
    }
    for(let i=0;i<4;i++)chartLabel(seconds(interval*i/3000),left+w*i/3,height-8,i===0?"left":i===3?"right":"center");
-   const markers=new Set(filteredEvents().map(event=>Math.round(px(latestEvent(event)))));
+   const markers=new Set(filteredEvents().map(event=>Math.round(px(observedTime(event)))));
    for(const x of markers){
     context.fillStyle="#9eabc733";context.fillRect(x,top,1,h);
     context.fillStyle="#e4edf5";context.beginPath();context.moveTo(x-3,top);context.lineTo(x+3,top);context.lineTo(x,top+6);context.fill();
@@ -971,16 +1302,18 @@
    const position=(event.clientX-bounds.left-left)/(bounds.width-left-right);
    const duration=Math.max(1000,latestTime()-run.startedAt);
    const at=run.startedAt+position*duration;
-   const near=filteredEvents().find(item=>Math.abs(latestEvent(item)-at)<=duration*0.012);
+   const near=filteredEvents().filter(item=>Math.abs(observedTime(item)-at)<=duration*0.012)
+    .sort((a,b)=>Math.abs(observedTime(a)-at)-Math.abs(observedTime(b)-at))[0];
    if(near)selectEvent(near);else setCursor(at);
   };
   metric.onchange=renderCursor;
   series.onchange=()=>{selectedDevice=series.value;renderCursor();};
-  search.oninput=renderTimeline;category.onchange=renderTimeline;
+  const filterChanged=()=>{timelineLimit=14;renderTimeline();};
+  search.oninput=filterChanged;category.onchange=filterChanged;technical.onchange=filterChanged;
   if(typeof ResizeObserver!=="undefined")new ResizeObserver(draw).observe(canvas);
   syncControls();
   return {receive,connection,setVisible,logbookChanged};
  }
  root.SimtactObservationComposer=Object.freeze({create:observationComposer});
- root.SimtactDebriefingPanel=Object.freeze({mount});
+ root.SimtactDebriefingPanel=Object.freeze({mount,mountPresentation});
 })(globalThis);

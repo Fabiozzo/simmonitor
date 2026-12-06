@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
-import {deviceState,liveEdit,monitorNotice} from '../src/session-access.js';
+import {deviceState,liveEdit,monitorNotice,presentationView} from '../src/session-access.js';
+import '../public/event-core.js';
 
 test('device projections expose only render inputs and the publication for that role',()=>{
   const state={rev:12,sys:12,dia:4,rhythm:'vf',therapy:{journal:[{note:'synthetic'}]},
@@ -30,6 +31,23 @@ test('live edits and instrument notices retain only recognized fields and preser
   assert.deepEqual(monitorNotice({id:'pace-1',k:'pace',kind:'start',mode:'dom',rate:90,ma:5,extra:'discard'},17),
     {id:'pace-1',k:'pace',at:17,kind:'start',mode:'dom',rate:90,ma:5});
   assert.deepEqual(monitorNotice({id:'limit-1',k:'lim',lim:{hrLo:40,spo2Lo:6,extra:3}},18).lim,{hrLo:40});
+});
+
+test('presentation projection retains confirmed links while omitting internal evidence',()=>{
+  const {createRun,appendEvent,logbookGroups}=globalThis.SimtactEvents;
+  const run=createRun({session:'internal-room',generation:'exercise',scenario:{id:'private-case',title:'Exercise'},startedAt:1});
+  const official=appendEvent(run,{registeredAt:2,category:'respiration',type:'airway',kind:'accepted',role:'regia',source:'airway',
+    eventKey:'internal-operation',data:{settings:{fio2:0.3,unshared:5},deviceId:'internal-device'}});
+  const observed=appendEvent(official,{registeredAt:3,category:'logbook',type:'observation',kind:'observed',
+    role:'observer',source:'logbook',data:{actorId:'internal-actor',requestId:'internal-request',observedAt:2,
+      event:{category:'oxygen',action:'adjust'}}});
+  const [applied,original]=observed.events;
+  const linked=appendEvent(observed,{registeredAt:4,category:'logbook',type:'link',kind:'observed',role:'regia',
+    source:'logbook',data:{target:original.id,expected:original.id,related:applied.id}});
+  const projected=presentationView(linked);
+  assert.equal(logbookGroups(projected)[0].confirmed,true);
+  assert.equal(projected.events[0].data.settings.fio2,0.3);
+  assert.doesNotMatch(JSON.stringify(projected),/internal|private-case|unshared/);
 });
 
 test('the offline service worker caches the application shell without caching administration, APIs or another origin',async()=>{

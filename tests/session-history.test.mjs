@@ -42,6 +42,45 @@ const otherObserver={role:'observer',id:'observer-two'};
 const instructor={role:'regia',id:'regia'};
 const requestLog=(history,action,now,actor=observer)=>history.request(action,patient,null,now,actor);
 
+test('learning objectives persist on active and historical runs, independently of conclusions',async()=>{
+  const {history,storage}=controller();
+  const started=scenario(1);
+  const generation='run-1';
+  await save(history,undefined,started,initial,'scenario',{type:'start',id:'start'});
+  const {run:original}=await get(history,generation);
+  assert.equal(original.objectives,null);
+  assert.equal(core.report(original).objectives,null);
+  const assessment={type:'objectives',id:'objectives',generation,text:'  Condividere il piano\nValutare la risposta\u0000  '};
+  assert.equal((await requestLog(history,assessment,initial+100)).reason,'forbidden');
+  assert.equal((await requestLog(history,assessment,initial+100,{role:'presentation'})).reason,'forbidden');
+  assert.equal((await requestLog(history,{...assessment,text:42},initial+100,instructor)).reason,'invalid');
+  assert.equal((await requestLog(history,{...assessment,text:'🧪'.repeat(core.limits.maxObjectivesLength+1)},
+    initial+100,instructor)).reason,'invalid');
+  assert.equal((await requestLog(history,assessment,initial+101,instructor)).type,'ack');
+  await history.request({type:'conclusion',id:'conclusion',generation,text:'Piano discusso'},started,null,initial+102);
+  const {run:active}=await get(history,generation);
+  assert.deepEqual(active.objectives,{text:'Condividere il piano\nValutare la risposta',registeredAt:initial+101});
+  assert.deepEqual(active.conclusion,{text:'Piano discusso',registeredAt:initial+102});
+
+  await save(history,started,scenario(2),initial+200,'scenario',{type:'start',id:'next-run'});
+  const closedText='🧪'.repeat(core.limits.maxObjectivesLength);
+  await requestLog(history,{...assessment,id:'objectives-v2',text:closedText},initial+300,instructor);
+  const reopened=new SessionHistory(storage,'synthetic-room');
+  assert.equal((await requestLog(reopened,assessment,initial+400,instructor)).type,'ack');
+  const {run:closed}=await get(reopened,generation);
+  assert.equal(closed.endedAt,initial+200);
+  assert.deepEqual(closed.objectives,{text:closedText,registeredAt:initial+300});
+  assert.deepEqual(core.report(closed).objectives,closed.objectives);
+  assert.deepEqual(closed.conclusion,active.conclusion);
+  assert.equal((await get(reopened,'run-2')).run.objectives,null);
+
+  await requestLog(reopened,{...assessment,id:'clear-objectives',text:'\n \t'},initial+500,instructor);
+  const {run:cleared}=await get(reopened,generation);
+  assert.equal(cleared.objectives,null);
+  assert.deepEqual(cleared.conclusion,active.conclusion);
+  assert.deepEqual(cleared.events,closed.events);
+});
+
 test('logbook restricts exercise and time, preserves original and attributes append-only revisions after reconnect',async()=>{
   const {history,storage}=controller();
   const read={type:'log-get',id:'read'};
@@ -120,6 +159,8 @@ test('accepted commands and device events keep separate metrics while confirmed 
   assert.equal(observation.correlation,'ambiguous');
   assert.deepEqual(observation.candidates,[device.id,official.id]);
   assert.ok(!JSON.stringify(recorded.events).includes('private'));
+  const {run:beforeLink}=await get(history,'run-1');
+  assert.deepEqual(core.logbookCandidates(beforeLink).get(observation.id),observation.candidates);
 
   const another=await requestLog(history,add,initial+1_350,otherObserver);
   const second=another.events.find(item=>item.source==='logbook'&&item.id!==observation.id);

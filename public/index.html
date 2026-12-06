@@ -964,6 +964,7 @@ details.card[open] summary{margin-bottom:10px}
 <link rel="stylesheet" href="/command-center.css">
 <link rel="stylesheet" href="/diagnostic-reports.css">
 <link rel="stylesheet" href="/debriefing-panel.css">
+<link rel="stylesheet" href="/debriefing-review.css">
 <link rel="stylesheet" href="/logbook.css">
 
 <!-- ================= HOME ================= -->
@@ -1496,6 +1497,15 @@ details.card[open] summary{margin-bottom:10px}
   <div id="observerLogbook"></div>
 </section>
 
+<section id="presentation" hidden>
+  <header class="observer-header">
+    <p id="presentationStatus" role="status"></p>
+    <button id="presentationReconnect" type="button" class="btn" hidden></button>
+    <a id="presentationExit" class="btn" href="#"></a>
+  </header>
+  <div id="presentationContent"></div>
+</section>
+
 <div class="sheet-bg" id="rSheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rSheetTitle">
     <h3 id="rSheetTitle"></h3>
@@ -1523,6 +1533,8 @@ details.card[open] summary{margin-bottom:10px}
 <script src="/event-core.js"></script>
 <script src="/logbook.js"></script>
 <script src="/debriefing-panel.js"></script>
+<script src="/debriefing-data.js"></script>
+<script src="/debriefing-share.js"></script>
 <script src="/command-center.js"></script>
 <script>
 "use strict";
@@ -2048,7 +2060,7 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.30-dev';
+const APP_VERSION = '2.31-dev';
 const APP_DATE = '06/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
@@ -2155,6 +2167,7 @@ const Sync = {
         else if(this.role==='regia'&&this.wsOk&&(m.t==='scenario-ack'||m.t==='scenario-rejected')) this.onScenarioResult?.(m.data,m.t==='scenario-ack');
         else if(this.role==='regia'&&this.wsOk&&m.t==='history-capacity') this.onHistory?.(m.t,{});
         else if(this.role==='regia'&&this.wsOk&&['observer-invite-ack','observer-invite-rejected'].includes(m.t)) this.onObserverInvite?.(m.t,m.data);
+        else if(this.role==='regia'&&this.wsOk&&['presentation-invite-ack','presentation-invite-rejected','presentation-invite-changed'].includes(m.t)) this.onPresentationInvite?.(m.t,m.data);
         else if(this.role==='regia'&&this.wsOk&&['history-logbook','logbook-changed'].includes(m.t)) this.onLogbook?.(m.t,m.data);
         else if(this.role==='regia'&&this.wsOk&&['history-list','history-run','history-ack','history-rejected','history-recent'].includes(m.t)){
           this.onHistory?.(m.t,m.data);
@@ -2348,8 +2361,9 @@ const Store = {
 };
 
 /* ================= Router ================= */
-const views = {home:document.getElementById('home'), monitor:document.getElementById('monitor'), regia:document.getElementById('regia'), vent:document.getElementById('vent'), schermo:document.getElementById('schermo'), observer:document.getElementById('observer')};
+const views = {home:document.getElementById('home'), monitor:document.getElementById('monitor'), regia:document.getElementById('regia'), vent:document.getElementById('vent'), schermo:document.getElementById('schermo'), observer:document.getElementById('observer'), presentation:document.getElementById('presentation')};
 const observerFragment=/^#observer-(\d{4})(?:-([0-9a-f]{64}))?$/;
+const debriefingShare=globalThis.SimtactDebriefingShare;
 const demoKeys=new Map();
 function demoKey(code){ return demoKeys.get(code)||safeGet('simtact-private-regia:'+code); }
 function rememberDemoKey(code,key){
@@ -2538,6 +2552,13 @@ function route(){
   let m;
   if((m=observerFragment.exec(location.hash))){
     show('observer',m[1]); started=true; startObserver(m[1],m[2]); return;
+  }
+  if((m=debriefingShare?.fragment.exec(location.hash))){
+    const $=id=>document.getElementById('presentation'+id);
+    show('presentation'); started=true;
+    debriefingShare.start({host:$('Content'),status:$('Status'),exit:$('Exit'),retry:$('Reconnect'),
+      code:m[1],generation:m[2],key:m[3],language:LANG});
+    return;
   }
   if((m=/^monitor-(\d{4})(?:-(defib|icu|spot))?$/.exec(h))){ Monitor.skinOv=m[2]||''; return show('monitor',m[1]); }
   if((m=/^regia-(\d{4})(?:-([0-9a-f]{64}))?$/.exec(h))){
@@ -6023,7 +6044,7 @@ AppShell.init();
 { const ls=document.getElementById('langSel'); for(const k in LANGS){ const o=document.createElement('option'); o.value=k; o.textContent=LANGS[k]; ls.append(o); } ls.value=LANG;
   ls.onchange=()=>{ try{ localStorage.setItem('simmon-lang',ls.value); }catch(e){} location.reload(); }; }
 if(TRANSPORT==='ws'){ const hn=document.getElementById('homeNote'); if(hn) hn.textContent=T('Regia e monitor devono essere connessi a internet.'); }
-if(observerFragment.test(location.hash)) route();
+if(observerFragment.test(location.hash)||debriefingShare?.fragment.test(location.hash)) route();
 else Promise.resolve(Account.boot()).then(()=>{ if(Account.multi) i18nDom(document.getElementById('home')); route(); }, ()=>route());
 </script>
 </body></html>

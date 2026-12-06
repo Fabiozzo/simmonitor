@@ -253,10 +253,10 @@ export class SessionHistory {
   async request(action,state,clock,now,actor) {
     const id=validId(action?.id)?action.id:null;
     if(isLogbookRequest(action))return this.logbook(action,now,actor);
-    if(actor?.role==='observer')return {id,...failure('forbidden')};
+    if(actor&&actor.role!=='regia')return {id,...failure('forbidden')};
     const type=action?.type;
     const allowed={list:[],get:['generation'],note:['generation','category','tone','text','observedAt'],
-      conclusion:['generation','text'],delete:['generation'],finish:['generation']};
+      conclusion:['generation','text'],objectives:['generation','text'],delete:['generation'],finish:['generation']};
     if (typeof type!=='string'||!Object.hasOwn(allowed,type)||
       !Object.keys(action).every(key=>key==='type'||key==='id'||allowed[type].includes(key))||
       (action.id!==undefined&&!id)||(action.generation!==undefined&&!validId(action.generation))) {
@@ -287,9 +287,10 @@ export class SessionHistory {
       if (existing.endedAt===null) return {id,...failure('active')};
       change.index.runs=change.index.runs.filter(item=>item.generation!==generation);
       change.removed.push(generation);
-    } else if (type==='conclusion') {
-      if (typeof action.text!=='string'||[...action.text].length>events.limits.maxConclusionLength) return {id,...failure('invalid')};
-      run=events.setConclusion(run,action.text,now);
+    } else if (type==='conclusion'||type==='objectives') {
+      const max=type==='objectives'?events.limits.maxObjectivesLength:events.limits.maxConclusionLength;
+      if (typeof action.text!=='string'||[...action.text].length>max) return {id,...failure('invalid')};
+      run=type==='objectives'?events.setObjectives(run,action.text,now):events.setConclusion(run,action.text,now);
     } else {
       const {category,tone,text}=action;
       if (typeof text!=='string'||[...text].length>events.limits.maxNoteLength) return {id,...failure('invalid')};

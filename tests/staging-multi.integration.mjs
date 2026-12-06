@@ -89,11 +89,11 @@ async function received(peer, predicate) {
   assert.fail('Expected WebSocket frame among '+peer.frames.map(frame=>frame.t).join(', '));
 }
 
-async function open(mf, hostname, cookie, role, {status=101,origin=hostname,code=room,slug,key}={}) {
-  const search=new URLSearchParams({role,...(slug&&{c:slug})});
+async function open(mf, hostname, cookie, role, {status=101,origin=hostname,code=room,slug,key,generation}={}) {
+  const search=new URLSearchParams({role,...(slug&&{c:slug}),...(generation&&{run:generation})});
   const response=await mf.dispatchFetch(hostname+'/ws/'+code+'?'+search,
     {headers:{origin,Upgrade:'websocket',...(cookie&&{cookie}),
-      ...(key&&{'Sec-WebSocket-Protocol':'simtact.v1, simtact.observer.'+key})}});
+      ...(key&&{'Sec-WebSocket-Protocol':'simtact.v1, simtact.'+role+'.'+key})}});
   assert.equal(response.status,status,'upgrade for '+role);
   if (status!==101) return;
   if (key) assert.equal(response.headers.get('Sec-WebSocket-Protocol'),'simtact.v1');
@@ -101,7 +101,7 @@ async function open(mf, hostname, cookie, role, {status=101,origin=hostname,code
   socket.addEventListener('message',event=>frames.push(JSON.parse(event.data)));
   socket.accept();
   const peer={socket,frames,send:(t,data,editId)=>socket.send(JSON.stringify({t,data,editId}))};
-  peer.init=(await received(peer,frame=>frame.t==='init')).data;
+  peer.init=(await received(peer,frame=>frame.t===(role==='presentation'?'presentation':'init'))).data;
   return peer;
 }
 
@@ -241,6 +241,19 @@ test('local multi-tenant staging migrates, isolates and restores synthetic D1/R2
     const noteId=randomUUID();
     ra.send('history',{type:'note',id:noteId,category:'safety',text:'Osservazione sintetica'});
     const noted=await received(ra,frame=>frame.t==='history-ack'&&frame.data.id===noteId);
+    const generation=noted.data.generation;
+    const finishId=randomUUID();
+    ra.send('history',{type:'finish',id:finishId,generation});
+    await received(ra,frame=>frame.t==='history-ack'&&frame.data.id===finishId);
+    const presentationId=randomUUID();
+    ra.send('presentation-invite',{type:'create',id:presentationId,generation});
+    const {key:presentationKey}=(await received(ra,frame=>frame.t==='presentation-invite-ack'&&frame.data.id===presentationId)).data;
+    const invitation={key:presentationKey,generation};
+    await open(mf,host('beta'),null,'presentation',{...invitation,slug:'alpha',status:403});
+    await open(mf,alias,null,'presentation',{...invitation,slug:'beta',status:403});
+    const audience=await open(mf,alias,null,'presentation',{...invitation,slug:'alpha'});
+    devices.push(audience);
+    assert.equal(audience.init.generation,generation);
 
     for (const peer of devices.splice(0)) peer.socket.close();
     await mf.dispose();
@@ -259,6 +272,9 @@ test('local multi-tenant staging migrates, isolates and restores synthetic D1/R2
     const revivedGuest=await open(mf,host('alpha'),null,'observer',{key:observerKey});
     devices.push(revivedGuest);
     assert.equal(revivedGuest.init,null);
+    const revivedAudience=await open(mf,host('alpha'),null,'presentation',invitation);
+    devices.push(revivedAudience);
+    assert.equal(revivedAudience.init.generation,generation);
     assert.equal(reopened.init.hr,83);
     assert.equal(reopened.init.show,null);
     reopened.send('history',{type:'get',id:randomUUID(),generation:noted.data.generation});
