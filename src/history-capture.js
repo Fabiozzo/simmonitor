@@ -5,7 +5,8 @@ import {scenarioVitals} from './session-scenario.js';
 const vitalKeys=['hr','sys','dia','spo2','rr','etco2','temp10'];
 const ventilatorKeys=['on','mode','fio2','f','peep','dpc','dps','vt','ie','pHi','plim','trig','pmv',
   'ph','th','tl','hf','ets','ramp','apnea','o2','man'];
-const diagnosticKeys=['ph','paco2','pao2','hco3','baseExcess','sao2','lactate','hb'];
+const diagnosticKeys=['ph','paco2','pao2','hco3','baseExcess','sao2','lactate','hb','hct','anionGap'];
+const chemistryKeys=['na','k','cl','ica','glucose'];
 const monitorChannels=['hr','spo2','rr','etco2','temp','sys','dia','map'];
 const thermalDelta={hr:3,sys:4,dia:4,spo2:2,rr:2,etco2:2,temp10:3};
 const mediaId=/^m[0-9a-f]{24}$/;
@@ -158,7 +159,8 @@ function labEvents(before,after,cause) {
     const sample=after.egaSamples?.find(item=>item.id===cause.command.id);
     const old=before?.egaSamples?.find(item=>item.id===cause.command.id);
     if (sample&&(cause.command.type==='sample'||changed(old?.manual,sample.manual))) records.push(entry('diagnostics',cause.command.type,
-      {sampleId:sample.id,...resultOf(sample,['sampledAt','availableAt','samplingQuality','manual'])},
+      {sampleId:sample.id,...resultOf(sample,['sampledAt','availableAt','samplingQuality','manual']),
+        ...(cause.command.type==='supplement'&&{results:numeric(sample.results,diagnosticKeys)})},
       {source:'diagnostics',eventKey:cause.eventKey??(cause.command.type==='sample'?'sample:'+sample.id:undefined)}));
   }
   const previous=before?.egaSamples??[];
@@ -167,7 +169,8 @@ function labEvents(before,after,cause) {
         previous.some(item=>item.id===sample.id&&item.issuedDate!==null)) continue;
     records.push(entry('diagnostics','ready',{sampleId:sample.id,...resultOf(sample,
       ['sampledAt','availableAt','sampledDate','issuedDate','samplingQuality','fio2']),
-    results:numeric(sample.results,diagnosticKeys),manual:numeric(sample.manual,['na','k','glucose','cl'])},
+    results:numeric(sample.results,diagnosticKeys),manual:numeric(sample.manual,chemistryKeys),
+      ...(sample.baseline&&{baseline:numeric(sample.baseline,chemistryKeys)})},
     {kind:'physiology',role:'system',source:'diagnostics',eventKey:'ready:'+sample.id}));
   }
   if ((before?.show?.n??null)===(after.show?.n??null)) return records;

@@ -62,6 +62,9 @@ function labels(tr){
    lactate:tr("Lattato (mmol/L)","Laktat (mmol/L)","Lactate (mmol/L)","Lactate (mmol/L)"),
    bicarbonate:tr("Bicarbonato (mmol/L)","Bicarbonat (mmol/L)","Bicarbonate (mmol/L)","Bicarbonate (mmol/L)"),
    paco2:"PaCO₂ (mmHg)"},
+  bloodChemistry:{na:"Na⁺",k:"K⁺",cl:"Cl⁻",
+   ica:tr("Ca²⁺ ionizzato","Ionisiertes Ca²⁺","Ca²⁺ ionisé","Ionised Ca²⁺"),
+   glucose:tr("Glicemia","Glukose","Glycémie","Blood glucose")},
   actions:{"":tr("Nessuna","Keine","Aucune","None"),control:tr("Controlla il sanguinamento","Blutung stillen","Contrôler le saignement","Control bleeding"),
    relieve:tr("Rimuovi l’ostruzione","Obstruktion aufheben","Lever l’obstruction","Relieve obstruction"),
    "replace-disease":tr("Cambia patologia","Erkrankung ändern","Changer de pathologie","Change disease"),
@@ -152,6 +155,24 @@ function prepareEditor(doc,tr,rebuild,initialPhase){
    value=>setOptional(metabolic,key,value))));
  }
  expanded.append(node("h4",tr("Condizioni metaboliche","Stoffwechsellage","État métabolique","Metabolic conditions")),metabolicFields);
+ const chemistryFields=node("div",undefined,"cc-scenario-fields");
+ const chemistryHelp=node("p",tr(
+  "I campi vuoti usano i valori basali standard. I valori iniziali restano impostati durante lo scenario.",
+  "Leere Felder verwenden die Standard-Ausgangswerte. Die Ausgangswerte bleiben im Szenario eingestellt.",
+  "Les champs vides utilisent les valeurs de départ standard. Les valeurs initiales restent définies pendant le scénario.",
+  "Empty fields use the standard baseline values. The baseline values stay set throughout the scenario."),"note");
+ chemistryHelp.id="edScenarioBloodChemistryHelp";
+ const {bloodChemistryDefaults,bloodChemistryLimits}=root.SimtactMetabolism;
+ const decimal=new Intl.NumberFormat(document.documentElement.lang||undefined,{maximumFractionDigits:2});
+ for(const [key,title] of Object.entries(copy.bloodChemistry)){
+  const input=number("edScenarioMetabolism-"+key,metabolic[key],bloodChemistryLimits[key],"any",
+   value=>setOptional(metabolic,key,input.validity.badInput?NaN:value));
+  input.placeholder=decimal.format(bloodChemistryDefaults[key]);
+  input.setAttribute("aria-describedby",chemistryHelp.id);
+  chemistryFields.append(labelled(title+" (mmol/L)",input));
+ }
+ expanded.append(node("h4",tr("Elettroliti e glicemia basali","Elektrolyte und Glukose zu Beginn",
+  "Électrolytes et glycémie de départ","Baseline electrolytes and glucose")),chemistryHelp,chemistryFields);
  const respiration=patient.respiration??(patient.respiration={});
  const respiratoryFields=node("div",undefined,"cc-scenario-fields");
  respiratoryFields.append(

@@ -25,6 +25,8 @@ export function issueMetabolicSettings(state,clock,action) {
       if (typeof value!=='boolean') return {reason:'invalid'};
     } else if (key==='apneicFio2') {
       if (!Number.isFinite(value) || value<0.21 || value>1) return {reason:'invalid'};
+    } else if (Object.hasOwn(metabolism.bloodChemistryLimits,key)) {
+      if (!metabolism.validBloodChemistry(key,value)) return {reason:'invalid'};
     } else if (!Object.hasOwn(cleaned,key) || cleaned[key]!==value ||
         (value===null && key!=='paco2')) return {reason:'invalid'};
   }

@@ -605,7 +605,7 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       const firstPending = sample(pending,firstId);
       assert.equal(firstPending.issuedDate,null);
       assert.equal(firstPending.availableAt-firstPending.sampledAt,15);
-      for (const field of ['snapshot','results','manual']) assert.equal(Object.hasOwn(firstPending,field),false);
+      for (const field of ['snapshot','results','baseline','manual']) assert.equal(Object.hasOwn(firstPending,field),false);
       await until(observer.messages,frame=>frame.t==='ega-ack'&&frame.data.type==='sample'&&frame.data.id===firstId);
       observer.send('ega',requestFirst);
       await until(observer.messages,()=>observer.messages.filter(frame=>frame.t==='ega-ack'&&frame.data.id===firstId).length===2);
@@ -615,7 +615,7 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       assert.equal(early.data.reason,'unavailable');
       assert.deepEqual(early.data.id,firstId);
 
-      observer.send('metabolism',{settings:{hemoglobin:7,apneicFio2:0.75}});
+      observer.send('metabolism',{settings:{hemoglobin:7,apneicFio2:0.75,na:131,cl:106,k:3.2,ica:1.04,glucose:6.4}});
       observer.send('edit',{drive:0});
       const newInputs = await stateAfter(observer,pending.rev,state=>state.drive===0&&state.metabolismSettings?.hemoglobin===7);
       assert.equal(newInputs.metabolism.oxygen.hb,activated.metabolism.oxygen.hb);
@@ -649,6 +649,11 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       assert.ok(secondIssued.issuedDate>=firstIssued.issuedDate);
       assert.equal(firstIssued.results.hb,13);
       assert.equal(secondIssued.results.hb,7);
+      assert.equal(firstIssued.results.hct,39);
+      assert.equal(secondIssued.results.hct,21);
+      assert.deepEqual(firstIssued.baseline,{na:140,k:4,cl:104,ica:1.2,glucose:5});
+      assert.deepEqual(secondIssued.baseline,{na:131,k:3.2,cl:106,ica:1.04,glucose:6.4});
+      assert.equal(secondIssued.results.anionGap,131-(106+secondIssued.results.hco3));
       assert.equal(firstIssued.results.paco2,activated.metabolism.gas.paco2);
       assert.equal(secondIssued.results.paco2,apneic.metabolism.gas.paco2);
       assert.equal(Object.hasOwn(firstIssued,'snapshot'),false);
@@ -672,7 +677,9 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       assert.equal((await until(observer.messages,frame=>frame.t==='ega-rejected'&&frame.data.type==='supplement')).data.reason,'invalid');
       observer.send('ega',{type:'supplement',id:firstId,values:{na:137}});
       const supplemented = await stateAfter(observer,actual.rev,state=>sample(state,firstId)?.manual.na===137);
-      assert.deepEqual(sample(supplemented,firstId).results,firstIssued.results);
+      const corrected = sample(supplemented,firstId);
+      assert.deepEqual(corrected.results,{...firstIssued.results,anionGap:137-(104+firstIssued.results.hco3)});
+      assert.deepEqual(corrected.baseline,firstIssued.baseline);
       unrelatedTenant.send('ega',{type:'publish',id:firstId,to:'tutti'});
       unrelatedSession.send('ega',{type:'publish',id:firstId,to:'tutti'});
       for(const peer of [unrelatedTenant,unrelatedSession]) {
@@ -683,7 +690,8 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
 
       observer.send('ega',{type:'publish',id:firstId,to:'schermo',template:'poct',units:'si'});
       const published = await stateAfter(receivingScreen,supplemented.rev,state=>state.show?.id===firstId);
-      assert.deepEqual(published.show.report.results,firstIssued.results);
+      assert.deepEqual(published.show.report.results,corrected.results);
+      assert.deepEqual(published.show.report.baseline,firstIssued.baseline);
       assert.deepEqual(published.show.report.manual,{na:137});
       assert.deepEqual([published.show.report.template,published.show.report.units],['poct','si']);
       assert.equal(Object.hasOwn(published.show.report,'snapshot'),false);

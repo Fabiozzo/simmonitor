@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {randomUUID} from 'node:crypto';
 import {cp,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -8,6 +9,7 @@ import {build} from 'esbuild';
 import {convertV4MiniflareOptions,Miniflare} from 'miniflare';
 
 const baseline=process.env.SIMTACT_BASELINE_WORKER;
+const egaBaseline=process.env.SIMTACT_EGA_BASELINE_WORKER;
 const origin='https://demo-upgrade.simtact.test';
 
 async function bundle(entry) {
@@ -95,6 +97,79 @@ test('published baseline updates in place and the untouched checkpoint can boot 
     assert.ok(previous.events.some(event=>event.note?.text==='Note from baseline'));
     assert.equal(previous.events.some(event=>event.note?.text==='Note from upgraded room'),false);
     restored.ws.close(1000);
+  } finally {
+    await mf?.dispose();
+    await rm(directory,{force:true,recursive:true});
+  }
+});
+
+test('2.29.1 reopens 2.29 blood gases unchanged and persists new sample chemistry and its provenance',
+  {skip:!egaBaseline&&'Pass the worker path from an isolated archive of 2.29-dev'},async()=>{
+  const [before,after]=await Promise.all([bundle(egaBaseline),bundle('src/worker.js')]);
+  const directory=await mkdtemp(join(tmpdir(),'simtact-ega-upgrade-'));
+  const send=(peer,t,data)=>peer.ws.send(JSON.stringify({t,data}));
+  const findSample=(state,id)=>state.egaSamples?.find(sample=>sample.id===id);
+  const oldReadyId=randomUUID(),oldPendingId=randomUUID(),newId=randomUUID();
+  let mf;
+  try {
+    mf=runtime(before,directory);
+    const response=await mf.dispatchFetch(origin+'/api/demo-room',{method:'POST',headers:{Origin:origin,'x-sm':'1'}});
+    assert.equal(response.status,201);
+    const room=await response.json();
+    const initial=await connect(mf,room);
+    send(initial,'seed',{hr:78,sys:125,dia:78,rhythm:'sinus',pz:'ADULTO',rr:14,spo2:97,etco2:36});
+    await initial.capture(frame=>frame.t==='state'&&frame.data?.hr===78);
+    send(initial,'hemo-start',{cardiopulmonary:true,metabolism:true});
+    await initial.capture(frame=>frame.t==='hemo-owner');
+    send(initial,'ega',{type:'sample',id:oldPendingId});
+    await initial.capture(frame=>frame.t==='ega-ack'&&frame.data?.id===oldPendingId);
+    send(initial,'ega',{type:'sample',id:oldReadyId,immediate:true});
+    await initial.capture(frame=>frame.t==='ega-ack'&&frame.data?.id===oldReadyId);
+    send(initial,'ega',{type:'publish',id:oldReadyId,to:'schermo'});
+    const oldState=await initial.capture(frame=>frame.t==='state'&&frame.data?.show?.id===oldReadyId);
+    assert.equal(findSample(oldState,oldPendingId).issuedDate,null);
+    assert.equal(Object.hasOwn(oldState.show.report,'baseline'),false);
+    initial.ws.close(1000);
+    await mf.dispose();
+
+    mf=runtime(after,directory);
+    const upgraded=await connect(mf,room);
+    assert.deepEqual(upgraded.init.egaSamples,oldState.egaSamples);
+    assert.deepEqual(upgraded.init.show,oldState.show);
+    const settings={na:132,k:3.1,cl:108,ica:1.04,glucose:6.5};
+    send(upgraded,'metabolism',{settings});
+    await upgraded.capture(frame=>frame.t==='metabolism-ack');
+    send(upgraded,'ega',{type:'sample',id:newId,immediate:true});
+    const newState=await upgraded.capture(frame=>frame.t==='state'&&findSample(frame.data,newId));
+    const result=findSample(newState,newId);
+    assert.deepEqual(result.baseline,settings);
+    assert.equal(result.issuedDate,result.sampledDate);
+    assert.equal(result.sampledAt,result.availableAt);
+    assert.equal(result.results.anionGap,132-(108+result.results.hco3));
+    assert.equal(result.results.hct,3*result.results.hb);
+    assert.deepEqual(newState.show,oldState.show);
+    const generation=(await upgraded.history('list','ega-upgrade-history')).active;
+    await upgraded.capture(frame=>frame.t==='ega-ack'&&frame.data?.id===newId);
+    send(upgraded,'ega',{type:'supplement',id:newId,values:{cl:100}});
+    await upgraded.capture(frame=>frame.t==='ega-ack'&&frame.data?.type==='supplement');
+    upgraded.ws.close(1000);
+    await mf.dispose();
+
+    mf=runtime(after,directory);
+    const recovered=await connect(mf,room);
+    assert.deepEqual(recovered.init.metabolismSettings,settings);
+    const saved=findSample(recovered.init,newId);
+    assert.deepEqual(saved.baseline,settings);
+    assert.deepEqual(saved.manual,{cl:100});
+    assert.equal(saved.results.anionGap,132-(100+result.results.hco3));
+    assert.deepEqual(recovered.init.show,oldState.show);
+    const {run}=await recovered.history('get','ega-upgrade-export',{generation});
+    const ready=run.events.find(event=>event.type==='ready'&&event.data?.sampleId===newId);
+    const supplement=run.events.find(event=>event.type==='supplement'&&event.data?.sampleId===newId);
+    assert.deepEqual(ready.data.baseline,settings);
+    assert.equal(ready.data.results.anionGap,result.results.anionGap);
+    assert.equal(supplement.data.results.anionGap,saved.results.anionGap);
+    recovered.ws.close(1000);
   } finally {
     await mf?.dispose();
     await rm(directory,{force:true,recursive:true});

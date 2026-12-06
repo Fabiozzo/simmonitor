@@ -952,8 +952,8 @@ function instructorState(state,withDefinition=false) {
     visible.scenario={...visible.scenario,definition:scenarioPlan.definition};
   }
   if (!state.egaSamples?.length) return visible;
-  return {...visible,egaSamples:state.egaSamples.map(({snapshot,results,manual,...sample})=>{
-    return sample.issuedDate===null ? sample : {...sample,results,manual};
+  return {...visible,egaSamples:state.egaSamples.map(({snapshot,results,manual,baseline,...sample})=>{
+    return sample.issuedDate===null ? sample : {...sample,results,manual,...(baseline&&{baseline})};
   })};
 }
 

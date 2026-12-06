@@ -23,12 +23,15 @@
   high:["Sopra il riferimento","Über dem Referenzbereich","Au-dessus de la référence","Above reference range"],
   low:["Sotto il riferimento","Unter dem Referenzbereich","Au-dessous de la référence","Below reference range"],
   manual:["Inserito dal formatore","Vom Ausbilder eingegeben","Saisi par le formateur","Entered by the instructor"],
+  baseline:["Valore basale","Ausgangswert","Valeur basale","Baseline value"],
+  derived:["Calcolato","Berechnet","Calculé","Calculated"],
+  estimated:["Stimato","Geschätzt","Estimé","Estimated"],
   reportMode:["Modello di referto","Befundvorlage","Modèle de compte rendu","Report template"],
   simtact:["SIMTACT","SIMTACT","SIMTACT","SIMTACT"],
   poct:["Laboratorio POCT","POCT-Labor","Laboratoire POCT","POCT laboratory"],
   units:["Unità del referto","Befundeinheiten","Unités du compte rendu","Report units"],
-  conventional:["mmHg · g/dL","mmHg · g/dL","mmHg · g/dL","mmHg · g/dL"],
-  si:["kPa · g/L","kPa · g/L","kPa · g/L","kPa · g/L"],
+  conventional:["mmHg · g/dL · %","mmHg · g/dL · %","mmHg · g/dL · %","mmHg · g/dL · %"],
+  si:["kPa · g/L · L/L","kPa · g/L · L/L","kPa · g/L · L/L","kPa · g/L · L/L"],
   sample:["Preleva EGA","BGA abnehmen","Prélever une gazométrie","Draw blood gas"],
   requesting:["Richiesta di prelievo in corso","Entnahmeanfrage läuft","Demande de prélèvement en cours","Requesting blood gas sample"],
   waiting:["In attesa del risultato","Ergebnis ausstehend","Résultat en attente","Awaiting result"],
@@ -41,7 +44,8 @@
   monitor:["Monitor","Monitor","Moniteur","Monitor"],
   schermo:["Schermo partecipanti","Teilnehmerbildschirm","Écran des participants","Participant display"],
   tutti:["Monitor e schermo partecipanti","Monitor und Teilnehmerbildschirm","Moniteur et écran des participants","Monitor and participant display"],
-  extras:["Completa altri analiti","Weitere Analyte ergänzen","Compléter les autres analytes","Add other analytes"],
+  extras:["Correggi gli analiti di questo prelievo","Analyte dieser Probe korrigieren","Corriger les analytes de ce prélèvement","Correct this sample’s analytes"],
+  extrasHint:["I campi vuoti usano il valore acquisito al prelievo, se disponibile.","Leere Felder verwenden den bei der Entnahme erfassten Wert, falls vorhanden.","Un champ vide reprend la valeur au prélèvement si elle est disponible.","Empty fields use the value captured at sampling when available."],
   save:["Salva integrazioni","Ergänzungen speichern","Enregistrer les ajouts","Save additions"],
   saved:["Integrazioni salvate","Ergänzungen gespeichert","Ajouts enregistrés","Additions saved"],
   offline:["Connessione necessaria per il prelievo","Für die Entnahme ist eine Verbindung nötig","Connexion requise pour le prélèvement","Connection required to draw a sample"],
@@ -51,9 +55,18 @@
   failed:["Comando EGA non accettato. Controlla lo stato della sessione.","BGA-Befehl abgelehnt. Sitzungsstatus prüfen.","Commande de gazométrie refusée. Vérifiez la session.","Blood gas command declined. Check the session status."],
   lactate:["Lattato","Laktat","Lactate","Lactate"],
   hb:["Emoglobina","Hämoglobin","Hémoglobine","Haemoglobin"],
+  hct:["Ematocrito (Hct)","Hämatokrit (Hct)","Hématocrite (Hct)","Haematocrit (Hct)"],
+  ica:["Ca²⁺ ionizzato","Ionisiertes Ca²⁺","Ca²⁺ ionisé","Ionized Ca²⁺"],
+  anionGap:["Anion gap","Anionenlücke","Trou anionique","Anion gap"],
+  anionGapFormula:["Anion gap = Na⁺ − (Cl⁻ + HCO₃⁻)","Anionenlücke = Na⁺ − (Cl⁻ + HCO₃⁻)","Trou anionique = Na⁺ − (Cl⁻ + HCO₃⁻)","Anion gap = Na⁺ − (Cl⁻ + HCO₃⁻)"],
+  hctFormula:["Hct stimato (%) ≈ 3 × Hb (g/dL)","Geschätzter Hct (%) ≈ 3 × Hb (g/dL)","Hct estimé (%) ≈ 3 × Hb (g/dL)","Estimated Hct (%) ≈ 3 × Hb (g/dL)"],
   glucose:["Glucosio","Glukose","Glucose","Glucose"],
+  chemistrySettings:["Elettroliti e glicemia basali","Basale Elektrolyt- und Glukosewerte","Électrolytes et glycémie de base","Baseline electrolytes and glucose"],
+  chemistryHint:["I prossimi prelievi usano questi valori del paziente.","Künftige Proben verwenden diese Patientenwerte.","Les prochains prélèvements utilisent ces valeurs du patient.","Future samples use these patient values."],
+  saveChemistry:["Salva valori basali","Ausgangswerte speichern","Enregistrer les valeurs de base","Save baseline values"],
   settings:["Impostazioni metaboliche","Stoffwechseleinstellungen","Paramètres métaboliques","Metabolic settings"],
   saveSettings:["Applica impostazioni","Einstellungen anwenden","Appliquer les paramètres","Apply settings"],
+  settingsOffline:["Connessione necessaria per salvare i valori","Zum Speichern ist eine Verbindung nötig","Connexion requise pour enregistrer les valeurs","Connection required to save values"],
   settingsSaved:["Impostazioni applicate","Einstellungen angewendet","Paramètres appliqués","Settings applied"],
   settingsFailed:["Impostazioni respinte. Controlla i valori e lo stato della sessione.","Einstellungen abgelehnt. Werte und Sitzungsstatus prüfen.","Paramètres refusés. Vérifiez les valeurs et la session.","Settings declined. Check the values and session status."],
   demand:["Fabbisogno metabolico (% del basale)","Stoffwechselbedarf (% des Grundwerts)","Besoins métaboliques (% de la valeur basale)","Metabolic demand (% of baseline)"],
@@ -92,23 +105,28 @@
   simtact:{className:"dr-report--simtact"},
   poct:{className:"dr-report--poct"}
  });
- // The adult teaching intervals match the existing manual EGA defaults where available.
+ // The added Cl, iCa and Hct teaching intervals follow the UChicago arterial EPOC table.
+ // https://uchicagomedlabs.testcatalog.org/show/POCBGAS
+ const pressureSI={unit:"kPa",factor:0.133322368};
  const analyses=Object.freeze({
   ph:{label:"pH",unit:"",limits:[7.35,7.45],digits:2},
-  paco2:{label:"PaCO₂",unit:"mmHg",limits:[35,45],digits:1},
-  pao2:{label:"PaO₂",unit:"mmHg",limits:[80,100],digits:1},
+  paco2:{label:"PaCO₂",unit:"mmHg",limits:[35,45],digits:1,si:pressureSI},
+  pao2:{label:"PaO₂",unit:"mmHg",limits:[80,100],digits:1,si:pressureSI},
   hco3:{label:"HCO₃⁻",unit:"mmol/L",limits:[22,26],digits:1},
   baseExcess:{label:"baseExcess",unit:"mmol/L",limits:[-2,2],digits:1},
   sao2:{label:"SaO₂",unit:"%",limits:[95,100],digits:1},
   lactate:{label:"lactate",unit:"mmol/L",limits:[0.5,2],digits:1},
-  hb:{label:"hb",unit:"g/dL",limits:[12,17],digits:1},
-  na:{label:"Na⁺",unit:"mmol/L",limits:[135,145],digits:1,manual:true},
-  k:{label:"K⁺",unit:"mmol/L",limits:[3.5,5],digits:1,manual:true},
-  glucose:{label:"glucose",unit:"mmol/L",limits:[3.9,6.1],digits:1,manual:true}
+  hb:{label:"hb",unit:"g/dL",limits:[12,17],digits:1,si:{unit:"g/L",factor:10,digits:0}},
+  hct:{label:"hct",unit:"%",limits:[36,53],digits:1,derived:true,si:{unit:"L/L",factor:0.01,digits:3}},
+  na:{label:"Na⁺",unit:"mmol/L",limits:[135,145],digits:1,chemistry:true},
+  k:{label:"K⁺",unit:"mmol/L",limits:[3.5,5],digits:1,chemistry:true},
+  cl:{label:"Cl⁻",unit:"mmol/L",limits:[98,108],digits:1,chemistry:true},
+  ica:{label:"ica",unit:"mmol/L",limits:[1.15,1.35],digits:2,chemistry:true},
+  glucose:{label:"glucose",unit:"mmol/L",limits:[3.9,6.1],digits:1,chemistry:true},
+  anionGap:{label:"anionGap",unit:"mmol/L",digits:1,derived:true}
  });
  const targets=["monitor","schermo","tutti"];
  const sampleId=/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
- const manualLimits={na:[80,200],k:[0.5,20],glucose:[0,80]};
  const numeric=(value,min,max)=>typeof value==="number"&&Number.isFinite(value)&&value>=min&&value<=max;
  const simSeconds=value=>numeric(value,0,1e9);
  const calendarStamp=value=>Number.isSafeInteger(value)&&numeric(value,0,8.64e15);
@@ -116,10 +134,10 @@
  const canonicalTemplate=template=>typeof template==="string"&&Object.hasOwn(templates,template)?template:"simtact";
  const canonicalUnits=units=>unitSets.includes(units)?units:"conventional";
 
- function takeAnalyses(data,manual=false){
+ function takeAnalyses(data,chemistry=false){
   const values={};
   for(const [key,model] of Object.entries(analyses)){
-   if(Boolean(model.manual)===manual&&numeric(data?.[key],-1e4,1e4))values[key]=data[key];
+   if(Boolean(model.chemistry)===chemistry&&numeric(data?.[key],-1e4,1e4))values[key]=data[key];
   }
   return values;
  }
@@ -128,9 +146,11 @@
     !simSeconds(input.sampledAt)||!simSeconds(input.availableAt)||input.availableAt<input.sampledAt||
     !calendarStamp(input.sampledDate)||!numeric(input.fio2,0.2,1))return null;
   const issuedDate=calendarStamp(input.issuedDate)&&input.issuedDate>=input.sampledDate?input.issuedDate:null;
+  const baseline=takeAnalyses(input.baseline,true);
   return {id:input.id,sampleType:input.sampleType,sampledAt:input.sampledAt,availableAt:input.availableAt,
    ...(samplingTypes.includes(input.samplingQuality)?{samplingQuality:input.samplingQuality}:{}),
-   sampledDate:input.sampledDate,issuedDate,fio2:input.fio2,results:takeAnalyses(input.results),manual:takeAnalyses(input.manual,true)};
+   sampledDate:input.sampledDate,issuedDate,fio2:input.fio2,results:takeAnalyses(input.results),manual:takeAnalyses(input.manual,true),
+   ...(Object.keys(baseline).length?{baseline}:{})};
  }
  function cleanPublication(show){
   const sample=cleanSample(show?.report);
@@ -142,15 +162,16 @@
   const useSi=units==="si";
   const out=[];
   for(const [key,model] of Object.entries(analyses)){
-   const source=model.manual?"manual":"generated";
-   const value=(model.manual?sample.manual:sample.results)?.[key];
+   const manual=model.chemistry&&numeric(sample.manual?.[key],-1e4,1e4);
+   const source=model.chemistry?(manual?"manual":"baseline"):model.derived?"derived":"generated";
+   const value=(model.chemistry?(manual?sample.manual:sample.baseline):sample.results)?.[key];
    if(!numeric(value,-1e4,1e4))continue;
-   const [low,high]=model.limits;
+   const [low,high]=model.limits??[];
    const flag=value<low?"low":value>high?"high":"";
-   const pressure=useSi&&model.unit==="mmHg", mass=useSi&&model.unit==="g/dL";
-   const factor=pressure?0.133322368:mass?10:1;
-   out.push({key,label:model.label,value:value*factor,low:low*factor,high:high*factor,source,flag,
-    unit:pressure?"kPa":mass?"g/L":model.unit,digits:mass?0:model.digits});
+   const conversion=useSi?model.si:undefined;
+   const factor=conversion?.factor??1;
+   out.push({key,label:model.label,value:value*factor,...(model.limits?{low:low*factor,high:high*factor}:{}),source,flag,
+    unit:conversion?.unit??model.unit,digits:conversion?.digits??model.digits});
   }
   return out;
  }
@@ -178,6 +199,10 @@
  }
  function column(row,label){
   const heading=node("th","",label);heading.scope="col";row.append(heading);
+ }
+ function annotateSource(cell,result,t){
+  if(!result||result.source==="generated")return;
+  cell.append(node("small","dr-analyte-source",t(result.key==="hct"?"estimated":result.source)));
  }
  function render(raw,options={}){
   const sample=cleanSample(raw);
@@ -208,9 +233,10 @@
   table.setAttribute("aria-label",t("title"));
   for(const key of ["test","result","unit","reference"])column(head,t(key));
   const body=table.createTBody();
-  for(const result of modelRows(sample,raw.units)){
+  const rows=modelRows(sample,raw.units);
+  for(const result of rows){
    const row=body.insertRow(), label=node("th","",t(result.label));label.scope="row";
-   if(result.source==="manual")label.append(node("small","dr-manual",t("manual")));
+   annotateSource(label,result,t);
    row.append(label);
    const format=numberFormat(lang,result.digits);
    const amount=row.insertCell();amount.textContent=format(result.value);
@@ -220,9 +246,12 @@
     flag.setAttribute("aria-label",t(result.flag));flag.title=t(result.flag);amount.append(flag);
    }
    row.insertCell().textContent=result.unit||"—";
-   row.insertCell().textContent=`${format(result.low)}–${format(result.high)}`;
+   row.insertCell().textContent=result.low===undefined?"—":`${format(result.low)}–${format(result.high)}`;
   }
   report.append(table);
+  for(const [key,description] of [["anionGap","anionGapFormula"],["hct","hctFormula"]]){
+   if(rows.some(result=>result.key===key))report.append(node("p","dr-formula",t(description)));
+  }
   return report;
  }
 
@@ -240,7 +269,7 @@
    for(const set of values){
     const result=set.get(key), cell=row.insertCell();
     cell.textContent=result?`${numberFormat(lang,result.digits)(result.value)} ${result.unit}`.trim():"—";
-    if(result?.source==="manual")cell.append(node("small","dr-manual",t("manual")));
+    annotateSource(cell,result,t);
    }
   }
   return table;
@@ -286,13 +315,13 @@
   presentation.append(formatFields);
   const additions=section(t("extras")), form=node("form","dr-fields");
   const manualFields={};
-  for(const key of ["na","k","glucose"]){
-   const input=node("input");input.type="number";input.step="any";[input.min,input.max]=manualLimits[key];
+  for(const [key,range] of Object.entries(root.SimtactMetabolism?.bloodChemistryLimits??{})){
+   const input=node("input");input.type="number";input.step="any";input.inputMode="decimal";[input.min,input.max]=range;
    input.id="rmEgaSupplement-"+key;
    manualFields[key]=input;
    form.append(selectField(`${t(analyses[key].label)} (${analyses[key].unit})`,input));
   }
-  const save=button(t("save"));save.type="submit";form.append(save);additions.append(form);
+  const save=button(t("save"));save.type="submit";form.append(save);additions.append(node("p","note dr-fields-help",t("extrasHint")),form);
   const compare=section(t("compare")), comparative=node("div","dr-comparison-body");compare.append(comparative);
   history.append(selectField(t("history"),select),presentation,display,publishActions,additions,compare);
   host.replaceChildren(heading,draw,guidance,feedback,history);
@@ -366,10 +395,13 @@
      node("p","note",`${t("waiting")} · ${t("simulatedTime")} ${formatTime(selected.availableAt)}`):null;
     if(content)display.replaceChildren(content);else display.replaceChildren();
    }
-   const nextExtras=JSON.stringify([selectedId,selected?.manual]);
+   const nextExtras=JSON.stringify([selectedId,selected?.manual,selected?.baseline]);
    if(extrasKey!==nextExtras){
     extrasKey=nextExtras;
-    for(const [key,input] of Object.entries(manualFields))input.value=selected?.manual?.[key]??"";
+    for(const [key,input] of Object.entries(manualFields)){
+     input.value=selected?.manual?.[key]??"";
+     input.placeholder=selected?.baseline?.[key]===undefined?"":numberFormat(lang,analyses[key].digits)(selected.baseline[key]);
+    }
    }
    const pair=records.filter(sample=>sample.issuedDate!==null).slice(-2);
    const authorized=pair.length===2;compare.hidden=!authorized;
@@ -397,26 +429,31 @@
   };
   select.onchange=()=>{selectedId=select.value;message("");refresh();};
   template.onchange=units.onchange=refresh;
-  const settings=mountSettings({...options,host:options.settingsHost??host});
+  const settings=mountSettings({...options,host:options.settingsHost??host,chemistryHost:host,chemistryAnchor:history});
   refresh();
   return Object.freeze({refresh,status,draw:drawSample});
  }
 
- function mountSettings({host,getState,send,canSend,language}){
+ function mountSettings({host,chemistryHost,chemistryAnchor,getState,send,canSend,language}){
   const model=root.SimtactMetabolism;
   if(!model)return null;
   const t=key=>translate(language,key);
   const details=section(t("settings"));details.classList.add("dr-settings");
   const form=node("form","dr-fields");
+  const chemistry=section(t("chemistrySettings"));chemistry.id="rmBloodChemistry";
+  const chemistryForm=node("form","dr-fields");
   const definitions={
    hemoglobin:{label:t("hb")+" (g/dL)"},metabolicDemand:{label:t("demand")},
    extractionLimit:{label:t("extraction"),scale:100},frc:{label:t("frc")},
    clearance:{label:t("clearance"),scale:100},apneicFio2:{label:t("apneicFio2"),scale:100,range:[0.21,1],value:0.21}
   };
   const initialDefinitions={paco2:{label:t("pCO2Initial")},bicarbonate:{label:t("hco3Initial")},lactate:{label:t("lactateInitial")}};
+  const chemistryDefinitions=Object.fromEntries(Object.entries(model.bloodChemistryLimits??{}).map(([key,range])=>
+   [key,{label:`${t(analyses[key].label)} (${analyses[key].unit})`,range,value:model.bloodChemistryDefaults[key]}]));
+  const chemistryKeys=Object.keys(chemistryDefinitions);
   const initialKeys=Object.keys(initialDefinitions);
   const acidBaseKeys=["paco2","bicarbonate"];
-  const allDefinitions={...definitions,...initialDefinitions};
+  const allDefinitions={...definitions,...initialDefinitions,...chemistryDefinitions};
   const dirty=new Set(), inputs={};
   const acidBasePresets={normal:[null,model.defaultSettings.bicarbonate],hypercapnia:[60,32],metabolicAcidosis:[40,16],mixed:[60,16]};
   const preset=node("select");preset.id="rmMetabolicPreset";
@@ -428,12 +465,13 @@
   const areaForInitial=node("div","dr-settings-initial dr-fields");
   areaForInitial.append(selectField(t("phPreset"),preset));
   const feedback=node("p","note");feedback.hidden=true;feedback.setAttribute("role","status");
+  const chemistryFeedback=node("p","note");chemistryFeedback.hidden=true;chemistryFeedback.setAttribute("role","status");
   for(const [key,def] of Object.entries(allDefinitions)){
    const factor=def.scale??1, range=def.range??model.limits[key];
    const input=node("input");input.type="number";input.step="any";input.inputMode="decimal";input.required=key!=="paco2";
    input.id="rmMetabolic-"+key;
    [input.min,input.max]=range.map(value=>value*factor);
-   const area=initialKeys.includes(key)?areaForInitial:form;
+   const area=initialKeys.includes(key)?areaForInitial:chemistryKeys.includes(key)?chemistryForm:form;
    area.append(selectField(def.label,input));inputs[key]=input;
    input.oninput=()=>{
     dirty.add(key);
@@ -444,8 +482,12 @@
   form.append(discrete,areaForInitial);
   const save=button(t("saveSettings"));save.type="submit";save.id="rmSaveMetabolism";
   form.append(save,feedback);details.append(form);host.append(details);
-  let pending=false,liveState=getState()||{},online=canSend();
-  const notice=value=>{feedback.textContent=value;feedback.hidden=!value;};
+  const saveChemistry=button(t("saveChemistry"));saveChemistry.type="submit";saveChemistry.id="rmSaveBloodChemistry";
+  chemistryForm.append(saveChemistry,chemistryFeedback);
+  chemistry.append(node("p","note dr-fields-help",t("chemistryHint")),chemistryForm);
+  chemistryHost.insertBefore(chemistry,chemistryAnchor);
+  let pending=null,liveState=getState()||{},online=canSend();
+  const notice=(output,value)=>{output.textContent=value;output.hidden=!value;};
   const read=(key,input)=>input.value===""?null:Number((input.valueAsNumber/(allDefinitions[key].scale??1)).toPrecision(12));
   function selectPreset(){
    const values=acidBaseKeys.map(key=>read(key,inputs[key]));
@@ -453,13 +495,20 @@
   }
   function updateControls(){
    const available=liveState.pz==="ADULTO"&&!liveState.caseId;
+   const chemistryAvailable=chemistryKeys.length>0&&liveState.pz==="ADULTO"&&
+    (!liveState.caseId||liveState.scenario?.caseId===liveState.caseId);
    const initialLocked=activeMetabolism(liveState);
    details.hidden=!available;
+   chemistry.hidden=!chemistryAvailable;
    areaForInitial.hidden=initialLocked;
-   save.disabled=!available||!online||pending||dirty.size===0;
-   for(const [key,input] of Object.entries(inputs))input.disabled=!available||!online||pending||(initialLocked&&initialKeys.includes(key));
-   airway.disabled=!available||!online||pending;
-   preset.disabled=!available||!online||pending||initialLocked;
+   save.disabled=!available||!online||!!pending||![...dirty].some(key=>!chemistryKeys.includes(key));
+   saveChemistry.disabled=!chemistryAvailable||!online||!!pending||!chemistryKeys.some(key=>dirty.has(key));
+   for(const [key,input] of Object.entries(inputs)){
+    const editable=chemistryKeys.includes(key)?chemistryAvailable:available&&!(initialLocked&&initialKeys.includes(key));
+    input.disabled=!editable||!online||!!pending;
+   }
+   airway.disabled=!available||!online||!!pending;
+   preset.disabled=!available||!online||!!pending||initialLocked;
   }
   preset.onchange=()=>{
    const picked=acidBasePresets[preset.value];
@@ -468,20 +517,32 @@
    updateControls();
   };
   airway.onchange=()=>{dirty.add("airwayObstructed");updateControls();};
-  form.onsubmit=event=>{
+  function submit(event,group,output){
    event.preventDefault();
-   if(!online||pending||!dirty.size)return;
-   const settings=Object.fromEntries([...dirty].map(key=>[key,key==="airwayObstructed"?airway.checked:read(key,inputs[key])]));
-   if(!send("metabolism",{settings})){notice(t("offline"));return;}
-   pending=true;notice("");updateControls();
-  };
+   if(!online||pending||!event.currentTarget.checkValidity())return;
+   const keys=[...dirty].filter(key=>chemistryKeys.includes(key)===group);
+   if(!keys.length)return;
+   const settings=Object.fromEntries(keys.map(key=>[key,key==="airwayObstructed"?airway.checked:read(key,inputs[key])]));
+   if(!send("metabolism",{settings})){notice(output,t("settingsOffline"));return;}
+   pending={keys,output};notice(output,"");updateControls();
+  }
+  form.onsubmit=event=>submit(event,false,feedback);
+  chemistryForm.onsubmit=event=>submit(event,true,chemistryFeedback);
   function refresh(state,connected){
+   const changedPatient=state.caseId!==liveState.caseId||state.scenario?.generation!==liveState.scenario?.generation;
    liveState=state;online=connected;
-   if(!online)pending=false;
+   if(changedPatient){
+    dirty.clear();
+    notice(feedback,"");notice(chemistryFeedback,"");
+   }
+   if(!online&&pending){
+    notice(pending.output,t("settingsOffline"));
+    pending=null;
+   }
    if(activeMetabolism(state))initialKeys.forEach(key=>dirty.delete(key));
    const canonical=state.metabolismSettings??{};
    for(const [key,input] of Object.entries(inputs)){
-    if(dirty.has(key)||document.activeElement===input)continue;
+    if(!changedPatient&&(dirty.has(key)||document.activeElement===input))continue;
     const def=allDefinitions[key];
     const stored=Object.hasOwn(canonical,key)?canonical[key]:def.value??model.defaultSettings[key];
     const value=stored===null?"":String(Number((stored*(def.scale??1)).toPrecision(12)));
@@ -492,9 +553,9 @@
   }
   function status(reply,accepted){
    if(!pending||(reply?.type&&reply.type!=="metabolism"))return false;
-   pending=false;
-   if(accepted)dirty.clear();
-   notice(t(accepted?"settingsSaved":"settingsFailed"));refresh(getState()||{},canSend());
+   const {keys,output}=pending;pending=null;
+   if(accepted)for(const key of keys)dirty.delete(key);
+   notice(output,t(accepted?"settingsSaved":"settingsFailed"));refresh(getState()||{},canSend());
    return true;
   }
   return {refresh,status};

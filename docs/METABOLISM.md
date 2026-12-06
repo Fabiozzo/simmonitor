@@ -55,9 +55,9 @@ Il pH usa Henderson–Hasselbalch `6,1 + log10(HCO₃⁻/(0,0307 × PaCO₂))`. 
 
 ## EGA e presentazione
 
-Il prelievo arterioso acquisisce ID sintetico, tipo, tempo simulato e calendario di prelievo, contesto fisiologico, analiti generati e istante di disponibilità sul clock esistente. Campioni ripetuti sono consultabili in ordine cronologico. I valori originari restano legati al prelievo. Gli eventuali analiti inseriti dal formatore hanno una provenienza separata. Il tempo di calendario etichetta il referto per la lettura; la disponibilità segue il tempo simulato.
+Il prelievo arterioso acquisisce ID sintetico, tipo, tempo simulato e calendario di prelievo, contesto fisiologico, analiti generati e istante di disponibilità sul clock esistente. Campioni ripetuti sono consultabili in ordine cronologico. I valori originari restano legati al prelievo. Gli eventuali analiti inseriti dal formatore hanno una provenienza separata. Il tempo di calendario etichetta il referto per la lettura. Il campione registra anche il tempo simulato.
 
-La latenza è di 15 secondi simulati. Il registro conserva fino a 24 campioni; oltre tale capacità il prelievo nuovo sostituisce il risultato completo più vecchio, oppure attende spazio se tutti i campioni sono in lavorazione. La fotografia fisiologica resta nel Durable Object; al browser di regia arrivano i metadati e, alla disponibilità, gli analiti. Ai dispositivi arriva solo il risultato pubblicato e destinato al loro ruolo. In caso di pausa, prelievi pendenti e tempo simulato si fermano insieme.
+Il contratto precedente prevede 15 secondi simulati di attesa. Il registro conserva fino a 24 campioni; oltre tale capacità il prelievo nuovo sostituisce il risultato completo più vecchio, oppure attende spazio se tutti i campioni sono in lavorazione. La fotografia fisiologica resta nel Durable Object; al browser di regia arrivano i metadati e, alla disponibilità, gli analiti. Ai dispositivi arriva solo il risultato pubblicato e destinato al loro ruolo. In caso di pausa, prelievi pendenti e tempo simulato si fermano insieme.
 
 Il template usa il risultato strutturato. Il formato SIMTACT è predefinito. Il primo formato POCT locale offre intestazione della struttura, ID sintetici, orari, FiO₂, tipo di campione, intervalli illustrativi, segnalazione alto/basso, unità convertibili e alternanza di righe chiare. Il rendering si identifica come simulazione. La pubblicazione è un'azione esplicita nel flusso Esami con scelta della destinazione. Referti manuali e allegati delle fasi continuano a usare l'archivio diagnostico esistente. La struttura di template e unità lascia spazio a impostazioni per struttura. L'editor grafico, la configurazione tenant persistente, la stampa e il PDF restano pianificati.
 
@@ -66,6 +66,27 @@ Il template usa il risultato strutturato. Il formato SIMTACT è predefinito. Il 
 Il comando **Preleva EGA** rende subito consultabile in Regia un campione dello stato metabolico autorevole. La preparazione dei prelievi precedenti segue ancora il tempo simulato. La pubblicazione richiede la scelta del destinatario e un'azione esplicita.
 
 Il campione dal modello è disponibile quando lo stato metabolico integrato è attivo nella sessione, anche durante una pausa che conserva quello stato. I vitali manuali non determinano pH, PaCO₂, bicarbonato e lattato. SpO₂ ed EtCO₂ descrivono misure periferiche o respiratorie e non definiscono la perfusione, lo scambio arterioso e le riserve metaboliche necessari per ricostruire il campione. In sessioni manuali o scenari tradizionali restano consultabili i reperti predisposti nell'archivio diagnostico.
+
+### Completamento EGA 2.29.1
+
+Il profilo paziente dei casi dinamici e ibridi accetta Na⁺, K⁺, Cl⁻, Ca²⁺ ionizzato e glicemia nelle condizioni metaboliche avanzate. In Regia, **Elettroliti e glicemia basali** consente al formatore di aggiornare gli stessi analiti per i prelievi successivi. I valori sono in mmol/L e rimangono stabili durante il caso, comprese le fasi e la riconnessione. Il riavvio del caso ricarica il profilo preparato.
+
+| Analita | Valore basale didattico (mmol/L) |
+| --- | ---: |
+| Na⁺ | 140 |
+| K⁺ | 4,0 |
+| Cl⁻ | 104 |
+| Ca²⁺ ionizzato | 1,20 |
+| Glicemia | 5,0 |
+
+Il campione conserva i valori basali in `baseline`, i valori del modello e le derivazioni in `results` e le integrazioni esplicite del singolo referto in `manual`. Il valore immesso sul singolo campione prevale per quel campione. I referti storici conservano gli analiti effettivamente acquisiti. Gli intervalli visualizzati sono illustrativi per la simulazione adulta. [Pannello arterioso POCT, UChicago Medicine](https://uchicagomedlabs.testcatalog.org/show/POCBGAS)
+
+- **Gap anionico (mmol/L)** = **Na⁺ − (Cl⁻ + HCO₃⁻)**. Usa sodio e cloro effettivi del campione e il bicarbonato acquisito, nella convenzione senza potassio e senza correzione per l’albumina. Si ricalcola se il formatore integra sodio o cloro sul campione. Con un componente assente il risultato resta indisponibile. [Formula, Merck Manual Professional](https://www.merckmanuals.com/professional/nephrology/acid-base-regulation-and-disorders/acid-base-disorders)
+- **Hct stimato (%)** = **3 × Hb (g/dL)**, assumendo una concentrazione corpuscolare media fissa di circa 33,3 g/dL. Hb proviene dal modello al momento del prelievo. Hct è una derivazione, priva di una dinamica eritrocitaria indipendente. [Relazione fra Hb, Hct e MCHC](https://www.mdpi.com/2038-8330/18/6/90)
+
+SIMTACT e POCT usano lo stesso campione con le unità configurabili. Elettroliti e glicemia vengono acquisiti al prelievo immediato come valori basali del paziente. Il modello continua a calcolare gas, pH, bicarbonato, Hb e lattato con le dinamiche esistenti. La pubblicazione resta esplicita.
+
+Sono passati i 32 file della suite Node e quattro integrazioni pertinenti in Miniflare, compresa la riapertura di una copia della 2.29 con referti pronti e in attesa. Il pilot Chromium ha verificato preparazione e aggiornamento dei valori, prelievo, entrambi i template, conversioni e pubblicazione a 360, 390, 768 e 1440 px in IT, DE, FR ed EN. Il dry run usa il profilo DEV 229 e gli stessi binding della 2.29.
 
 ## Ambito
 

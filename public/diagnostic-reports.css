@@ -15,6 +15,7 @@
 .dr-options:not([open]){padding-bottom:0}
 .dr-options summary{min-height:44px;padding:11px 0;cursor:pointer;line-height:1.35;overflow-wrap:anywhere}
 .dr-options form{margin:0}
+.dr-panel .dr-fields-help{margin:0 0 8px}
 .dr-checkbox{display:flex;min-height:44px;gap:8px;align-items:center;font-size:14px;cursor:pointer}
 .dr-checkbox input{inline-size:1.15em;block-size:1.15em;flex:none;accent-color:#4bd5bd}
 .dr-settings-initial{grid-column:1/-1;padding-top:8px;border-top:1px solid #324757}
@@ -34,7 +35,8 @@
 .dr-table thead th:nth-child(2){width:21%}
 .dr-table thead th:nth-child(3){width:18%}
 .dr-table td{font-variant-numeric:tabular-nums}
-.dr-table .dr-manual{display:block;color:#4e626f;font-size:0.79em;font-weight:500;line-height:1.25;margin-top:3px}
+.dr-table .dr-analyte-source{display:block;color:#4e626f;font-size:0.79em;font-weight:500;line-height:1.25;margin-top:3px}
+.dr-report .dr-formula{margin:8px 0 0;font-size:.875em;color:#294454}
 .dr-flag{color:#9e1d27;font-weight:800;margin-inline-start:4px}
 .dr-table tr[data-flag]>td:first-of-type{color:#9e1d27;font-weight:700}
 .dr-report--simtact .dr-table thead{background:#e5f1ee}
@@ -44,7 +46,7 @@
 .dr-report--poct .dr-table tbody tr:nth-child(even){background:#eff1f2}
 .dr-options .dr-comparison{color:#eef4f8;font-size:13px}
 .dr-comparison th{width:33.333%}
-.dr-comparison .dr-manual{color:#c4cbd2}
+.dr-comparison .dr-analyte-source{color:#c4cbd2}
 #mvBody .dr-report{max-height:100%;overflow:auto}
 @media (max-width:430px){
  .dr-report-meta{grid-template-columns:minmax(0,0.8fr) minmax(0,1.2fr);gap:4px 8px}

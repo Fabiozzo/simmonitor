@@ -26,6 +26,8 @@ const copy=[
   ['fr',768,'Contrôle manuel','Exercice'],
   ['en',1440,'Manual control','Run'],
 ];
+const authoredBloodChemistry={cl:113,ica:1.04};
+const sampledBloodChemistry={na:140,k:4,cl:113,ica:1.04,glucose:5};
 const action=(page,type)=>page.locator(`#ccActionPanel [data-scenario-action="${type}"]`);
 const status=(page,state)=>page.waitForFunction(value=>document.getElementById('ccRunStatus')?.dataset.state===value,state);
 const elapsed=page=>page.evaluate(()=>Regia.s.scenario?.elapsed??0);
@@ -183,7 +185,16 @@ async function checkControls(page,locale,manual,pickerLabel,width){
   await mode.selectOption('hybrid');
   await page.locator('#edScenarioProfile').waitFor();
   assert.equal(await page.locator('#rEditor details[open]').count(),0);
+  const advanced=page.locator('#rEditor .cc-scenario-advanced');
+  await advanced.locator(':scope > summary').click();
+  for(const key of Object.keys(sampledBloodChemistry)){
+    const field=advanced.locator('#edScenarioMetabolism-'+key);
+    assert.ok(await field.isEditable());
+    assert.equal(await field.inputValue(),'');
+    assert.ok(await field.getAttribute('placeholder'),'an empty field shows its baseline default');
+  }
   await fits(page);
+  await advanced.locator(':scope > summary').click();
   await page.locator('#rEditor .cc-scenario-editor').waitFor();
   await tab(page,'comandi');
   const preview=page.locator('.cc-preview .cc-expand');
@@ -243,10 +254,18 @@ async function startScenario(page,{duplicate=false}={}){
     await page.locator('#edTitle').fill(copyTitle);
     await page.locator('#edF1n').fill('Rivalutazione fittizia');
     assert.equal(await page.locator('#rEditor details[open]').count(),0);
+    await page.locator('#rEditor .cc-scenario-advanced > summary').click();
+    for(const [key,value] of Object.entries(authoredBloodChemistry)){
+      await page.locator('#edScenarioMetabolism-'+key).fill(String(value));
+    }
     await page.getByRole('button',{name:'Salva caso',exact:true}).click();
     const saved=page.locator('#rMyCases .ccard').filter({has:page.getByRole('heading',{name:copyTitle,exact:true})});
     await saved.getByRole('button',{name:'Modifica',exact:true}).click();
     assert.equal(await page.locator('#edF1n').inputValue(),'Rivalutazione fittizia');
+    await page.locator('#rEditor .cc-scenario-advanced > summary').click();
+    for(const [key,value] of Object.entries(authoredBloodChemistry)){
+      assert.equal(await page.locator('#edScenarioMetabolism-'+key).inputValue(),String(value));
+    }
     await page.getByRole('button',{name:'Annulla',exact:true}).click();
     await saved.locator('button.primary').click();
   }else await card.locator('button.primary').click();
@@ -336,6 +355,7 @@ async function checkReconnection(owner,follower,gate){
   await number.fill('80');
   await number.press('Enter');
   await follower.waitForFunction(()=>Regia.s.hr===80);
+  await owner.waitForFunction(()=>Regia.s.hr===80&&document.getElementById('rg-hr').value==='80');
   assert.equal(await rate.inputValue(),'80','numeric entry and slider use the same setting');
   await mode.getByRole('button',{name:'Attiva evoluzione automatica',exact:true}).click();
   await status(follower,'running');
@@ -425,12 +445,57 @@ async function checkEducationalWorkflow(owner,monitor){
   const sample=await owner.evaluate(()=>Regia.s.egaSamples.at(-1));
   assert.equal(sample.issuedDate,sample.sampledDate,'sample is ready at collection');
   assert.equal(sample.availableAt,sample.sampledAt,'sample has no simulated processing time');
+  assert.deepEqual(sample.baseline,sampledBloodChemistry);
+  assert.deepEqual(sample.manual,{});
+  assert.equal(sample.results.hct,3*sample.results.hb);
+  assert.equal(sample.results.anionGap,sample.baseline.na-(sample.baseline.cl+sample.results.hco3));
   assert.ok(await owner.locator('[data-tab=comandi]').isVisible(),'collection keeps the Regia context');
   assert.ok(await owner.locator('#ccActionPanel #rmPublishEga').isVisible());
   assert.ok(!await monitor.evaluate(()=>Monitor.s.show?.report),'sampling does not publish to participants');
+  const report=owner.locator('#ccActionPanel .dr-report');
+  await report.waitFor();
+  assert.ok(await report.evaluate(article=>article.classList.contains('dr-report--simtact')));
+  const labels=await report.locator('tbody th').allTextContents();
+  for(const label of ['Na⁺','K⁺','Cl⁻','Ca²⁺ ionizzato','Glucosio','Emoglobina','Ematocrito (Hct)','Anion gap']){
+    assert.ok(labels.some(value=>value.startsWith(label)),label+' is present in the report');
+  }
+  const hct=report.getByRole('row').filter({has:owner.getByRole('rowheader',{name:/^Ematocrito/})});
+  assert.equal(await hct.locator('td').nth(1).innerText(),'%');
+  assert.match(await report.innerText(),/Anion gap = Na⁺ − \(Cl⁻ \+ HCO₃⁻\)/);
+  const template=owner.locator('#rmEgaTemplate');
+  const settings=template.locator('xpath=ancestor::details[1]');
+  if(!await settings.evaluate(element=>element.open)) await settings.locator(':scope > summary').click();
+  await template.selectOption('poct');
+  await owner.locator('#rmEgaUnits').selectOption('si');
+  await owner.locator('#ccActionPanel .dr-report--poct').waitFor();
+  assert.equal(await hct.locator('td').nth(1).innerText(),'L/L');
   await owner.locator('#rmEgaTarget').selectOption('monitor');
   await owner.locator('#rmPublishEga').click();
   await monitor.waitForFunction(()=>Monitor.s.show?.to==='monitor'&&Monitor.s.show?.report?.results?.ph);
+  const published=await monitor.evaluate(()=>Monitor.s.show.report);
+  assert.deepEqual(published.baseline,sample.baseline);
+  assert.equal(published.results.anionGap,sample.results.anionGap);
+  assert.equal(published.template,'poct');
+  assert.equal(published.units,'si');
+  const monitorReport=monitor.locator('.dr-report--poct');
+  await monitorReport.waitFor();
+  assert.match(await monitorReport.innerText(),/Anion gap = Na⁺ − \(Cl⁻ \+ HCO₃⁻\)/);
+  assert.ok(await monitorReport.getByRole('cell',{name:'L/L',exact:true}).isVisible());
+  const baselineSettings=owner.locator('#rmBloodChemistry');
+  await baselineSettings.locator(':scope > summary').click();
+  const liveChloride=baselineSettings.locator('#rmMetabolic-cl');
+  assert.equal(await liveChloride.inputValue(),String(authoredBloodChemistry.cl));
+  const newChloride=107;
+  await liveChloride.fill(String(newChloride));
+  await baselineSettings.locator('#rmSaveBloodChemistry').click();
+  await owner.waitForFunction(value=>Regia.s.metabolismSettings?.cl===value,newChloride);
+  assert.deepEqual(await owner.evaluate(()=>Regia.s.egaSamples.at(-1).baseline),sample.baseline);
+  await owner.locator('#ccActionPanel #rmDrawEga').click();
+  await owner.waitForFunction(id=>Regia.s.egaSamples.at(-1)?.id!==id,sample.id);
+  const later=await owner.evaluate(()=>Regia.s.egaSamples.at(-1));
+  assert.deepEqual(later.baseline,{...sample.baseline,cl:newChloride});
+  assert.equal(later.results.anionGap,later.baseline.na-(newChloride+later.results.hco3));
+  assert.deepEqual(await monitor.evaluate(()=>Monitor.s.show.report),published);
   assert.ok(!frames.get(monitor).some(frame=>frame.t.startsWith('history')||frame.data?.therapy||frame.data?.disease));
   await closeAction(owner);
   await openCaseControls(owner);

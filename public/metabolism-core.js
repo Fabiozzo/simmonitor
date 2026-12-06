@@ -24,6 +24,13 @@
   const defaultSettings=Object.freeze({hemoglobin:13,metabolicDemand:100,extractionLimit:0.65,frc:2.5,
     clearance:1,bicarbonate:referenceBicarbonate,paco2:null,lactate:1});
 
+  // Sampled patient baselines in mmol/L. The metabolic integrator only reads limits above.
+  const bloodChemistryDefaults=Object.freeze({na:140,k:4,cl:104,ica:1.2,glucose:5});
+  const bloodChemistryLimits=Object.freeze({
+    na:Object.freeze([80,200]),k:Object.freeze([0.5,20]),cl:Object.freeze([50,160]),
+    ica:Object.freeze([0.3,3]),glucose:Object.freeze([0,80])
+  });
+
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   const bounded=(value,min,max,fallback)=>Number.isFinite(value)?clamp(value,min,max):fallback;
   const finiteFields=(value,keys)=>value&&keys.every(key=>Number.isFinite(value[key]));
@@ -31,6 +38,19 @@
   function cleanSettings(raw){
     return Object.fromEntries(Object.entries(limits).map(([field,[min,max]])=>
       [field,bounded(raw?.[field],min,max,defaultSettings[field])]));
+  }
+
+  function validBloodChemistry(field,value){
+    if(!Object.hasOwn(bloodChemistryLimits,field)||!Number.isFinite(value))return false;
+    const [min,max]=bloodChemistryLimits[field];
+    return value>=min&&value<=max;
+  }
+
+  function cleanBloodChemistry(raw){
+    return Object.fromEntries(Object.entries(bloodChemistryDefaults).map(([field,defaultValue])=>{
+      const value=raw?.[field];
+      return [field,validBloodChemistry(field,value)?value:defaultValue];
+    }));
   }
 
   function cleanEffects(raw,refined=false){
@@ -322,5 +342,6 @@
   }
 
   root.SimtactMetabolism=Object.freeze({defaultSettings,limits,cleanSettings,cleanEffects,
+    bloodChemistryDefaults,bloodChemistryLimits,validBloodChemistry,cleanBloodChemistry,
     initializeMetabolism,cleanMetabolism,stepMetabolism,upgradeMetabolism});
 })(globalThis);

@@ -50,6 +50,31 @@ test('the initial patient validates independent gas, buffer, haemoglobin, respir
   assert.equal(scenario.initialTherapy({}),null);
 });
 
+test('baseline electrolytes and glucose survive case validation and JSON round trips',()=>{
+  const metabolism={na:128,k:5.7,cl:112,ica:1.04,glucose:0,paco2:null};
+  for(const mode of ['dynamic','hybrid']){
+    const original=make({mode,patient:{metabolism}});
+    const restored=JSON.parse(JSON.stringify(original));
+    const validated=scenario.validateCase(restored);
+    assert.ok(validated.ok);
+    assert.deepEqual(validated.specification.patient.metabolism,metabolism);
+    validated.specification.patient.metabolism.ica=1.2;
+    assert.equal(restored.diseaseScenario.patient.metabolism.ica,1.04);
+  }
+  const earlier=make({patient:{metabolism:{hemoglobin:10}}});
+  assert.deepEqual(scenario.validateCase(earlier).specification.patient.metabolism,{hemoglobin:10});
+});
+
+test('baseline electrolytes and glucose reject invalid levels alongside existing metabolic settings',()=>{
+  for(const [key,value] of Object.entries({na:201,k:0.4,cl:49,ica:3.1,glucose:-1})){
+    const patient={metabolism:{hemoglobin:10,[key]:value}};
+    assert.deepEqual(scenario.validateCase(make({patient})),{ok:false,reason:'invalid-patient'});
+  }
+  for(const value of [null,'1.2',NaN]){
+    assert.deepEqual(scenario.validatePatient({metabolism:{ica:value}}),null);
+  }
+});
+
 test('the validator reports incompatible initial state or range errors without editing the saved case',()=>{
   const invalid=make({fasi:[{stato:{hr:25,sys:100,dia:40}},{stato:{}}]});
   assert.deepEqual(scenario.validateCase(invalid),{ok:false,reason:'unrepresentable',phase:0});

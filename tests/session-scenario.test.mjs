@@ -87,6 +87,23 @@ test('a case seeds oxygen, acid-base, Hb and therapy without retroactively aging
   assert.deepEqual(command({state:starter,clock:null},'start',{caseId:'bad'},{doc:bad}),{reason:'unrepresentable'});
 });
 
+test('authored blood chemistry persists across scenario phases, pause and JSON restoration',()=>{
+  const doc=structuredClone(defined);
+  const baseline={na:130,k:5.4,cl:108,ica:1.02,glucose:2.8};
+  Object.assign(doc.diseaseScenario.patient.metabolism,baseline);
+  const phase=command(advance(begin(doc),4),'phase',{index:1},{id:'chemistry-phase'});
+  const paused=command(phase,'pause',{}, {id:'chemistry-pause'});
+  const restored=JSON.parse(JSON.stringify(paused.state));
+  assert.deepEqual(Object.fromEntries(Object.keys(baseline).map(key=>[key,restored.metabolismSettings[key]])),baseline);
+  const draw=issueBloodGas(restored,null,{
+    type:'sample',immediate:true,id:'00000000-0000-4000-8000-000000000221'
+  },phase.clock.at);
+  assert.ok(draw.state,draw.reason);
+  assert.deepEqual(draw.state.egaSamples[0].baseline,baseline);
+  assert.equal(draw.state.egaSamples[0].issuedDate,phase.clock.at);
+  assert.equal(draw.state.metabolism,restored.metabolism);
+});
+
 test('phase CAS and persistent receipts protect prior inputs; repeat publishes presentation without applying actions again',()=>{
   const active=advance(begin(),10);
   const competingVersion=active.state.scenario.phaseRevision;

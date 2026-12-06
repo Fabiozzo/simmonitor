@@ -58,7 +58,8 @@
     if(!only(raw,['metabolism','respiration','therapies','weight']))return null;
     const patient={};
     if(raw.metabolism!==undefined){
-      patient.metabolism=numberSettings(raw.metabolism,{...root.SimtactMetabolism.limits,...metabolicBounds},
+      const {limits,bloodChemistryLimits}=root.SimtactMetabolism;
+      patient.metabolism=numberSettings(raw.metabolism,{...limits,...bloodChemistryLimits,...metabolicBounds},
         ['airwayObstructed'],['paco2']);
       if(!patient.metabolism)return null;
     }

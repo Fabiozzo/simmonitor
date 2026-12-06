@@ -9,21 +9,36 @@ const units = new Set(['conventional','si']);
 const allowedFields = {
   sample:['sampleType','immediate'],publish:['to','template','units'],supplement:['values']
 };
-const manualAnalytes = {na:[80,200],k:[0.5,20],glucose:[0,80]};
+const metabolismModel = globalThis.SimtactMetabolism;
+
+function withAnionGap(results,baseline,manual) {
+  const updated = {...results};
+  const na = manual?.na ?? baseline?.na;
+  const cl = manual?.cl ?? baseline?.cl;
+  const hco3 = results.hco3;
+  if ([na,cl,hco3].every(Number.isFinite)) updated.anionGap = na-(cl+hco3);
+  else delete updated.anionGap;
+  return updated;
+}
 
 function prepareSample(state,id,now,immediate) {
   const {gas,oxygen,acidBase,lactate,stores,elapsed,samplingQuality} = state.metabolism;
   const mechanics = state.cardioPulmonary.mechanics;
   const {hr,sys,dia,rr,temp10} = state;
   const fio2 = inspiredOxygen(state,mechanics);
+  const baseline = metabolismModel.cleanBloodChemistry(state.metabolismSettings);
+  // Hb is modeled. Hct is an estimate assuming a fixed normal MCHC, expressed here in percent.
+  const results = withAnionGap({
+    ph:acidBase.ph,paco2:gas.paco2,pao2:gas.pao2,hco3:acidBase.bicarbonate,
+    baseExcess:acidBase.baseExcess,sao2:gas.sao2,lactate:lactate.arterial,hb:oxygen.hb,hct:3*oxygen.hb
+  },baseline);
   return {
     id,sampleType:'arterial',sampledAt:elapsed,availableAt:immediate ? elapsed : elapsed+turnaroundSeconds,
     sampledDate:now,issuedDate:immediate ? now : null,fio2,...(samplingQuality ? {samplingQuality} : {}),
     snapshot:structuredClone({vitals:{hr,sys,dia,rr,temp10},phase:state.resus?.phase??'conventional',
       perfusion:state.cardioPulmonary.perfusion,mechanics,
       airwayObstructed:state.metabolismSettings?.airwayObstructed===true,gas,oxygen,acidBase,lactate,stores}),
-    results:{ph:acidBase.ph,paco2:gas.paco2,pao2:gas.pao2,hco3:acidBase.bicarbonate,
-      baseExcess:acidBase.baseExcess,sao2:gas.sao2,lactate:lactate.arterial,hb:oxygen.hb},manual:{}
+    results,baseline,manual:{}
   };
 }
 
@@ -59,21 +74,21 @@ export function issueBloodGas(state,clock,action,now) {
     const {values} = action;
     if (!values || typeof values!=='object' || Array.isArray(values) || !Object.keys(values).length) return {reason:'invalid'};
     for (const [key,value] of Object.entries(values)) {
-      if (!Object.hasOwn(manualAnalytes,key)) return {reason:'invalid'};
-      const [min,max] = manualAnalytes[key];
-      if (value!==null && (!Number.isFinite(value) || value<min || value>max)) return {reason:'invalid'};
+      if (!Object.hasOwn(metabolismModel.bloodChemistryLimits,key) ||
+          value!==null && !metabolismModel.validBloodChemistry(key,value)) return {reason:'invalid'};
     }
     const manual = {...sample.manual,...values};
     for (const [key,value] of Object.entries(values)) if (value===null) delete manual[key];
-    const updated = samples.with(index,{...sample,manual});
+    const results = withAnionGap(sample.results,sample.baseline,manual);
+    const updated = samples.with(index,{...sample,manual,results});
     return {state:{...state,egaSamples:updated},clock};
   }
 
   const {to,template='simtact',units:system='conventional'} = action;
   if (!audiences.has(to) || !templates.has(template) || !units.has(system)) return {reason:'invalid'};
-  const {id,sampleType,sampledAt,availableAt,sampledDate,issuedDate,fio2,results,manual,samplingQuality} = sample;
+  const {id,sampleType,sampledAt,availableAt,sampledDate,issuedDate,fio2,results,manual,baseline,samplingQuality} = sample;
   const report = {id,sampleType,sampledAt,availableAt,sampledDate,issuedDate,fio2,
-    results,manual,template,units:system,...(samplingQuality ? {samplingQuality} : {})};
+    results,manual,template,units:system,...(baseline ? {baseline} : {}),...(samplingQuality ? {samplingQuality} : {})};
   const previous = Number.isSafeInteger(state.show?.n) ? state.show.n : 0;
   return {state:{...state,show:{id,to,n:Math.max(now,previous+1),report}},clock};
 }

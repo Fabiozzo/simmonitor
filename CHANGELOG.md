@@ -2,6 +2,12 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.29.1-dev — 2026-12-06
+
+- Completa i referti EGA SIMTACT e POCT con elettroliti, glicemia, Hb, Hct stimato e gap anionico. Indica provenienza, formule e unità.
+- Salva i valori basali nella preparazione dello scenario o nel profilo del paziente in Regia. Il prelievo immediato acquisisce i valori basali correnti e i risultati del motore. I campioni già salvati mantengono i dati originali.
+- Conserva la conferma esplicita di pubblicazione e la cronologia con i valori basali separati dalle integrazioni del singolo campione. [Contratto EGA 2.29.1](docs/METABOLISM.md#completamento-ega-2291)
+
 ## 2.29-dev — 2026-12-06
 
 - Porta in Regia il layout approvato della Revisione 1. Usa l’anteprima esistente, input numerici e slider sincronizzati, azioni contestuali, barra mobile e comandi di fase, modalità e pausa.

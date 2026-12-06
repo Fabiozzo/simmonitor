@@ -88,3 +88,41 @@ test('diagnostic reports preserve recognized sample quality without changing res
   assert.equal(reports.cleanPublication(share({...sample,samplingQuality:'unknown'})).report.samplingQuality,undefined);
   assert.equal(reports.cleanPublication(share()).report.samplingQuality,undefined);
 });
+
+test('both templates preserve saved EGA chemistry and distinct analyte sources',()=>{
+  const baseline=Object.freeze({na:140,k:4,cl:104,ica:1.2,glucose:5});
+  const complete={...sample,baseline,manual:{na:137,k:5.8},results:{...sample.results,anionGap:6,hct:35.4}};
+  for(const [template,units] of [['simtact','conventional'],['poct','si']]){
+    const {report}=reports.cleanPublication(share({...complete,template,units}));
+    assert.equal(report.template,template);
+    assert.deepEqual(report.baseline,baseline);
+    assert.notEqual(report.baseline,baseline);
+    const rows=keyed(reports.modelRows(report,report.units));
+    assert.deepEqual([rows.na.value,rows.na.source],[137,'manual']);
+    assert.deepEqual([rows.k.value,rows.k.source],[5.8,'manual']);
+    assert.deepEqual([rows.cl.value,rows.cl.unit,rows.cl.source],[104,'mmol/L','baseline']);
+    assert.deepEqual([rows.ica.value,rows.ica.unit,rows.ica.source],[1.2,'mmol/L','baseline']);
+    assert.deepEqual([rows.glucose.value,rows.glucose.unit,rows.glucose.source],[5,'mmol/L','baseline']);
+    assert.deepEqual([rows.anionGap.value,rows.anionGap.source],[6,'derived']);
+    assert.equal(rows.hct.source,'derived');
+    assert.equal(rows.hct.unit,units==='si'?'L/L':'%');
+    assert.ok(Math.abs(rows.hct.value-(units==='si'?0.354:35.4))<1e-12);
+    assert.equal(rows.hb.source,'generated');
+  }
+});
+
+test('historical reports keep missing analytes absent and discard invalid chemistry fields',()=>{
+  const legacy=reports.cleanPublication(share()).report;
+  assert.equal(legacy.baseline,undefined);
+  const legacyRows=keyed(reports.modelRows(legacy));
+  for(const key of ['cl','ica','glucose','anionGap','hct'])assert.equal(legacyRows[key],undefined);
+  const {report}=reports.cleanPublication(share({...sample,baseline:{na:140,glucose:0,cl:NaN,ph:8},
+    manual:{cl:102,ica:1.05,hct:55,anionGap:99},results:{...sample.results,na:149}}));
+  assert.deepEqual(report.baseline,{na:140,glucose:0});
+  assert.deepEqual(report.manual,{cl:102,ica:1.05});
+  const rows=keyed(reports.modelRows(report));
+  assert.deepEqual([rows.na.value,rows.na.source],[140,'baseline']);
+  assert.deepEqual([rows.glucose.value,rows.glucose.source],[0,'baseline']);
+  assert.equal(rows.anionGap,undefined);
+  assert.equal(rows.hct,undefined);
+});

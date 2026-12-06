@@ -738,12 +738,13 @@
     const data=event.data??{};
     const report=data.report??data.sample??(data.results&&date(data.sampledDate)&&date(data.issuedDate)?
      {id:data.sampleId,sampleType:"arterial",sampledDate:data.sampledDate,issuedDate:data.issuedDate,fio2:data.fio2,
-      sampledAt:data.sampledAt,availableAt:data.availableAt,results:data.results,manual:data.manual,samplingQuality:data.samplingQuality}:null);
+      sampledAt:data.sampledAt,availableAt:data.availableAt,results:data.results,manual:data.manual,baseline:data.baseline,
+      samplingQuality:data.samplingQuality}:null);
     const id=report?.id??data.sampleId??data.mediaId;
     if(!id)continue;
     const current=findings.get(id)??{};
     const supplement=event.type==="supplement"&&data.manual&&!current.published&&current.report;
-    findings.set(id,{...current,report:supplement?{...current.report,manual:data.manual}:report??current.report,
+    findings.set(id,{...current,report:supplement?{...current.report,manual:data.manual,results:data.results??current.report.results}:report??current.report,
      published:event.type==="publish"||current.published,mediaId:data.mediaId??current.mediaId,
      sampleId:data.sampleId??current.sampleId,results:data.results??current.results,registeredAt:event.registeredAt});
    }
@@ -780,7 +781,8 @@
   }
   function appendResultValues(host,results){
    const values=node("dl","deb-data");
-   const known={hco3:"HCO₃⁻ (mmol/L)",bicarbonate:"HCO₃⁻ (mmol/L)",baseExcess:"BE (mmol/L)",sao2:"SaO₂ (%)",hb:"Hb (g/dL)"};
+   const known={hco3:"HCO₃⁻ (mmol/L)",bicarbonate:"HCO₃⁻ (mmol/L)",baseExcess:"BE (mmol/L)",
+    sao2:"SaO₂ (%)",hb:"Hb (g/dL)",hct:"Hct (%)",anionGap:"AG (mmol/L)"};
    for(const [key,value] of Object.entries(results)){
     if(!Number.isFinite(value))continue;
     const label=metrics[key]?metricLabel(key):known[key];
