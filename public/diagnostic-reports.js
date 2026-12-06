@@ -321,6 +321,8 @@
   const units=node("select");units.id="rmEgaUnits";
   for(const key of unitSets)option(units,key,t(key));
   units.value=canonicalUnits(options.defaultUnits);
+  // Without an explicit choice the report units follow the session CO₂ unit (kPa → SI).
+  let unitsChosen=!!options.defaultUnits;
   const formatFields=node("div","dr-fields");
   formatFields.append(selectField(t("reportMode"),template),selectField(t("units"),units));
   presentation.append(formatFields);
@@ -363,6 +365,10 @@
   }
   function refresh(){
    const state=getState()||{}, online=canSend();
+   if(!unitsChosen){
+    const followed=state.co2u==="mmHg"?"conventional":"si";
+    if(units.value!==followed)units.value=followed;
+   }
    if(!online&&pending){pending=null;message(t("offline"));}
    const blocked=!online?"offline":"";
    records=orderSamples(state.egaSamples);
@@ -439,7 +445,8 @@
    if(Object.keys(values).length)dispatch("supplement",selectedId,{values});
   };
   select.onchange=()=>{selectedId=select.value;message("");refresh();};
-  template.onchange=units.onchange=refresh;
+  template.onchange=refresh;
+  units.onchange=()=>{unitsChosen=true;refresh();};
   const settings=mountSettings({...options,host:options.settingsHost??host,chemistryHost:host,chemistryAnchor:history});
   refresh();
   return Object.freeze({refresh,status,draw:drawSample,selectSample:id=>{

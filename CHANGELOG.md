@@ -4,6 +4,11 @@ The original SimMonitor history remains in Git. This file records SIMTACT DEV mi
 
 ## 2.33-dev — 2026-12-06
 
+### CO₂ in kPa come unità predefinita
+
+- Le nuove sessioni mostrano e impostano EtCO₂ in kPa. Il valore resta salvato in mmHg; la scelta mmHg rimane nelle impostazioni del monitor e viene ricordata dal browser.
+- Il referto EGA usa le unità SI (PaCO₂ e PaO₂ in kPa) quando la sessione è in kPa, finché il formatore non sceglie altre unità.
+
 ### Revisione Claude: menu della Regia ed EGA sintetica
 
 - Raggruppa il menu della Regia per scopo: Paziente e scenario, Dispositivi, Registro e debriefing. Separa la fisiologia e le patologie dagli allarmi e dai sensori del monitor. Mostra «Torna alla regia» solo dalle altre pagine e toglie dal menu i pulsanti dei ritmi già presenti accanto ai vitali.
