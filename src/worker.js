@@ -945,6 +945,9 @@ function mayReceive(peer) {
 function instructorState(state,withDefinition=false) {
   if (!state) return state;
   const {diseaseResus,scenarioPlan,scenarioReceipts,...visible}=scenarioVitals(state);
+  if (state.scenario?.override) {
+    visible.calculatedVitals=Object.fromEntries(Object.keys(state.scenario.override.values).map(key=>[key,state[key]]));
+  }
   if (withDefinition && scenarioPlan?.definition && managedScenario(state)) {
     visible.scenario={...visible.scenario,definition:scenarioPlan.definition};
   }
@@ -1387,7 +1390,7 @@ export class Session extends DurableObject {
       }
       return;
     }
-    if (!["seed","state","edit","hemo-start","hemo-edit","hemo-tick","resus","therapy","metabolism","airway","ega","disease","scenario"].includes(m.t) ||
+    if (!["seed","state","edit","hemo-start","hemo-pause","hemo-edit","hemo-tick","resus","therapy","metabolism","airway","ega","disease","scenario"].includes(m.t) ||
         !this.ctx.getTags(ws).includes("regia")) return;
     if (m.t !== "hemo-tick" && (!m.data || typeof m.data !== "object" || Array.isArray(m.data))) return;
     if (["therapy","metabolism","airway","ega","disease","scenario"].includes(m.t) && message.length > MAX_DOMAIN_COMMAND) return;
@@ -1482,6 +1485,12 @@ export class Session extends DurableObject {
           ws.send(JSON.stringify({t:"hemo-rejected",data:next.reason}));
           return;
         }
+      } else if (m.t === "hemo-pause") {
+        if (!state || !owner || clock?.owner!==owner || m.data.run!==clock.run || managedScenario(state)) {
+          ws.send(JSON.stringify({t:"hemo-rejected",data:"unavailable"}));
+          return;
+        }
+        next={state:pausePhysiology(state),clock:null};
       } else if (m.t === "hemo-tick" && state && owner && m.data === clock?.run) {
         next = tickPhysiology(state,clock,owner,Date.now());
       } else if (m.t === "hemo-edit" && state && m.data.run === clock?.run) {

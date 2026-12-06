@@ -7,18 +7,18 @@ const audiences = new Set(['monitor','schermo','tutti']);
 const templates = new Set(['simtact','poct']);
 const units = new Set(['conventional','si']);
 const allowedFields = {
-  sample:['sampleType'],publish:['to','template','units'],supplement:['values']
+  sample:['sampleType','immediate'],publish:['to','template','units'],supplement:['values']
 };
 const manualAnalytes = {na:[80,200],k:[0.5,20],glucose:[0,80]};
 
-function prepareSample(state,id,now) {
+function prepareSample(state,id,now,immediate) {
   const {gas,oxygen,acidBase,lactate,stores,elapsed,samplingQuality} = state.metabolism;
   const mechanics = state.cardioPulmonary.mechanics;
   const {hr,sys,dia,rr,temp10} = state;
   const fio2 = inspiredOxygen(state,mechanics);
   return {
-    id,sampleType:'arterial',sampledAt:elapsed,availableAt:elapsed+turnaroundSeconds,
-    sampledDate:now,issuedDate:null,fio2,...(samplingQuality ? {samplingQuality} : {}),
+    id,sampleType:'arterial',sampledAt:elapsed,availableAt:immediate ? elapsed : elapsed+turnaroundSeconds,
+    sampledDate:now,issuedDate:immediate ? now : null,fio2,...(samplingQuality ? {samplingQuality} : {}),
     snapshot:structuredClone({vitals:{hr,sys,dia,rr,temp10},phase:state.resus?.phase??'conventional',
       perfusion:state.cardioPulmonary.perfusion,mechanics,
       airwayObstructed:state.metabolismSettings?.airwayObstructed===true,gas,oxygen,acidBase,lactate,stores}),
@@ -42,12 +42,13 @@ export function issueBloodGas(state,clock,action,now) {
   const samples = state.egaSamples ?? [];
   const index = samples.findIndex(sample=>sample.id===action.id);
   if (action.type==='sample') {
-    if (action.sampleType!==undefined && action.sampleType!=='arterial') return {reason:'invalid'};
+    if (action.sampleType!==undefined && action.sampleType!=='arterial' ||
+        action.immediate!==undefined && typeof action.immediate!=='boolean') return {reason:'invalid'};
     if (index!==-1) return {duplicate:true};
-    if (!clock || !hasMetabolism(state)) return {reason:'unavailable'};
-    const sample = prepareSample(state,action.id,now);
+    if (!hasMetabolism(state) || (!action.immediate && !clock)) return {reason:'unavailable'};
     const oldestReady = samples.length>=sampleLimit ? samples.findIndex(entry=>entry.issuedDate!==null) : -1;
     if (samples.length>=sampleLimit && oldestReady===-1) return {reason:'capacity'};
+    const sample = prepareSample(state,action.id,now,action.immediate);
     const retained = oldestReady===-1 ? samples : samples.toSpliced(oldestReady,1);
     return {state:{...state,egaSamples:[...retained,sample]},clock};
   }

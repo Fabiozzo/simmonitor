@@ -277,6 +277,25 @@
   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
  }
 
+ function observationComposer(prefix,retro,t){
+  const form=node("form","deb-note-form");
+  const crmCategory=select(prefix+"Category",crm.map(key=>[key,t(key)]));
+  crmCategory.value="communication";
+  const tone=select(prefix+"Tone",[["",t("noTone")],...["positive","discussion","neutral"].map(key=>[key,t(key)])]);
+  const input=node("textarea");input.id=prefix+"Text";input.rows=2;input.required=true;input.maxLength=280;
+  const settings=node("div","deb-controls");settings.append(field(t("category"),crmCategory),field(t("tone"),tone));
+  const save=button(prefix+"Save",t("save"));save.type="submit";
+  const feedback=node("p","note");feedback.setAttribute("role","status");
+  form.append(settings,field(t("note"),input));
+  const useTime=node("input");useTime.type="checkbox";useTime.id=prefix+"ObservedAt";useTime.checked=false;
+  const stamp=node("output","deb-observed-at");
+  if(retro){
+   const check=node("label","deb-note-check");check.append(useTime,document.createTextNode(t("useCursor")),stamp);
+   form.append(check);
+  }
+  form.append(node("p","note",t("privacy")),save,feedback);
+  return {form,save,input,feedback,stamp,useTime,crmCategory,tone};
+ }
  function mount({host,tab,quickHost,language,session,send,canSend,getSocket,getState,getMedia,renderMedia,loadMedia,notify}){
   const core=root.SimtactEvents;
   if(!host||!quickHost||!core)return null;
@@ -381,22 +400,7 @@
   quickHost.append(recent,emptyRecent,quick);
 
   function createNoteForm(prefix,retro){
-   const form=node("form","deb-note-form");
-   const crmCategory=select(prefix+"Category",crm.map(key=>[key,t(key)]));
-   crmCategory.value="communication";
-   const tone=select(prefix+"Tone",[["",t("noTone")],...["positive","discussion","neutral"].map(key=>[key,t(key)])]);
-   const input=node("textarea");input.id=prefix+"Text";input.rows=2;input.required=true;input.maxLength=280;
-   const settings=node("div","deb-controls");settings.append(field(t("category"),crmCategory),field(t("tone"),tone));
-   const save=button(prefix+"Save",t("save"));save.type="submit";
-   const feedback=node("p","note");feedback.setAttribute("role","status");
-   form.append(settings,field(t("note"),input));
-   const useTime=node("input");useTime.type="checkbox";useTime.id=prefix+"ObservedAt";useTime.checked=false;
-   const stamp=node("output","deb-observed-at");
-   if(retro){
-    const check=node("label","deb-note-check");check.append(useTime,document.createTextNode(t("useCursor")),stamp);
-    form.append(check);
-   }
-   form.append(node("p","note",t("privacy")),save,feedback);
+   const {form,save,input,feedback,stamp,useTime,crmCategory,tone}=observationComposer(prefix,retro,t);
    form.onsubmit=event=>{
     event.preventDefault();
     const value=input.value.trim();
@@ -406,7 +410,7 @@
       ...(retro&&useTime.checked?{observedAt:Math.round(cursorAt)}:{})},()=>{
        if(input.value.trim()===value)input.value="";
        feedback.textContent=t("saved");
-       if(!retro)quick.open=false;
+       if(!retro&&!quick.closest(".cc-action-panel"))quick.open=false;
       },feedback)) feedback.textContent=t("offline");
    };
    return {form,save,input,feedback,stamp,useTime};
@@ -902,5 +906,6 @@
   syncControls();
   return {receive,connection,setVisible};
  }
+ root.SimtactObservationComposer=Object.freeze({create:observationComposer});
  root.SimtactDebriefingPanel=Object.freeze({mount});
 })(globalThis);

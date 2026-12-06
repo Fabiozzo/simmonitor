@@ -149,6 +149,25 @@ test('pause, temporary projected vitals, manual changes, reconnect and restart h
   assert.equal(ended.clock,null);
 });
 
+test('live temporary changes preserve the model and reject stale edits; they can end early or expire',()=>{
+  const active=advance(begin(),2);
+  const invalid=command(active,'override',{seconds:30,values:{sys:55,dia:95}});
+  assert.deepEqual(invalid,{reason:'invalid'});
+  const changed=command(active,'override',{seconds:2,values:{hr:140,spo2:50}});
+  assert.equal(changed.clock,active.clock);
+  assert.equal(changed.state.metabolism,active.state.metabolism);
+  assert.equal(changed.state.hr,active.state.hr);
+  assert.equal(scenarioVitals(changed.state).hr,140);
+  assert.equal(scenarioVitals(changed.state).spo2,50);
+  assert.equal(changed.state.scenario.override.expiresAt,4);
+  assert.deepEqual(command(changed,'clear-override',{}, {phaseRevision:active.state.scenario.phaseRevision}),{reason:'stale'});
+  const cleared=command(changed,'clear-override');
+  assert.equal(cleared.state.scenario.override,null);
+  assert.equal(scenarioVitals(cleared.state).hr,active.state.hr);
+  assert.equal(cleared.clock,active.clock);
+  assert.equal(advance(changed,2).state.scenario.override,null);
+});
+
 test('resuscitation, interventions and EGA remain valid while a scenario is authoritative',()=>{
   const active=advance(begin(),10);
   const {state,clock}=active;

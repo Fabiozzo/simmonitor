@@ -98,6 +98,46 @@ test('an EGA keeps sample-time results across concurrent changes and simulated p
   assert.equal(hidden.state.egaSamples.length,2);
 });
 
+test('an immediate EGA stores the authoritative snapshot ready to preview while paused',()=>{
+  const pending=draw(advance(activate(),3),1);
+  const paused=pausePhysiology(pending.state);
+  const command={type:'sample',id:commandId(2),sampleType:'arterial',immediate:true};
+  const now=epoch+4_000;
+  const collected=issueBloodGas(paused,null,command,now);
+  const [old,ready]=collected.state.egaSamples;
+  assert.equal(old.issuedDate,null);
+  assert.equal(ready.sampledAt,paused.metabolism.elapsed);
+  assert.equal(ready.availableAt,ready.sampledAt);
+  assert.equal(ready.issuedDate,now);
+  assert.equal(ready.sampledDate,now);
+  assert.equal(ready.results.paco2,paused.metabolism.gas.paco2);
+  assert.equal(ready.results.ph,paused.metabolism.acidBase.ph);
+  assert.deepEqual(ready.snapshot.stores,paused.metabolism.stores);
+  assert.notEqual(ready.snapshot.stores,paused.metabolism.stores);
+  assert.equal(collected.state.metabolism,paused.metabolism);
+  assert.equal(collected.state.show,paused.show);
+  assert.equal(collected.clock,null);
+  assert.deepEqual(issueBloodGas(collected.state,null,command,now+1),{duplicate:true});
+  const restored=JSON.parse(JSON.stringify(collected.state));
+  assert.deepEqual(restored.egaSamples[1],ready);
+  const published=issueBloodGas(restored,null,{type:'publish',id:ready.id,to:'schermo',template:'poct'},now+1);
+  assert.deepEqual(published.state.show.report.results,ready.results);
+  assert.equal(published.state.show.report.snapshot,undefined);
+  assert.equal(published.state.show.to,'schermo');
+});
+
+test('immediate sample requests require authoritative metabolism and never infer gas from vital signs',()=>{
+  const command={type:'sample',id:commandId(1),immediate:true};
+  assert.deepEqual(issueBloodGas(adult,null,command,epoch),{reason:'unavailable'});
+  const cardiopulmonary=activate(adult,{cardiopulmonary:true});
+  assert.deepEqual(issueBloodGas(cardiopulmonary.state,cardiopulmonary.clock,command,epoch),{reason:'unavailable'});
+  const manually=edit(activate(),{spo2:88});
+  assert.ok(manually.state.metabolism);
+  assert.deepEqual(issueBloodGas(manually.state,manually.clock,command,epoch),{reason:'unavailable'});
+  const model=activate();
+  assert.deepEqual(issueBloodGas(model.state,model.clock,{...command,immediate:'yes'},epoch),{reason:'invalid'});
+});
+
 test('pending EGA space is bounded without dropping unfinished requests',()=>{
   let working=activate();
   for(let index=0;index<24;index++)working=draw(working,index);

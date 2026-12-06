@@ -11,6 +11,8 @@
   collection:["Prelievo","Entnahme","Prélèvement","Collected"],
   release:["Emissione","Ausgabe","Émission","Issued"],
   sampleType:["Campione","Probe","Échantillon","Sample"],
+  origin:["Provenienza","Herkunft","Provenance","Source"],
+  simulatedMetabolism:["Metabolismo simulato","Simulierter Stoffwechsel","Métabolisme simulé","Simulated metabolism"],
   stagnant:["Il campione riflette il sangue arterioso stagnante. Il metabolismo dei tessuti può evolvere separatamente.","Die Probe zeigt stehendes arterielles Blut. Der Gewebestoffwechsel kann sich unabhängig davon verändern.","Le prélèvement représente le sang artériel stagnant. Le métabolisme des tissus peut évoluer séparément.","The sample reflects stagnant arterial blood. Tissue metabolism may evolve independently."],
   "low-flow":["La perfusione ridotta limita la rappresentatività del campione per l’intero organismo.","Bei geringer Perfusion ist die Probe nur eingeschränkt für den Gesamtorganismus repräsentativ.","La faible perfusion réduit la représentativité du prélèvement pour l’ensemble de l’organisme.","Low perfusion limits how well this sample represents the whole body."],
   simulatedTime:["Tempo simulato","Simulationszeit","Temps simulé","Simulated time"],
@@ -28,18 +30,24 @@
   conventional:["mmHg · g/dL","mmHg · g/dL","mmHg · g/dL","mmHg · g/dL"],
   si:["kPa · g/L","kPa · g/L","kPa · g/L","kPa · g/L"],
   sample:["Preleva EGA","BGA abnehmen","Prélever une gazométrie","Draw blood gas"],
+  requesting:["Richiesta di prelievo in corso","Entnahmeanfrage läuft","Demande de prélèvement en cours","Requesting blood gas sample"],
   waiting:["In attesa del risultato","Ergebnis ausstehend","Résultat en attente","Awaiting result"],
   ready:["Risultato disponibile","Ergebnis verfügbar","Résultat disponible","Result ready"],
   history:["Prelievi EGA","Blutgasproben","Prélèvements de gazométrie","Blood gas samples"],
   compare:["Confronta gli ultimi due risultati","Letzte zwei Ergebnisse vergleichen","Comparer les deux derniers résultats","Compare the last two results"],
   publish:["Mostra ai partecipanti","Teilnehmenden anzeigen","Afficher aux participants","Show participants"],
   published:["Mostrato ai partecipanti","Teilnehmenden angezeigt","Affiché aux participants","Shown to participants"],
+  audience:["Destinatario","Empfänger","Destinataire","Recipient"],
+  monitor:["Monitor","Monitor","Moniteur","Monitor"],
+  schermo:["Schermo partecipanti","Teilnehmerbildschirm","Écran des participants","Participant display"],
+  tutti:["Monitor e schermo partecipanti","Monitor und Teilnehmerbildschirm","Moniteur et écran des participants","Monitor and participant display"],
   extras:["Completa altri analiti","Weitere Analyte ergänzen","Compléter les autres analytes","Add other analytes"],
   save:["Salva integrazioni","Ergänzungen speichern","Enregistrer les ajouts","Save additions"],
   saved:["Integrazioni salvate","Ergänzungen gespeichert","Ajouts enregistrés","Additions saved"],
   offline:["Connessione necessaria per il prelievo","Für die Entnahme ist eine Verbindung nötig","Connexion requise pour le prélèvement","Connection required to draw a sample"],
-  inactive:["Avvia la fisiologia integrata per prelevare un’EGA.","Für eine BGA die integrierte Physiologie starten.","Activez la physiologie intégrée pour prélever une gazométrie.","Start integrated physiology to draw a blood gas."],
-  paused:["Riprendi la fisiologia per prelevare o far avanzare il risultato.","Physiologie fortsetzen, um Proben abzunehmen oder Ergebnisse zu erhalten.","Reprenez la physiologie pour prélever ou avancer le résultat.","Resume physiology to draw a sample or advance the result."],
+  inactive:["L’EGA dal modello richiede il metabolismo simulato. I vitali del monitor non bastano per calcolare il referto.","Die BGA aus dem Modell erfordert den simulierten Stoffwechsel. Die Vitalwerte des Monitors reichen für die Berechnung nicht aus.","La gazométrie calculée nécessite le métabolisme simulé. Les constantes du moniteur ne suffisent pas à calculer le compte rendu.","A model-based blood gas requires simulated metabolism. Monitor vital signs alone cannot determine a report."],
+  paused:["La preparazione di questo prelievo precedente riprende con la fisiologia.","Die Verarbeitung dieser älteren Probe wird mit der Physiologie fortgesetzt.","La préparation de ce prélèvement antérieur reprend avec la physiologie.","Processing this earlier sample resumes when physiology resumes."],
+  capacity:["Registro EGA pieno di prelievi in attesa.","Das BGA-Register ist voll mit ausstehenden Proben.","Le registre de gazométrie est rempli de prélèvements en attente.","The blood gas register is full of pending samples."],
   failed:["Comando EGA non accettato. Controlla lo stato della sessione.","BGA-Befehl abgelehnt. Sitzungsstatus prüfen.","Commande de gazométrie refusée. Vérifiez la session.","Blood gas command declined. Check the session status."],
   lactate:["Lattato","Laktat","Lactate","Lactate"],
   hb:["Emoglobina","Hämoglobin","Hémoglobine","Haemoglobin"],
@@ -187,8 +195,10 @@
   definition(meta,t("requestId"),sample.id);
   definition(meta,t("collection"),formatter.format(sample.sampledDate));
   definition(meta,t("release"),formatter.format(sample.issuedDate));
-  definition(meta,t("simulatedTime"),`${formatTime(sample.sampledAt)} → ${formatTime(sample.availableAt)}`);
+  const collectedAt=formatTime(sample.sampledAt);
+  definition(meta,t("simulatedTime"),sample.sampledAt===sample.availableAt ? collectedAt : `${collectedAt} → ${formatTime(sample.availableAt)}`);
   definition(meta,t("sampleType"),t(sample.sampleType));
+  definition(meta,t("origin"),t("simulatedMetabolism"));
   definition(meta,"FiO₂",Intl.NumberFormat(locales[lang]??locales.it,{style:"percent",maximumFractionDigits:1}).format(sample.fio2));
   report.append(meta);
   if(sample.samplingQuality==="stagnant"||sample.samplingQuality==="low-flow"){
@@ -245,7 +255,7 @@
   const detail=node("details","dr-options");detail.append(node("summary","",label));return detail;
  }
  function mount(options){
-  const {host,getState,send,canSend,getTarget,facility,session}=options;
+  const {host,getState,send,canSend,getTarget,setTarget,facility,session}=options;
   if(!host)return null;
   const lang=langOf(options), t=key=>translate(lang,key);
   host.classList.add("dr-panel");
@@ -258,7 +268,12 @@
   const display=node("div","dr-rendered");
   const publish=button(t("publish"),true);publish.id="rmPublishEga";
   const publishStatus=node("span","note dr-published",t("published"));
-  const publishActions=node("div","dr-actions");publishActions.append(publish,publishStatus);
+  const target=node("select");target.id="rmEgaTarget";
+  for(const key of targets)option(target,key,t(key));
+  target.value="tutti";
+  const publicationFields=node("div","dr-fields");
+  publicationFields.append(selectField(t("audience"),target),publish);
+  const publishActions=node("div","dr-history");publishActions.append(publicationFields,publishStatus);
   const presentation=section(t("reportMode"));
   const template=node("select");template.id="rmEgaTemplate";
   for(const key of Object.keys(templates))option(template,key,t(key));
@@ -279,18 +294,20 @@
   }
   const save=button(t("save"));save.type="submit";form.append(save);additions.append(form);
   const compare=section(t("compare")), comparative=node("div","dr-comparison-body");compare.append(comparative);
-  history.append(selectField(t("history"),select),publishActions,presentation,display,additions,compare);
+  history.append(selectField(t("history"),select),presentation,display,publishActions,additions,compare);
   host.replaceChildren(heading,draw,guidance,feedback,history);
 
   let records=[], selectedId="", pending=null, requestedId="", announcedSample="", reportKey="", choicesKey="", extrasKey="", compareKey="";
+  let sharedTarget;
   const message=value=>{feedback.textContent=value;feedback.hidden=!value;};
   function dispatch(type,id,fields={}){
-   if(pending)return;
-   if(!canSend()||!send("ega",{type,id,...fields})){message(t("offline"));return;}
+   if(pending)return false;
+   if(!canSend()||!send("ega",{type,id,...fields})){message(t("offline"));return false;}
    pending={type,id};
    if(type==="sample")requestedId=id;
-   message("");
+   message(type==="sample"?t("requesting"):"");
    refresh();
+   return true;
   }
   function status(reply,accepted){
    if(settings?.status(reply,accepted))return;
@@ -299,26 +316,26 @@
    if(type==="sample"){
     if(accepted)announcedSample=reply.id;else requestedId="";
    }
-   message(accepted?t(type==="sample"?"waiting":type==="publish"?"published":"saved"):t("failed"));
+   const outcome=accepted ? (type==="sample"?"waiting":type==="publish"?"published":"saved")
+    : type==="sample"&&reply.reason==="unavailable" ? "inactive" : reply.reason==="capacity" ? "capacity" : "failed";
+   message(t(outcome));
    refresh();
   }
   function refresh(){
    const state=getState()||{}, online=canSend();
-   if(!online)pending=null;
-   const active=activeMetabolism(state);
-   const reason=!online?"offline":!active?"inactive":!state.hemoRun?"paused":"";
-   guidance.hidden=!reason;
-   guidance.textContent=reason?t(reason):"";
-   draw.disabled=!!pending||!!reason;
+   if(!online&&pending){pending=null;message(t("offline"));}
+   const blocked=!online?"offline":!activeMetabolism(state)?"inactive":"";
    records=orderSamples(state.egaSamples);
    history.hidden=!records.length;
    if(!records.some(sample=>sample.id===selectedId))selectedId=records.at(-1)?.id??"";
    if(records.some(sample=>sample.id===requestedId)){
     selectedId=requestedId;requestedId="";
+    announcedSample=selectedId;
+    if(pending?.type==="sample"&&pending.id===selectedId)pending=null;
    }
    if(announcedSample&&records.some(sample=>sample.id===announcedSample&&sample.issuedDate!==null)){
     announcedSample="";
-    if(feedback.textContent===t("waiting"))message(t("ready"));
+    message(t("ready"));
    }
    const nextChoices=JSON.stringify(records.map(sample=>[sample.id,sample.sampledAt,sample.issuedDate]));
    if(choicesKey!==nextChoices){
@@ -328,9 +345,19 @@
    select.value=selectedId;
    const selected=records.find(sample=>sample.id===selectedId);
    const ready=!!selected&&selected.issuedDate!==null;
+   const reason=blocked||(selected?.issuedDate===null&&!state.hemoRun?"paused":"");
+   guidance.hidden=!reason;
+   guidance.textContent=reason?t(reason):"";
+   draw.disabled=!!pending||!!blocked;
    publishActions.hidden=!ready;presentation.hidden=!ready;additions.hidden=!ready;
    publish.disabled=!!pending||!online;save.disabled=!!pending||!online;
    publishStatus.hidden=!state.show?.report||state.show.id!==selectedId;
+   if(!publishStatus.hidden)publishStatus.textContent=`${t("published")} · ${t(state.show.to)}`;
+   const currentTarget=getTarget?.();
+   if(currentTarget!==sharedTarget){
+    sharedTarget=currentTarget;
+    target.value=targets.includes(currentTarget)?currentTarget:"tutti";
+   }
    const cleanOptions={...selected,template:template.value,units:units.value};
    const nextReport=JSON.stringify(cleanOptions);
    if(reportKey!==nextReport){
@@ -352,12 +379,15 @@
    }
    settings?.refresh(state,online);
   }
-  draw.onclick=()=>{
+  function drawSample(){
+   if(!canSend()||!activeMetabolism(getState()||{})){message("");refresh();return false;}
    const id=root.crypto?.randomUUID?.();
-   if(!id){message(t("failed"));return;}
-   dispatch("sample",id,{sampleType:"arterial"});
-  };
-  publish.onclick=()=>dispatch("publish",selectedId,{to:getTarget(),template:template.value,units:units.value});
+   if(!id){message(t("failed"));return false;}
+   return dispatch("sample",id,{sampleType:"arterial",immediate:true});
+  }
+  draw.onclick=drawSample;
+  target.onchange=()=>setTarget?.(target.value);
+  publish.onclick=()=>dispatch("publish",selectedId,{to:target.value,template:template.value,units:units.value});
   form.onsubmit=event=>{
    event.preventDefault();
    const existing=records.find(sample=>sample.id===selectedId)?.manual??{};
@@ -369,7 +399,7 @@
   template.onchange=units.onchange=refresh;
   const settings=mountSettings({...options,host:options.settingsHost??host});
   refresh();
-  return Object.freeze({refresh,status});
+  return Object.freeze({refresh,status,draw:drawSample});
  }
 
  function mountSettings({host,getState,send,canSend,language}){

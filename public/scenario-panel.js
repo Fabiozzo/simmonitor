@@ -329,7 +329,7 @@ function live(regia,tr,openManual){
  panel.append(authority,hint,actions,effect,status);
  function inform(value){
   status.textContent=value;
-  if(!regia.s.scenario&&value)regia.toast(value);
+  if(value&&(!regia.s.scenario||panel.closest("[hidden]")))regia.toast(value);
  }
  function execute(type,fields={},after){
   if(pending)return false;

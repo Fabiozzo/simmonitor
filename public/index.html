@@ -1304,13 +1304,6 @@ details.card[open] summary{margin-bottom:10px}
     <div><div class="lbl">Sessione</div><div class="code" id="rCode">----</div></div>
     <div class="status" id="rStatus"><span id="rStatusTxt">Connessione…</span><i></i></div>
   </div>
-  <div class="mini" id="rMini">
-    <div style="color:var(--ecg)"><small>FC</small><span id="mmHr">78</span></div>
-    <div style="color:var(--spo2)"><small>SpO2</small><span id="mmSpo2">97</span></div>
-    <div style="color:var(--nibp);grid-column:span 2"><small>PA</small><span id="mmPa">125/78</span></div>
-    <div style="color:var(--resp)"><small>FR</small><span id="mmRr">14</span></div>
-    <div style="color:var(--co2)"><small>EtCO2</small><span id="mmCo2">36</span></div>
-  </div>
   <div id="rWarn" class="warnbox" hidden></div>
   <details id="rInviteBox" class="share" hidden>
     <summary id="rInviteLabel"></summary><div class="row"><input id="rInviteUrl" type="url" readonly>
@@ -1420,6 +1413,7 @@ details.card[open] summary{margin-bottom:10px}
   </div>
   <div class="tab" data-tab="media" hidden>
     <section class="sec" id="rmDynamic"></section>
+    <section class="sec" id="rmMetabolic"></section>
     <div class="sec"><h3>Ora mostrato</h3>
       <div class="share" id="rmNow"></div>
       <button class="btn" id="rmHide" type="button" hidden>Togli dallo schermo</button>
@@ -2029,8 +2023,8 @@ const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* 'claude' = published as a claude.ai artifact (db + room); 'ws' = own site (Cloudflare Worker + Durable Objects) */
 const TRANSPORT = 'ws';
 /* App version: bump it on every release. The home page compares it with the one on the server. */
-const APP_VERSION = '2.28.1-dev';
-const APP_DATE = '05/12/2026';
+const APP_VERSION = '2.29-dev';
+const APP_DATE = '06/12/2026';
 const Sync = {
   code:null, role:null, ref:null, nroom:null, bc:null, onState:null, onPeers:null,
   dbOk:false, roomOk:false, writing:false, pending:null, lastEmit:0, emitTimer:null, latest:null,
@@ -3423,13 +3417,13 @@ const Spot = {
 const Regia = {
   s:null, code:null,
   PARAMS:[
-    {k:'hr',nm:T('Frequenza cardiaca'),u:'bpm',min:0,max:250,step:1,color:'--ecg'},
-    {k:'spo2',nm:T('SpO2'),u:'%',min:50,max:100,step:1,color:'--spo2'},
-    {k:'sys',nm:T('PA sistolica'),u:'mmHg',min:0,max:260,step:5,color:'--nibp'},
-    {k:'dia',nm:T('PA diastolica'),u:'mmHg',min:0,max:180,step:5,color:'--nibp'},
-    {k:'rr',nm:T('Frequenza respiratoria'),u:'atti/min',min:0,max:60,step:1,color:'--resp'},
-    {k:'etco2',nm:T('EtCO2'),u:'mmHg',min:0,max:100,step:1,color:'--co2'},
-    {k:'temp10',nm:T('Temperatura'),u:'°C',min:330,max:420,step:1,color:'--temp',fmt:v=>(v/10).toFixed(1).replace('.',',')},
+    {k:'hr',nm:T('Frequenza cardiaca'),compact:scenarioText('FC','HF','FC','HR'),u:'bpm'},
+    {k:'spo2',nm:'SpO₂',compact:'SpO₂',u:'%'},
+    {k:'sys',nm:T('PA sistolica'),compact:T('PA sistolica'),u:'mmHg'},
+    {k:'dia',nm:T('PA diastolica'),compact:T('PA diastolica'),u:'mmHg'},
+    {k:'rr',nm:T('Frequenza respiratoria'),compact:scenarioText('FR','AF','FR','RR'),u:'/min'},
+    {k:'etco2',nm:'EtCO₂',compact:'EtCO₂',u:'mmHg'},
+    {k:'temp10',nm:T('Temperatura'),compact:T('Temperatura'),u:'°C'},
   ],
   RBTNS:[
     {id:'sinus',label:T('Ritmo sinusale'),sub:T('FC 78'),set:{rhythm:'sinus',hr:78,pacerSpikes:false},on:s=>s.rhythm==='sinus'&&s.hr>=60&&s.hr<=100},
@@ -3476,6 +3470,7 @@ const Regia = {
       // resume an existing session (from db) or follow another regia device
       const n=clean(d);
       if(src==='init' || src==='ws' || n.rev>this.s.rev || (!adopted && src==='db')){
+        this.calculatedVitals=d.calculatedVitals??null;
         const scenario=n.scenario;
         if(scenario?.definition) this.scenarioDefinition={generation:scenario.generation,case:cleanCase(scenario.definition,scenario.caseId)};
         else if(scenario?.generation!==this.scenarioDefinition?.generation) this.scenarioDefinition=null;
@@ -3581,31 +3576,72 @@ const Regia = {
     // params
     this.pEls={};
     for(const p of this.PARAMS){
-      const w=document.createElement('div'); w.className='param';
-      const nm=document.createElement('div'); nm.className='nm'; nm.append(p.nm); const u=document.createElement('small'); u.textContent=p.u; nm.append(u);
-      const st=document.createElement('div'); st.className='step';
-      const mi=document.createElement('button'); mi.type='button'; mi.textContent='−'; mi.setAttribute('aria-label',T('Diminuisci ')+p.nm);
-      const out=document.createElement('output'); out.style.color='var('+p.color+')';
-      const pl=document.createElement('button'); pl.type='button'; pl.textContent='+'; pl.setAttribute('aria-label',T('Aumenta ')+p.nm);
-      st.append(mi,out,pl);
-      const rg=document.createElement('input'); rg.type='range'; rg.min=p.min; rg.max=p.max; rg.step=p.step; rg.id='rg-'+p.k; rg.setAttribute('aria-label',p.nm);
-      w.append(nm,st,rg); $('rParams').append(w);
-      const kp=()=>p.k==='etco2' && this.s.co2u==='kPa';
-      const fromUi=x=>kp() ? Math.round(x*KPA*100)/100 : x;
-      const bump=dlt=>{ if(kp()){ const x=Math.round(this.s.etco2/KPA*10)/10+dlt/10; this.set({etco2:Math.min(p.max,Math.max(p.min,fromUi(Math.round(x*10)/10)))}); }
-        else this.set({[p.k]:Math.min(p.max,Math.max(p.min,this.s[p.k]+dlt))}); };
-      mi.onclick=()=>bump(-p.step); pl.onclick=()=>bump(p.step);
-      let th=null;
-      const show=x=>kp() ? co2Fmt(fromUi(x),'kPa') : p.fmt?p.fmt(x):String(x);
-      rg.oninput=()=>{ out.textContent=show(Number(rg.value)); clearTimeout(th); th=setTimeout(()=>this.set({[p.k]:fromUi(Number(rg.value))}),120); };
-      rg.onchange=()=>{ clearTimeout(th); this.set({[p.k]:fromUi(Number(rg.value))}); };
-      this.pEls[p.k]={out,rg,u,w};
-      if(p.k==='etco2'){ const c=document.createElement('div'); c.className='pctl';
+      const [min,max]=p.k==='temp10'?[250,450]:SimtactScenario.vitalLimits[p.k];
+      const row=document.createElement('div'); row.className='param';
+      const label=document.createElement('label'); label.className='nm'; label.textContent=p.compact;
+      const slider=document.createElement('input'); slider.type='range'; slider.id='rg-'+p.k;
+      slider.setAttribute('aria-label',p.nm); label.htmlFor=slider.id;
+      const number=document.createElement('input'); number.type='number'; number.id='rg-'+p.k+'-number';
+      number.required=true; number.setAttribute('aria-label',p.nm+' ('+p.u+')');
+      const unit=document.createElement('span'); unit.className='cc-param-unit'; unit.textContent=p.u;
+      row.append(label,slider,number,unit); $('rParams').append(row);
+      const entry={rg:slider,number,u:unit,w:row,min,max,dragging:false};
+      this.pEls[p.k]=entry;
+      const pressure=p.k==='sys'||p.k==='dia';
+      const convert=x=>p.k==='temp10'?Math.round(x*10):p.k==='etco2'&&this.s.co2u==='kPa'
+        ?Math.min(max,Math.round(x*KPA*100)/100):x;
+      const address=()=>[Sync.ws,this.s.caseId,this.s.phaseIdx,this.s.scenario?.phaseRevision,this.s.co2u];
+      const canPublish=addressed=>!slider.disabled&&address().every((value,i)=>value===addressed[i]);
+      const publish=(value,final)=>{
+        if(p.k==='sys'&&(value<this.s.dia||value===this.s.dia&&value!==0)||
+           p.k==='dia'&&(value>this.s.sys||value===this.s.sys&&value!==0)){
+          if(final) this.toast(scenarioText('Verifica pressione sistolica e diastolica.','Systolischen und diastolischen Druck prüfen.',
+            'Vérifiez les pressions systolique et diastolique.','Check systolic and diastolic pressure.'));
+          return;
+        }
+        if(this.s[p.k]!==value) this.set({[p.k]:value});
+      };
+      let timer=null, addressed, numberAddress;
+      slider.oninput=()=>{
+        if(!entry.dragging) addressed=address();
+        entry.dragging=true;
+        number.value=slider.value;
+        if(!pressure&&timer===null) timer=setTimeout(()=>{
+          timer=null;
+          if(canPublish(addressed)) publish(convert(slider.value),false);
+        },150);
+      };
+      const finishSlider=()=>{
+        clearTimeout(timer);
+        timer=null;
+        if(canPublish(addressed??address())) publish(convert(slider.value),true);
+        entry.dragging=false;
+        this.sync();
+      };
+      slider.onchange=finishSlider;
+      slider.onblur=()=>{if(entry.dragging)finishSlider();};
+      slider.onpointercancel=()=>{
+        clearTimeout(timer);
+        timer=null; entry.dragging=false; this.sync();
+      };
+      number.onfocus=()=>{numberAddress=address();};
+      number.oninput=()=>{
+        if(number.checkValidity()&&canPublish(numberAddress??address())) slider.value=number.value;
+      };
+      number.onchange=()=>{
+        if(number.checkValidity()&&canPublish(numberAddress??address())) publish(convert(number.valueAsNumber),true);
+        else if(!number.checkValidity()) number.reportValidity();
+      };
+      number.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();number.blur();}};
+      number.onblur=()=>{numberAddress=null;this.sync();};
+      if(p.k==='etco2'){
+        const c=document.createElement('div'); c.className='pctl';
         const lb=document.createElement('label'); const sw=document.createElement('input'); sw.type='checkbox'; sw.className='sw'; sw.id='rCo2On';
         lb.append(sw, T('Capnografia collegata')); sw.onchange=e=>this.set({co2On:e.target.checked});
         const sg=document.createElement('div'); sg.className='seg'; sg.id='rCo2U'; sg.setAttribute('aria-label',T('Unità EtCO2'));
         for(const v of ['mmHg','kPa']){ const bb=document.createElement('button'); bb.type='button'; bb.textContent=v; bb.dataset.v=v; bb.onclick=()=>{ safeSet('simmon-co2u',v); this.set({co2u:v}); }; sg.append(bb); }
-        c.append(lb,sg); w.append(c); }
+        c.append(lb,sg); row.append(c);
+      }
     }
     // trend
     for(const [v,l] of [[0,T('Immediata')],[10,'10 s'],[30,'30 s'],[60,'60 s']]){
@@ -3637,10 +3673,20 @@ const Regia = {
     if(document.activeElement!==document.getElementById('rIsch')) document.getElementById('rIsch').value=s.isch;
     { const a=this.rEls.find(([r])=>r.on(s)); document.getElementById('rRhyNow').textContent = a ? T('Attivo: ')+a[0].label+' · '+(a[0].id==='vf'||a[0].id==='asys'?a[0].sub:T('FC ')+s.hr) : ''; }
     $('rVtPulseRow').hidden = s.rhythm!=='vt'; $('rVtPulse').checked=s.vtPulse;
-    for(const p of this.PARAMS){ const e=this.pEls[p.k];
-      if(p.k==='etco2'){ const k=s.co2u==='kPa'; e.u.textContent=s.co2u; e.rg.max=k?13.3:p.max; e.rg.step=k?0.1:p.step;
-        e.out.textContent=co2Fmt(s.etco2,s.co2u); if(document.activeElement!==e.rg) e.rg.value=k?Math.round(s.etco2/KPA*10)/10:Math.round(s.etco2); continue; }
-      e.out.textContent=p.fmt?p.fmt(s[p.k]):String(s[p.k]); if(document.activeElement!==e.rg) e.rg.value=s[p.k]; }
+    for(const p of this.PARAMS){
+      const e=this.pEls[p.k], temperature=p.k==='temp10', kpa=p.k==='etco2'&&s.co2u==='kPa';
+      const decimal=temperature||kpa;
+      const ui=value=>temperature?value/10:kpa?Math.round(value/KPA*10)/10:Math.round(value);
+      e.u.textContent=kpa?'kPa':p.u;
+      for(const field of [e.rg,e.number]){
+        field.min=ui(e.min); field.max=ui(e.max); field.step=decimal?0.1:1;
+      }
+      e.number.inputMode=decimal?'decimal':'numeric';
+      e.number.setAttribute('aria-label',p.nm+' ('+e.u.textContent+')');
+      if(!e.dragging&&document.activeElement!==e.number){
+        e.number.value=ui(s[p.k]); e.rg.value=e.number.value;
+      }
+    }
     for(const b of $('rCo2U').children) b.classList.toggle('on', b.dataset.v===s.co2u);
     this.pEls.etco2.w.classList.toggle('off', !s.co2On);
     for(const b of $('rPaceMode').children) b.classList.toggle('on', (b.dataset.v==='1')===!!s.paceAuto);
@@ -3649,11 +3695,6 @@ const Regia = {
     for(const b of $('rTrend').children) b.classList.toggle('on', Number(b.dataset.v)===s.trend);
     $('rLeads').checked=s.leadsOff; $('rSpo2Bad').checked=s.spo2Bad; $('rNibpFail').checked=s.nibpFail; $('rCo2On').checked=s.co2On; $('rArtOn').checked=s.artOn; $('rProbe').checked=s.probeOff; $('rAlarmAudio').checked=s.alarmAudio;
     for(const k in this.lEls) if(document.activeElement!==this.lEls[k]) this.lEls[k].value=s.lim[k];
-    const pulse=hasPulse(s);
-    $('mmHr').textContent = (s.rhythm==='vf'||s.rhythm==='asys')?'---':String(s.hr);
-    $('mmSpo2').textContent = (s.probeOff||s.spo2Bad||!pulseOximetryAvailable(s))?'---':String(s.spo2);
-    $('mmPa').textContent = (pulse||s.resus)? s.sys+'/'+s.dia : '---';
-    $('mmRr').textContent = String(s.rr); $('mmCo2').textContent = capnographyStatus(s)==='measured'?co2Fmt(s.etco2,s.co2u):'---';
     this.syncCase(); this.syncMonitorTab(); this.syncVent();
     if(typeof SimtactCommandCenter!=='undefined') SimtactCommandCenter.sync(this);
   },
@@ -3665,6 +3706,7 @@ const Regia = {
   showTab(t){
     for(const el of document.querySelectorAll('#regia .tab')) el.hidden = el.dataset.tab!==t;
     for(const b of document.querySelectorAll('#rTabs button')) b.classList.toggle('on', b.dataset.t===t);
+    this.ccTabChanged?.(t);
     this.debriefing?.setVisible(t==='debrief');
     window.scrollTo(0,0);
   },
@@ -5613,11 +5655,13 @@ Object.assign(Regia, {
     if(Account.multi)$('rPinSec').hidden=true;
     if(!Account.trainer()) return;
     $('rTabMedia').hidden=false;
+    this.ccDiagnosticsAvailable?.();
     const seg=$('rmTarget');
     for(const [v,l] of [['monitor',T('Monitor')],['schermo',T('Schermo')],['tutti',T('Entrambi')]]){ const b=document.createElement('button'); b.type='button'; b.dataset.v=v; b.textContent=l; b.onclick=()=>{ this.mTarget=v; this.renderMedia(); }; seg.append(b); }
     $('rmHide').onclick=()=>this.set({show:null});
-    this.diagnostics=globalThis.SimtactDiagnosticReports?.mount({host:$('rmDynamic'),getState:()=>this.s,
+    this.diagnostics=globalThis.SimtactDiagnosticReports?.mount({host:$('rmDynamic'),settingsHost:$('rmMetabolic'),getState:()=>this.s,
       send:(type,data)=>Sync.command(type,data),canSend:()=>Sync.wsOk,getTarget:()=>this.mTarget,
+      setTarget:target=>{this.mTarget=target;this.renderMedia();},
       facility:()=>Account.tenant?.name,session:()=>this.code,language:LANG});
     Sync.onEgaResult=(message,status)=>this.diagnostics?.status(message,status==='ega-ack');
     Sync.onMetabolismResult=(message,status)=>this.diagnostics?.status(message,status==='metabolism-ack');

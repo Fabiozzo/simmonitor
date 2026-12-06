@@ -61,6 +61,12 @@ La latenza è di 15 secondi simulati. Il registro conserva fino a 24 campioni; o
 
 Il template usa il risultato strutturato. Il formato SIMTACT è predefinito. Il primo formato POCT locale offre intestazione della struttura, ID sintetici, orari, FiO₂, tipo di campione, intervalli illustrativi, segnalazione alto/basso, unità convertibili e alternanza di righe chiare. Il rendering si identifica come simulazione. La pubblicazione è un'azione esplicita nel flusso Esami con scelta della destinazione. Referti manuali e allegati delle fasi continuano a usare l'archivio diagnostico esistente. La struttura di template e unità lascia spazio a impostazioni per struttura. L'editor grafico, la configurazione tenant persistente, la stampa e il PDF restano pianificati.
 
+### Prelievo immediato in 2.29-dev
+
+Il comando **Preleva EGA** rende subito consultabile in Regia un campione dello stato metabolico autorevole. La preparazione dei prelievi precedenti segue ancora il tempo simulato. La pubblicazione richiede la scelta del destinatario e un'azione esplicita.
+
+Il campione dal modello è disponibile quando lo stato metabolico integrato è attivo nella sessione, anche durante una pausa che conserva quello stato. I vitali manuali non determinano pH, PaCO₂, bicarbonato e lattato. SpO₂ ed EtCO₂ descrivono misure periferiche o respiratorie e non definiscono la perfusione, lo scambio arterioso e le riserve metaboliche necessari per ricostruire il campione. In sessioni manuali o scenari tradizionali restano consultabili i reperti predisposti nell'archivio diagnostico.
+
 ## Ambito
 
 Comparti efficaci su scala dell'intero paziente. L'ostruzione completa impostata in regia blocca la ventilazione efficace e l'apporto apneico. Il ventilatore partecipante mantiene i comandi e il modello grafico 2.23. Un tracciato specifico per l'occlusione del tubo rimane da sviluppare. Gli effetti di elettroliti, compensazione renale dinamica, SID, metabolismo del glucosio, metabolismo regionale e somministrazione di emoderivati richiedono modelli dedicati. I campioni venosi e venosi misti richiedono un profilo di scambio e prelievo distinto. Emodiluizione, modificatori di Hb e tampone hanno ingressi separati predisposti per il futuro. I valori di riferimento nel referto servono alla lettura del caso simulato. [Dossier e protocollo riproducibile](REVIEW-METABOLISM-2.24.md)

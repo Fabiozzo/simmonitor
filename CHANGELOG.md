@@ -2,6 +2,13 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.29-dev — 2026-12-06
+
+- Porta in Regia il layout approvato della Revisione 1. Usa l’anteprima esistente, input numerici e slider sincronizzati, azioni contestuali, barra mobile e comandi di fase, modalità e pausa.
+- Mantiene ROSC esplicito, modalità manuale e modifiche temporanee autorevoli nei casi ibridi. Rende visibili parametri, tempo residuo ed esito della modifica. Registra le osservazioni dal compilatore condiviso e aggiunge preferiti locali alle terapie.
+- Rende immediato il prelievo EGA da uno stato metabolico valido. Anteprima e pubblicazione rimangono esplicite. Le sessioni prive di stato metabolico mostrano il motivo dell’indisponibilità.
+- Predispone un secondo DEV con namespace nuovi e conserva le stanze del primo ambiente nel loro Worker. [Incremento e verifica](docs/SPRINT-2.29.md)
+
 ## 2.28.1-dev — 2026-12-05
 
 - Persiste la cronologia in blocchi versionati e conserva gli eventi prioritari nello stesso commit di stato e clock. Verifica aggiornamento dalla 2.28, riapertura e ripristino locale da copia.

@@ -26,11 +26,40 @@ const copy=[
   ['fr',768,'Contrôle manuel','Exercice'],
   ['en',1440,'Manual control','Run'],
 ];
-const tab=(page,type)=>page.locator(`[data-t="${type}"]`).click();
-const action=(page,type)=>page.locator(`[data-scenario-action="${type}"]`);
+const action=(page,type)=>page.locator(`#ccActionPanel [data-scenario-action="${type}"]`);
 const status=(page,state)=>page.waitForFunction(value=>document.getElementById('ccRunStatus')?.dataset.state===value,state);
 const elapsed=page=>page.evaluate(()=>Regia.s.scenario?.elapsed??0);
 const safeError=error=>String(error?.stack??error).replace(/[0-9a-f]{64}/gi,'[redacted]');
+
+async function openConfig(page){
+  const config=page.locator('.cc-config');
+  if(!await config.evaluate(element=>element.open)) await config.locator(':scope > summary').click();
+}
+
+async function tab(page,type){
+  await openConfig(page);
+  await page.locator(`#rTabs [data-t="${type}"]`).click();
+  const config=page.locator('.cc-config');
+  if(await config.evaluate(element=>element.open)) await config.locator(':scope > summary').click();
+}
+
+async function openAction(page,type){
+  const selector=`[data-cc-action="${type}"]`;
+  const dock=page.locator('.cc-mobile-dock '+selector);
+  if(await dock.isVisible()) await dock.click();
+  else await page.locator('.cc-operations '+selector).click();
+  await page.locator('#ccActionPanel').waitFor();
+}
+
+async function openCaseControls(page){
+  await openAction(page,'more');
+  await page.locator('#ccActionPanel [data-cc-action=case]').click();
+}
+
+async function closeAction(page){
+  await page.locator('#ccActionPanel .cc-action-header button').click();
+  await page.locator('#ccActionPanel').waitFor({state:'hidden'});
+}
 
 async function newPage(locale,width,{height=868,serviceWorkers='block',touch=width<800}={}){
   const context=await browser.newContext({
@@ -79,6 +108,7 @@ async function createOwner(page){
   assert.match(code,/^\d{4}$/);
   assert.ok(/^[a-f0-9]{64}$/.test(key),'the reservation has a private instructor credential');
   await page.waitForFunction(()=>Sync.wsOk&&Regia.code);
+  await openConfig(page);
   const invite=page.locator('#rInviteBox');
   await invite.locator('summary').click();
   await page.waitForFunction(()=>Boolean(document.getElementById('rInviteUrl')?.value));
@@ -86,6 +116,7 @@ async function createOwner(page){
   assert.ok(new URL(link).hash===`#regia-${code}-${key}`,'the displayed invite addresses this instructor room');
   await fits(page);
   await invite.locator('summary').click();
+  await page.locator('.cc-config > summary').click();
   return {code,link};
 }
 
@@ -96,6 +127,21 @@ async function checkPrivateJoin(code){
   assert.ok(await page.locator('#regia').isHidden());
   assert.ok(!await page.evaluate(()=>Sync.wsOk));
   await page.context().close();
+}
+
+async function checkManualEga(page){
+  const patient=()=>page.evaluate(()=>({
+    hr:Regia.s.hr,sys:Regia.s.sys,dia:Regia.s.dia,spo2:Regia.s.spo2,
+    rr:Regia.s.rr,etco2:Regia.s.etco2,physiology:Regia.s.hemo?.autonomic??null,
+    samples:Regia.s.egaSamples?.length??0,
+  }));
+  const before=await patient();
+  await openAction(page,'ega');
+  await page.locator('#ccActionPanel #rmDrawEga').waitFor();
+  assert.ok(await page.locator('#ccActionPanel #rmDrawEga').isDisabled());
+  assert.deepEqual(await patient(),before);
+  assert.ok(await page.locator('#ccActionPanel #rmPublishEga').isHidden());
+  await closeAction(page);
 }
 
 async function fits(page){
@@ -111,18 +157,24 @@ async function fits(page){
 }
 
 async function checkDebriefTab(page,locale){
+  await openConfig(page);
   const control=page.locator('#rTabDebrief');
   const fit=await control.evaluate(el=>({
     label:el.textContent.trim(),width:el.clientWidth,scroll:el.scrollWidth,height:el.getBoundingClientRect().height,
   }));
   assert.equal(fit.label,locale==='fr'?'Débriefing':'Debriefing');
   assert.ok(fit.scroll<=fit.width+1&&fit.width>=44&&fit.height>=44,'the entire label fits its touch target');
+  await page.locator('.cc-config > summary').click();
 }
 
 async function checkControls(page,locale,manual,pickerLabel,width){
   await page.bringToFront();
   await status(page,'manual');
   assert.equal(await page.locator('#ccRunStatus').innerText(),manual);
+  const input=page.locator('#rg-hr-number');
+  assert.ok(await input.isVisible()&&await input.isEditable());
+  assert.equal(await page.locator('#ccRhythmSelect option:not([disabled])').count(),15);
+  assert.equal(await page.locator('#rMini').count(),0);
   if(width<=430)await checkDebriefTab(page,locale);
   await tab(page,'casi');
   await page.locator('#rNewCase').click();
@@ -218,7 +270,7 @@ async function loseFollower(follower,owner,gate){
   gate.interrupted=true;
   await gate.socket.close({code:1001,reason:'synthetic outage'});
   await status(follower,'offline');
-  await follower.locator('#ccScenarioRun button[data-scenario-action=pause]').waitFor({state:'hidden'});
+  assert.ok(await follower.locator('#ccPause').isDisabled());
   await owner.waitForFunction(value=>Regia.s.scenario?.elapsed>value,before);
   await status(owner,'running');
   gate.interrupted=false;
@@ -246,7 +298,7 @@ async function pauseWithoutOwnerTicks(owner,follower){
     assert.ok(pausedAt>=before&&pausedAt-before<4.2,'no uncontrolled catch-up before timeout');
     await delay(800);
     assert.equal(await elapsed(follower),pausedAt);
-    await action(follower,'resume').click();
+    await follower.locator('#ccPause').click();
     await status(follower,'running');
     await follower.waitForFunction(()=>Sync.hemoOwner);
   } finally{
@@ -266,24 +318,34 @@ async function checkReconnection(owner,follower,gate){
   await status(follower,'paused');
   await status(owner,'paused');
   assert.equal(await follower.evaluate(()=>Regia.s.scenario.generation),generation);
-  await action(owner,'resume').click();
+  const pause=owner.locator('#ccPause');
+  assert.equal(await pause.getAttribute('aria-pressed'),'true');
+  await pause.click();
   await status(follower,'running');
-  await action(owner,'pause').click();
+  await pause.click();
   await status(follower,'paused');
-  await action(owner,'manual').click();
+  const mode=owner.locator('.cc-mode-controls');
+  await mode.getByRole('button',{name:'Controllo manuale',exact:true}).click();
   await status(follower,'manual');
   const formerRate=await follower.evaluate(()=>Regia.s.hr);
   const rate=owner.locator('#rg-hr');
   await rate.focus();
   await rate.press('ArrowUp');
   await follower.waitForFunction(value=>Regia.s.hr>value,formerRate);
-  await action(owner,'resume').click();
+  const number=owner.locator('#rg-hr-number');
+  await number.fill('80');
+  await number.press('Enter');
+  await follower.waitForFunction(()=>Regia.s.hr===80);
+  assert.equal(await rate.inputValue(),'80','numeric entry and slider use the same setting');
+  await mode.getByRole('button',{name:'Attiva evoluzione automatica',exact:true}).click();
   await status(follower,'running');
+  await openCaseControls(owner);
   await action(owner,'restart').click();
   assert.equal(await owner.evaluate(()=>Regia.s.scenario.generation),generation);
   await action(owner,'restart').click();
   await follower.waitForFunction(value=>Regia.s.scenario?.generation!==value,generation);
-  console.log(`${target}: follower offline while owner progresses, owner tick interruption, timeout, handoff, app update action, pause, manual, resume, restart.`);
+  await closeAction(owner);
+  console.log(`${target}: follower offline while owner progresses, owner tick interruption, timeout, handoff, app update action, pause, slider and numeric manual edits, resume, restart.`);
 }
 
 async function checkDevices(owner,code){
@@ -292,16 +354,28 @@ async function checkDevices(owner,code){
   if(await vent.locator('#vStartBtn').isVisible())await vent.locator('#vStartBtn').click();
   await vent.locator('#vGo').click();
   await owner.bringToFront();
-  await owner.waitForFunction(()=>Regia.s.cardioPulmonary?.mechanics?.source==='mechanical');
+  try { await owner.waitForFunction(()=>Regia.s.cardioPulmonary?.mechanics?.source==='mechanical'); }
+  catch(error) {
+    console.error('Observation at ventilator connection',await owner.evaluate(()=>({
+      scenario:Regia.s.scenario?.status,source:Regia.s.cardioPulmonary?.mechanics?.source,
+      ownsClock:!!Sync.hemoOwner,connected:Sync.wsOk,ventilators:Sync.status().vents,
+    })));
+    throw error;
+  }
   await owner.waitForFunction(()=>document.getElementById('ccPreviewDevice')?.options.length>1);
   const device=owner.locator('#ccPreviewDevice');
+  const preview=owner.locator('.cc-preview .cc-expand');
+  const expanded=!await device.isVisible();
+  if(expanded) await preview.click();
   await device.selectOption({index:1});
   await owner.waitForFunction(()=>/live/i.test(document.querySelector('.cc-telemetry-status')?.textContent));
+  if(expanded) await preview.click();
   return monitor;
 }
 
 async function checkResuscitation(owner,monitor){
   await tab(owner,'comandi');
+  await openAction(owner,'rcp');
   const section=owner.locator('#ccResuscitation');
   if(!await section.evaluate(el=>el.open))await section.locator(':scope > summary').click();
   const command=type=>section.locator(`[data-resus-action="${type}"]`);
@@ -328,25 +402,38 @@ async function checkResuscitation(owner,monitor){
 async function checkEducationalWorkflow(owner,monitor){
   await owner.locator('#rNext').click();
   await owner.waitForFunction(()=>Regia.s.phaseIdx===1&&Regia.s.disease?.source===0);
+  await openAction(owner,'observe');
   const quick=owner.locator('#ccCrmQuick');
   if(await quick.evaluate(el=>el.tagName==='DETAILS'&&!el.open))await quick.locator('summary').click();
   await owner.locator('#debQuickCategory').selectOption('leadership');
   await owner.locator('#debQuickText').fill('Osservazione CRM fittizia 2.28');
   await owner.locator('#debQuickSave').click();
   await owner.waitForFunction(()=>!document.getElementById('debQuickText')?.value);
+  await closeAction(owner);
+  await openAction(owner,'therapy');
   if(!await owner.locator('#ccTherapies').evaluate(el=>el.open))await owner.locator('#ccTherapies>summary').click();
   await owner.locator('#ccTherapyDrug').selectOption('crystalloid');
   await owner.locator('#ccTherapyAmount').fill('250');
   await owner.locator('#ccTherapyUnit').selectOption('mL');
   await owner.locator('#ccTherapies form button[type=submit]').first().click();
   await owner.waitForFunction(()=>Regia.s.therapy?.journal?.some(item=>item.drug==='crystalloid'));
-  await tab(owner,'media');
-  await owner.locator('#rmDrawEga').click();
-  await owner.waitForFunction(()=>Regia.s.egaSamples?.some(sample=>sample.issuedDate!==null),null,{timeout:35000});
+  await closeAction(owner);
+  await owner.locator('#ccPause').click();
+  await status(owner,'paused');
+  await openAction(owner,'ega');
+  await owner.waitForFunction(()=>Regia.s.egaSamples?.some(sample=>sample.issuedDate!==null));
+  const sample=await owner.evaluate(()=>Regia.s.egaSamples.at(-1));
+  assert.equal(sample.issuedDate,sample.sampledDate,'sample is ready at collection');
+  assert.equal(sample.availableAt,sample.sampledAt,'sample has no simulated processing time');
+  assert.ok(await owner.locator('[data-tab=comandi]').isVisible(),'collection keeps the Regia context');
+  assert.ok(await owner.locator('#ccActionPanel #rmPublishEga').isVisible());
+  assert.ok(!await monitor.evaluate(()=>Monitor.s.show?.report),'sampling does not publish to participants');
+  await owner.locator('#rmEgaTarget').selectOption('monitor');
   await owner.locator('#rmPublishEga').click();
-  await monitor.waitForFunction(()=>Monitor.s.show?.report?.results?.ph);
+  await monitor.waitForFunction(()=>Monitor.s.show?.to==='monitor'&&Monitor.s.show?.report?.results?.ph);
   assert.ok(!frames.get(monitor).some(frame=>frame.t.startsWith('history')||frame.data?.therapy||frame.data?.disease));
-  await tab(owner,'comandi');
+  await closeAction(owner);
+  await openCaseControls(owner);
   await action(owner,'end').click();
   await status(owner,'manual');
   await tab(owner,'debrief');
@@ -387,7 +474,10 @@ try{
   await checkPrivateJoin(reservation.code);
   const tabsOnly=process.env.SIMTACT_BROWSER_TABS_ONLY==='1';
   if(tabsOnly||process.env.SIMTACT_BROWSER_NARROW_MATRIX==='1')await checkNarrowTabs(reservation.link);
-  if(!tabsOnly)await checkWorkflow(owner,reservation);
+  if(!tabsOnly){
+    await checkManualEga(owner);
+    await checkWorkflow(owner,reservation);
+  }
   assert.deepEqual(errors,[]);
   console.log(`${target} ${browser.version()} PASS.`);
 }catch(error){

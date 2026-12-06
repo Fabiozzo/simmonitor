@@ -12,7 +12,7 @@ const idPattern=/^[A-Za-z0-9_-]{1,64}$/;
 const mediaPattern=/^m[0-9a-f]{24}$/;
 const audiences=new Set(['monitor','schermo','tutti']);
 const fields={start:['caseId','audience'],phase:['index','audience'],repeat:['audience'],restart:['audience'],
-  pause:[],resume:[],manual:[],end:[]};
+  pause:[],resume:[],manual:[],end:[],override:['values','seconds'],'clear-override':[]};
 const text=(value,length)=>typeof value==='string'?value.slice(0,length):'';
 const failure=reason=>({reason});
 
@@ -23,6 +23,9 @@ export function validScenarioCommand(action) {
   if (!Object.keys(action).every(key=>allowed.includes(key)) ||
       (action.audience!==undefined && !audiences.has(action.audience))) return false;
   if (action.type==='start') return typeof action.caseId==='string' && idPattern.test(action.caseId);
+  if (action.type==='override' && !engine.validatePhysiologyAction({
+    type:'override',values:action.values,seconds:action.seconds
+  })) return false;
   return typeof action.generation==='string' && idPattern.test(action.generation) &&
     Number.isSafeInteger(action.phaseRevision) && action.phaseRevision>0 &&
     (action.type!=='phase'||Number.isInteger(action.index));
@@ -154,6 +157,15 @@ export function issueScenario(state,clock,action,owner,now,nonce,document) {
       const index=action.type==='repeat'?state.scenario.phaseIdx:action.index;
       if (action.type==='phase' && index===state.scenario.phaseIdx) return failure('invalid-phase');
       next=enterPhase(state,clock,index,{now,nonce,audience:action.audience});
+    } else if (action.type==='override'||action.type==='clear-override') {
+      const {scenario}=state;
+      if (action.type==='override' ? !clock||scenario.status!=='running'||scenario.mode!=='hybrid' : !scenario.override) {
+        return failure('unavailable');
+      }
+      const override=action.type==='override'
+        ? {values:action.values,expiresAt:scenario.elapsed+(action.seconds??30)}
+        : null;
+      next={state:{...state,scenario:{...scenario,override,phaseRevision:scenario.phaseRevision+1}},clock};
     } else next=changeControl(state,clock,action.type,owner,now,nonce);
   }
   if (!next.state) return next;

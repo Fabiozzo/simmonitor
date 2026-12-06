@@ -73,8 +73,9 @@ function create(regia,tr){
  const alarmList=make("ul","cc-device-alarms");alarmList.setAttribute("aria-label",tr("Allarmi attivi","Aktive Alarme","Alarmes actives","Active alarms"));
  const noAlarms=make("p","cc-device-no-alarms",tr("Nessun allarme attivo","Keine aktiven Alarme","Aucune alarme active","No active alarms"));
  warnings.append(sound,alarmList,noAlarms);
+ const alarmCount=make("p","cc-preview-notice cc-inline-alarm-count");alarmCount.hidden=true;
  const deviceInfo=make("p","cc-device-info");
- remoteDetails.append(pressures,warnings,deviceInfo);
+ remoteDetails.append(pressures,alarmCount,warnings,deviceInfo);
  const foot=make("div","cc-preview-foot");
  el.append(header,chooser,notice,panel,remoteDetails,foot);
 
@@ -149,6 +150,9 @@ function create(regia,tr){
  }
  let alarmsKey="";
  function paintAlarms({audio,alarms,config}){
+  alarmCount.hidden=alarms.length===0;
+  text(alarmCount,alarms.length+" "+tr("allarmi attivi · Espandi per i dettagli","aktive Alarme · Details einblenden",
+   "alarmes actives · Développer pour les détails","active alarms · Expand for details"));
   const pause=audio.silencedUntil!=null;
   const state=!audio.enabled?tr("Audio allarmi disattivato","Alarmton deaktiviert","Son des alarmes désactivé","Alarm audio off"):
    pause?tr("Audio allarmi sospeso","Alarmton pausiert","Son des alarmes suspendu","Alarm audio paused"):
@@ -252,6 +256,7 @@ function create(regia,tr){
   setNumber("pa",(pulse||s.resus)?s.sys+"/"+s.dia:"—");
   setNumber("map",(pulse||s.resus)?Math.round(s.dia+(s.sys-s.dia)/3).toString():"—");
   setNumber("rr",s.rr.toString());
+  setNumber("temp",fmt(s.temp10/10," °C",true));
   setNumber("co2",capnographyStatus(s)==="measured"?fmt(s.co2u==="kPa"?s.etco2/KPA:Math.round(s.etco2)," "+s.co2u,s.co2u==="kPa"):"—");
   const ids=["ecg","pleth"];
   if(s.artOn)ids.push("art");
@@ -295,7 +300,6 @@ function create(regia,tr){
   age.hidden=!active;
   remoteDetails.hidden=!active;
   vals.pa.tile.hidden=vals.map.tile.hidden=!!active;
-  vals.temp.tile.hidden=!active;
   if(active){
    if(painted!==active){
     painted=active;hasTraces=paintRemote(active.snapshot,active.id+":"+active.connection);

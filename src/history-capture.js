@@ -208,6 +208,8 @@ export function captureSessionEvents(before,after,cause,run) {
   }
   if (cause.type==='disconnect'||cause.type==='timeout') {
     records.push(entry('scenario','pause',{reason:cause.type},{kind:'physiology',source:'clock',role:'system'}));
+  } else if (cause.type==='hemo-pause') {
+    records.push(entry('scenario','pause',{}, {source:'clock'}));
   } else if (cause.type==='hemo-start') {
     records.push(entry('physiology',before?.hemo?.paused||before?.resus?'resume':'start',{}, {source:'clock'}));
   }

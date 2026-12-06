@@ -49,6 +49,16 @@ function setOptions(element, options, selected=element.value) {
 
 const unitText=unit=>unit.replace("mcg","µg");
 const unitOptions=units=>units.map(unit=>[unit,unitText(unit)]);
+const favoritesKey="simtact.therapy-favorites";
+const defaultFavorites=["epinephrine","norepinephrine","amiodarone"];
+
+function readFavorites(catalog) {
+ try {
+  const saved=JSON.parse(root.localStorage.getItem(favoritesKey));
+  if(Array.isArray(saved))return new Set(saved.filter(key=>typeof key==="string"&&Object.hasOwn(catalog,key)));
+ } catch {}
+ return new Set(defaultFavorites.filter(key=>Object.hasOwn(catalog,key)));
+}
 
 function airwayPanel(tr){
  const section=node("section","cc-therapy-airway");
@@ -130,7 +140,7 @@ function airwayPanel(tr){
    readings.textContent=drive+" "+number.format(state.centralDrive)+" /min · "+capacity+" "+number.format(state.spontaneousVentilation)+" L/min";
   }
  }
- return {el:section,sync};
+ return {el:section,oxygen,sync};
 }
 
 function create(regia,tr,openPhysiology) {
@@ -182,6 +192,10 @@ function create(regia,tr,openPhysiology) {
   stale:tr("La sessione è cambiata. Verifica il registro.","Die Sitzung hat sich geändert. Protokoll prüfen.","La session a changé. Vérifiez le registre.","The session changed. Check the log."),
   uncertain:tr("Conferma persa durante la disconnessione. Verifica il registro prima di ripetere.","Bestätigung bei Verbindungsverlust ausgeblieben. Vor Wiederholung das Protokoll prüfen.","Confirmation perdue lors de la déconnexion. Vérifiez le registre avant de répéter.","Confirmation was lost on disconnect. Check the log before repeating."),
   choose:tr("Seleziona un farmaco o un fluido","Medikament oder Flüssigkeit wählen","Sélectionner un médicament ou un soluté","Select a drug or fluid"),
+  favorites:tr("Preferiti","Favoriten","Favoris","Favorites"),
+  editFavorites:tr("Modifica preferiti","Favoriten bearbeiten","Modifier les favoris","Edit favorites"),
+  favoritesLocal:tr("I preferiti sono salvati su questo dispositivo.","Favoriten werden auf diesem Gerät gespeichert.","Les favoris sont enregistrés sur cet appareil.","Favorites are saved on this device."),
+  favoritesTemporary:tr("I preferiti saranno disponibili finché questa pagina resta aperta.","Favoriten bleiben verfügbar, solange diese Seite geöffnet ist.","Les favoris restent disponibles tant que cette page est ouverte.","Favorites remain available while this page stays open."),
   controls:tr("Peso e controllo del formatore","Gewicht und Ausbilderkontrolle","Poids et contrôle du formateur","Weight and instructor control"),
   saveWeight:tr("Imposta peso","Gewicht festlegen","Définir le poids","Set weight"),
   weightLock:tr("Modifica il peso quando non sono presenti infusioni o effetti attivi.","Das Gewicht kann ohne laufende Infusionen oder aktive Wirkungen geändert werden.","Modifiez le poids en l’absence de perfusions ou d’effets actifs.","Change weight when infusions and effects are inactive."),
@@ -219,6 +233,15 @@ function create(regia,tr,openPhysiology) {
  const form=node("form","cc-therapy-form");
  const drug=select("ccTherapyDrug");
  setOptions(drug,[["",labels.choose],...Object.keys(catalog).map(key=>[key,drugs[key]??key])]);
+ const favorites=readFavorites(catalog);
+ const quick=node("div","cc-therapy-grid cc-therapy-favorites");
+ quick.setAttribute("role","group");
+ quick.setAttribute("aria-label",labels.favorites);
+ const editFavorites=node("details","cc-therapy-details");
+ const favoriteChoices=node("div","cc-therapy-grid");
+ const preferenceStatus=node("p","note",labels.favoritesLocal);
+ preferenceStatus.setAttribute("role","status");
+ editFavorites.append(node("summary","",labels.editFavorites),favoriteChoices,preferenceStatus);
  const mode=select("ccTherapyMode");
  setOptions(mode,[["dose",labels.bolus],["start",labels.infusion]]);
  const route=select("ccTherapyRoute");
@@ -235,7 +258,7 @@ function create(regia,tr,openPhysiology) {
   field(tr("Via","Verabreichungsweg","Voie","Route"),route),doseNumber,field(labels.unit,unit));
  form.append(field(tr("Farmaco o fluido","Medikament oder Flüssigkeit","Médicament ou soluté","Drug or fluid"),drug),
   doseFields,weightContext,submit);
- panel.append(form);
+ panel.append(quick,editFavorites,form);
  const airway=airwayPanel(tr);
  panel.append(airway.el);
 
@@ -279,6 +302,44 @@ function create(regia,tr,openPhysiology) {
 
  let pending=null, canAdminister=false, canConfigure=false, journalKey="", effectKey="", canonicalWeight, weightDraft=false;
  const infusionRows=new Map();
+ const favoriteButtons=new Map();
+ for(const key of Object.keys(catalog)){
+  const name=drugs[key]??key;
+  const choose=button(name,"favorite");
+  choose.setAttribute("aria-controls",drug.id);
+  choose.onclick=()=>{
+   if(choose.disabled)return;
+   if(drug.value!==key){
+    drug.value=key;
+    reviseForm();
+   }
+   amount.focus();
+  };
+  favoriteButtons.set(key,choose);
+  const checkbox=node("input");
+  checkbox.type="checkbox";
+  checkbox.checked=favorites.has(key);
+  checkbox.onchange=()=>{
+   if(checkbox.checked)favorites.add(key);
+   else favorites.delete(key);
+   try {
+    root.localStorage.setItem(favoritesKey,JSON.stringify([...favorites]));
+    preferenceStatus.textContent=labels.favoritesLocal;
+   } catch {
+    preferenceStatus.textContent=labels.favoritesTemporary;
+   }
+   renderFavorites();
+  };
+  const label=node("label","cc-therapy-check");
+  label.append(checkbox,document.createTextNode(name));
+  favoriteChoices.append(label);
+ }
+ function renderFavorites() {
+  quick.replaceChildren(...[...favorites].map(key=>favoriteButtons.get(key)));
+  quick.hidden=!favorites.size;
+ }
+ renderFavorites();
+
  function reviseOptions() {
   const selected=catalog[drug.value];
   const modes=[["dose",labels.bolus],["start",labels.infusion]];
@@ -416,6 +477,10 @@ function create(regia,tr,openPhysiology) {
   condition.hidden=!reason;
   toPhysiology.hidden=!canConfigure||!patient?.resus?.paused;
   drug.disabled=mode.disabled=!canAdminister||!!pending;
+  for(const [key,choose] of favoriteButtons){
+   choose.disabled=drug.disabled;
+   choose.setAttribute("aria-pressed",String(key===drug.value));
+  }
   const available=!!(canAdminister&&!pending&&catalog[drug.value]);
   route.disabled=amount.disabled=unit.disabled=!available;
   weightContext.hidden=!unit.value.includes("/kg");
@@ -462,7 +527,12 @@ function create(regia,tr,openPhysiology) {
   conduction.disabled=!canConfigure||!!pending;
   override.disabled=!canConfigure||!!pending||(!state.infusions.length&&!state.active.length&&!(state.effectiveVolume>0));
  }
- drug.onchange=mode.onchange=()=>{amount.value="";reviseOptions();sync();};
+ function reviseForm() {
+  amount.value="";
+  reviseOptions();
+  sync();
+ }
+ drug.onchange=mode.onchange=reviseForm;
  amount.oninput=unit.onchange=sync;
  form.onsubmit=event=>{
   event.preventDefault();
@@ -476,7 +546,7 @@ function create(regia,tr,openPhysiology) {
  };
  conduction.onchange=()=>send("controls",{automaticConduction:conduction.checked});
  override.onclick=()=>send("clear");
- return {el:panel,sync,label:labels.therapy};
+ return {el:panel,sync,label:labels.therapy,airway:airway.el,oxygen:airway.oxygen};
 }
 
 root.SimtactTherapyPanel=Object.freeze({create});

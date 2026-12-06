@@ -1,0 +1,24 @@
+// Isolated 2.29 DEV Worker with fresh Durable Object namespaces.
+{
+  "name": "simtact-dev-229",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/ws/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "SESSION", "class_name": "Session" },
+      { "name": "LIBRARY", "class_name": "Library" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Session", "Library"] }
+  ],
+  "observability": { "enabled": true }
+}
