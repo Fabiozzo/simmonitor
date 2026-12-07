@@ -4,6 +4,11 @@ The original SimMonitor history remains in Git. This file records SIMTACT DEV mi
 
 ## 2.33-dev — 2026-12-06
 
+### Menu della Regia senza doppioni e pagina Impostazioni avanzate
+
+- Toglie dal menu le voci già raggiungibili dalla pagina principale: Ventilatore (Azioni → Respirazione), Impostazioni esami (Azioni → Esami) e Interventi ed eventi (Rianimazione, Terapie, Registra evento). «Scenario e fasi» compare solo con un caso caricato. «Archivio esami» compare solo quando l'archivio della struttura è attivo.
+- Raccoglie in una pagina «Impostazioni avanzate» le riserve del baroriflesso, i parametri del modello emodinamico, le impostazioni avanzate delle patologie, la meccanica fine del polmone e le impostazioni metaboliche. I pannelli di tutti i giorni mostrano solo i comandi comuni; preset del polmone e respiro spontaneo restano in Respirazione.
+
 ### CO₂ in kPa come unità predefinita
 
 - Le nuove sessioni mostrano e impostano EtCO₂ in kPa. Il valore resta salvato in mmHg; la scelta mmHg rimane nelle impostazioni del monitor e viene ricordata dal browser.

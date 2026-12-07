@@ -301,7 +301,7 @@ function makeResuscitation(regia,manual){
  return {el:panel,sync,manualTakeover};
 }
 function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,resuscitation,therapy,
- hemo,disease,tech,casePanel,timeline,actions,scenarioControls,takeover,navigation,devices,pacing,runStatus}){
+ hemo,disease,tech,casePanel,timeline,actions,scenarioControls,takeover,navigation,devices,pacing,runStatus,advancedPage}){
  const names={
   therapy:tr("Terapie","Therapien","Traitements","Therapies"),
   vent:tr("Respirazione","Atmung","Respiration","Breathing"),
@@ -326,6 +326,8 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  panel.append(header,contents);
  let moves=[],trigger=null;
  const stash=node("div");stash.hidden=true;tab.append(stash);
+ const lastTab=Array.from(host.querySelectorAll(":scope > .tab")).at(-1);
+ if(lastTab)lastTab.after(advancedPage.el);else host.append(advancedPage.el);
  const [ventilator,lung,ventilatorActions,participantChanges,ventilatorConnection]=
   host.querySelector('[data-tab="vent"]').children;
  const trend=vitals.querySelector(".trow"),capno=by("rCo2On").closest(".pctl");
@@ -413,8 +415,9 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   casi:tr("Libreria scenari","Szenarienbibliothek","Bibliothèque de scénarios","Scenario library"),
   monitor:tr("Monitor","Monitor","Moniteur","Monitor"),
   vent:tr("Ventilatore","Beatmungsgerät","Ventilateur","Ventilator"),
-  media:tr("Impostazioni esami","Untersuchungseinstellungen","Réglages des examens","Test settings"),
-  debrief:tr("Debriefing","Debriefing","Débriefing","Debriefing")
+  media:tr("Archivio esami","Untersuchungsarchiv","Archive des examens","Exam archive"),
+  debrief:tr("Debriefing","Debriefing","Débriefing","Debriefing"),
+  advanced:tr("Impostazioni avanzate","Erweiterte Einstellungen","Réglages avancés","Advanced settings")
  };
  const tabButtons=[];
  function page(key){
@@ -427,13 +430,16 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
  }
  const back=page("comandi");back.classList.add("cc-menu-back");
  const utilities=node("div","cc-menu");
+ // Entries already reachable from the main page are left out: ventilator (Breathing), exams (Tests),
+ // interventions (Resuscitation, Therapies, Record event). Scenario phases appear only with a loaded case.
+ const caseEntry=shortcut("case"),archive=page("media");
  utilities.append(back,
   group(tr("Paziente e scenario","Patient und Szenario","Patient et scénario","Patient and scenario"),
-   [shortcut("case"),shortcut("physiology"),page("casi")]),
+   [caseEntry,shortcut("physiology"),page("casi")]),
   group(tr("Dispositivi","Geräte","Appareils","Devices"),
-   [shortcut("devices"),shortcut("alarms"),page("monitor"),page("vent"),page("media")]),
-  group(tr("Registro e debriefing","Protokoll und Debriefing","Journal et débriefing","Log and debriefing"),
-   [shortcut("events"),page("debrief")]));
+   [shortcut("devices"),shortcut("alarms"),page("monitor"),archive]),
+  group(tr("Debriefing e opzioni","Debriefing und Optionen","Débriefing et options","Debriefing and options"),
+   [page("debrief"),page("advanced")]));
  function syncMenu(){
   const current=host.querySelector(".tab:not([hidden])")?.dataset.tab??"comandi";
   for(const item of tabButtons){
@@ -441,6 +447,9 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
    item.hidden=!!original?.hidden||(item.dataset.t==="comandi"&&current==="comandi");
    if(item.dataset.t===current)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");
   }
+  caseEntry.hidden=!regia.s?.caseId;
+  // The exam page keeps only the facility archive; without an archive there is nothing left to open.
+  archive.hidden||=!["rmArchive","rmAdd"].some(id=>by(id)&&!by(id).hidden);
  }
  stash.append(electrical,utilities);
 
@@ -455,6 +464,7 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   } else if(key==="rcp")show(key,source,[resuscitation.el,electrical,pacing]);
   else if(key==="therapy")show(key,source,[therapy?.el]);
   else if(key==="vent"){
+   advancedPage.relocateLung();
    show(key,source,[therapy&&airway,ventilator,ventilatorActions,ventilationDetails]);
    move([lung,participantChanges,ventilatorConnection],ventilationDetails);
    ventilationDetails.open=false;
@@ -660,7 +670,45 @@ function buildConsolePanels(regia,{host,tab,work,left,right,main,vitals,rhythms,
   overrideSummary.hidden=changeGeneration===null;
  }
  overrideSummary.hidden=true;
- return {activate,close,sync};
+ return {activate,close,sync,advancedPage};
+}
+
+// Specialist settings live on their own page so the everyday panels show only common controls.
+function buildAdvancedPage(regia,{reserveOptions,modelOptions,disease}){
+ const page=node("div","tab cc-advanced");page.id="ccAdvanced";
+ page.dataset.tab="advanced";page.hidden=true;
+ const title=node("h2","",tr("Impostazioni avanzate","Erweiterte Einstellungen","Réglages avancés","Advanced settings"));
+ const intro=node("p","note",tr("Regolazioni per formatori esperti. I valori predefiniti vanno bene per la maggior parte degli scenari.",
+  "Einstellungen für erfahrene Ausbildende. Die Standardwerte passen für die meisten Szenarien.",
+  "Réglages pour formateurs expérimentés. Les valeurs par défaut conviennent à la plupart des scénarios.",
+  "Settings for experienced instructors. The defaults suit most scenarios."));
+ const section=(title,items,extra="")=>{
+  const group=node("section",("cc-advanced-group "+extra).trim());
+  group.append(node("h3","",title),...items.filter(Boolean));
+  return group;
+ };
+ const lung=node("div","cc-advanced-lung");lung.id="ccAdvancedLung";
+ page.append(title,intro,
+  section(tr("Fisiologia cardiopolmonare","Herz-Lungen-Physiologie","Physiologie cardiopulmonaire","Cardiopulmonary physiology"),
+   [reserveOptions,modelOptions]),
+  section(tr("Patologie","Erkrankungen","Pathologies","Conditions"),[disease?.advanced],"cc-disease"),
+  section(tr("Polmone del paziente","Lunge des Patienten","Poumon du patient","Patient lung"),[lung]),
+  section(tr("Metabolismo ed EGA","Stoffwechsel und BGA","Métabolisme et gaz du sang","Metabolism and blood gas"),[by("rmMetabolic")]));
+ // The lung presets and spontaneous breathing stay under Breathing; the fine lung mechanics move here.
+ function relocateLung(){
+  const params=by("rvParams");
+  if(!params||lung.childElementCount)return;
+  const rows=Array.from(params.children);
+  if(rows.length!==regia.VLP?.length)return;
+  lung.append(...rows.filter((row,index)=>regia.VLP[index].k!=="drive"));
+ }
+ relocateLung();
+ // A separate page: the specialist settings open fully expanded, outside the everyday panels.
+ function opened(){
+  relocateLung();
+  for(const details of page.querySelectorAll("details"))details.open=true;
+ }
+ return {el:page,relocateLung,opened};
 }
 
 function makePatientSelector(regia,scenarioControls,onApply){
@@ -1092,8 +1140,11 @@ function mount(regia){
  const disease=root.SimtactDiseasePanel?.create(regia,tr,takeover,()=>
   regia.s.scenario?scenarioControls?.execute("resume"):
    Sync.command("hemo-start",{cardiopulmonary:true,metabolism:true}));
+ // "Shown now" repeats the publish and withdraw controls of Actions → Tests.
+ by("rmNow")?.closest(".sec")?.classList.add("cc-redundant");
  const vehicle=buildConsolePanels(regia,{host,tab,work,left,right,main:manual,vitals,rhythms,
-  resuscitation,therapy,hemo,disease,tech,casePanel,timeline,actions,scenarioControls,takeover,navigation,devices,pacing,runStatus});
+  resuscitation,therapy,hemo,disease,tech,casePanel,timeline,actions,scenarioControls,takeover,navigation,devices,pacing,runStatus,
+  advancedPage:buildAdvancedPage(regia,{reserveOptions,modelOptions:advanced,disease})});
  const activate=vehicle.activate;
  const picker=makePatientSelector(regia,scenarioControls,()=>vehicle.close(false));
  context.prepend(picker.patient);
@@ -1101,7 +1152,10 @@ function mount(regia){
  regia.observerInviteConnection=setUpObserverInvite(regia.code);
  regia.ccOpenTherapy=()=>activate("therapy");
  regia.ccOpenResuscitation=()=>activate("rcp");
- regia.ccTabChanged=()=>vehicle.close(false);
+ regia.ccTabChanged=tabName=>{
+  vehicle.close(false);
+  if(tabName==="advanced")vehicle.advancedPage.opened();
+ };
  const pause=node("button","btn");
  pause.type="button";pause.id="ccPause";
  utilities.before(pause);

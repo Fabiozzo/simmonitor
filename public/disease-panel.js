@@ -256,7 +256,7 @@ function create(regia,tr,manual,onResume) {
  }
 
  toggleRate();
- return {el:panel,sync,rejectResume};
+ return {el:panel,sync,rejectResume,advanced};
 }
 
 root.SimtactDiseasePanel=Object.freeze({create});

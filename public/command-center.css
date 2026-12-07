@@ -578,6 +578,32 @@
 #regia .cc-menu .btn[aria-current="page"] { border-color: var(--ui-accent); }
 #regia .cc-menu .cc-menu-back { justify-self: start; min-height: 44px; }
 #regia .cc-physiology { display: grid; gap: 0.75rem; min-width: 0; }
+#regia .cc-advanced { display: grid; gap: 1rem; min-width: 0; max-width: 960px; margin-inline: auto; padding-block: 0.5rem 2rem; }
+#regia .cc-advanced[hidden] { display: none; }
+#regia .cc-advanced > h2 { margin: 0; font-size: 1.25rem; }
+#regia .cc-advanced > .note { margin: 0; }
+#regia .cc-advanced-group {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ui-card, #16212c);
+}
+#regia .cc-advanced-group > h3 {
+  margin: 0;
+  color: var(--muted, #9fb0bf);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#regia .cc-advanced-lung { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#regia .cc-advanced .sec { margin: 0; }
+/* The exam page keeps the facility archive; tests and publication are under Actions → Tests. */
+#regia .tab[data-tab="media"] > #rmExams,
+#regia .tab[data-tab="media"] > .cc-redundant { display: none; }
 
 @media (max-width: 910px) {
   #regia .cc-quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
