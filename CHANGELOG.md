@@ -4,6 +4,12 @@ The original SimMonitor history remains in Git. This file records SIMTACT DEV mi
 
 ## 2.33-dev — 2026-12-06
 
+### Menu della Regia essenziale
+
+- Il menu mostra cinque voci: Scenari, Monitor e allarmi, Collegamenti e inviti, Debriefing, Impostazioni avanzate. «Scenario e fasi» si aggiunge solo con un caso caricato.
+- Allarmi, unità della CO₂ e guasti simulati dei sensori passano nella pagina Monitor e allarmi.
+- Fisiologia (manuale o integrata, transizione dei vitali, volume), patologie e archivio esami passano nelle Impostazioni avanzate, insieme ai parametri specialistici.
+
 ### Menu della Regia senza doppioni e pagina Impostazioni avanzate
 
 - Toglie dal menu le voci già raggiungibili dalla pagina principale: Ventilatore (Azioni → Respirazione), Impostazioni esami (Azioni → Esami) e Interventi ed eventi (Rianimazione, Terapie, Registra evento). «Scenario e fasi» compare solo con un caso caricato. «Archivio esami» compare solo quando l'archivio della struttura è attivo.
