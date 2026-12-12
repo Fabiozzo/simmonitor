@@ -104,6 +104,7 @@ export function liveEdit(input) {
   for (const key of ["nibpOff","respOff","tempOff"]) if (typeof patch[key]!=="boolean") delete patch[key];
   if (typeof patch.bed==="string") patch.bed=patch.bed.slice(0,16);
   if (typeof patch.caseId==="string"&&patch.caseId!==""&&!/^[A-Za-z0-9_-]{1,40}$/.test(patch.caseId)) delete patch.caseId;
+  if(input.startPatient===true && patch.caseId && patch.phaseIdx===0)patch.startPatient=true;
   for (const [key,fields] of [["lim",Object.keys(limits)],["trk",trendFields],["vent",settingFields],
     ["vAppl",["act","dHr","dSys"]]]) {
     const value=input[key];
@@ -141,6 +142,7 @@ export function deviceState(state,role) {
     view.circulation={source,rate:source==="compressions" ? resus.rate : 0};
   } else if (state.hemoHandoff) view.circulation={source:"spontaneous",rate:0};
   if (role==="monitor") {
+    if(state.patientRevision)view.patientRevision=state.patientRevision;
     view.show=show;
     view.lim=flags(state.lim,Object.keys(limits));
     view.trk=flags(state.trk,trendFields);

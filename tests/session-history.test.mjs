@@ -475,3 +475,21 @@ test('legacy history upgrades atomically, rejects future storage, and restores t
   assert.deepEqual(disk,checkpoint);
   assert.deepEqual((await get(old,generation)).run,core.viewRun(run));
 });
+
+test('restarting a traditional case archives the previous run, navigating to phase zero does not',async()=>{
+  const {history}=controller();
+  const first={...patient,caseId:'b-resp',phaseIdx:0,patientRevision:1};
+  await save(history,{},first,initial,'edit');
+  const original=(await list(history,initial+1)).active;
+  const phase={...first,phaseIdx:1};
+  await save(history,first,phase,initial+2,'edit');
+  await save(history,phase,first,initial+3,'edit');
+  assert.equal((await list(history,initial+4)).active,original);
+  await save(history,first,{...first,patientRevision:2,hr:110},initial+5,'edit',{startPatient:true,hr:110});
+  const meta=await list(history,initial+6);
+  assert.equal(meta.runs.length,2);
+  assert.notEqual(meta.active,original);
+  const restarted=await get(history,meta.active,first,initial+7);
+  assert.ok(!restarted.run.events.some(e=>e.type==='manual'));
+  assert.equal((await get(history,original,first,initial+7)).run.endedAt,initial+5);
+});

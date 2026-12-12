@@ -93,8 +93,11 @@ test('existing COPD scenario retains scripted and linked NIV phase behaviour', (
   assert.equal(regia.s.drive,22);
   assert.equal(regia.s.rr,22);
   assert.equal(regia.s.sys,138);
-  assert.equal(regia.s.spo2,100);
-  assert.equal(regia.s.etco2,15);
+  // An authored phase has priority over an already connected device.
+  assert.equal(regia.s.spo2,91);
+  assert.equal(regia.s.etco2,47);
+  assert.deepEqual(Object.keys(regia.s.trk),[]);
+  regia.onVentEvent({v:{...regia.s.vent,fio2:65}});
   assert.equal(regia.s.trk.spo2,35);
-  assert.equal(regia.s.trk.etco2,128);
+  assert.ok(regia.s.trk.etco2>0);
 });

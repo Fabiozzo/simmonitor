@@ -109,8 +109,11 @@ export class SessionHistory {
   async stateChange(before,after,cause,now) {
     const change=await this.changes(now);
     let run=await this.loadRun(change.index.active);
-    const newCase=!!after.caseId && (after.caseId!==before?.caseId ||
+    const restart=!!after.caseId && after.caseId===before?.caseId &&
+      after.patientRevision!==before?.patientRevision;
+    const newCase=!!after.caseId && (restart || after.caseId!==before?.caseId ||
       after.scenario?.generation!==before?.scenario?.generation);
+    const restarted=restart||cause.command?.type==='restart';
     const explicitEnd=cause.type==='scenario'&&cause.command.type==='end';
     const legacyEnd=!!before?.caseId&&!after.caseId;
     const end=explicitEnd||legacyEnd;
@@ -119,16 +122,16 @@ export class SessionHistory {
       throw Object.assign(new Error('history-capacity'),{code:'history-capacity'});
     }
     if (run&&(newCase||end)) {
-      this.close(change,run,before,now,newCase ? cause.command?.type==='restart'?'restart':'switch' : 'completed');
+      this.close(change,run,before,now,newCase ? restarted?'restart':'switch' : 'completed');
       run=null;
     }
     if (end) return change;
     if (!run) {
       if (['hemo-tick','timeout','disconnect','ventilator'].includes(cause.type)&&!newCase) return change;
-      run=this.create(change,after,now,cause.command?.type==='restart'?'restart':'start');
+      run=this.create(change,after,now,restarted?'restart':'start');
     }
     const previous=run;
-    const captured=captureSessionEvents(before,after,cause,run);
+    const captured=captureSessionEvents(restart ? null : before,after,cause,run);
     for (const event of captured) run=this.append(run,event,after,now);
     const elapsed=simulatedTime(after);
     const significant=captured.some(event=>['resuscitation','vitals','scenario','therapy','diagnostics','disease'].includes(event.category));

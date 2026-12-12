@@ -12,3 +12,11 @@ export function scenarioControl(state,status,clearOverride=false) {
   return {...state,scenario:{...scenario,status,phaseRevision:scenario.phaseRevision+1,
     ...(clearOverride ? {override:null} : {})}};
 }
+
+export function clearPatient(state) {
+  return {...state,hemo:null,hemoRun:'',hemoReason:'',hemoHandoff:null,
+    cardioPulmonary:null,metabolism:null,metabolismSettings:null,pulseOxUsable:null,
+    therapy:null,therapyElectrical:null,egaSamples:[],airwaySettings:null,neurology:null,
+    resus:null,resusPacing:null,disease:null,diseaseResus:null,diseaseStatus:null,
+    trend:0,trk:{},show:null,scenario:null,scenarioPlan:null};
+}

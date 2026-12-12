@@ -2,7 +2,7 @@ import '../public/scenario-core.js';
 import '../public/disease-core.js';
 import '../public/metabolism-core.js';
 import {applyDiseaseCommand} from './session-disease.js';
-import {managedScenario,scenarioControl} from './session-eligibility.js';
+import {clearPatient,managedScenario,scenarioControl} from './session-eligibility.js';
 import {issueResuscitation,pausePhysiology,requestCompensation,stopCompensation} from './session-physiology.js';
 
 const engine=globalThis.SimtactScenario;
@@ -37,14 +37,6 @@ function visibleDefinition(document,caseId,parsed) {
     monitor:['defib','icu','spot'].includes(document.monitor)?document.monitor:'defib',
     media:(Array.isArray(document.media)?document.media:[]).filter(id=>typeof id==='string'&&mediaPattern.test(id)).slice(0,40),
     fasi:parsed.phases,diseaseScenario:parsed.specification};
-}
-
-function clearPatient(state) {
-  return {...state,hemo:null,hemoRun:'',hemoReason:'',hemoHandoff:null,
-    cardioPulmonary:null,metabolism:null,metabolismSettings:null,pulseOxUsable:null,
-    therapy:null,therapyElectrical:null,egaSamples:[],airwaySettings:null,neurology:null,
-    resus:null,resusPacing:null,disease:null,diseaseResus:null,diseaseStatus:null,
-    trend:0,trk:{},show:null,scenario:null,scenarioPlan:null};
 }
 
 function stagePatient(state,plan,run) {

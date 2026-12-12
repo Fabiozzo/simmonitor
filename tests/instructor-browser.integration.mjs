@@ -620,11 +620,13 @@ async function checkEducationalWorkflow(owner,monitor){
     assert.ok(labels.some(value=>value.startsWith(label)),label+' is present in the report');
   }
   const hct=report.getByRole('row').filter({has:owner.getByRole('rowheader',{name:/^Ematocrito/})});
-  assert.equal(await hct.locator('td').nth(1).innerText(),'%');
+  assert.equal(await hct.locator('td').nth(1).innerText(),'L/L'); // kPa session defaults to SI
   assert.match(await report.innerText(),/Anion gap = Na⁺ − \(Cl⁻ \+ HCO₃⁻\)/);
   const template=owner.locator('#rmEgaTemplate');
   const settings=template.locator('xpath=ancestor::details[1]');
   if(!await settings.evaluate(element=>element.open)) await settings.locator(':scope > summary').click();
+  await owner.locator('#rmEgaUnits').selectOption('conventional');
+  assert.equal(await hct.locator('td').nth(1).innerText(),'%');
   await template.selectOption('poct');
   await owner.locator('#rmEgaUnits').selectOption('si');
   await owner.locator('#ccActionPanel .dr-report--poct').waitFor();
@@ -716,7 +718,61 @@ async function checkWorkflow(owner,reservation) {
   }
 }
 
+async function checkTraditionalPatients(device){
+  const owner=await newPage('it',1280);
+  const {code}=await createOwner(owner);
+  const monitor=await open(await newPage('it',1024),'/#monitor-'+code+'-icu');
+  const vent=await open(await newPage('it',1440),'/#'+device+'-'+code);
+  const start=async(id,revision)=>{
+    await owner.evaluate(key=>Regia.startCase(CASES.find(c=>c.id===key)),id);
+    await monitor.waitForFunction(n=>Monitor.s.patientRevision===n,revision);
+  };
+  const settings=(on,fio2)=>vent.evaluate(([device,on,fio2])=>{
+    const client=device==='vent'?Vent:VentEM;
+    client.commit({...client.v,on,fio2,mode:'NIV',peep:5,dps:10},'test');
+  },[device,on,fio2]);
+  await start('f-pnx',1);
+  await settings(true,21);
+  await owner.waitForFunction(()=>Regia.s.vent?.on);
+  await start('b-resp',2);
+  await vent.waitForFunction(device=>{
+    const v=device==='vent'?Vent:VentEM;
+    return v.v.on&&v.v.fio2===21&&v.s.lung==='normale'&&v.s.vevt===''&&v.s.spo2===86;
+  },device);
+  const check=async()=>assert.deepEqual(await monitor.evaluate(()=>[Monitor.s.spo2,Monitor.s.etco2,Monitor.derived().spo2]),[86,54,86]);
+  await check();
+  await settings(true,40);
+  await monitor.waitForFunction(()=>Monitor.s.spo2!==86);
+  await settings(false,40);
+  await owner.waitForFunction(()=>Regia.s.vent?.on===false);
+  await monitor.evaluate(()=>Object.assign(Monitor.nibp,{sys:165,dia:99,map:121}));
+  await start('b-resp',3);
+  assert.equal(await monitor.evaluate(()=>Monitor.nibp.sys),null);
+  await check();
+  await start('f-anafilassi',4);
+  for(const [i,lung] of [[3,'asma'],[0,'normale']]){
+    await owner.evaluate(i=>Regia.applyPhase(CASES.find(c=>c.id==='f-anafilassi'),i),i);
+    await vent.waitForFunction(([device,lung])=>(device==='vent'?Vent:VentEM).s.lung===lung,[device,lung]);
+    assert.equal(await monitor.evaluate(()=>Monitor.s.patientRevision),4);
+  }
+  for(const page of [vent,monitor,owner])await page.context().close();
+  console.log(device+' traditional patients PASS');
+}
+
 try{
+  if(process.env.SIMTACT_BROWSER_A1==='1'){
+    for(const device of ['vent','ventem'])await checkTraditionalPatients(device);
+  }else await instructorWorkflow();
+  assert.deepEqual(errors,[]);
+  console.log(`${target} ${browser.version()} PASS.`);
+}catch(error){
+  console.error(safeError(error),...errors);
+  process.exitCode=1;
+}finally{
+  await browser.close();
+}
+
+async function instructorWorkflow(){
   const owner=await newPage('it',360);
   const reservation=await createOwner(owner);
   await checkPrivateJoin(reservation.code);
@@ -727,11 +783,4 @@ try{
     await checkScenarioPicker(owner);
     await checkWorkflow(owner,reservation);
   }
-  assert.deepEqual(errors,[]);
-  console.log(`${target} ${browser.version()} PASS.`);
-}catch(error){
-  console.error(safeError(error),...errors);
-  process.exitCode=1;
-}finally{
-  await browser.close();
 }

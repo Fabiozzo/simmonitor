@@ -2297,7 +2297,7 @@ const Sync = {
         for(const [key,value] of Object.entries(edits)){
           if(key==='trk'){
             for(const [metric,trend] of Object.entries(value)) this.pendingEdits.trends.set(metric,{id,value:trend});
-          } else if(key!=='rev') this.pendingEdits.fields.set(key,{id,value});
+          } else if(key!=='rev'&&key!=='startPatient') this.pendingEdits.fields.set(key,{id,value});
         }
       }
       this.ws.send(JSON.stringify(packet)); return;
@@ -2997,6 +2997,7 @@ const Monitor = {
   async wake(){ try{ if(navigator.wakeLock) this.lock=await navigator.wakeLock.request('screen'); }catch(e){} },
   receive(d,src){
     const n=clean(d); if(this.skinOv) n.skin=this.skinOv;
+    n.patientRevision=d.patientRevision??0;
     const reconnectFromLocal=src==='init'&&this.lastStateSource==='bc';
     if(this.gotFirst && ((n.rev===this.s.rev&&!reconnectFromLocal) || (n.rev<this.s.rev && src!=='init'))) return;
     this.lastStateSource=src;
@@ -3004,12 +3005,19 @@ const Monitor = {
     this.lastRx=Date.now();
     if(!this.gotFirst){ this.gotFirst=true; this.s=n; this.applyTargets(true); this.render(); return; }
     this.s=n;
+    const fresh=n.patientRevision!==prev.patientRevision;
+    if(fresh){
+      if(this.nibp.phase!=='idle')Audio_.cuffStop();
+      this.nibp={phase:'idle',sys:null,dia:null,map:null,time:null,at:null,cuff:0,t0:0};
+      this.fx=null; this.beats=[]; this.nextBeat=0;
+      this.applyTargets(true);
+    }
     if(n.nibpOff&&this.nibp.phase!=='idle'){ Audio_.cuffStop(); this.nibp.phase='idle'; }
     if(n.nibpReq>prev.nibpReq) this.measureNibp();
     if(n.silenceReq>prev.silenceReq) this.silence();
     if(this.fx && this.fx.hold){ const now=performance.now()/1000; this.fx.until=Math.max(now,this.fx.t0+2.4); this.fx.hold=false; this.nextBeat=this.fx.until; this.beats=[]; }
     if(n.fxN>prev.fxN && n.fxK){ const t0=performance.now()/1000; this.fx={k:n.fxK, t0, until:t0+(n.fxK==='shock'?2.4:6.5)}; this.beats=[]; this.nextBeat=this.fx.until; }
-    this.applyTargets(false, prev);
+    if(!fresh)this.applyTargets(false, prev);
     if(['leadsOff','probeOff','nibpOff','artOn','respOff','co2On','tempOff'].some(key=>n[key]!==prev[key])) this.alarmList=this.computeAlarms();
     if(n.isch!==prev.isch&&!this.ms.freeze){
       const trace=this.traces.find(item=>item.cfg.id==='ecg');
@@ -3754,7 +3762,7 @@ const Regia = {
       paused:reason==='connection'?this.s.hemo?.autonomic:null});
     this.s.hemoReason=reason; this.s.hemoRun='';
   },
-  set(patch){
+  set(patch,startPatient=false){
     // Existing scenario phases, rhythm changes and direct vital overrides retain priority.
     if(this.s.scenario){
       Sync.send(this.s,patch,false);
@@ -3783,9 +3791,9 @@ const Regia = {
     if(patch.hemo && ['hr','sys','dia'].every(k=>k in patch)){
       for(const k of ['hr','sys','dia']) this.s.trk[k]=patch.hemo.transition;
     }
-    this.push(patch);
+    this.push(patch,false,startPatient);
   },
-  push(intent={},seed=false){
+  push(intent={},seed=false,startPatient=false){
     if(!Sync.wsOk) this.s.rev=Math.max(Date.now(),this.s.rev+1);
     const snapshot=structuredClone(this.s), previous=this.sentState||{};
     const changes={};
@@ -3798,6 +3806,8 @@ const Regia = {
         if(snapshot.trk[key]!==previous.trk?.[key]) changes.trk[key]=snapshot.trk[key]??null;
       }
     }
+    // One-shot edit intent. Returning to phase zero is not a restart.
+    if(startPatient)changes.startPatient=true;
     this.sentState=snapshot;
     Sync.send(snapshot,changes,seed);
     this.sync();
@@ -4059,7 +4069,7 @@ const Regia = {
         if(!check.ok){ this.toast(SimtactScenarioPanel.feedback(scenarioText,check.reason,check.phase)); return; }
         this.ccScenario?.execute('start',{caseId:c.id,audience:this.mTarget},()=>this.showTab('comandi'));
       }else{
-        this.applyPhase(c,0);
+        this.applyPhase(c,0,null,true);
         this.showTab('comandi');
       }
     };
@@ -4071,18 +4081,33 @@ const Regia = {
         'End the current case before starting another.'));
     }else begin();
   },
-  applyPhase(c,i,extra){
+  applyPhase(c,i,extra,startPatient=false){
     const f=c.fasi[i]; if(!f) return;
     if(c.diseaseScenario){
       if(i!==this.s.phaseIdx&&this.s.scenario?.caseId===c.id) this.ccScenario?.execute('phase',{index:i,audience:this.mTarget});
       return;
     }
     const full=cleanPhase(f);
-    const patch=Object.assign({}, full.stato, {trend:f.trend||0, caseId:c.id, phaseIdx:i}, extra||{});
+    // Always resolve from the case, never the previous patient's lung. A phase
+    // without its own profile uses the opening profile and its own scripted RR.
+    const first=i===0?full.stato:cleanPhase(c.fasi[0]).stato;
+    const profile=Object.fromEntries(VKEYS.map(key=>[key,first[key]??DEF[key]]));
+    profile.drive=clampN(full.stato.rr,0,60);
+    const patch={...profile,...full.stato,trend:f.trend||0,caseId:c.id,phaseIdx:i,
+      trk:{},vAppl:{...DEF.vAppl},...extra};
+    if(startPatient){
+      Object.assign(patch,{hemo:null,hemoRun:'',hemoReason:'',hemoHandoff:null,show:patch.show??null,
+        therapy:null,therapyElectrical:null,egaSamples:[],cardioPulmonary:null,metabolism:null,
+        metabolismSettings:null,pulseOxUsable:null,airwaySettings:null,neurology:null,
+        resus:null,resusPacing:null,disease:null,diseaseStatus:null,diseaseResus:null});
+    }
     if(i===0 && c.monitor) patch.skin=c.monitor;
     if(f.nibp) patch.nibpReq=this.s.nibpReq+1;
     this.phaseStart=Date.now(); this.lastPhaseKey=c.id+':'+i;
-    this.set(patch);
+    if(f.mostra && MEDIA_ID.test(f.mostra) && Account.multi && !extra?.show){
+      patch.show={id:f.mostra,to:this.mTarget,n:Date.now()};
+    }
+    this.set(patch,startPatient);
   },
   /* While a case runs: hide the quick scenarios and show only the case's own rhythms, with the case's rates. */
   rhythmCtx(){
@@ -4442,7 +4467,7 @@ Object.assign(Regia, {
     $('rvBreathingOff').onclick=()=>this.set({drive:0});
     setInterval(()=>{ if(this.s.cardioPulmonary)return; const v=this.s.vent; if(v && v.o2 && v.o2<Date.now() && !this.o2Done){ this.o2Done=true; this.ventApply(false); this.push(); } if(v && v.o2>Date.now()) this.o2Done=false; }, 2000);
   },
-  /* called by set(): manual values get the chosen trend again; lung, link or phase changes recompute the ventilator effect */
+  /* called by set(): manual values get the chosen trend again; only subsequent lung or link changes recompute the ventilator effect */
   ventHook(patch,manual=false){
     const s=this.s; if(!s.trk) s.trk={};
     for(const k in patch) if(k in s.trk) delete s.trk[k];
@@ -4450,7 +4475,8 @@ Object.assign(Regia, {
     /* the RR set in the regia (slider, preset, phase) is the patient's own breathing: the ventilator triggers on it.
        Spontaneous/assisted modes then show it as fTotal, controlled modes show max(set rate, patient rate). */
     if('rr' in patch && !('drive' in patch)){ s.drive=clampN(Math.round(patch.rr)||0,0,60); patch=Object.assign({drive:s.drive},patch); }
-    if(phase || (!manual&&(VKEYS.some(k=>k in patch) || 'vlink' in patch))) this.ventApply(phase);
+    if(phase && patch.caseId)return;
+    if(!manual&&(VKEYS.some(k=>k in patch) || 'vlink' in patch)) this.ventApply(false);
   },
   ventCalc(){
     const s=this.s, v=s.vent; if(!v) return null;
@@ -4491,6 +4517,10 @@ Object.assign(Regia, {
   onVentEvent(e){
     const v=cleanVent(e.v); if(!v) return;
     if(!this.s.cardioPulmonary&&!e.authoritative){
+      const previous=this.s.vent;
+      // Ignore periodic announcements of identical settings in a scripted case.
+      if(this.s.caseId&&JSON.stringify(cleanVent(previous))===JSON.stringify(v))return;
+      if(this.s.caseId&&previous?.on&&!v.on&&this.s.vlink)this.s.vAppl.act=true;
       this.s.vent=v;
       if(v.on&&this.s.hemo?.linked)this.unlinkHemodynamics('unsupported');
       this.ventApply(false); this.push();
@@ -6088,10 +6118,6 @@ Object.assign(Regia, {
 { const o=Regia.status; Regia.status=function(st){ o.call(this,st); this.diagnostics?.refresh(); this.examWorkspace?.refresh(); }; }
 { const o=Regia.sync; Regia.sync=function(){ o.call(this); this.renderMedia(); }; }
 { const o=Regia.start; Regia.start=function(code){ o.call(this,code); this.initMedia(); }; }
-{ const o=Regia.applyPhase; Regia.applyPhase=function(c,i,extra){
-    const f=c.fasi[i], id=f&&f.mostra;
-    if(!c.diseaseScenario&&id && MEDIA_ID.test(id) && Account.multi) extra=Object.assign({show:{id, to:this.mTarget, n:Date.now()}}, extra||{});
-    o.call(this,c,i,extra); }; }
 /* case editor: the case's media list and "show at the start of this phase" */
 { const o=Regia.renderEditor; Regia.renderEditor=function(){
     o.call(this);

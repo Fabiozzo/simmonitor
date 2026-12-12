@@ -7,7 +7,7 @@ import {
 import {completeBloodGasResults} from './session-blood-gas.js';
 import {hasMetabolism, upgradeSessionMetabolism} from './session-metabolism.js';
 import {advanceDisease,applyDiseaseCommand,diseaseDrivers,diseaseModifiers,keepDiseaseForPatient} from './session-disease.js';
-import {managedScenario,scenarioControl} from './session-eligibility.js';
+import {clearPatient,managedScenario,scenarioControl} from './session-eligibility.js';
 import {
   activateResuscitationMetabolism, advanceResuscitation, editDuringResuscitation,
   mayHandOffResuscitation, pauseSessionResuscitation
@@ -259,6 +259,8 @@ export function tickPhysiology(state,clock,sender,now) {
 
 export function applySessionEdit(state, changes, clock, dynamicEdit = false, legacy = false) {
   const patch = {...changes};
+  const startPatient=patch.startPatient===true&&patch.caseId&&patch.phaseIdx===0&&!managedScenario(state);
+  delete patch.startPatient;
   delete patch.rev;
   delete patch.hemoReason;
   delete patch.hemoRun;
@@ -291,6 +293,12 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   if (Object.hasOwn(patch.show??{},'report') || state.egaSamples?.some(sample=>sample.id===patch.show?.id)) delete patch.show;
   const integrated = hasCardiopulmonaryState(state);
   if (integrated) delete patch.vent;
+  if(startPatient){
+    // A new exercise owns its clinical state, even on a same-case restart.
+    const fresh=clearPatient({...state,...patch});
+    return {state:{...fresh,show:patch.show??null,trend:patch.trend??0,vAppl:{act:false,dSys:0,dHr:0},
+      patientRevision:(state.patientRevision??0)+1},clock:null};
+  }
   if (dynamicEdit) {
     if (state.resus) return null;
     if (!clock || !state.hemo?.autonomic || changes.hemo?.linked !== true) return null;
