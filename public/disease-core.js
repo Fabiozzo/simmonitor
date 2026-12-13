@@ -14,7 +14,7 @@
     hemorrhage:null,copd:90,sepsis:32,'cardiogenic-left':28,'cardiogenic-right':28,
     'pulmonary-embolism':25,'tension-pneumothorax':9
   });
-  const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate'];
+  const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate','autoPea'];
   const maxBloodLoss=0.76;
   const maxRetained=0.45;
   const maxPriorMinutes=1440;
@@ -31,8 +31,10 @@
        typeof severity!=='string'||!Object.hasOwn(presets,severity)||
        typeof progression!=='boolean'||!['compensated','decompensated'].includes(compensation)||
        !within(reserve,0,100)||!within(priorMinutes,0,maxPriorMinutes)||
+       (raw.autoPea!==undefined&&(profile!=='copd'||typeof raw.autoPea!=='boolean'))||
        (bleedingRate!==undefined&&(profile!=='hemorrhage'||!within(bleedingRate,0,0.08))))return null;
     return {profile,severity,progression,compensation,reserve,priorMinutes,
+      ...(raw.autoPea===true?{autoPea:true}:{}),
       ...(bleedingRate!==undefined?{bleedingRate}:{})};
   }
 

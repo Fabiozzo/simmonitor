@@ -1,5 +1,6 @@
 import '../public/physiology-core.js';
 import '../public/resuscitation-core.js';
+import {respiratoryStress} from './respiratory-stress.js';
 import {
   activateMetabolism, applyGasExchange, cardiopulmonaryVitalKeys, editCardiopulmonaryDrive, hasCardiopulmonaryState,
   prepareRespiration, resetCirculation, resuscitationVentilator, startCardiopulmonary, stopCardiopulmonary
@@ -282,8 +283,10 @@ export function advanceResuscitation(state,clock,elapsed) {
   const priorFlow=(clock.pendingMetabolism??[]).reduce((total,segment)=>total+segment.pulmonary*segment.seconds,0);
   const diseaseSeconds=previousMetabolicSeconds+seconds;
   const meanFlow=diseaseSeconds>0 ? (priorFlow+current.perfusion.pulmonary*seconds)/diseaseSeconds : 0;
-  const medicated = advanceDisease(advanceTherapy(state,therapySeconds,perfusion),diseaseSeconds,
+  const treated = advanceDisease(advanceTherapy(state,therapySeconds,perfusion),diseaseSeconds,
     {hemorrhageFlowFraction:Math.min(1,meanFlow/5.25)});
+  // ROSC retains its own pressure/flow model. Reassess awareness and drive only.
+  const medicated=current.phase==='rosc'?respiratoryStress(treated,seconds):treated;
   const integrated = hasCardiopulmonaryState(medicated);
   const metabolic = hasMetabolism(medicated);
   const supported = integrated && usesIntegratedRespiration(medicated);

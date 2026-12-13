@@ -9,12 +9,13 @@ import {hasMetabolism, upgradeSessionMetabolism} from './session-metabolism.js';
 import {advanceDisease,applyDiseaseCommand,diseaseDrivers,diseaseModifiers,keepDiseaseForPatient} from './session-disease.js';
 import {clearPatient,managedScenario,scenarioControl} from './session-eligibility.js';
 import {
-  activateResuscitationMetabolism, advanceResuscitation, editDuringResuscitation,
+  activateResuscitationMetabolism, advanceResuscitation, editDuringResuscitation, issueResuscitation,
   mayHandOffResuscitation, pauseSessionResuscitation
 } from './session-resuscitation.js';
 import {advanceTherapy, conventionalTherapyEffects, isNeuroRespiratoryAdministration,
   issueTherapy as applyTherapyCommand} from './session-therapy.js';
-export {issueResuscitation} from './session-resuscitation.js';
+import {respiratoryStress,respiratoryDrivers,collapseRisk} from './respiratory-stress.js';
+export {issueResuscitation};
 export {hasCardiopulmonaryState, resuscitationVentilator, setIntegratedVentilator,
   startCardiopulmonary, validatedVentilator} from './session-cardiopulmonary.js';
 
@@ -186,7 +187,7 @@ function advanceCompensation(state,seconds) {
   const perfusion = state.therapy ? state.hemoHandoff?.co ?? state.cardioPulmonary?.perfusion ??
     engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,conventionalTherapyEffects(state,hemo),
       state.cardioPulmonary?.circulation).co : undefined;
-  const current = advanceDisease(advanceTherapy(state,seconds,perfusion),seconds);
+  const current = respiratoryStress(advanceDisease(advanceTherapy(state,seconds,perfusion),seconds),seconds);
   const modifiers = diseaseModifiers(current);
   const effects = conventionalTherapyEffects(current,hemo);
   const integrated = hasCardiopulmonaryState(current);
@@ -196,8 +197,9 @@ function advanceCompensation(state,seconds) {
   const circulation = cardiorespiration?.circulation;
   const targets=diseaseDrivers(hemo.inputs,modifiers);
   const reserve=modifiers ? (hemo.reserve??100)*modifiers.reserve/100 : hemo.reserve;
-  hemo.autonomic = engine.stepAutonomicState(hemo.autonomic,seconds,targets,
-    reserve,hemo.reserves,effects,circulation);
+  const adjusted=respiratoryDrivers(targets,reserve,current.disease?.response);
+  hemo.autonomic = engine.stepAutonomicState(hemo.autonomic,seconds,adjusted.inputs,
+    adjusted.reserve,hemo.reserves,effects,circulation);
   let next = hemo.autonomic && project(integrated ? {...current,cardioPulmonary:cardiorespiration} : current,hemo,seconds);
   if (next && integrated) {
     const flow = next.hemoHandoff?.co ?? engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects,circulation).co;
@@ -231,6 +233,15 @@ function advanceClock(state,clock,sender,now,managed) {
       if (!next) return {state:scenarioControl(stopCompensation(patient,'range'),'paused'),clock:null};
       patient=next;
       lease={...lease,at:boundary};
+      if(managed&&managedScenario(patient)&&patient.disease?.config.autoPea===true&&
+          !patient.hemoHandoff&&collapseRisk(patient)){
+        const arrest=issueResuscitation(patient,lease,{type:'arrest',run:lease.run,
+          rhythm:'pea',hr:patient.hr,ventilation:0},sender,boundary,lease.run);
+        if(arrest.state){
+          patient=arrest.state;
+          lease=arrest.clock;
+        }
+      }
     }
     if (managed && managedScenario(patient)) {
       const {scenario}=patient;

@@ -5,8 +5,9 @@ import {issueScenario} from '../src/session-scenario.js';
 import {applySessionEdit,tickPhysiology} from '../src/session-physiology.js';
 import {setIntegratedVentilator,validatedVentilator} from '../src/session-cardiopulmonary.js';
 
-export function start(){
+export function start({autoPea=false}={}){
   const doc=globalThis.SimtactScenarioExamples.cases().find(c=>c.id==='sim-ex-copd');
+  if(autoPea)doc.diseaseScenario.initial.autoPea=true;
   return issueScenario({pz:'ADULTO',caseId:'',vlink:true,trk:{}},null,
     {type:'start',id:'test',caseId:doc.id},'owner',0,'first',doc);
 }
@@ -33,7 +34,7 @@ function row({state},name){
   return {test:name,min:n(state.scenario.elapsed/60),rr:state.rr,vt_ml:n(m.tidalVolume),
     va_L_min:n(m.alveolarVentilation),autoPEEP:n(m.autoPeep),load:n(f.load),reserve_pct:n(100*f.reserve),
     PaCO2_kPa:n(g.paco2*0.133322368),PaO2_kPa:n(g.pao2*0.133322368),pH:n(state.metabolism.acidBase.ph),
-    SaO2_pct:n(g.sao2),hr:state.hr,review:g.sao2<70?'outside model':''};
+    SaO2_pct:n(g.sao2),hr:state.hr,sys:state.sys,dia:state.dia,alertness:state.neurology.consciousness,phase:state.resus?.phase??'—'};
 }
 
 if(import.meta.main){
@@ -46,6 +47,15 @@ if(import.meta.main){
       rows.push(row(session,name));
       if(min===10&&['leak','restored'].includes(name))session=mask(session,true);
       if(min===15&&name==='restored')session=mask(session,false);
+    }
+  }
+  const critical=advance(start({autoPea:true}),600);
+  rows.push(row(critical,'common'));
+  for(const [name,trial] of [['no change',critical],['assisted',assist(critical,10)]]){
+    let s=trial;
+    for(const seconds of [120,60,180]){
+      s=advance(s,seconds);
+      rows.push(row(s,name));
     }
   }
   console.table(rows);

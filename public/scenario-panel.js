@@ -80,11 +80,27 @@ const vitalBounds={hr:[0,300],sys:[0,300],dia:[0,250],rr:[0,80],spo2:[0,100],etc
 
 function profileFields(config,tr,prefix,changed){
  const copy=labels(tr), fields=node("div",undefined,"cc-scenario-fields");
+ const autoPea=select(prefix+"AutoPea",{
+   manual:tr("Solo manuale","Nur manuell","Manuel uniquement","Manual only"),
+   automatic:tr("PEA automatica sperimentale","Experimentelle automatische PEA","AESP automatique expérimentale","Experimental automatic PEA")
+ },config.autoPea?"automatic":"manual",value=>{
+   if(value==="automatic")config.autoPea=true;
+   else delete config.autoPea;
+   changed();
+ });
+ const arrest=labelled(tr("Arresto da ipossia","Hypoxischer Kreislaufstillstand","Arrêt hypoxique","Hypoxic arrest"),autoPea);
+ arrest.hidden=config.profile!=="copd";
  fields.append(
-  labelled(tr("Patologia","Erkrankung","Pathologie","Disease"),select(prefix+"Profile",copy.profiles,config.profile,key=>{config.profile=key;changed();})),
+  labelled(tr("Patologia","Erkrankung","Pathologie","Disease"),select(prefix+"Profile",copy.profiles,config.profile,key=>{
+   config.profile=key;
+   arrest.hidden=key!=="copd";
+   if(arrest.hidden){delete config.autoPea;autoPea.value="manual";}
+   changed();
+  })),
   labelled(tr("Gravità","Schweregrad","Gravité","Severity"),select(prefix+"Severity",copy.severities,config.severity??"moderate",key=>{config.severity=key;changed();})),
   labelled(tr("Evoluzione spontanea","Spontaner Verlauf","Évolution spontanée","Spontaneous course"),select(prefix+"Progression",copy.courses,config.progression?"progressive":"stable",key=>{config.progression=key==="progressive";changed();}))
  );
+ fields.append(arrest);
  return fields;
 }
 

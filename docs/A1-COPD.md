@@ -159,8 +159,39 @@ Eseguire `node scripts/copd-response.mjs`. Dopo 2 minuti di respiro spontaneo lo
 | Perdita dal minuto 10 | 15 | 31 | 1,30 | 9,16 | 7,59 | 7,29 | 89,2 |
 | Perdita risolta al minuto 15 | 20 | 26 | 3,90 | 7,99 | 12,04 | 7,34 | 97,0 |
 
-### Limiti per la revisione clinica
+### Limiti della prima prova, prima del collegamento descritto al §9
 
 La struttura del modello si ispira al carico da iperinflazione e auto-PEEP [2, 8]. Le costanti e le traiettorie sono ipotesi tecniche. Il valore al minuto 30 con maggiore assistenza supera l'ossigenazione del copione. In assenza di supporto o con perdita protratta la SaO₂ può raggiungere valori estremi mentre frequenza cardiaca e pressione restano irrealisticamente conservate. Sotto il 70% di SaO₂ il prototipo segnala in regia il limite della risposta circolatoria. Questa soglia è una scelta di interfaccia, priva di validazione clinica. Il simulatore non deduce automaticamente arresto, alterazione della coscienza o fallimento della NIV. Restano da calibrare accoppiamento cardiocircolatorio, risposta all'ossigeno, asincronie, secrezioni e broncodilatazione.
 
 8. [COPD exacerbations · 3. Pathophysiology](https://pmc.ncbi.nlm.nih.gov/articles/PMC2104611/). Carico inspiratorio e iperinflazione dinamica.
+
+## 9 · Circolazione e vigilanza nella BPCO dinamica
+
+Questa revisione del 13 dicembre 2026 aggiorna il §8. Le misure precedenti restano come riferimento del prototipo. I valori seguenti descrivono simulazioni sperimentali. Non costituiscono soglie cliniche, tempi attesi di risposta o indicazioni terapeutiche.
+
+**Uso in regia.** Il caso dinamico originale conserva l'arresto manuale. Per provare l'altra modalità selezionare «Duplica e modifica», quindi «Arresto da ipossia» → «PEA automatica sperimentale». Salvare e avviare la copia. Quando il paziente peggiora la regia segnala riduzione della vigilanza, mancata risposta, ipossiemia estrema o perfusione critica. Il formatore conserva il controllo del ROSC. Il caso tradizionale a copione resta invariato.
+
+### Percorso del calcolo
+
+- A ogni aggiornamento, `src/respiratory-stress.js` legge i gas arteriosi del passo precedente, il carico muscolare, il pH, la pressione media e il rapporto tra consumo di ossigeno e domanda. Una sonda staccata e le modifiche temporanee alla visualizzazione non guidano la risposta.
+- Il distress aumenta la richiesta cronotropa, inotropa e vasomotoria. L'assistenza che riduce carico e ritenzione di CO₂ può attenuare la tachicardia iniziale. Il modello modifica le richieste dell'anello autonomico. Riempimento, baroriflesso, circolo polmonare e farmaci determinano i valori finali.
+- L'ipossia protratta e il deficit di ossigeno tissutale riducono la capacità compensatoria. Una saturazione arteriosa in risalita con portata ridottissima può coesistere con consumo insufficiente. Il simulatore conserva l'indicazione di bassa perfusione.
+- La vigilanza dipende dalla ritenzione di CO₂ rispetto alla PaCO₂ iniziale, dall'acidosi, dall'ipossiemia e dall'ipoperfusione. Il modello distingue la vigilanza ridotta dalla sedazione farmacologica. Il deficit più grave riduce frequenza spontanea e contributo muscolare. Il blocco neuromuscolare resta distinto dalla coscienza.
+- Le costanti di salita e discesa in secondi simulati sono 12/40 per il distress, 65/110 per la compromissione circolatoria, 30/70 per la vigilanza e 60/12 per l'attenuazione della tachicardia. Sono ipotesi di sviluppo. La PaCO₂ in ingresso è un riferimento provvisorio per la ritenzione acuta e può già essere elevata.
+- La PEA automatica richiede lo scenario gestito, l'opzione attiva e la contemporanea presenza di indice di compromissione >0,85, SaO₂ interna <45%, PAM <30 mmHg, portata <1,2 L/min e FC <55/min. Sono criteri tecnici sperimentali progettati per la prova. Il motore riutilizza il comando di arresto sullo stesso orologio e registra un evento di sistema. Durante RCP il motore di rianimazione ha la precedenza. Dopo ROSC esplicito il modello rivaluta vigilanza e drive mentre la circolazione resta in carico al motore post-arresto.
+
+### Prova ripetibile
+
+Eseguire `node scripts/copd-response.mjs` e `node --test tests/*.test.mjs`. Le due prove finali partono dallo stesso stato al minuto 10, con PEA automatica abilitata. I tempi indicano letture della simulazione. La colonna SaO₂ è interna e può divergere dal monitor, soprattutto in bassa perfusione.
+
+| Prova | Min | FC elettrica | PA mmHg | SaO₂ % | PaCO₂ kPa | pH | Vigilanza |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Stato comune | 10 | 132 | 117/76 | 53,8 | 9,72 | 7,27 | Ridotta |
+| Senza variazioni | 12 | 89 | 66/37 | 38,4 | 10,05 | 7,26 | Non responsivo |
+| Senza variazioni | 13 | 47 | 0/0 | — | — | — | PEA |
+| Assistenza simulata dal minuto 10 | 12 | 119 | 115/72 | 91,4 | 9,33 | 7,28 | Vigile |
+| Assistenza simulata dal minuto 10 | 16 | 114 | 120/73 | 96,6 | 8,93 | 7,30 | Vigile |
+
+In arresto a flusso nullo i valori residui nei compartimenti non rappresentano un nuovo campione arterioso circolante. Per l'esercizio con assistenza inferiore del §8, a 30 minuti si osservano SaO₂ 93,2%, PaCO₂ 11,24 kPa, pH 7,21 e vigilanza ridotta senza sedazione. Il modello non valuta la sicurezza o l'indicazione della NIV. Sono ancora da validare durata della fase critica, soglie e reversibilità del deficit neurologico. In modalità manuale possono persistere pressioni estremamente basse finché il formatore non interviene.
+
+**Riferimenti qualitativi.** [Hypercapnic Encephalopathy, NCBI Bookshelf](https://www.ncbi.nlm.nih.gov/books/NBK28164/) descrive il rapporto tra ritenzione di CO₂ e vigilanza. [Oxygen saturation and haemodynamic changes prior to circulatory arrest](https://pmc.ncbi.nlm.nih.gov/articles/PMC6376585/) descrive il deterioramento terminale in una popolazione diversa da questa BPCO simulata. Nessun coefficiente o tempo individuale è validato da questi riferimenti.

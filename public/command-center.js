@@ -833,10 +833,7 @@ function mount(regia){
  const phaseName=node("p","cc-session-phase");
  const phaseLine=node("div","cc-phase-line"),next=by("rNext");
  phaseLine.append(phaseName,next);
- const modelLimit=node("p","note",tr("Ipossiemia estrema. Risposta circolatoria non modellata.",
-    "Extreme Hypoxämie. Kreislaufreaktion nicht modelliert.",
-    "Hypoxémie extrême. Réponse circulatoire non modélisée.",
-    "Extreme hypoxaemia. Circulatory response not modelled."));
+ const modelLimit=node("p","note","");
  modelLimit.id="ccModelLimit";
  modelLimit.hidden=true;
  modelLimit.setAttribute("role","alert");
@@ -1206,7 +1203,23 @@ function mount(regia){
   const phase=activeCase?.fasi?.[s.phaseIdx]?.nome??"";
   if(phaseName.textContent!==phase)phaseName.textContent=phase;
   phaseLine.hidden=!activeCase?.fasi?.length;
-  modelLimit.hidden=!(s.disease?.config.profile==="copd"&&s.metabolism?.gas?.sao2<70);
+  const copd=s.disease?.config.profile==="copd";
+  const notices=[];
+  if(copd&&!s.resus){
+   if(s.neurology?.consciousness==="obtunded")notices.push(tr("Vigilanza ridotta","Vigilanz vermindert","Vigilance diminuée","Reduced alertness"));
+   if(s.neurology?.consciousness==="unresponsive")notices.push(tr("Non responsivo","Reaktionslos","Non réactif","Unresponsive"));
+   const criticalFlow=s.cardioPulmonary?.perfusion!=null&&s.cardioPulmonary.perfusion<1.2;
+   if(criticalFlow)notices.push(tr("Perfusione critica","Kritische Perfusion","Perfusion critique","Critical perfusion"));
+   if(s.metabolism?.gas?.sao2<70||criticalFlow){
+    if(s.metabolism?.gas?.sao2<70)notices.push(tr("Ipossiemia estrema · modello sperimentale","Extreme Hypoxämie · experimentelles Modell",
+      "Hypoxémie extrême · modèle expérimental","Extreme hypoxaemia · experimental model"));
+    notices.push(s.disease.config.autoPea?tr("PEA automatica attiva","Automatische PEA aktiv","AESP automatique activée","Automatic PEA enabled"):
+     tr("Arresto manuale","Manueller Kreislaufstillstand","Arrêt manuel","Manual arrest"));
+   }
+  }
+  const notice=notices.join(" · ");
+  if(modelLimit.textContent!==notice)modelLimit.textContent=notice;
+  modelLimit.hidden=!notice;
   next.hidden=!activeCase?.fasi?.[s.phaseIdx+1];
   load.hidden=!!activeCase;
   const generation=s.scenario?.generation;

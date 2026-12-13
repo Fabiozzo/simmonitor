@@ -82,7 +82,7 @@ function airwayPanel(tr){
  setup.append(node("summary","",tr("Dettagli respiratori","Details zur Atmung","Détails respiratoires","Breathing details")),advanced,readings);
  section.append(summary,row,pending,setup);
 
- const consciousness={awake:tr("Vigile","Wach","Éveillé","Awake"),reduced:tr("Sedato","Sediert","Sédaté","Sedated"),
+ const consciousness={obtunded:tr("Vigilanza ridotta","Vigilanz vermindert","Vigilance diminuée","Reduced alertness"),awake:tr("Vigile","Wach","Éveillé","Awake"),reduced:tr("Sedato","Sediert","Sédaté","Sedated"),
   unresponsive:tr("Non responsivo","Reaktionslos","Non réactif","Unresponsive"),arrest:tr("In arresto","Im Kreislaufstillstand","En arrêt","In cardiac arrest")};
  const sources={spontaneous:tr("Respiro spontaneo","Spontanatmung","Respiration spontanée","Spontaneous breathing"),
   apnea:tr("Apnea","Apnoe","Apnée","Apnoea"),manual:bag.textContent,

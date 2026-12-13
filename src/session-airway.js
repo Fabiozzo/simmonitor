@@ -31,6 +31,11 @@ export function respiratoryInputs(state,arrest) {
   const {pain=0,respiratoryReserve,fio2,bagging} = state.airwaySettings ?? {};
   const effects = state.therapy ? pharmacology.deriveNeuroRespiratory(state.therapy) : neutral;
   const {sedation,...respiratoryEffects} = effects;
+  // Combine loss of central respiratory drive with the remaining drug-adjusted
+  // activity. The same signal limits spontaneous rate and tidal contribution.
+  const inhibition=Math.max(0,Math.min(1,((state.disease?.response?.impairment??0)-0.75)/0.25));
+  if(inhibition>0)respiratoryEffects.respiratoryDepression+=
+    (1-respiratoryEffects.respiratoryDepression)*0.55*inhibition;
   // The PK/PD central depression already includes respiratory drug effects.
   // It can be independent of hypnosis, so sedation is not multiplied again.
   return {pain,sedation,...respiratoryEffects,options:{respiratoryEffects,
@@ -40,7 +45,9 @@ export function respiratoryInputs(state,arrest) {
 export function describeNeurology(state,inputs,mechanics,spontaneousVentilation) {
   const {pain,sedation,analgesia,respiratoryDepression,neuromuscularBlock} = inputs;
   const arrest = state.resus && state.resus.phase!=='rosc';
-  const consciousness = arrest ? 'arrest' : sedation>=0.65 ? 'unresponsive' : sedation>=0.22 ? 'reduced' : 'awake';
+  const impairment=state.disease?.response?.impairment??0;
+  const consciousness = arrest ? 'arrest' : sedation>=0.65||impairment>=0.8 ? 'unresponsive'
+    : impairment>=0.35 ? 'obtunded' : sedation>=0.22 ? 'reduced' : 'awake';
   const airwayPatent = !state.metabolismSettings?.airwayObstructed;
   return {consciousness,sedation,analgesia,respiratoryDepression,pain,perceivedPain:pain*(1-analgesia),
     muscleStrength:1-neuromuscularBlock,centralDrive:mechanics.drive,

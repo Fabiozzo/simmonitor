@@ -786,9 +786,25 @@ async function checkTraditionalPatients(device){
   }
   await settings(true,30);
   await owner.waitForFunction(()=>Regia.s.vent?.on);
-  await owner.locator('#ccScenarioMenu').selectOption('sim-ex-copd');
+  let caseId='sim-ex-copd';
+  if(device==='vent'){
+    await tab(owner,'casi');
+    const title=await owner.evaluate(()=>Regia.allCases().find(item=>item.id==='sim-ex-copd').titolo);
+    const card=owner.locator('#rBuiltin .ccard').filter({has:owner.getByRole('heading',{name:title,exact:true})});
+    await card.getByRole('button',{name:'Duplica e modifica'}).click();
+    const choice=owner.locator('#edScenarioAutoPea');
+    assert.equal(await choice.inputValue(),'manual');
+    await choice.selectOption('automatic');
+    await owner.locator('#edTitle').fill('BPCO test PEA');
+    await owner.getByRole('button',{name:'Salva caso',exact:true}).click();
+    await owner.waitForFunction(()=>Regia.myCases.some(item=>item.titolo==='BPCO test PEA'));
+    caseId=await owner.evaluate(()=>Regia.myCases.find(item=>item.titolo==='BPCO test PEA').id);
+    await tab(owner,'comandi');
+  }
+  await owner.locator('#ccScenarioMenu').selectOption(caseId);
   await owner.locator('dialog.cc-scenario-confirm button.primary').click();
   await owner.waitForFunction(()=>Regia.s.disease?.config.profile==='copd'&&Regia.s.cardioPulmonary?.muscles?.reserve>0);
+  assert.equal(await owner.evaluate(()=>!!Regia.s.disease.config.autoPea),device==='vent');
   await monitor.waitForFunction(()=>Monitor.s.egaOnlyCO2===true);
   assert.equal(await monitor.evaluate(()=>Monitor.derived().etco2),null);
   await vent.waitForFunction(device=>{

@@ -223,6 +223,10 @@ export function captureSessionEvents(before,after,cause,run) {
   } else if (cause.type==='hemo-start') {
     records.push(entry('physiology',before?.hemo?.paused||before?.resus?'resume':'start',{}, {source:'clock'}));
   }
+  if (cause.type==='hemo-tick'&&!before?.resus&&after.resus?.phase==='arrest') {
+    const event=resuscitationEvent({type:'arrest'},after);
+    records.push({...event,kind:'physiology',role:'system',source:'respiration'});
+  }
   if (cause.type==='resus') {
     records.push(resuscitationEvent(command,after,cause.eventKey));
     if (command.type==='manual'&&before?.hemoRun&&!after.hemoRun) {
