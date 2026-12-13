@@ -1942,6 +1942,9 @@ function clean(o){
   s.caseId = (typeof o.caseId==='string' && /^[A-Za-z0-9_-]{1,40}$/.test(o.caseId)) ? o.caseId : '';
   s.phaseIdx = num(o.phaseIdx,0,99,0);
   cleanLung(s,o);
+  if(Number.isFinite(o.variationTime)&&Number.isFinite(o.breathPhase)){
+    s.variationTime=o.variationTime;s.breathPhase=o.breathPhase;
+  }
   if(o.egaOnlyCO2===true)s.egaOnlyCO2=true;
   if(s.egaOnlyCO2||globalThis.SimtactRespiratory?.egaOnlyCO2({...s,disease:o.disease}))s.co2On=false;
   s.hemo = SimtactPhysiology.cleanHemodynamicState(o.hemo);
@@ -3032,6 +3035,9 @@ const Monitor = {
   linkStatus(st){ this.link=st; },
   applyTargets(instant, prev){
     const s=this.s, tk=s.trk||{};
+    if(Number.isFinite(s.breathPhase)&&s.variationTime!==prev?.variationTime){
+      this.respPhase0=s.breathPhase;this.respT0=performance.now()/1000;
+    }
     for(const k of this.DKEYS){
       const tr = tk[k]!=null ? tk[k] : s.trend;
       if(instant || this.disp[k]==null) { this.disp[k]=s[k]; this.rate[k]=0; }
@@ -3053,16 +3059,31 @@ const Monitor = {
     if(nb.phase!=='idle'){
       const el=(Date.now()-nb.t0)/1000;
       if(el<3){ nb.phase='infl'; nb.cuff=Math.round(el/3*170); }
-      else if(el<9){ nb.phase='defl'; nb.cuff=Math.round(170-(el-3)/6*110); }
+      else if(el<9){ nb.phase='defl'; this.sampleNibp(); nb.cuff=Math.round(170-(el-3)/6*110); }
       else this.finishNibp();
     }
     this.render();
   },
-  measureNibp(){ if(this.s.nibpOff||this.nibp.phase!=='idle') return; Audio_.cuff(); this.nibp.phase='infl'; this.nibp.t0=Date.now(); this.nibp.cuff=0; this.render(); },
+  measureNibp(){ if(this.s.nibpOff||this.nibp.phase!=='idle') return; Audio_.cuff(); this.nibp.window=null; this.nibp.phase='infl'; this.nibp.t0=Date.now(); this.nibp.cuff=0; this.render(); },
+  sampleNibp(){
+    const s=this.s, nb=this.nibp, t=s.variationTime;
+    if(!Number.isFinite(t)||!hasPulse(s)||s.nibpFail||s.sys<30){nb.window=null;return;}
+    if(!nb.window||t<nb.window.time)nb.window={count:0,sys:0,dia:0};
+    const w=nb.window;
+    if(t===w.time)return;
+    w.time=t;w.count++;w.sys+=s.sys;w.dia+=s.dia;
+  },
   finishNibp(){
     const s=this.s, nb=this.nibp; nb.phase='idle';
     const d=new Date(); nb.at=d.getTime(); nb.time=pad(d.getHours())+':'+pad(d.getMinutes());
-    if(hasPulse(s) && !s.nibpFail && s.sys>=30){ nb.sys=s.sys; nb.dia=Math.min(s.dia,s.sys-5); nb.map=Math.round(nb.dia+(nb.sys-nb.dia)/3); nb.failed=false; }
+    const w=nb.window;
+    nb.window=null;
+    if(hasPulse(s) && !s.nibpFail && s.sys>=30){
+      const average=w?.count&&s.variationTime>=w.time;
+      nb.sys=average?Math.round(w.sys/w.count):s.sys;
+      nb.dia=Math.min(average?Math.round(w.dia/w.count):s.dia,nb.sys-5);
+      nb.map=Math.round(nb.dia+(nb.sys-nb.dia)/3); nb.failed=false;
+    }
     else { nb.sys=nb.dia=nb.map=null; nb.failed=true; }
   },
   /* navigation keys: move a highlight over the visible numeric boxes, Select opens their limits */
@@ -3263,7 +3284,7 @@ const Monitor = {
       let rr=60/hr;
       const kind=s.rhythm;
       if(kind==='af') rr*=0.62+random()*0.76;
-      else if(kind==='sinus'||kind==='pea') rr*=1+(random()-0.5)*0.03;
+      else if((kind==='sinus'||kind==='pea')&&!Number.isFinite(s.variationTime)) rr*=1+(random()-0.5)*0.03;
       else if(kind==='svt'||kind==='bav3') rr*=1+(random()-0.5)*0.01;
       if(kind==='vf'||kind==='asys'||(this.disp.hr<=0)){ this.nextBeat=t+0.6; break; }
       if(kind==='bav1'||kind==='bav2a'||kind==='bav2b'){ // 4:3 conduction for second degree blocks: hr = mean ventricular rate
@@ -4895,7 +4916,7 @@ const Vent = {
   },
   renderNums(){
     const $=id=>document.getElementById(id), P=this.P;
-    const j=x=>x*(1+(Math.random()-0.5)*0.03);
+    const j=Number.isFinite(this.s?.variationTime)?x=>x:x=>x*(1+(Math.random()-0.5)*0.03);
     if(!P){ for(let i=0;i<4;i++) $('vn'+i).textContent='---'; return; }
     const ok=this.sim.lastBreath && performance.now()/1000-this.sim.lastBreath<Math.max(8,2.2*60/Math.max(1,P.fTot));
     if(this.v.mode==='HiFlowO2'){ $('vn0').textContent=P.peep.toFixed(0); $('vn1').textContent='---'; $('vn2').textContent='---'; $('vn3').textContent=P.fTot?String(Math.round(P.fTot)):'---'; return; }
@@ -4969,7 +4990,7 @@ const Vent = {
     const S=this.sim, v=this.v, P=this.P, s=this.s; S.t+=dt; const t=S.t;
     if(!v.on || !P) return null;
     const C=Math.max(3,P.C), R=Math.max(1,P.R), peep=P.peep, drive=ventilatorDrive(s)|0, m=v.mode;
-    if(drive>0 && !P.disc && t>=S.nextEff){ S.effT0=t; S.nextEff=t+60/drive*(0.92+0.16*Math.random()); this.onEffort(t); }
+    if(drive>0 && !P.disc && t>=S.nextEff){ S.effT0=t; S.nextEff=t+60/drive*(Number.isFinite(s.variationTime)?1:0.92+0.16*Math.random()); this.onEffort(t); }
     const pm=(t-S.effT0)<0.8 ? P.pmus*Math.sin(Math.PI*(t-S.effT0)/0.8) : 0;
     const mr=this.mandRate();
     if(mr>0 && t>=S.nextM){ S.nextM=t+60/mr; if(S.ph==='exp') this.breath(t,'M'); }
@@ -5308,7 +5329,7 @@ const VentEM = Object.assign(Object.create(Vent), {
   },
   renderNums(){
     const $=id=>document.getElementById(id), P=this.P, v=this.v;
-    const j=x=>x*(1+(Math.random()-0.5)*0.03);
+    const j=Number.isFinite(this.s?.variationTime)?x=>x:x=>x*(1+(Math.random()-0.5)*0.03);
     const o2=v.o2>Date.now(), b=$('eO2'); b.classList.toggle('act',o2); b.textContent=''; const s=document.createElement('span'); s.textContent='O2 ⇧'; b.append(s);
     if(o2){ const sm=document.createElement('small'); sm.textContent=Math.ceil((v.o2-Date.now())/1000)+' s'; b.append(sm); }
     if(!P){ $('vn2').textContent='---'; $('vn3').textContent='---'; $('ePl').textContent='-- mbar'; $('eCons').textContent='---'; $('eV0').classList.remove('warn'); return; }

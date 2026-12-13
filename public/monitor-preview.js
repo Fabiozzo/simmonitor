@@ -222,7 +222,7 @@ function create(regia,tr){
   const now=performance.now()/1000;
   const switched=source!==waveSource;
   const reset=switched||model.s?.rhythm!==s.rhythm||model.s?.isch!==s.isch||model.s?.leadsOff!==s.leadsOff||LEADS[model.leadIdx]!==lead;
-  const phase=switched||!model.s?0:model.respAt(now);
+  const phase=Number.isFinite(s.breathPhase)&&s.variationTime!==model.s?.variationTime?s.breathPhase:switched||!model.s?0:model.respAt(now);
   if(reset){resetTraces(now);model.fx=null;}
   if(localFx?.type&&localFx.count!==model.s?.fxN&&!switched){
    model.fx={k:localFx.type,t0:now,until:now+(localFx.type==="shock"?2.4:6.5)};

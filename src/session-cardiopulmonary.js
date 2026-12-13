@@ -1,4 +1,5 @@
 import '../public/physiology-core.js';
+import {breathingVariation,advanceVariation} from './session-variability.js';
 import '../public/respiratory-core.js';
 import '../public/cardiopulmonary-core.js';
 import {
@@ -82,17 +83,20 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const oxygenBoost = cardiorespiration.oxygenBoostRemaining>0;
   const inputs = respiratoryInputs(state,arrest);
   const lungInputs = diseaseLungInputs(state);
+  const variation=breathingVariation(state,inputs,arrest);
   const muscles=state.disease?.config.profile==='copd'
     ?respiratory.muscleResponse(state,seconds,arrest):null;
   const {spontaneousVentilation,...ventilation} = respiratory.mechanics(lungInputs ? {...state,...lungInputs} : state,
     activeVentilator(state),{
-    drive:arrest?0:muscles?.rate??cardiorespiration.drive,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
+    drive:arrest?0:(muscles?.rate??cardiorespiration.drive)*(variation?.rate??1),
+    depthScale:variation?.volume,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
   });
   const mechanics = effectiveMetabolicMechanics(state,lungInputs ? {...ventilation,lungInputs} : ventilation);
   const neurology = describeNeurology(state,inputs,mechanics,spontaneousVentilation);
-  const {muscles:previous,...rest}=cardiorespiration;
+  const {muscles:previous,variation:prior,...rest}=cardiorespiration;
   const balance=muscles&&!arrest?respiratory.muscleBalance(muscles,mechanics,seconds):muscles;
-  return {...rest,...(balance?{muscles:balance}:{}),mechanics,neurology,
+  return {...rest,...(variation?{variation:advanceVariation(state,mechanics,variation,seconds)}:{}),
+    ...(balance?{muscles:balance}:{}),mechanics,neurology,
     oxygenBoostRemaining:Math.max(0,cardiorespiration.oxygenBoostRemaining-seconds)};
 }
 

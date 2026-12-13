@@ -245,3 +245,16 @@ test('very low arterial values and apnea stay continuous during a haemodynamic h
   assert.deepEqual(own(snapshot.circulation),{source:'spontaneous',rate:0});
   assert.equal(snapshot.values.etco2,null);
 });
+
+test('NIBP counts each deflation sample once, rejects failed readings and preserves legacy mode',()=>{
+  const m=device({sys:120,dia:70,variationTime:1,breathPhase:0.2});
+  m.sampleNibp(); m.sampleNibp();
+  Object.assign(m.s,{sys:130,dia:80,variationTime:2});
+  m.sampleNibp(); m.finishNibp();
+  assert.deepEqual([m.nibp.sys,m.nibp.dia,m.nibp.map],[125,75,92]);
+  m.sampleNibp(); m.s.nibpFail=true; m.finishNibp();
+  assert.equal(m.nibp.sys,null);
+  const legacy=device({sys:120,dia:70});
+  legacy.sampleNibp(); legacy.s.sys=140; legacy.finishNibp();
+  assert.equal(legacy.nibp.sys,140);
+});

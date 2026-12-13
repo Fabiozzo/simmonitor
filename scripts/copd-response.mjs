@@ -5,8 +5,10 @@ import {issueScenario} from '../src/session-scenario.js';
 import {applySessionEdit,tickPhysiology} from '../src/session-physiology.js';
 import {setIntegratedVentilator,validatedVentilator} from '../src/session-cardiopulmonary.js';
 
-export function start({autoPea=false}={}){
+export function start({autoPea=false,variability=false}={}){
   const doc=globalThis.SimtactScenarioExamples.cases().find(c=>c.id==='sim-ex-copd');
+  // Keep published baseline tables repeatable with modulation disabled.
+  doc.diseaseScenario.patient.respiration.variability=variability;
   if(autoPea)doc.diseaseScenario.initial.autoPea=true;
   return issueScenario({pz:'ADULTO',caseId:'',vlink:true,trk:{}},null,
     {type:'start',id:'test',caseId:doc.id},'owner',0,'first',doc);

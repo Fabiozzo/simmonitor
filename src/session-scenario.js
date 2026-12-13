@@ -1,4 +1,5 @@
 import '../public/scenario-core.js';
+import {observedVitals} from './session-variability.js';
 import '../public/disease-core.js';
 import '../public/metabolism-core.js';
 import {applyDiseaseCommand} from './session-disease.js';
@@ -166,6 +167,7 @@ export function issueScenario(state,clock,action,owner,now,nonce,document) {
 }
 
 export function scenarioVitals(state) {
+  state=observedVitals(state);
   const override=managedScenario(state) && state.scenario.override;
   if (!override) return state;
   const projected={...state,...override.values};

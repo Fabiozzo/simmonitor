@@ -136,6 +136,10 @@ export function deviceState(state,role) {
   if (role==="screen") return {rev:state.rev,show};
   if (role!=="monitor"&&role!=="vent") return null;
   const view=flags(state,role==="monitor" ? monitorFields : ventilatorFields);
+  if(Number.isFinite(state.variationTime)){
+    view.variationTime=state.variationTime;
+    view.breathPhase=state.breathPhase;
+  }
   if(globalThis.SimtactRespiratory.egaOnlyCO2(state)){
     view.egaOnlyCO2=true;
     view.co2On=false;

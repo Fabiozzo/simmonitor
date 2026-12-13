@@ -128,7 +128,7 @@
     const {M,kg,ev,C,R,shunt,recl,vdA,vq,disc,leak,tau,pmus,fio2,peep,peepTot,
       bilevel,pressureCeiling,adaptive,apnea,assist,asv,mvTarget,fTot,fM,fS,ti,tiS,Ttot,
       autoP,vtM,vtS,dPm,dSup,limited,vti,vte,mvE,ppeak,pplat,pmean,VA}=ventilatedBreaths(s,v,now<v.o2,
-        bounded(tidalTransmission,0,1,1));
+        bounded(tidalTransmission,0,1.06,1));
     const A=[];
     const al=(p,m)=>A.push({p,m});
     const temp=(s.temp10||370)/10, vco2 = 3.0*kg*(1+0.1*(temp-37));
@@ -269,7 +269,7 @@
     // Smooth the historic 5/6/7 ml/kg rate bands without changing legacy devices.
     const band=effectiveDrive>28?5:effectiveDrive>20?6:7;
     const continuous=bounded(5+(28-drive)/8,5,7,5);
-    const tidalTransmission=muscleStrength*Math.sqrt(ventilatoryEffort)*strength*
+    const tidalTransmission=muscleStrength*Math.sqrt(ventilatoryEffort)*strength*bounded(options.depthScale,0.94,1.06,1)*
       (options.muscles?Math.min(1,continuous/band):1);
     const disconnected=!!vent?.on&&patient.vevt==='disconnessione';
     const powered=!!vent?.on&&!disconnected;
@@ -315,7 +315,7 @@
     const source=manual?'manual':mechanical?'mechanical':effectiveSpontaneous?'spontaneous':'apnea';
     const muscleAssist=supported&&!manual?
       (supported.fS>0?supported.dSup??0:supported.dPm)*(1-supported.leak)**2+Math.min(autoPeep,peep*0.6):0;
-    return {source,rr,drive,effectiveDrive,...(options.muscles?{muscleAssist}:{}),...(tidalTransmission<1?{tidalTransmission}:{}),
+    return {source,rr,drive,effectiveDrive,...(options.muscles?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
       ...(options.describeSpontaneous===true?{spontaneousVentilation:spontaneous.minuteVentilation}:{}),
       tidalVolume:supported?.vte??spontaneous.tidal,
       minuteVentilation,alveolarVentilation,deadSpace,alveolarDeadSpace:lung.vdA,shunt,lowVq:lung.vq,

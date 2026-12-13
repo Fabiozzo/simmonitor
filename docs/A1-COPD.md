@@ -195,3 +195,20 @@ Eseguire `node scripts/copd-response.mjs` e `node --test tests/*.test.mjs`. Le d
 In arresto a flusso nullo i valori residui nei compartimenti non rappresentano un nuovo campione arterioso circolante. Per l'esercizio con assistenza inferiore del §8, a 30 minuti si osservano SaO₂ 93,2%, PaCO₂ 11,24 kPa, pH 7,21 e vigilanza ridotta senza sedazione. Il modello non valuta la sicurezza o l'indicazione della NIV. Sono ancora da validare durata della fase critica, soglie e reversibilità del deficit neurologico. In modalità manuale possono persistere pressioni estremamente basse finché il formatore non interviene.
 
 **Riferimenti qualitativi.** [Hypercapnic Encephalopathy, NCBI Bookshelf](https://www.ncbi.nlm.nih.gov/books/NBK28164/) descrive il rapporto tra ritenzione di CO₂ e vigilanza. [Oxygen saturation and haemodynamic changes prior to circulatory arrest](https://pmc.ncbi.nlm.nih.gov/articles/PMC6376585/) descrive il deterioramento terminale in una popolazione diversa da questa BPCO simulata. Nessun coefficiente o tempo individuale è validato da questi riferimenti.
+
+## 10 · Variabilità cardiorespiratoria
+
+Nell'editor avanzato, fra le opzioni respiratorie, selezionare **Variabilità cardiorespiratoria**. È attiva nell'esempio dinamico BPCO. Per il confronto, duplicare il caso e deselezionarla nella copia. I casi salvati senza questa opzione conservano il comportamento precedente. Lo script dei §§8–9 lascia esplicitamente l'opzione disattivata per riprodurre le tabelle.
+
+### Come leggere le variazioni
+
+- Il tempo della simulazione, la fase del respiro e il conteggio dei battiti alimentano il calcolo in `src/session-variability.js`. Le oscillazioni sono deterministiche. Sedazione e distress attenuano la componente autonomica. La durata e la profondità dello sforzo spontaneo cambiano fra respiri, influenzando ventilazione alveolare ed emogasanalisi. Le impostazioni del ventilatore restano quelle scelte dall'operatore.
+- In ritmo sinusale, lo sforzo inspiratorio modula la frequenza cardiaca. La componente respiratoria della pressione dipende da volume, sforzo e supporto a pressione positiva. Le variazioni di frequenza cardiaca e pressione vengono applicate alla lettura in `scenarioVitals` prima delle correzioni del formatore. Il baroriflesso continua a ricevere i valori di base. In arresto e durante la rianimazione la modulazione è esclusa.
+- L'ART segue la pressione corrente. Il bracciale calcola la media delle sistoliche e diastoliche valide durante lo sgonfiaggio, contando una volta ogni aggiornamento. Senza campioni usa la lettura finale valida. Se al termine manca il polso o la misura fallisce, il risultato non viene mostrato. È un'approssimazione didattica della finestra di misura, senza ricostruzione oscillometrica.
+- Regia e dispositivi ricevono tempo e fase comuni. Il motore campiona le variazioni ai suoi aggiornamenti, quindi può attraversare più battiti in un passo. Tracciati, battiti disegnati e cicli dei ventilatori sono animati localmente. L'allineamento è a livello di stato del paziente, senza garanzia di simultaneità tra fotogrammi.
+
+### Verifica
+
+Con `start({variability:true})` da `scripts/copd-response.mjs`, avanzare di 50 s e poi campionare `scenarioVitals` ogni 0,5 s fino a 60 s inclusi. Nel caso di riferimento senza assistenza si osservano FC 115–120/min, PA 127–132/75–77 mmHg, FR 30–31/min e volume corrente 257–278 mL. Questi intervalli descrivono la prova software. Ampiezze, tempi, segno della risposta pressoria nelle diverse condizioni di carico e attenuazione sotto sedazione richiedono revisione clinica.
+
+Prove mirate con `node --test tests/variability.test.mjs tests/monitor-telemetry-capture.test.mjs`. Riferimenti qualitativi per [modulazione respiratoria della frequenza cardiaca](https://pmc.ncbi.nlm.nih.gov/articles/PMC5039876/) e [interazioni cuore-polmone](https://pmc.ncbi.nlm.nih.gov/articles/PMC11319696/).

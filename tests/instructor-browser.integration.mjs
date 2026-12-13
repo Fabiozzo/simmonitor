@@ -792,6 +792,7 @@ async function checkTraditionalPatients(device){
     const title=await owner.evaluate(()=>Regia.allCases().find(item=>item.id==='sim-ex-copd').titolo);
     const card=owner.locator('#rBuiltin .ccard').filter({has:owner.getByRole('heading',{name:title,exact:true})});
     await card.getByRole('button',{name:'Duplica e modifica'}).click();
+    assert.ok(await owner.locator('#edScenarioResp-variability').isChecked());
     const choice=owner.locator('#edScenarioAutoPea');
     assert.equal(await choice.inputValue(),'manual');
     await choice.selectOption('automatic');
@@ -804,12 +805,14 @@ async function checkTraditionalPatients(device){
   await owner.locator('#ccScenarioMenu').selectOption(caseId);
   await owner.locator('dialog.cc-scenario-confirm button.primary').click();
   await owner.waitForFunction(()=>Regia.s.disease?.config.profile==='copd'&&Regia.s.cardioPulmonary?.muscles?.reserve>0);
+  await owner.waitForFunction(()=>Number.isFinite(Regia.s.variationTime));
+  await monitor.waitForFunction(()=>Number.isFinite(Monitor.s.variationTime));
   assert.equal(await owner.evaluate(()=>!!Regia.s.disease.config.autoPea),device==='vent');
   await monitor.waitForFunction(()=>Monitor.s.egaOnlyCO2===true);
   assert.equal(await monitor.evaluate(()=>Monitor.derived().etco2),null);
   await vent.waitForFunction(device=>{
     const v=device==='vent'?Vent:VentEM;
-    return v.s.cardioPulmonary?.mechanics?.lungInputs?.lR===22&&v.v.on;
+    return Number.isFinite(v.s.variationTime)&&v.s.cardioPulmonary?.mechanics?.lungInputs?.lR===22&&v.v.on;
   },device);
   await openExams(owner);
   await owner.locator('#rmDrawEga').click();

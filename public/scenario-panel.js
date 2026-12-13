@@ -204,6 +204,7 @@ function prepareEditor(doc,tr,rebuild,initialPhase){
    value=>setOptional(respiration,"respiratoryReserve",value===undefined?undefined:value/100)))
  );
  for(const [key,title] of [
+  ["variability",tr("Variabilità cardiorespiratoria","Kardiorespiratorische Variabilität","Variabilité cardiorespiratoire","Cardiorespiratory variability")],
   ["airwayObstructed",tr("Vie aeree ostruite","Verlegte Atemwege","Voies aériennes obstruées","Obstructed airway")],
   ["bagging",tr("Ventilazione manuale attiva","Manuelle Beatmung aktiv","Ventilation manuelle active","Manual ventilation active")]
  ]){

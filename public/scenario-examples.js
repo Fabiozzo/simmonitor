@@ -151,7 +151,7 @@
       return {
         id:'sim-ex-'+profile,titolo,descrizione,categoria:categories[lang],monitor:'icu',builtin:true,media:[],
         diseaseScenario:{version:1,mode,initial:{profile,severity,progression,priorMinutes,reserve},
-          patient:{metabolism:{...metabolism}}},
+          patient:{metabolism:{...metabolism},...(profile==='copd'?{respiration:{variability:true}}:{})}},
         fasi:[
           {nome:titolo,note:entryNote,stato:{rhythm:'sinus',co2On:true,...stato},nibp:true,trend:0,mostra:'',
             dopo:[{label:review,fase:1,tipo:'',intervento:''}]},

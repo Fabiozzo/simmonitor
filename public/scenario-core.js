@@ -64,7 +64,7 @@
       if(!patient.metabolism)return null;
     }
     if(raw.respiration!==undefined){
-      patient.respiration=numberSettings(raw.respiration,respiratoryBounds,['bagging','airwayObstructed']);
+      patient.respiration=numberSettings(raw.respiration,respiratoryBounds,['bagging','airwayObstructed','variability']);
       if(!patient.respiration)return null;
       const {airwayObstructed}=patient.respiration;
       if(airwayObstructed!==undefined&&patient.metabolism?.airwayObstructed!==undefined&&
