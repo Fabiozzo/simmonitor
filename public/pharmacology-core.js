@@ -35,6 +35,8 @@
   const drugs={
     epinephrine:{scale:350, arrival:5, effect:9, halfLife:65,
       chronotropy:38,inotropy:34,arterialTone:70,coronaryPerfusion:20,conduction:0.12},
+    // Simulation scale only. Arrival and clearance use the common flow model.
+    nitroglycerin:{scale:160, arrival:5, effect:12, halfLife:180},
     norepinephrine:{scale:30, arrival:5, effect:10, halfLife:40,
       chronotropy:5,inotropy:13,arterialTone:95},
     dobutamine:{scale:180, arrival:6, effect:12, halfLife:75,
@@ -67,6 +69,8 @@
   };
 
   function makeCatalog(drug){
+    if(drug==='nitroglycerin')return Object.freeze({bolusUnits:Object.freeze([]),
+      rateUnits:Object.freeze(['mcg/min','mg/h']),routes:Object.freeze(['iv'])});
     const bolusUnits=Object.freeze(drug==='crystalloid'?['mL','mL/kg']:['mcg','mg','mcg/kg','mg/kg']);
     const rateUnits=Object.freeze(drugs[drug].bolusOnly?[]:bolusUnits.flatMap(unit=>[unit+'/min',unit+'/h']));
     return Object.freeze({bolusUnits,rateUnits,routes});
@@ -100,7 +104,7 @@
       infusions:[],journal:[],compartments:emptyCompartments(),fluidDelivered:0};
   }
   function validInfusion(entry,state){
-    return object(entry)&&validId(entry.id)&&hasDrug(entry.drug)&&routes.includes(entry.route)&&
+    return object(entry)&&validId(entry.id)&&hasDrug(entry.drug)&&catalog[entry.drug].routes.includes(entry.route)&&
       catalog[entry.drug].rateUnits.includes(entry.unit)&&Number.isFinite(entry.dose)&&entry.dose>0&&
       range(entry.rate,0,maxAmount)&&entry.rate>0&&range(entry.started,0,state.elapsed)&&
       range(entry.updated,entry.started,state.elapsed)&&range(entry.delivered,0,maxPool);
@@ -110,7 +114,7 @@
     if(entry.type==='weight')return range(entry.weight,...weightRange);
     if(entry.type==='controls')return typeof entry.automaticConduction==='boolean';
     if(entry.type==='clear')return true;
-    if(!hasDrug(entry.drug)||!routes.includes(entry.route))return false;
+    if(!hasDrug(entry.drug)||!catalog[entry.drug].routes.includes(entry.route))return false;
     if(entry.type==='stop')return validId(entry.infusionId);
     const units=entry.type==='dose'?catalog[entry.drug].bolusUnits:catalog[entry.drug].rateUnits;
     return units.includes(entry.unit)&&Number.isFinite(entry.dose)&&entry.dose>0&&
@@ -124,7 +128,7 @@
       !Array.isArray(raw.journal)||raw.journal.length>maxJournal||
       !object(raw.compartments))return null;
     const missing=ids.filter(drug=>!Object.hasOwn(raw.compartments,drug));
-    if(missing.some(drug=>!isNeuroRespiratoryDrug(drug)||raw.infusions.some(entry=>entry?.drug===drug)||
+    if(missing.some(drug=>(drug!=='nitroglycerin'&&!isNeuroRespiratoryDrug(drug))||raw.infusions.some(entry=>entry?.drug===drug)||
         raw.journal.some(entry=>entry?.drug===drug)))return null;
     if(!ids.every(drug=>missing.includes(drug)||object(raw.compartments[drug])&&
         phases.every(key=>range(raw.compartments[drug][key],0,maxPool))))return null;
@@ -132,7 +136,7 @@
       new Set(raw.infusions.map(entry=>entry.id)).size!==raw.infusions.length)return null;
     if(!raw.journal.every((entry,index)=>validJournal(entry,raw)&&(!index||entry.at>=raw.journal[index-1].at))||
       new Set(raw.journal.map(entry=>entry.id)).size!==raw.journal.length)return null;
-    // Older persisted rows contain the seven original agents only.
+    // Backfill only unreferenced compartments absent from older sessions.
     return missing.length?{...raw,compartments:{...raw.compartments,...emptyCompartments(missing)}}:raw;
   }
 
@@ -174,7 +178,7 @@
     if(managed&&!existing)return null;
     const drug=existing?.drug??action.drug;
     const route=existing?.route??action.route;
-    if(!hasDrug(drug)||!routes.includes(route))return null;
+    if(!hasDrug(drug)||!catalog[drug].routes.includes(route))return null;
     Object.assign(entry,{drug,route});
     if(type==='stop')return record(state,{...entry,infusionId:existing.id},{
       infusions:state.infusions.filter(infusion=>infusion.id!==existing.id)
@@ -307,6 +311,15 @@
       const intensity=drug==='fentanyl'?opioidAction(state):normalized(state,drug).intensity;
       if(drug==='crystalloid'){
         effects.volume=45*intensity;
+        continue;
+      }
+      if(drug==='nitroglycerin'){
+        // Redistribute volume without removing it. The arterial component
+        // grows more slowly at low relative exposures.
+        if(intensity>0){
+          effects.venousTone=-78*intensity;
+          effects.arterialTone-=75*intensity*intensity;
+        }
         continue;
       }
       if(drug==='ketamine'){

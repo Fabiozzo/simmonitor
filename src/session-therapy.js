@@ -14,8 +14,8 @@ const allowedFields = {
 const administration = new Set(['dose','start']);
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 
-export function isNeuroRespiratoryAdministration(action) {
-  return administration.has(action?.type) && engine.isNeuroRespiratoryDrug(action.drug);
+export function requiresIntegratedTherapy(action) {
+  return administration.has(action?.type) && (engine.isNeuroRespiratoryDrug(action.drug) || action.drug==='nitroglycerin');
 }
 
 export function issueTherapy(state,clock,action,activate) {

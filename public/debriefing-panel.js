@@ -268,6 +268,7 @@
   paco2:["PaCO₂","PaCO₂","PaCO₂","PaCO₂","mmHg"],pao2:["PaO₂","PaO₂","PaO₂","PaO₂","mmHg"],
   lactate:["Lattato","Laktat","Lactate","Lactate","mmol/L"],ph:["pH","pH","pH","pH",""]};
  const drugs={
+  nitroglycerin:["Nitroglicerina","Nitroglycerin","Trinitrine","Nitroglycerin"],
   epinephrine:["Adrenalina","Adrenalin","Adrénaline","Epinephrine"],norepinephrine:["Noradrenalina","Noradrenalin","Noradrénaline","Norepinephrine"],
   dobutamine:["Dobutamina","Dobutamin","Dobutamine","Dobutamine"],atropine:["Atropina","Atropin","Atropine","Atropine"],
   amiodarone:["Amiodarone","Amiodaron","Amiodarone","Amiodarone"],adenosine:["Adenosina","Adenosin","Adénosine","Adenosine"],

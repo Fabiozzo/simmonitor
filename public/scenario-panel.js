@@ -228,6 +228,7 @@ function therapyFields(patient,tr){
  const therapies=patient.therapies??(patient.therapies=[]);
  const catalog=root.SimtactPharmacology.catalog;
  const drugLabels=Object.fromEntries(Object.keys(catalog).map(key=>[key,key]));
+ drugLabels.nitroglycerin=tr("Nitroglicerina","Nitroglycerin","Trinitrine","Nitroglycerin");
  const add=node("button",tr("Aggiungi terapia","Therapie hinzufügen","Ajouter une thérapie","Add therapy"),"btn");
  add.type="button";
  function render(){
@@ -242,16 +243,20 @@ function therapyFields(patient,tr){
    const redraw=()=>{render();document.getElementById(prefix+"Drug")?.focus({preventScroll:true});};
    row.append(labelled(tr("Farmaco o fluido","Arzneimittel oder Flüssigkeit","Médicament ou soluté","Drug or fluid"),
     select(prefix+"Drug",{"":tr("Scegli","Auswählen","Choisir","Choose"),...drugLabels},item.drug??"",value=>{
-     item.drug=value;delete item.unit;item.type="dose";redraw();
+     item.drug=value;delete item.unit;
+     item.type=catalog[value]?.bolusUnits.length===0?"start":"dose";
+     if(!catalog[value]?.routes.includes(item.route))item.route="iv";
+     redraw();
     })),
     labelled(tr("Somministrazione","Verabreichung","Administration","Administration"),
-    select(prefix+"Type",selected?.rateUnits.length?{dose:tr("Bolo","Bolus","Bolus","Bolus"),start:tr("Infusione","Infusion","Perfusion","Infusion")}:
+    select(prefix+"Type",selected?.bolusUnits.length===0?{start:tr("Infusione","Infusion","Perfusion","Infusion")}:
+     selected?.rateUnits.length?{dose:tr("Bolo","Bolus","Bolus","Bolus"),start:tr("Infusione","Infusion","Perfusion","Infusion")}:
      {dose:tr("Bolo","Bolus","Bolus","Bolus")},item.type,value=>{item.type=value;delete item.unit;redraw();})),
     labelled(tr("Quantità o velocità","Menge oder Rate","Quantité ou débit","Amount or rate"),
      number(prefix+"Amount",item.dose,[0,root.SimtactPharmacology.limits.maxAmount],"any",value=>setOptional(item,"dose",value))),
     labelled(tr("Unità","Einheit","Unité","Unit"),
      select(prefix+"Unit",{"":tr("Scegli","Auswählen","Choisir","Choose"),...Object.fromEntries(units.map(unit=>[unit,unit]))},item.unit??"",value=>{item.unit=value;})),
-    labelled(tr("Via","Zugang","Voie","Route"),select(prefix+"Route",{iv:"IV",io:"IO"},item.route,value=>{item.route=value;}))
+    labelled(tr("Via","Zugang","Voie","Route"),select(prefix+"Route",Object.fromEntries((selected?.routes??["iv","io"]).map(key=>[key,key.toUpperCase()])),item.route,value=>{item.route=value;}))
    );
    const remove=node("button",tr("Rimuovi terapia","Therapie entfernen","Retirer la thérapie","Remove therapy"),"btn");
    remove.type="button";

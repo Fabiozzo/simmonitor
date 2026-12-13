@@ -602,7 +602,12 @@ async function checkEducationalWorkflow(owner,monitor){
   await closeAction(owner);
   await openAction(owner,'therapy');
   if(!await owner.locator('#ccTherapies').evaluate(el=>el.open))await owner.locator('#ccTherapies>summary').click();
+  await owner.locator('#ccTherapyDrug').selectOption('nitroglycerin');
+  for(const [field,values] of [['Mode',['start']],['Route',['iv']],['Unit',['mcg/min','mg/h']]]){
+    assert.deepEqual(await owner.locator('#ccTherapy'+field).evaluate(el=>Array.from(el.options,o=>o.value)),values);
+  }
   await owner.locator('#ccTherapyDrug').selectOption('crystalloid');
+  assert.equal(await owner.locator('#ccTherapyMode').inputValue(),'dose');
   await owner.locator('#ccTherapyAmount').fill('250');
   await owner.locator('#ccTherapyUnit').selectOption('mL');
   await owner.locator('#ccTherapies form button[type=submit]').first().click();

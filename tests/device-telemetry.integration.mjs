@@ -1289,6 +1289,18 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
         assert.ok(example.hemoRun);
         assert.equal(example.metabolism.modelVersion,2);
         let current=example;
+        if(profile==='scape'){
+          const id=randomUUID(),run=example.hemoRun;
+          observer.send('therapy',{type:'start',id,run,drug:'nitroglycerin',route:'iv',dose:3.6,unit:'mg/h'});
+          const started=await stateAfter(observer,example.rev,s=>s.therapy?.infusions.some(x=>x.id===id));
+          assert.equal(started.therapy.infusions[0].rate,60);
+          observer.send('therapy',{type:'rate',id:randomUUID(),run,infusionId:id,dose:30,unit:'mcg/min'});
+          const changed=await stateAfter(observer,started.rev,s=>s.therapy?.infusions[0]?.rate===30);
+          observer.send('therapy',{type:'stop',id:randomUUID(),run,infusionId:id});
+          current=await stateAfter(observer,changed.rev,s=>s.therapy?.infusions.length===0);
+          assert.deepEqual(current.therapy.journal.map(entry=>entry.type),['start','rate','stop']);
+          assert.ok(!latest(monitor).therapy);
+        }
         if (profile==='sepsis') {
           const id=randomUUID();
           observer.send('ega',{type:'sample',id});

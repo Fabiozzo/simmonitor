@@ -149,6 +149,7 @@ function create(regia,tr,openPhysiology) {
  const summaryFor=core.therapySummary;
  const drugs={
   epinephrine:tr("Adrenalina","Adrenalin","Adrénaline","Epinephrine"),
+  nitroglycerin:tr("Nitroglicerina","Nitroglycerin","Trinitrine","Nitroglycerin"),
   norepinephrine:tr("Noradrenalina","Noradrenalin","Noradrénaline","Norepinephrine"),
   dobutamine:tr("Dobutamina","Dobutamin","Dobutamine","Dobutamine"),
   atropine:tr("Atropina","Atropin","Atropine","Atropine"),
@@ -343,7 +344,9 @@ function create(regia,tr,openPhysiology) {
  function reviseOptions() {
   const selected=catalog[drug.value];
   const modes=[["dose",labels.bolus],["start",labels.infusion]];
-  setOptions(mode,selected&&!selected.rateUnits.length?modes.slice(0,1):modes);
+  const previousInfusionOnly=mode.options.length===1&&mode.value==="start";
+  setOptions(mode,selected?modes.filter(([type])=>
+    (type==="dose"?selected.bolusUnits:selected.rateUnits).length):modes,previousInfusionOnly?"dose":mode.value);
   const infusion=mode.value==="start";
   const useDefaultUnit=unit.value.startsWith("mL")!==Boolean(drug.value==="crystalloid");
   const bolusUnit=!infusion&&core.isNeuroRespiratoryDrug(drug.value)?(drug.value==="fentanyl"?"mcg":"mg"):null;

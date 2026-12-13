@@ -23,7 +23,7 @@ import {alarmEvent,connectionEvent,observedDeviceEvent,ventilatorEvent} from "./
 import {demoAddressBucket,demoCredential,deviceState,historyGeneration,liveEdit,liveProtocol,monitorNotice,
   observerInviteCommand,presentationInviteCommand,presentationView,privateGuestRole,publishedFor,roomCode,
   socketCredential} from "./session-access.js";
-import {isNeuroRespiratoryAdministration} from "./session-therapy.js";
+import {requiresIntegratedTherapy} from "./session-therapy.js";
 import "../public/device-telemetry.js";
 import "../public/scenario-examples.js";
 
@@ -1696,7 +1696,7 @@ export class Session extends DurableObject {
         }
         return;
       } else if (m.t === "therapy") {
-        const integrates = isNeuroRespiratoryAdministration(m.data) ||
+        const integrates = requiresIntegratedTherapy(m.data) ||
           !clock && (m.data.cardiopulmonary===true || m.data.metabolism===true);
         const patient = integrates ? withObservedVentilator(live) : state;
         const therapy = owner ? issueTherapy(patient,clock,m.data,owner,Date.now(),clock?undefined:crypto.randomUUID())

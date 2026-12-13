@@ -12,7 +12,7 @@ import {
   activateResuscitationMetabolism, advanceResuscitation, editDuringResuscitation, issueResuscitation,
   mayHandOffResuscitation, pauseSessionResuscitation
 } from './session-resuscitation.js';
-import {advanceTherapy, conventionalTherapyEffects, isNeuroRespiratoryAdministration,
+import {advanceTherapy, conventionalTherapyEffects, requiresIntegratedTherapy,
   issueTherapy as applyTherapyCommand} from './session-therapy.js';
 import {respiratoryStress,respiratoryDrivers,collapseRisk} from './respiratory-stress.js';
 export {issueResuscitation};
@@ -158,14 +158,14 @@ export function issueDisease(state,clock,action,owner,now,run=owner) {
 }
 
 export function issueTherapy(state,clock,action,owner,now,run = owner) {
-  const neuroRespiratory = isNeuroRespiratoryAdministration(action);
-  const metabolic = action?.metabolism===true || neuroRespiratory;
+  const integrated=requiresIntegratedTherapy(action);
+  const metabolic = action?.metabolism===true || integrated;
   const next = applyTherapyCommand(state,clock,action,()=>state.resus || managedScenario(state)
     ? {reason:'unavailable'}
     : requestCompensation(state,{cardiopulmonary:action?.cardiopulmonary===true,metabolism:metabolic},
       clock,owner,now,run));
   if (clock && metabolic && next.state && !hasMetabolism(next.state)) {
-    const patient = neuroRespiratory ? startCardiopulmonary(next.state) : next.state;
+    const patient = integrated ? startCardiopulmonary(next.state) : next.state;
     if (hasCardiopulmonaryState(patient)) {
       if (patient.resus) return {...next,state:activateResuscitationMetabolism(patient)};
       if (patient.hemo?.autonomic) return {...next,state:initializeMetabolicProjection(patient)};
