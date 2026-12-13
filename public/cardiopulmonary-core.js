@@ -70,14 +70,26 @@
     const rvAfterload=resistance/nominalPulmonaryResistance;
     const lvAfterload=bounded(bounded(baseline?.svr,4,28.8,16)/16-pleural/84,...fields.lvAfterload);
     const rightResponse=load=>bounded(1/Math.max(0.1,1+0.60*(100/rightFunction)*(load-1)),0.4,1.35,1);
-    const lvFactor=bounded(1/(1+0.18*(100/leftFunction)*(lvAfterload-1)),0.45,1.45,1.45);
+    // A congested ventricle is less able to translate extra filling into
+    // forward flow. Increased transmural pressure still opposes ejection.
+    const congestion=bounded(context.leftCongestion,0,1,0);
+    const sensitivity=0.18+0.50*congestion;
+    const load=sensitivity*(100/leftFunction)*(lvAfterload-1);
+    // Approach the lower bound smoothly so a weak ventricle retains
+    // sensitivity to changes in afterload even in the low-output range.
+    const knee=0.6, atKnee=1/(1+knee), span=atKnee-0.45;
+    const lvFactor=Number.isFinite(context.leftCongestion)&&load>knee?
+      0.45+span/(1+(load-knee)*atKnee**2/span):
+      bounded(1/Math.max(0.1,1+load),0.45,1.45,1.45);
     // Intersect a linear venous-return curve with a linear filling response.
     // At nominal loads and pleural pressure, both curves meet the original flow.
     // Relative loads change the slope of that response once. The existing model
     // remains responsible for the original influence of volume and inotropy.
     const fillingRange=7; // mmHg from the response intercept to its reference point
     const zeroFlowAtrial=restingAtrial+pleural-fillingRange;
-    const drive=Math.max(0,pmsf-zeroFlowAtrial);
+    const potential=pmsf-zeroFlowAtrial;
+    const excess=Math.max(0,potential-referenceGradient-fillingRange);
+    const drive=Math.max(0,potential-0.8*congestion*excess);
     const atLoad=load=>bounded(drive/(referenceGradient+fillingRange/(rightResponse(load)*lvFactor)),
       ...fields.strokeFactor);
     const target=atLoad(rvAfterload);

@@ -97,6 +97,12 @@
     }
     return adjusted;
   }
+  function pumpDrive(reflex){
+    return reflex.drivers.contractility+reflexGains.inotropic*(reflex.responses?.inotropic??reflex.response);
+  }
+  function effectiveContractility(reflex,effects){
+    return effective('contractility',pumpDrive(reflex),effects);
+  }
   function deriveHemodynamics(inputs={},state,effects,circulation){
     const reflex=cleanAutonomicState(state);
     if(!reflex)return calculateHemodynamics(applyEffectorOffsets(inputs,effects),legacyFilling,circulation);
@@ -105,7 +111,7 @@
     const effective={...intrinsic,
       hr:intrinsic.hr+reflexGains.chronotropic*responseFor('chronotropic'),
       svr:intrinsic.svr+reflexGains.vasoconstrictor*responseFor('vasoconstrictor'),
-      contractility:intrinsic.contractility+reflexGains.inotropic*responseFor('inotropic')};
+      contractility:pumpDrive(reflex)};
     const result=calculateHemodynamics(applyEffectorOffsets(effective,effects),
       reflex.version===1?legacyFilling:ventricularFilling,circulation);
     // Limit pulse pressure when the legacy pressure split would clip DBP.
@@ -311,6 +317,6 @@
     model.inputs.volume=bounded(model.inputs.volume+bounded(delta,-30,30,0),30,130,100);
     return model;
   }
-  root.SimtactPhysiology=Object.freeze({pressureHeadroom,bilevelTiming,hemodynamics,cleanHemodynamicState,canLink,targetPatch,volumeChange,
+  root.SimtactPhysiology=Object.freeze({effectiveContractility,pressureHeadroom,bilevelTiming,hemodynamics,cleanHemodynamicState,canLink,targetPatch,volumeChange,
     initializeAutonomicState,stepAutonomicState,deriveHemodynamics,ventricularFilling,fitHemodynamicState});
 })(globalThis);

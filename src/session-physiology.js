@@ -103,7 +103,21 @@ export function startCompensation(state, profile, owner, now, run = owner) {
     if (previous.paused.version===1) return null;
   }
   const effectsAt = state.therapy ? hr=>conventionalTherapyEffects(state,{...settings,inputs:{...settings.inputs,hr}}) : undefined;
-  const hemo = engine.fitHemodynamicState(state,settings,{effectsAt});
+  // A low-output presentation should not be fitted as a normal pump with
+  // vasodilation. Fit the initial drivers, then remove the disease offsets
+  // from the underlying targets only. Respect any explicitly fixed inputs.
+  let hemo;
+  if(state.disease?.config.profile==='lv-shock'&&managedScenario(state)&&
+      !previous?.paused&&!settings.configured?.length){
+    const delta=diseaseModifiers(state);
+    const contractility=100+delta.contractility;
+    const fit=engine.fitHemodynamicState(state,{...settings,inputs:{...settings.inputs,contractility}},
+      {effectsAt,configured:['contractility']});
+    if(fit&&fit.inputs.svr-delta.svr>=25){
+      hemo={...fit,configured:[],inputs:{...fit.inputs,contractility:100,svr:fit.inputs.svr-delta.svr}};
+    }
+  }
+  hemo??=engine.fitHemodynamicState(state,settings,{effectsAt});
   const next = hemo && project(resetCirculation(starting),hemo);
   return sameVitals(next) ? finish(next) : null;
 }

@@ -307,7 +307,8 @@
     const edema=Number.isFinite(options.distress);
     const residualEffort=edema?Math.max(0,musclePressure-muscleAssist):musclePressure;
     const inspiratoryFraction=0.1+0.48*bounded(options.distress,0,1,0);
-    const pleuralPressure=-3.2+transmission*alveolarPressure-inspiratoryFraction*residualEffort*spontaneousShare+
+    const muscleSwing=inspiratoryFraction*residualEffort*spontaneousShare;
+    const pleuralPressure=-3.2+transmission*alveolarPressure-muscleSwing+
       (patient.vevt==='pnx'?12:bounded(options.thoracicPressure,0,24,0));
     const transpulmonaryPressure=alveolarPressure-pleuralPressure;
     const recruitment=lung.recl*bounded((peep+autoPeep-3)/10,0,1,0);
@@ -318,7 +319,7 @@
     const temp=bounded(patient.temp10,250,450,370)/10;
     const effectiveSpontaneous=rr>0&&alveolarVentilation>0.05;
     const source=manual?'manual':mechanical?'mechanical':effectiveSpontaneous?'spontaneous':'apnea';
-    return {source,rr,drive,effectiveDrive,...(options.muscles||edema?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
+    return {source,rr,drive,effectiveDrive,...(edema?{muscleSwing}:{}),...(options.muscles||edema?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
       ...(options.describeSpontaneous===true?{spontaneousVentilation:spontaneous.minuteVentilation}:{}),
       tidalVolume:supported?.vte??spontaneous.tidal,
       minuteVentilation,alveolarVentilation,deadSpace,alveolarDeadSpace:lung.vdA,shunt,lowVq:lung.vq,

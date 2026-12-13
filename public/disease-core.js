@@ -148,6 +148,7 @@
       const {congestion,distress}=state;
       const loss=leftProfile(profile).pumpLoss*burden;
       const common={...neutral,contractility:-loss,lvFunction:100-loss,
+        ...(profile==='pulmonary-edema'?{}:{leftCongestion:congestion}),
         svr:18*burden+16*distress,stress:0.45*distress,
         complianceMultiplier:1-0.56*congestion,shunt:32*congestion};
       if(profile==='scape'){

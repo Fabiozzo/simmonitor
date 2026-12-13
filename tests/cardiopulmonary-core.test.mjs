@@ -158,3 +158,13 @@ test('dynamic pulmonary transit separates right and left responses and converges
   assert.ok(Math.abs(run({...context,mechanics:{}},recovery).strokeFactor-initial.strokeFactor)<1e-6);
   assert.equal(run({...context,transit:false},early).rightFactor,undefined);
 });
+
+test('congestion limits extra filling and weak pumps remain sensitive to elevated afterload',()=>{
+  const inputs={baseline,lvFunction:35,mechanics:{pleuralPressure:-10}};
+  assert.ok(run({...inputs,leftCongestion:0.9}).strokeFactor<run({...inputs,leftCongestion:0}).strokeFactor);
+  const output=svr=>run({...inputs,leftCongestion:1,baseline:{...baseline,svr}}).strokeFactor;
+  assert.ok(output(28)>output(28.8));
+  const reflex=hemo.initializeAutonomicState({contractility:35});
+  assert.equal(hemo.effectiveContractility(reflex,{inotropy:12}),47);
+  assert.equal(hemo.effectiveContractility(reflex,{inotropy:-100}),20);
+});

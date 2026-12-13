@@ -43,14 +43,18 @@ function metabolicContext(state,mechanics,perfusion) {
   const therapy = state.therapy && pharmacology.therapySummary(state.therapy);
   const adrenergic = therapy?.active.find(({drug})=>drug==='epinephrine')?.intensity ?? 0;
   const baselineHemoglobin = metabolism.cleanSettings(state.metabolismSettings).hemoglobin;
-  const {microcirculation,oxygenUse,clearance,demand,stress,hemoglobin} =
+  const {microcirculation,oxygenUse,clearance,demand,stress,hemoglobin,leftCongestion} =
     diseaseModifiers(state,{hemoglobin:baselineHemoglobin}) ?? {};
+  // Relative cost of spontaneous effort above quiet breathing. Do not
+  // debit oxygen from the stores twice: the transport model limits uptake.
+  const extraDemand=leftCongestion==null||state.resus||mechanics?.source==='apnea'?0:
+    Math.min(0.20,0.025*Math.max(0,(mechanics?.muscleSwing??0)-1));
   return {settings:state.metabolismSettings,mechanics,perfusion,
     weight:therapy?.weight ?? mechanics?.pbw,
     temperature:Number.isFinite(state.temp10) ? state.temp10/10 : undefined,
     apneicFio2:inspiredOxygen(state,mechanics),
     airwayObstructed,effects:{adrenergic,tissuePerfusion:microcirculation,oxygenUtilization:oxygenUse,
-      clearanceMultiplier:clearance,demandMultiplier:demand,lactateStress:stress,
+      clearanceMultiplier:clearance,demandMultiplier:(demand??1)+extraDemand,lactateStress:stress,
       hemoglobinDelta:hemoglobin==null ? undefined : hemoglobin-baselineHemoglobin}};
 }
 

@@ -56,7 +56,11 @@ function advanceEdema(patient,next,seconds,profile){
   // Differentiate hydrostatic load from redistribution and pump failure.
   const load=profile.substrate*next.burden+0.45*(c.lvAfterload-1)+
     0.012*(c.stressed-30)-0.055*(c.pleuralPressure+4.3);
-  const congestion=relax(next.congestion,load,load>next.congestion?profile.fill:profile.drain);
+  // Accumulation also responds to loss of forward stroke volume. Avoid
+  // interpreting high venous tone as newly administered volume.
+  const backlog=next.config.profile==='pulmonary-edema'?0:0.25*Math.max(0,1-c.strokeFactor);
+  const target=load+backlog;
+  const congestion=relax(next.congestion,target,target>next.congestion?profile.fill:profile.drain);
   const hypoxia=bound((95-gas.sao2)/15);
   const distress=relax(next.distress,0.85*congestion+0.35*hypoxia-0.042*(m.muscleAssist??0),14);
   return {...next,congestion,distress};
