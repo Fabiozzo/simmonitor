@@ -115,7 +115,7 @@ export function advanceCirculation(cardiorespiration,seconds,{hemo,effects,basel
   const rightFunction = modifiers?.rvFunction==null ? undefined
     : modifiers.rvFunction-0.65*hemo.inputs.obstruction;
   const circulation = coupling.stepCirculation(cardiorespiration.circulation,seconds,{
-    transit:!!cardiorespiration.variation,loading,
+    transit:!!cardiorespiration.variation,loading,legRaise:cardiorespiration.plr?.shift,
     mechanics:cardiorespiration.mechanics,baseline,volume:drivers.volume+Math.min(0,effects?.volume??0),
     fluid:Math.max(0,effects?.volume??0),
     contractility:drivers.contractility,obstruction:drivers.obstruction,
@@ -142,8 +142,8 @@ export function applyGasExchange(state,cardiorespiration,perfusion,seconds) {
 
 export function resetCirculation(state) {
   if (!hasCardiopulmonaryState(state)) return state;
-  return {...state,cardioPulmonary:{...state.cardioPulmonary,
-    circulation:coupling.initializeCirculation(),perfusion:null}};
+  const {plr,...rest}=state.cardioPulmonary;
+  return {...state,cardioPulmonary:{...rest,circulation:coupling.initializeCirculation(),perfusion:null}};
 }
 
 export const cardiopulmonaryVitalKeys = gasVitals;

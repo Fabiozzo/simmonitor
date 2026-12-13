@@ -603,6 +603,11 @@ async function checkEducationalWorkflow(owner,monitor){
   await closeAction(owner);
   await openAction(owner,'therapy');
   if(!await owner.locator('#ccTherapies').evaluate(el=>el.open))await owner.locator('#ccTherapies>summary').click();
+  await owner.locator('#ccPlr').click();
+  await owner.waitForFunction(()=>Regia.s.cardioPulmonary?.plr?.peak?.co>0);
+  assert.match(await owner.locator('#ccPlrStatus').innerText(),/CO.*SV.*Picco/);
+  await owner.locator('#ccPlr').click();
+  await owner.waitForFunction(()=>Regia.s.cardioPulmonary?.plr?.phase==='return');
   await owner.locator('#ccTherapyDrug').selectOption('nitroglycerin');
   for(const [field,values] of [['Mode',['start']],['Route',['iv']],['Unit',['mcg/min','mg/h']]]){
     assert.deepEqual(await owner.locator('#ccTherapy'+field).evaluate(el=>Array.from(el.options,o=>o.value)),values);

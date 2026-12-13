@@ -7,6 +7,7 @@ import {
 import {completeBloodGasResults} from './session-blood-gas.js';
 import {hasMetabolism, upgradeSessionMetabolism} from './session-metabolism.js';
 import {advanceDisease,applyDiseaseCommand,diseaseDrivers,diseaseModifiers,keepDiseaseForPatient} from './session-disease.js';
+import {issuePlr,advancePlr,measurePlr} from './session-plr.js';
 import {loadingVolume} from './session-renal.js';
 import {clearPatient,managedScenario,scenarioControl} from './session-eligibility.js';
 import {
@@ -160,6 +161,9 @@ export function issueDisease(state,clock,action,owner,now,run=owner) {
 }
 
 export function issueTherapy(state,clock,action,owner,now,run = owner) {
+  if(action?.type==='plr-start'||action?.type==='plr-stop'){
+    return owner?issuePlr(state,clock,action):{reason:'unavailable'};
+  }
   const integrated=requiresIntegratedTherapy(action);
   const metabolic = action?.metabolism===true || integrated;
   const next = applyTherapyCommand(state,clock,action,()=>state.resus || managedScenario(state)
@@ -203,7 +207,8 @@ function advanceCompensation(state,seconds) {
   const perfusion = state.therapy ? state.hemoHandoff?.co ?? state.cardioPulmonary?.perfusion ??
     engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,conventionalTherapyEffects(state,hemo),
       state.cardioPulmonary?.circulation).co : undefined;
-  const current = respiratoryStress(advanceDisease(advanceTherapy(state,seconds,perfusion),seconds),seconds);
+  const treated=advanceTherapy(state,seconds,perfusion);
+  const current=advancePlr(respiratoryStress(advanceDisease(treated,seconds),seconds),seconds);
   const modifiers = diseaseModifiers(current);
   const effects = conventionalTherapyEffects(current,hemo);
   const integrated = hasCardiopulmonaryState(current);
@@ -219,7 +224,7 @@ function advanceCompensation(state,seconds) {
   let next = hemo.autonomic && project(integrated ? {...current,cardioPulmonary:cardiorespiration} : current,hemo,seconds);
   if (next && integrated) {
     const flow = next.hemoHandoff?.co ?? engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects,circulation).co;
-    next = applyGasExchange(next,cardiorespiration,flow,seconds);
+    next = measurePlr(applyGasExchange(next,cardiorespiration,flow,seconds));
   }
   return next;
 }

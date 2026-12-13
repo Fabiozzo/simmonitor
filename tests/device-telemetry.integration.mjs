@@ -1290,6 +1290,20 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
         assert.ok(example.hemoRun);
         assert.equal(example.metabolism.modelVersion,2);
         let current=example;
+        if(profile==='hemorrhage'){
+          const run=example.hemoRun,id=randomUUID();
+          current=await realTick(observer,run);
+          observer.send('therapy',{type:'plr-start',id,reference:null,run});
+          current=await stateAfter(observer,current.rev,s=>s.cardioPulmonary?.plr?.id===id);
+          current=await realTick(observer,run);
+          assert.ok(current.cardioPulmonary.plr.shift>0);
+          const view=await stateAfter(liveMonitor,current.rev-1);
+          assert.ok(!view.cardioPulmonary&&!view.plr);
+          observer.send('therapy',{type:'plr-stop',id:randomUUID(),reference:id,run});
+          current=await stateAfter(observer,current.rev,s=>s.cardioPulmonary?.plr?.phase==='return');
+          const archive=await history(observer,'get',{generation:example.scenario.generation});
+          assert.deepEqual(archive.run.events.filter(e=>e.type.startsWith('plr-')).map(e=>e.type),['plr-start','plr-stop']);
+        }
         if(profile==='hf-congestion'){
           const id=randomUUID(),run=example.hemoRun;
           observer.send('therapy',{type:'dose',id,run,drug:'furosemide',route:'iv',dose:40,unit:'mg'});

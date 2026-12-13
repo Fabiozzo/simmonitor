@@ -234,6 +234,19 @@ export function captureSessionEvents(before,after,cause,run) {
     }
   }
   if (cause.type==='therapy') records.push(...therapeuticEvents(before,after,command));
+  const prior=before?.cardioPulmonary?.plr, test=after.cardioPulmonary?.plr;
+  if(test&&prior?.phase!==test.phase){
+    const type={raise:'plr-start',return:'plr-stop',done:'plr-done'}[test.phase];
+    const automatic=cause.type!=='therapy';
+    records.push(entry('therapy',type,{
+      ...numeric(test.current,['co','sv']),
+      ...(test.peak&&{plrPeak:test.peak.co,plrSv:test.peak.sv,plrTime:test.peak.at}),
+      ...(test.changed&&{plrChanged:true})
+    },{eventKey:type+':'+test.id,...(automatic?{kind:'physiology',source:'clock',role:'system'}:{source:'therapy'})}));
+  }else if(!test&&prior&&prior.phase!=='done'){
+    records.push(entry('therapy','plr-cancel',{},{
+      kind:'physiology',source:'clock',role:'system',eventKey:'plr-cancel:'+prior.id}));
+  }
   if (['start','restart'].includes(command.type)&&cause.type==='scenario') {
     records.push(...therapeuticEvents(null,after));
   }

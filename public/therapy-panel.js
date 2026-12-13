@@ -261,6 +261,56 @@ function create(regia,tr,openPhysiology) {
  form.append(field(tr("Farmaco o fluido","Medikament oder Flüssigkeit","Médicament ou soluté","Drug or fluid"),drug),
   doseFields,weightContext,submit);
  panel.append(quick,editFavorites,form);
+ const plr=node("section","cc-therapy-results");
+ const raiseLabel=tr("PLR · Solleva le gambe","PLR · Beine anheben","PLR · Lever les jambes","PLR · Raise legs");
+ const lowerLabel=tr("Ripristina la posizione iniziale","Zurück zur Ausgangslage","Revenir à la position initiale","Return to starting position");
+ const raise=button(raiseLabel,"plr-start");
+ raise.id="ccPlr";
+ const plrText=node("p","note");
+ plrText.id="ccPlrStatus";
+ raise.setAttribute("aria-describedby",plrText.id);
+ raise.onclick=()=>{
+  const test=regia.s?.cardioPulmonary?.plr;
+  send(test?.phase==="raise"?"plr-stop":"plr-start",{reference:test?.id??null});
+ };
+ plr.append(raise,plrText);
+ panel.append(plr);
+
+ function showPlr(patient){
+  const cp=patient?.cardioPulmonary,p=cp?.plr;
+  const lifting=p?.phase==="raise";
+  plr.hidden=!cp||!!patient.resus;
+  if(plr.hidden)return;
+  raise.disabled=!canConfigure||!!pending||!patient.hemoRun||!!patient.hemoHandoff||
+    p?.phase==="return"||(!lifting&&(!(cp.perfusion>0)||!!patient.scenario?.override));
+  raise.textContent=lifting?lowerLabel:raiseLabel;
+  raise.dataset.therapyAction=lifting?"plr-stop":"plr-start";
+  if(!p){
+   plrText.textContent=tr("Sollevamento passivo delle gambe. Ritorno automatico dopo 60 s.",
+    "Passives Beinheben. Automatische Rückkehr nach 60 s.",
+    "Lever passif des jambes. Retour automatique après 60 s.",
+    "Passive leg raise. Automatic return after 60 s.");
+   return;
+  }
+  const format=(value,digits)=>value.toLocaleString(document.documentElement.lang||undefined,{minimumFractionDigits:digits,maximumFractionDigits:digits});
+  const delta=(a,b)=>{
+   const value=100*(b/a-1);
+   return (value>=0.05?"+":"")+format(Math.abs(value)<0.05?0:value,1)+"%";
+  };
+  const compare=(key,unit,digits)=>format(p.baseline[key],digits)+" → "+format(p.current[key],digits)+" "+unit+
+    " ("+delta(p.baseline[key],p.current[key])+")";
+  const phase=lifting?tr("Gambe sollevate","Beine angehoben","Jambes levées","Legs raised")+" "+simTime(p.elapsed)+" / 60 s":
+   p.phase==="return"?tr("Recupero","Erholung","Récupération","Recovery")+" "+simTime(p.elapsed-p.lowered)+" / 45 s":
+   tr("PLR concluso","PLR abgeschlossen","PLR terminé","PLR complete");
+  const peak=p.peak?tr("Picco CO","Max. HZV","Pic de débit","Peak CO")+" "+format(p.peak.co,2)+" L/min ("+
+   delta(p.baseline.co,p.peak.co)+", "+format(p.peak.at,1)+" s) · SV "+format(p.peak.sv,1)+" mL ("+
+   delta(p.baseline.sv,p.peak.sv)+")":"";
+  const warning=p.changed?tr("Altre modifiche durante il test. Interpretare con cautela.",
+   "Weitere Änderungen während des Tests. Vorsichtig interpretieren.",
+   "Autres changements pendant le test. Interpréter avec prudence.",
+   "Other changes during the test. Interpret with caution."):"";
+  plrText.textContent=[phase,"CO "+compare("co","L/min",2),"SV "+compare("sv","mL",1),peak,warning].filter(Boolean).join(" · ");
+ }
  const airway=airwayPanel(tr);
  panel.append(airway.el);
 
@@ -475,11 +525,14 @@ function create(regia,tr,openPhysiology) {
   canConfigure=!!(Sync.wsOk&&freeAdult);
   rangeRecovery=!!(Sync.wsOk&&patient?.scenario?.status==="paused"&&patient.hemoReason==="range");
   airway.sync(patient,canConfigure);
+  showPlr(patient);
   const canStart=!patient?.resus&&!patient.scenario&&canIntegratePhysiology(patient);
   canAdminister=canConfigure&&(hasClock?!!patient.hemoRun:canStart);
   const state=summaryFor(patient?.therapy,{rhythm:patient?.rhythm,intrinsicRate:patient?.hr,paceElectrical:!!patient?.resusPacing?.electrical});
   if(pending&&Sync.wsOk&&pending.ws!==Sync.ws){
-   acknowledge(pending,state.journal.some(entry=>entry.id===pending.id)?"saved":"uncertain");
+   const p=patient.cardioPulmonary?.plr;
+   const saved=p?.id===pending.id||p?.stopId===pending.id||state.journal.some(entry=>entry.id===pending.id);
+   acknowledge(pending,saved?"saved":"uncertain");
    return;
   }
   const reason=rangeRecovery?tr(

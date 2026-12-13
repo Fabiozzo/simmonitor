@@ -2,6 +2,11 @@
 (function(root){
  "use strict";
  const words={
+  sv:["Gittata sistolica · mL","Schlagvolumen · mL","Volume d’éjection · mL","Stroke volume · mL"],
+  plrPeak:["Picco CO · L/min","Max. HZV · L/min","Débit maximal · L/min","Peak CO · L/min"],
+  plrSv:["SV al picco di CO · mL","SV bei maximalem HZV · mL","VES au débit maximal · mL","SV at peak CO · mL"],
+  plrTime:["Tempo al picco · s","Zeit bis zum Maximum · s","Temps au pic · s","Time to peak · s"],
+  plrChanged:["Altre modifiche","Weitere Änderungen","Autres changements","Other changes"],
   debrief:["Debriefing","Debriefing","Débriefing","Debriefing"],
   exercise:["Esecuzione","Durchlauf","Exercice","Run"],
   free:["Sessione libera","Freie Sitzung","Session libre","Free session"],
@@ -227,6 +232,10 @@
   'resuscitation:analysis':["Analisi del ritmo","Rhythmusanalyse","Analyse du rythme","Rhythm analysis"],
   'resuscitation:pause':["Rianimazione in pausa","Reanimation pausiert","Réanimation en pause","Resuscitation paused"],
   'resuscitation:resume':["Rianimazione ripresa","Reanimation fortgesetzt","Réanimation reprise","Resuscitation resumed"],
+  'therapy:plr-start':["PLR · Gambe sollevate","PLR · Beine angehoben","PLR · Jambes levées","PLR · Legs raised"],
+  'therapy:plr-stop':["PLR · Ritorno alla posizione iniziale","PLR · Zurück zur Ausgangslage","PLR · Retour à la position initiale","PLR · Return to starting position"],
+  'therapy:plr-done':["PLR · Fine recupero","PLR · Ende der Erholung","PLR · Fin de récupération","PLR · Recovery complete"],
+  'therapy:plr-cancel':["PLR interrotto","PLR abgebrochen","PLR interrompu","PLR interrupted"],
   'therapy:dose':["Somministrazione","Verabreichung","Administration","Administration"],
   'therapy:start':["Avvio infusione","Infusion gestartet","Début de perfusion","Infusion started"],
   'therapy:rate':["Velocità di infusione","Infusionsrate","Débit de perfusion","Infusion rate"],

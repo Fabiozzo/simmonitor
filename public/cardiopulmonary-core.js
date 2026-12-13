@@ -26,7 +26,8 @@
   }
   function cleanCirculation(raw){
     if(raw?.version!==1||!Object.keys(fields).every(key=>Number.isFinite(raw[key])))return null;
-    return {version:1,...(Number.isFinite(raw.pulmonaryLoad)?{
+    return {version:1,...(raw.recruited>0?{recruited:bounded(raw.recruited,0,6,0)}:{}),
+      ...(Number.isFinite(raw.pulmonaryLoad)?{
       pulmonaryLoad:bounded(raw.pulmonaryLoad,0,1,0)
     }:{}),...(Number.isFinite(raw.rightFactor)?{
       rightFactor:bounded(raw.rightFactor,...fields.strokeFactor),
@@ -82,7 +83,9 @@
     const leftFunction=bounded(lvFunction,20,150,bounded(contractility,20,150,100));
     const redistribution=0.12*bounded(venousTone,-100,100,0);
     const restingStressed=bounded(nominalStressed+0.52*(total-nominalVolume),3,total,nominalStressed);
-    const stressedTarget=bounded(restingStressed+redistribution,3,total,restingStressed);
+    // PLR recruits unstressed volume without increasing total blood volume.
+    const lift=bounded(context.legRaise,0,6,0);
+    const stressedTarget=bounded(restingStressed+redistribution+lift,3,total,restingStressed);
     const stressed=bounded(approach(previous.stressed,stressedTarget,step,2.4),3,total,stressedTarget);
     const unstressed=total-stressed;
     const added=fluidLoad(context,total,rightFunction,leftFunction);
@@ -114,7 +117,14 @@
     // Relative loads change the slope of that response once. The existing model
     // remains responsible for the original influence of volume and inotropy.
     const fillingRange=7; // mmHg from the response intercept to its reference point
-    const zeroFlowAtrial=restingAtrial+added.pressure+pleural-fillingRange;
+    // High filling or impaired ventricular reserve directs more of the extra
+    // pressure into the venous compartment and less into forward flow.
+    const limitation=bounded(Math.max((total-75)/40,(100-rightFunction)/65,
+      (100-leftFunction)/65,congestion),0,1,0);
+    // Match the delay of the stressed pool also during early lowering.
+    const recruited=approach(previous.recruited??0,lift,step,2.4);
+    const backPressure=0.37*recruited*0.95*limitation;
+    const zeroFlowAtrial=restingAtrial+added.pressure+pleural-fillingRange+backPressure;
     const potential=pmsf-zeroFlowAtrial;
     const excess=Math.max(0,potential-referenceGradient-fillingRange);
     const drive=Math.max(0,potential-0.8*congestion*excess);
@@ -136,7 +146,7 @@
     const venousPressure=Math.max(0,pmsf-gradient);
     const uncoupledFlow=bounded(baseline?.co,0,30,5.25);
     const venousReturn=bounded(uncoupledFlow*rightFactor,...fields.venousReturn);
-    return cleanCirculation({version:1,...(added.lung>0?{pulmonaryLoad:added.lung}:{}),...(transit?{rightFactor,rvSensitivity}:{}),strokeFactor,venousPressure,pleuralPressure,pmsf,gradient,
+    return cleanCirculation({version:1,...(recruited>1e-6?{recruited}:{}),...(added.lung>0?{pulmonaryLoad:added.lung}:{}),...(transit?{rightFactor,rvSensitivity}:{}),strokeFactor,venousPressure,pleuralPressure,pmsf,gradient,
       venousReturn,stressed,unstressed,pulmonaryResistance:resistance,rvAfterload,lvAfterload});
   }
 
