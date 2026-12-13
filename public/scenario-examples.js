@@ -121,6 +121,25 @@
       }
     },
     {
+      profile:'pulmonary-edema',mode:'dynamic',severity:'severe',progression:false,priorMinutes:0,reserve:75,
+      stato:{hr:105,sys:148,dia:88,spo2:88,rr:28,drive:28,etco2:32,temp10:370,lRecl:65},
+      metabolism:{hemoglobin:14,lactate:2,bicarbonate:23,paco2:36},
+      translations:{
+        it:['Edema polmonare cardiogeno · dinamico','Dispnea acuta e ortopnea in un paziente con disfunzione ventricolare sinistra.',
+          'Rantoli bilaterali, sudorazione e difficoltà a parlare. Documentare la prima EGA.',
+          'Rivalutazione','Confrontare sforzo, pressione, volumi ed EGA prima e dopo le variazioni del supporto.'],
+        de:['Kardiogenes Lungenödem · dynamisch','Akute Atemnot und Orthopnoe bei Linksherzinsuffizienz.',
+          'Beidseitige Rasselgeräusche, Schwitzen und Sprechdyspnoe. Erste BGA dokumentieren.',
+          'Verlauf','Atemarbeit, Blutdruck, Volumina und BGA vor und nach Änderungen der Unterstützung vergleichen.'],
+        fr:['Œdème pulmonaire cardiogénique · dynamique','Dyspnée aiguë et orthopnée sur dysfonction ventriculaire gauche.',
+          'Crépitants bilatéraux, sueurs et difficulté à parler. Documenter les premiers gaz du sang.',
+          'Réévaluation','Comparer effort, pression, volumes et gaz du sang avant et après modification de l’assistance.'],
+        en:['Cardiogenic pulmonary oedema · dynamic','Acute dyspnoea and orthopnoea with left ventricular dysfunction.',
+          'Bilateral crackles, sweating and difficulty speaking. Record the first blood gas.',
+          'Reassessment','Compare effort, pressure, volumes and blood gases before and after changes in support.']
+      }
+    },
+    {
       profile:'copd',mode:'dynamic',severity:'severe',progression:false,priorMinutes:0,reserve:100,
       stato:{hr:112,sys:150,dia:88,spo2:86,rr:30,etco2:54,temp10:378,co2On:false},
       metabolism:{hemoglobin:14,lactate:1.6,bicarbonate:32.2,paco2:64},
@@ -151,7 +170,7 @@
       return {
         id:'sim-ex-'+profile,titolo,descrizione,categoria:categories[lang],monitor:'icu',builtin:true,media:[],
         diseaseScenario:{version:1,mode,initial:{profile,severity,progression,priorMinutes,reserve},
-          patient:{metabolism:{...metabolism},...(profile==='copd'?{respiration:{variability:true}}:{})}},
+          patient:{metabolism:{...metabolism},...(['copd','pulmonary-edema'].includes(profile)?{respiration:{variability:true}}:{})}},
         fasi:[
           {nome:titolo,note:entryNote,stato:{rhythm:'sinus',co2On:true,...stato},nibp:true,trend:0,mostra:'',
             dopo:[{label:review,fase:1,tipo:'',intervento:''}]},

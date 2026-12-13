@@ -9,7 +9,7 @@ export function breathingVariation(state,inputs,arrest){
   if(arrest||state.resus||!managedScenario(state)||!state.airwaySettings?.variability)return null;
   const prior=state.cardioPulmonary.variation;
   const index=prior?.breath??0;
-  const stress=fraction(state.disease?.response?.distress??0);
+  const stress=fraction(state.disease?.response?.distress??state.disease?.distress??0);
   const tone=(1-0.65*fraction(inputs.sedation??0))*(1-0.65*stress);
   // Bounded, non-repeating over a typical exercise, constant within a breath.
   const depth=0.68*cycle(index*0.217)+0.32*cycle(index*0.391);

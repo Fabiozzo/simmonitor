@@ -48,6 +48,7 @@ function create(regia,tr,manual,onResume) {
  const profiles={
   hemorrhage:tr("Emorragia","Blutung","Hémorragie","Haemorrhage"),
   sepsis:tr("Shock distributivo (sepsi)","Distributiver Schock (Sepsis)","Choc distributif (sepsis)","Distributive shock (sepsis)"),
+  "pulmonary-edema":tr("Edema polmonare cardiogeno","Kardiogenes Lungenödem","Œdème pulmonaire cardiogénique","Cardiogenic pulmonary oedema"),
   "cardiogenic-left":tr("Shock cardiogeno sinistro","Linksventrikulärer Schock","Choc cardiogénique gauche","Left ventricular shock"),
   "cardiogenic-right":tr("Shock cardiogeno destro","Rechtsventrikulärer Schock","Choc cardiogénique droit","Right ventricular shock"),
   "copd":tr("BPCO riacutizzata","COPD-Exazerbation","Exacerbation de BPCO","COPD exacerbation"),

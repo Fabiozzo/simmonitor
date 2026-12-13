@@ -302,7 +302,12 @@
     const transmission=lung.C/(lung.C+chestWallCompliance);
     const musclePressure=supported?.pmus??spontaneous.pmus;
     const spontaneousShare=rr>0?Math.min(1,effectiveDrive/rr):0;
-    const pleuralPressure=-3.2+transmission*alveolarPressure-0.1*musclePressure*spontaneousShare+
+    const muscleAssist=supported&&!manual?
+      (supported.fS>0?supported.dSup??0:supported.dPm)*(1-supported.leak)**2+Math.min(autoPeep,peep*0.6):0;
+    const edema=Number.isFinite(options.distress);
+    const residualEffort=edema?Math.max(0,musclePressure-muscleAssist):musclePressure;
+    const inspiratoryFraction=0.1+0.48*bounded(options.distress,0,1,0);
+    const pleuralPressure=-3.2+transmission*alveolarPressure-inspiratoryFraction*residualEffort*spontaneousShare+
       (patient.vevt==='pnx'?12:bounded(options.thoracicPressure,0,24,0));
     const transpulmonaryPressure=alveolarPressure-pleuralPressure;
     const recruitment=lung.recl*bounded((peep+autoPeep-3)/10,0,1,0);
@@ -313,9 +318,7 @@
     const temp=bounded(patient.temp10,250,450,370)/10;
     const effectiveSpontaneous=rr>0&&alveolarVentilation>0.05;
     const source=manual?'manual':mechanical?'mechanical':effectiveSpontaneous?'spontaneous':'apnea';
-    const muscleAssist=supported&&!manual?
-      (supported.fS>0?supported.dSup??0:supported.dPm)*(1-supported.leak)**2+Math.min(autoPeep,peep*0.6):0;
-    return {source,rr,drive,effectiveDrive,...(options.muscles?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
+    return {source,rr,drive,effectiveDrive,...(options.muscles||edema?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
       ...(options.describeSpontaneous===true?{spontaneousVentilation:spontaneous.minuteVentilation}:{}),
       tidalVolume:supported?.vte??spontaneous.tidal,
       minuteVentilation,alveolarVentilation,deadSpace,alveolarDeadSpace:lung.vdA,shunt,lowVq:lung.vq,
@@ -402,9 +405,9 @@
     return {paco2,etco2:paco2-gap,bicarbonate:31+0.1*(paco2-52)};
   }
 
-  // Measurement policy of the authored COPD exercise, independent of gas kinetics.
+  // Measurement policy of the authored COPD and pulmonary oedema exercises, independent of gas kinetics.
   function egaOnlyCO2(state){
-    return (state?.caseId==='b-resp'||state?.disease?.config?.profile==='copd') && !!state.vent?.on && modeFlags(state.vent.mode).niv;
+    return (state?.caseId==='b-resp'||['copd','pulmonary-edema'].includes(state?.disease?.config?.profile)) && !!state.vent?.on && modeFlags(state.vent.mode).niv;
   }
 
   root.SimtactRespiratory=Object.freeze({

@@ -11,7 +11,7 @@
     severe:{burden:0.84,bloodLoss:0.50,bleedingRate:0.022}
   });
   const progressionMinutes=Object.freeze({
-    hemorrhage:null,copd:90,sepsis:32,'cardiogenic-left':28,'cardiogenic-right':28,
+    hemorrhage:null,'pulmonary-edema':28,copd:90,sepsis:32,'cardiogenic-left':28,'cardiogenic-right':28,
     'pulmonary-embolism':25,'tension-pneumothorax':9
   });
   const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate','autoPea'];
@@ -61,12 +61,17 @@
         hemorrhage:{bloodLoss,redCellMass:1-bloodLoss,retainedCrystalloid:0,
           initialHemoglobin:bounded(hemoglobin,2,25,13),bleedingRate}};
     }
+    if(profile==='pulmonary-edema'){
+      const burden=progression?advanceBurden(base.burden,priorMinutes,profile):base.burden;
+      return {...base,burden,congestion:0.65*burden,distress:0.65*burden};
+    }
     return progression?{...base,burden:advanceBurden(preset.burden,priorMinutes,profile)}:base;
   }
 
   function isDisease(state){
     if(state?.version!==1||!validateSettings(state.config)||!within(state.elapsed,0,Number.MAX_SAFE_INTEGER)||
        !within(state.burden,0,1)||!within(state.source,0,1))return false;
+    if(state.config.profile==='pulmonary-edema')return within(state.congestion,0,1)&&within(state.distress,0,1);
     if(state.config.profile!=='hemorrhage')return true;
     const ledger=state.hemorrhage;
     return within(ledger?.bloodLoss,0,maxBloodLoss)&&within(ledger.redCellMass,0,1)&&
@@ -130,6 +135,12 @@
       return {...neutral,svr:-68*burden,venousTone:-65*burden,contractility:-26*burden**2,
         microcirculation:1-0.63*burden,oxygenUse:1-0.34*burden,demand:1+0.45*burden,
         clearance:1-0.59*burden,stress:0.85*burden};
+    }
+    if(profile==='pulmonary-edema'){
+      const {congestion,distress}=state;
+      return {...neutral,contractility:-46*burden,lvFunction:100-46*burden,
+        svr:18*burden+16*distress,stress:0.45*distress,
+        complianceMultiplier:1-0.56*congestion,shunt:32*congestion};
     }
     if(profile==='cardiogenic-left'){
       return {...neutral,contractility:-82*burden,shunt:28*burden};

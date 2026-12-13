@@ -84,12 +84,15 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const inputs = respiratoryInputs(state,arrest);
   const lungInputs = diseaseLungInputs(state);
   const variation=breathingVariation(state,inputs,arrest);
+  const edema=state.disease?.config.profile==='pulmonary-edema'&&!arrest?state.disease:null;
+  const drive=edema&&cardiorespiration.drive>0?
+    Math.max(1,cardiorespiration.drive+15*(edema.distress-0.65*edema.burden)):cardiorespiration.drive;
   const muscles=state.disease?.config.profile==='copd'
     ?respiratory.muscleResponse(state,seconds,arrest):null;
   const {spontaneousVentilation,...ventilation} = respiratory.mechanics(lungInputs ? {...state,...lungInputs} : state,
     activeVentilator(state),{
-    drive:arrest?0:(muscles?.rate??cardiorespiration.drive)*(variation?.rate??1),
-    depthScale:variation?.volume,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
+    drive:arrest?0:(muscles?.rate??drive)*(variation?.rate??1),
+    depthScale:variation?.volume,distress:edema?.distress,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
   });
   const mechanics = effectiveMetabolicMechanics(state,lungInputs ? {...ventilation,lungInputs} : ventilation);
   const neurology = describeNeurology(state,inputs,mechanics,spontaneousVentilation);
