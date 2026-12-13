@@ -151,8 +151,12 @@ function prepareEditor(doc,tr,rebuild,initialPhase){
  const metabolicFields=node("div",undefined,"cc-scenario-fields");
  for(const [key,title] of Object.entries(copy.metabolism)){
   const [min,max]=root.SimtactMetabolism.limits[key];
-  metabolicFields.append(labelled(title,number("edScenarioMetabolism-"+key,metabolic[key],[min,max],"any",
-   value=>setOptional(metabolic,key,value))));
+  const gas=key==="paco2"?root.SimtactDiagnosticReports:null;
+  const unit=gas?.pressureUnit()??"mmHg",factor=gas?.pressureValue(1,unit)??1;
+  const display=value=>value==null?undefined:factor===1?value:Number((value*factor).toFixed(3));
+  metabolicFields.append(labelled(title.replace("mmHg",unit),number("edScenarioMetabolism-"+key,
+   display(metabolic[key]),[display(min),display(max)],"any",
+   value=>setOptional(metabolic,key,value===undefined?undefined:Math.max(min,Math.min(max,value/factor))))));
  }
  expanded.append(node("h4",tr("Condizioni metaboliche","Stoffwechsellage","État métabolique","Metabolic conditions")),metabolicFields);
  const chemistryFields=node("div",undefined,"cc-scenario-fields");

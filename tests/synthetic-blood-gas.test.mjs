@@ -48,3 +48,14 @@ test('cardiac arrest ignores the oximeter reading and gives a mixed acidosis',()
   assert.ok(ventilated.pao2>100&&ventilated.ph<7.3&&ventilated.lactate>6,JSON.stringify(ventilated));
   assert.ok(apnoeic.pao2<45&&apnoeic.paco2>55);
 });
+
+test('b-resp arterial samples are independent of the capnograph across all phases',()=>{
+  for(const [phaseIdx,paco2,etco2] of [[0,64,54],[1,80,68],[2,55,47]]){
+    const state={caseId:'b-resp',phaseIdx,vent:{on:true,mode:'NIV'}};
+    assert.equal(globalThis.SimtactRespiratory.scriptedGas(state).etco2,etco2);
+    const gas=sample(state);
+    assert.ok(Math.abs(gas.paco2-paco2)<=0.41);
+    for(const reading of [undefined,0,120])assert.deepEqual(sample({...state,etco2:reading}),gas);
+  }
+  assert.equal(sample({paco2:55,etco2:8}).paco2,sample({paco2:55,etco2:99}).paco2);
+});

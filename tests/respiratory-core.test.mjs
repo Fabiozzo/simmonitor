@@ -120,8 +120,8 @@ test('the simplified capnographic model bounds end-tidal CO2 during rapid washou
   const breaths=engine.mechanics({...patient,drive:0},
     {on:true,mode:'(S)CMV+',f:30,vt:900,plim:60});
   const initial=engine.initializeGasExchange({...patient,paco2:90,etco2:100});
-  assert.equal(initial.etco2,100);
-  assert.equal(initial.paco2,100);
+  assert.equal(initial.etco2,90);
+  assert.equal(initial.paco2,90);
   const first=engine.stepGasExchange(initial,breaths,5.25,0.5);
   assert.ok(first.paco2<initial.paco2);
   assert.ok(first.etco2>0&&first.etco2<=first.paco2);

@@ -298,8 +298,9 @@
 
   function initializeGasExchange(patient={}){
     const sao2=bounded(patient.sao2??patient.spo2,0,100,97);
-    const etco2=bounded(patient.etco2,0,120,36);
-    return {paco2:Math.max(etco2,bounded(patient.paco2,0,130,etco2>0?etco2+4:40)),
+    const paco2=bounded(patient.paco2??patient.metabolismSettings?.paco2,0,130,40);
+    const etco2=Math.min(paco2,bounded(patient.etco2,0,120,Math.max(0,paco2-4)));
+    return {paco2,
       pao2:bounded(patient.pao2,1,700,pressureFromSaturation(sao2)),
       sao2,etco2,rr:bounded(patient.rr,0,80,14)};
   }
@@ -344,13 +345,24 @@
     });
   }
 
+  // Scripted arterial targets, mmHg internally. Phase-specific gaps preserve
+  // the historic capnogram. These are teaching assumptions, not a regression.
+  const copdPhases=[[64,10],[80,12],[55,8]];
+  function scriptedGas(state){
+    if(state?.caseId!=='b-resp'||state.scenario||state.cardioPulmonary||state.resus)return null;
+    const index=state.phaseIdx??0;
+    if(!Number.isInteger(index)||!copdPhases[index])return null;
+    const [paco2,gap]=copdPhases[index];
+    return {paco2,etco2:paco2-gap,bicarbonate:31+0.1*(paco2-52)};
+  }
+
   // Measurement policy of the authored COPD exercise, independent of gas kinetics.
   function egaOnlyCO2(state){
     return state?.caseId==='b-resp' && !!state.vent?.on && modeFlags(state.vent.mode).niv;
   }
 
   root.SimtactRespiratory=Object.freeze({
-    egaOnlyCO2,
+    egaOnlyCO2,scriptedGas,
     legacyPhysio,cleanVentilator,mechanics,cleanGasExchange,initializeGasExchange,stepGasExchange,cleanRespiratoryEffects
   });
 })(globalThis);

@@ -4098,6 +4098,8 @@ const Regia = {
     profile.drive=clampN(full.stato.rr,0,60);
     const patch={...profile,...full.stato,trend:f.trend||0,caseId:c.id,phaseIdx:i,
       trk:{},vAppl:{...DEF.vAppl},...extra};
+    const arterial=globalThis.SimtactRespiratory?.scriptedGas(patch);
+    if(arterial&&extra?.etco2===undefined)patch.etco2=arterial.etco2;
     if(startPatient){
       Object.assign(patch,{hemo:null,hemoRun:'',hemoReason:'',hemoHandoff:null,show:patch.show??null,
         therapy:null,therapyElectrical:null,egaSamples:[],cardioPulmonary:null,metabolism:null,
@@ -4504,7 +4506,7 @@ Object.assign(Regia, {
         if(s.spo2>tgt){ s.spo2=tgt; trk.spo2=Math.round(70+170*fi); }
       } else {
         // CO2 stores make EtCO2 move over minutes: rises slower than falls
-        const e=Math.round(P.etco2), d=e-s.etco2; trk.etco2 = s.etco2<5 ? 4 : d>0 ? clampN(d*6,40,600) : clampN(-d*4,30,300); s.etco2=e;
+        const e=SimtactRespiratory.scriptedGas(s)?.etco2??Math.round(P.etco2), d=e-s.etco2; trk.etco2 = s.etco2<5 ? 4 : d>0 ? clampN(d*6,40,600) : clampN(-d*4,30,300); s.etco2=e;
         trk.spo2 = P.spo2>s.spo2 ? 35 : 50; s.spo2=P.spo2;
       }
     }
@@ -4527,7 +4529,20 @@ Object.assign(Regia, {
       this.s.vent=v;
       if(SimtactRespiratory.egaOnlyCO2(this.s))this.s.co2On=false;
       if(v.on&&this.s.hemo?.linked)this.unlinkHemodynamics('unsupported');
-      this.ventApply(false); this.push();
+      // A FiO₂-only edit in the authored case must not replace the entire
+      // phase with the absolute prediction of an unrelated legacy lung.
+      const oxygenOnly=previous?.on&&v.on&&previous.fio2!==v.fio2&&
+        SimtactRespiratory.scriptedGas(this.s)&&this.s.vlink&&hasPulse(this.s)&&
+        JSON.stringify(cleanVent({...previous,fio2:v.fio2}))===JSON.stringify(v);
+      if(oxygenOnly){
+        const before=physio(this.s,previous),after=physio(this.s,v);
+        if(!after.disc&&after.fTot>=1){
+          const delta=after.spo2-before.spo2;
+          this.s.spo2=clampN(this.s.spo2+delta,0,100);
+          if(delta)this.s.trk={...this.s.trk,spo2:delta>0?35:50};
+        }
+      }else this.ventApply(false);
+      this.push();
     }
     if(e.msg){ const t=new Date(e.at||Date.now()), hm=pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
       this.vLog=this.vLog||[]; this.vLog.unshift(hm+'  '+e.msg); this.vLog.length=Math.min(this.vLog.length,30);
@@ -4545,7 +4560,10 @@ Object.assign(Regia, {
     const sum=$('rvSum'); sum.textContent='';
     const gasSum=$('rvGas'); gasSum.textContent='';
     const tile=(l,val,cls,parent=sum)=>{ const d=document.createElement('div'); if(cls) d.className=cls; const a=document.createElement('small'); a.textContent=l; const b=document.createElement('b'); b.textContent=val; d.append(a,b); parent.append(d); };
-    const P=this.ventCalc(), coupled=s.cardioPulmonary, mechanics=coupled?.mechanics, kpa=x=>(x/7.5).toFixed(1).replace('.',',');
+    const P=this.ventCalc(), coupled=s.cardioPulmonary, mechanics=coupled?.mechanics, pressure=x=>{
+      const reports=globalThis.SimtactDiagnosticReports;
+      return (reports?.pressureValue(x)??x).toLocaleString(LANG,{maximumFractionDigits:1})+' '+(reports?.pressureUnit()??'mmHg');
+    };
     sum.classList.toggle('integrated',!!coupled);
     if(v){
       const M=VMODES[v.mode], set=M.p.filter(k=>k!=='trig').map(k=>ventControlLabel(v.mode,k)+' '+(VPAR[k].fmt?VPAR[k].fmt(v[k]):v[k])+(VPAR[k].u&&VPAR[k].u!=='%'?'':VPAR[k].u)).join(' · ');
@@ -4564,7 +4582,7 @@ Object.assign(Regia, {
     }else if(!coupled&&P){
       tile(T('FR totale'), Math.round(P.fTot)+' /min'); tile(T('Vt espirato'), Math.round(P.vte)+' ml ('+(P.vte/P.kg).toFixed(1).replace('.',',')+'/kg)'); tile(T('Vol. minuto'), P.mv.toFixed(1).replace('.',',')+' l');
       tile(T('P picco / plateau'), Math.round(P.ppeak)+' / '+Math.round(P.pplat)); tile(T('Driving pressure'), Math.round(P.pplat-P.peepTot)+(P.autoP>=1?' · aPEEP '+Math.round(P.autoP):''));
-      if(!SimtactRespiratory.egaOnlyCO2(s))tile('PaCO2', Math.round(P.paco2)+' mmHg · '+kpa(P.paco2)+' kPa'); tile('PaO2', Math.round(P.pao2)+' mmHg · '+kpa(P.pao2)+' kPa');
+      if(!SimtactRespiratory.egaOnlyCO2(s))tile('PaCO2', pressure(SimtactRespiratory.scriptedGas(s)?.paco2??P.paco2)); tile('PaO2', pressure(P.pao2));
       tile('P/F', String(Math.round(P.pao2/P.fio2))); tile(T('Effetto su PA'), (P.dSys>0?'+':'')+Math.round(P.dSys)+' mmHg');
     } else if(!coupled && v && s.vAppl.act) tile(T('Paziente non ventilato'), T('apnea: EtCO2 0, la SpO2 scende'), 'wide');
     $('rvBreathing').hidden=!coupled;
@@ -4574,8 +4592,8 @@ Object.assign(Regia, {
     $('rvGasDetails').hidden=!(coupled?.gas&&mechanics);
     if(coupled?.gas&&mechanics){
       const {gas}=coupled;
-      if(!SimtactRespiratory.egaOnlyCO2(s))tile('PaCO₂',Math.round(gas.paco2)+' mmHg','',gasSum);
-      tile('PaO₂',Math.round(gas.pao2)+' mmHg','',gasSum);
+      if(!SimtactRespiratory.egaOnlyCO2(s))tile('PaCO₂',pressure(gas.paco2),'',gasSum);
+      tile('PaO₂',pressure(gas.pao2),'',gasSum);
       tile('SaO₂',Math.round(gas.sao2)+' %','',gasSum);
       tile(T('Ventilazione alveolare stimata'),mechanics.alveolarVentilation.toLocaleString(LANG,{maximumFractionDigits:1})+' L/min','',gasSum);
       tile(T('Pressione pleurica stimata'),mechanics.pleuralPressure.toLocaleString(LANG,{maximumFractionDigits:1})+' cmH₂O','',gasSum);

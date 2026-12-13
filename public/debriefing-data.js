@@ -22,6 +22,8 @@
   analyte:["Analita","Analyt","Analyte","Analyte"],
   units:["Unità di confronto","Vergleichseinheiten","Unités de comparaison","Comparison units"],
   conventional:["mmHg · g/dL · %","mmHg · g/dL · %","mmHg · g/dL · %","mmHg · g/dL · %"],
+  "si-mmHg":Array(4).fill("mmHg · g/L · L/L"),
+  "conventional-kPa":Array(4).fill("kPa · g/dL · %"),
   si:["kPa · g/L · L/L","kPa · g/L · L/L","kPa · g/L · L/L","kPa · g/L · L/L"],
   sample:["Prelievo","Entnahme","Prélèvement","Sample"],
   published:["Pubblicato","Veröffentlicht","Publié","Published"],
@@ -237,13 +239,14 @@
 
  function renderBloodGasComparison({entries,language,startedAt,expand=false}){
   const t=translate(language);
-  const preferred=entries?.find(entry=>entry.report?.units)?.report?.units==="si"?"si":"conventional";
+  const reports=root.SimtactDiagnosticReports;
+  const preferred=reports.pressureSystem(entries?.find(entry=>entry.report?.units)?.report?.units??"si",reports.pressureUnit()==="kPa");
   if(bloodGasRows(entries,preferred).length<2)return null;
   const disclosure=node("details","dbr-comparison");
   disclosure.open=expand;
   const field=node("label","dbr-units");
   const units=node("select");
-  for(const key of ["conventional","si"]){
+  for(const key of ["conventional","si","si-mmHg","conventional-kPa"]){
    const option=node("option","",t(key));option.value=key;units.append(option);
   }
   units.value=preferred;
@@ -290,8 +293,13 @@
     if(first+section.length===samples.length)break;
    }
   }
-  units.onchange=draw;
-  disclosure.append(node("summary","",t("comparison")),field,content);
+  const toggle=reports.pressureSwitch(t("units"),unit=>{
+   units.value=reports.pressureSystem(units.value,unit==="kPa");
+   units.onchange();
+  });
+  units.onchange=()=>{toggle.update(reports.usesKPa(units.value)?"kPa":"mmHg");draw();};
+  toggle.update(reports.usesKPa(preferred)?"kPa":"mmHg");
+  disclosure.append(node("summary","",t("comparison")),toggle,field,content);
   draw();
   return disclosure;
  }
@@ -340,11 +348,12 @@
    const {wrapper,body}=dataTable(heading,[t("parameter"),...columns]);
    const available=new Set(points.flatMap(([,point])=>Object.keys(point?.values??{})));
    for(const key of Object.keys(units).filter(item=>available.has(item))){
-    const row=body.insertRow(),label=node("th","",[t(key),units[key]].filter(Boolean).join(" · "));
+    const pressure=["paco2","pao2"].includes(key)?root.SimtactDiagnosticReports:null;
+    const row=body.insertRow(),label=node("th","",[t(key),pressure?.pressureUnit()??units[key]].filter(Boolean).join(" · "));
     label.scope="row";row.append(label);
     for(const [,point] of points){
      const value=point?.values?.[key];
-     const cell=reading(row,Number.isFinite(value)?number.format(value):"—",t(value===null?"unavailable":"emptyCell"));
+     const cell=reading(row,Number.isFinite(value)?number.format(pressure?.pressureValue(value)??value):"—",t(value===null?"unavailable":"emptyCell"));
      if(value===null)cell.append(node("small","dbr-source",t("unavailable")));
     }
    }

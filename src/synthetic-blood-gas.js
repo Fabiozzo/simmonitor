@@ -1,4 +1,5 @@
 import '../public/metabolism-core.js';
+import '../public/respiratory-core.js';
 
 const metabolism=globalThis.SimtactMetabolism;
 const co2Solubility=0.0307;
@@ -68,12 +69,15 @@ export function syntheticBloodGas(state,fio2,seed,elapsed){
   const co2Gap=4+variation('co2-gap')+12*perfusionRisk+(noFlow?14:0);
   const ventilatedCO2=rr<1?Math.max(58,etco2+co2Gap):etco2>0?etco2+co2Gap:
     40+2*variation('co2')+clamp((14-rr)*1.3,-10,18);
-  // A profile PaCO₂ is the chronic value at normal ventilation (PaCO₂ 40): vitals shift it.
-  const paco2=round(clamp((Number.isFinite(settings.paco2)?settings.paco2+ventilatedCO2-40:ventilatedCO2)+0.4*drift,12,135));
+  // Only legacy manual cases without an arterial source fall back to capnography.
+  const scripted=globalThis.SimtactRespiratory.scriptedGas(state);
+  const arterial=scripted?.paco2??state.cardioPulmonary?.gas?.paco2??state.paco2;
+  const fallback=Number.isFinite(settings.paco2)?settings.paco2+ventilatedCO2-40:ventilatedCO2;
+  const paco2=round(clamp(number(arterial,fallback)+0.4*drift,12,135));
   const baseLactate=number(settings.lactate,1.1+0.25*variation('lactate'));
   const lactate=round(clamp(baseLactate+7*perfusionRisk+3*oxygenRisk+0.09*drift,0.3,35));
   // Each mmol of lactate added consumes about one mmol of bicarbonate; CO₂ adds acute buffering.
-  const hco3=round(clamp(number(settings.bicarbonate,24.4+0.6*variation('bicarbonate'))-
+  const hco3=scripted?round(scripted.bicarbonate):round(clamp(number(settings.bicarbonate,24.4+0.6*variation('bicarbonate'))-
     0.9*Math.max(0,lactate-baseLactate)+0.10*(paco2-40)+0.15*drift,5,55));
   const ph=phFrom(paco2,hco3);
   const alveolarOxygen=Math.max(15,713*fio2-paco2/0.8);

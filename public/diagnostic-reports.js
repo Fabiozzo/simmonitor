@@ -33,6 +33,8 @@
   poct:["Laboratorio POCT","POCT-Labor","Laboratoire POCT","POCT laboratory"],
   units:["Unità del referto","Befundeinheiten","Unités du compte rendu","Report units"],
   conventional:["mmHg · g/dL · %","mmHg · g/dL · %","mmHg · g/dL · %","mmHg · g/dL · %"],
+  "si-mmHg":Array(4).fill("mmHg · g/L · L/L"),
+  "conventional-kPa":Array(4).fill("kPa · g/dL · %"),
   si:["kPa · g/L · L/L","kPa · g/L · L/L","kPa · g/L · L/L","kPa · g/L · L/L"],
   sample:["Preleva EGA","BGA abnehmen","Prélever une gazométrie","Draw blood gas"],
   requesting:["Richiesta di prelievo in corso","Entnahmeanfrage läuft","Demande de prélèvement en cours","Requesting blood gas sample"],
@@ -100,7 +102,7 @@
   });
   return value=>formatter.format(Math.abs(value)<0.5*10**-digits?0:value);
  }
- const unitSets=Object.freeze(["conventional","si"]);
+ const unitSets=Object.freeze(["conventional","si","si-mmHg","conventional-kPa"]);
  const samplingTypes=["stagnant","low-flow","perfused"];
  const sampleSources=["physiological","programmed","synthetic"];
  const analyteSources=["programmed","synthetic","baseline","derived","generated"];
@@ -110,6 +112,26 @@
  });
  // The added Cl, iCa and Hct teaching intervals follow the UChicago arterial EPOC table.
  // https://uchicagomedlabs.testcatalog.org/show/POCBGAS
+ const usesKPa=system=>system==="si"||system==="conventional-kPa";
+ const pressureSystem=(system,kpa)=>system==="si"||system==="si-mmHg"
+  ?(kpa?"si":"si-mmHg"):(kpa?"conventional-kPa":"conventional");
+ let preferred="kPa";
+ try{if(root.localStorage?.getItem("simtact-gas-pressure")==="mmHg")preferred="mmHg";}catch{}
+ const pressureUnit=()=>preferred;
+ const pressureValue=(value,unit=preferred)=>unit==="kPa"?value*pressureSI.factor:value;
+ function pressureSwitch(label,onChange){
+  const group=node("div","dr-pressure");
+  group.setAttribute("role","group");group.setAttribute("aria-label",label+" · PaO₂ / PaCO₂");
+  for(const unit of ["mmHg","kPa"]){
+   const control=node("button","",unit);control.type="button";
+   control.onclick=()=>onChange(unit);
+   group.append(control);
+  }
+  group.update=unit=>{
+   for(const button of group.children)button.setAttribute("aria-pressed",String(button.textContent===unit));
+  };
+  return group;
+ }
  const pressureSI={unit:"kPa",factor:0.133322368};
  const analyses=Object.freeze({
   ph:{label:"pH",unit:"",limits:[7.35,7.45],digits:2},
@@ -166,7 +188,7 @@
   return {id:sample.id,to:show.to,n:show.n,report};
  }
  function modelRows(sample,units="conventional"){
-  const useSi=units==="si";
+  const useSi=units==="si"||units==="si-mmHg";
   const out=[];
   for(const [key,model] of Object.entries(analyses)){
    const manual=model.chemistry&&numeric(sample.manual?.[key],-1e4,1e4);
@@ -177,7 +199,7 @@
    if(!numeric(value,-1e4,1e4))continue;
    const [low,high]=model.limits??[];
    const flag=value<low?"low":value>high?"high":"";
-   const conversion=useSi?model.si:undefined;
+   const conversion=(model.si===pressureSI?usesKPa(units):useSi)?model.si:undefined;
    const factor=conversion?.factor??1;
    out.push({key,label:model.label,value:value*factor,...(model.limits?{low:low*factor,high:high*factor}:{}),source,flag,
     unit:conversion?.unit??model.unit,digits:conversion?.digits??model.digits});
@@ -244,7 +266,7 @@
   table.setAttribute("aria-label",t("title"));
   for(const key of ["test","result","unit","reference"])column(head,t(key));
   const body=table.createTBody();
-  const rows=modelRows(sample,raw.units);
+  const rows=modelRows(sample,raw.units??pressureSystem("si",preferred==="kPa"));
   for(const result of rows){
    const row=body.insertRow(), label=node("th","",t(result.label));label.scope="row";
    annotateSource(label,result,t);
@@ -320,9 +342,13 @@
   template.value=canonicalTemplate(options.defaultTemplate);
   const units=node("select");units.id="rmEgaUnits";
   for(const key of unitSets)option(units,key,t(key));
-  units.value=canonicalUnits(options.defaultUnits);
-  // Without an explicit choice the report units follow the session CO₂ unit (kPa → SI).
-  let unitsChosen=!!options.defaultUnits;
+  units.value=options.defaultUnits?canonicalUnits(options.defaultUnits):pressureSystem("si",preferred==="kPa");
+  const toggle=pressureSwitch(t("units"),unit=>{
+   units.value=pressureSystem(units.value,unit==="kPa");
+   units.onchange();
+  });
+  toggle.id="rmGasPressure";
+  const titleBar=node("div","dr-gas-title");titleBar.append(heading,toggle);
   const formatFields=node("div","dr-fields");
   formatFields.append(selectField(t("reportMode"),template),selectField(t("units"),units));
   presentation.append(formatFields);
@@ -337,7 +363,7 @@
   const save=button(t("save"));save.type="submit";form.append(save);additions.append(node("p","note dr-fields-help",t("extrasHint")),form);
   const compare=section(t("compare")), comparative=node("div","dr-comparison-body");compare.append(comparative);
   history.append(selectField(t("history"),select),presentation,display,publishActions,additions,compare);
-  host.replaceChildren(heading,draw,guidance,feedback,history);
+  host.replaceChildren(titleBar,draw,guidance,feedback,history);
 
   let records=[], selectedId="", pending=null, requestedId="", announcedSample="", reportKey="", choicesKey="", extrasKey="", compareKey="";
   let sharedTarget;
@@ -365,10 +391,7 @@
   }
   function refresh(){
    const state=getState()||{}, online=canSend();
-   if(!unitsChosen){
-    const followed=state.co2u==="mmHg"?"conventional":"si";
-    if(units.value!==followed)units.value=followed;
-   }
+   toggle.update(usesKPa(units.value)?"kPa":"mmHg");
    if(!online&&pending){pending=null;message(t("offline"));}
    const blocked=!online?"offline":"";
    records=orderSamples(state.egaSamples);
@@ -446,7 +469,11 @@
   };
   select.onchange=()=>{selectedId=select.value;message("");refresh();};
   template.onchange=refresh;
-  units.onchange=()=>{unitsChosen=true;refresh();};
+  units.onchange=()=>{
+   preferred=usesKPa(units.value)?"kPa":"mmHg";
+   try{root.localStorage?.setItem("simtact-gas-pressure",preferred);}catch{}
+   refresh();
+  };
   const settings=mountSettings({...options,host:options.settingsHost??host,chemistryHost:host,chemistryAnchor:history});
   refresh();
   return Object.freeze({refresh,status,draw:drawSample,selectSample:id=>{
@@ -495,6 +522,7 @@
    const area=initialKeys.includes(key)?areaForInitial:chemistryKeys.includes(key)?chemistryForm:form;
    area.append(selectField(def.label,input));inputs[key]=input;
    input.oninput=()=>{
+    if(key==="paco2")exactCO2=undefined;
     dirty.add(key);
     if(acidBaseKeys.includes(key))selectPreset();
     updateControls();
@@ -509,7 +537,24 @@
   chemistryHost.insertBefore(chemistry,chemistryAnchor);
   let pending=null,liveState=getState()||{},online=canSend();
   const notice=(output,value)=>{output.textContent=value;output.hidden=!value;};
-  const read=(key,input)=>input.value===""?null:Number((input.valueAsNumber/(allDefinitions[key].scale??1)).toPrecision(12));
+  // Keep the unrounded input while changing the display unit or selecting a preset.
+  let fieldUnit="mmHg",exactCO2;
+  const read=(key,input)=>input.value===""?null:key==="paco2"&&exactCO2!==undefined?exactCO2:
+   key==="paco2"?Math.min(model.limits.paco2[1],Math.max(model.limits.paco2[0],input.valueAsNumber/(initialDefinitions.paco2.scale??1))):
+   Number((input.valueAsNumber/(allDefinitions[key].scale??1)).toPrecision(12));
+  function writeCO2(value){
+   exactCO2=value;
+   inputs.paco2.value=value==null?"":Number(pressureValue(value,fieldUnit).toFixed(3));
+  }
+  function syncPressure(){
+   if(fieldUnit===preferred)return;
+   const input=inputs.paco2,stored=read("paco2",input);
+   fieldUnit=preferred;
+   initialDefinitions.paco2.scale=pressureValue(1,fieldUnit);
+   input.parentElement.firstChild.textContent=t("pCO2Initial").replace("mmHg",fieldUnit);
+   [input.min,input.max]=model.limits.paco2.map(value=>Number(pressureValue(value,fieldUnit).toFixed(3)));
+   writeCO2(stored);
+  }
   function selectPreset(){
    const values=acidBaseKeys.map(key=>read(key,inputs[key]));
    preset.value=Object.entries(acidBasePresets).find(([,candidate])=>candidate.every((value,i)=>value===values[i]))?.[0]??"custom";
@@ -534,7 +579,7 @@
   preset.onchange=()=>{
    const picked=acidBasePresets[preset.value];
    if(!picked)return;
-   acidBaseKeys.forEach((key,i)=>{inputs[key].value=picked[i]??"";dirty.add(key);});
+   acidBaseKeys.forEach((key,i)=>{if(key==="paco2")writeCO2(picked[i]);else inputs[key].value=picked[i]??"";dirty.add(key);});
    updateControls();
   };
   airway.onchange=()=>{dirty.add("airwayObstructed");updateControls();};
@@ -561,11 +606,13 @@
     pending=null;
    }
    if(activeMetabolism(state))initialKeys.forEach(key=>dirty.delete(key));
+   syncPressure();
    const canonical=state.metabolismSettings??{};
    for(const [key,input] of Object.entries(inputs)){
     if(!changedPatient&&(dirty.has(key)||document.activeElement===input))continue;
     const def=allDefinitions[key];
     const stored=Object.hasOwn(canonical,key)?canonical[key]:def.value??model.defaultSettings[key];
+    if(key==="paco2"){writeCO2(stored);continue;}
     const value=stored===null?"":String(Number((stored*(def.scale??1)).toPrecision(12)));
     if(input.value!==value)input.value=value;
    }
@@ -582,5 +629,5 @@
   return {refresh,status};
  }
 
- root.SimtactDiagnosticReports=Object.freeze({cleanPublication,orderSamples,modelRows,render,mount});
+ root.SimtactDiagnosticReports=Object.freeze({pressureUnit,pressureValue,pressureSwitch,pressureSystem,usesKPa,cleanPublication,orderSamples,modelRows,render,mount});
 })(globalThis);

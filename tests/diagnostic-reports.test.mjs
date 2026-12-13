@@ -151,3 +151,21 @@ test('historical reports keep missing analytes absent and discard invalid chemis
   assert.equal(rows.anionGap,undefined);
   assert.equal(rows.hct,undefined);
 });
+
+test('pressure selector leaves Hb, Hct, flags and stored results unchanged',()=>{
+  assert.equal(reports.pressureUnit(),'kPa');
+  for(const base of ['si','conventional']){
+    const mm=reports.pressureSystem(base,false),kpa=reports.pressureSystem(base,true);
+    const data={...sample,results:{...sample.results,hct:35.4}};
+    const a=keyed(reports.modelRows(data,mm)),b=keyed(reports.modelRows(data,kpa));
+    for(const key of ['pao2','paco2']){
+      assert.equal(b[key].unit,'kPa');
+      assert.equal(a[key].unit,'mmHg');
+      assert.equal(b[key].flag,a[key].flag);
+      assert.ok(Math.abs(b[key].value-a[key].value*0.133322368)<1e-8);
+    }
+    for(const key of ['ph','hct','hb'])assert.deepEqual(a[key],b[key]);
+    for(const units of [mm,kpa])assert.equal(reports.cleanPublication(share({...data,units})).report.units,units);
+    assert.equal(data.results.paco2,56);
+  }
+});

@@ -2,9 +2,9 @@
 
 12 dicembre 2026 · Caso b-resp · [Base 6400e28](https://github.com/Fabiozzo/simmonitor/commit/6400e28d5dd388b92f67e257dc36cfb02ac8da7c) · [Altri profili](A1-PROFILES.md)
 
-**Raccomandazione.** Conservare il caso a copione e provare separatamente una variante dinamica. Il preset BPCO è un punto di partenza ragionevole per la meccanica. Prima di assegnarlo ai casi bisogna risolvere la discontinuità al primo intervento. Le formule fisiologiche restano invariate. Le cifre sotto descrivono un software didattico e non indicano come trattare un paziente.
+**Raccomandazione.** Conservare il caso a copione e provare separatamente una variante dinamica. Il preset BPCO è un punto di partenza ragionevole per la meccanica. Prima di assegnarlo ai casi bisogna risolvere la discontinuità al primo intervento. Le cifre sotto descrivono un software didattico e non indicano come trattare un paziente.
 
-**Aggiornamento del 13 dicembre 2026.** Nel caso originale b-resp con ventilatore acceso in NIV o NIV-ST la CO₂ si valuta esclusivamente tramite EGA. I valori di EtCO₂ delle tabelle sono riferimenti interni della verifica del 12 dicembre, esclusi dalla visualizzazione in NIV. Vedi §6.
+**Aggiornamento del 13 dicembre 2026.** Nel caso originale b-resp con ventilatore acceso in NIV o NIV-ST la CO₂ si valuta esclusivamente tramite EGA. I valori di EtCO₂ delle tabelle sono riferimenti interni della verifica del 12 dicembre, esclusi dalla visualizzazione in NIV. Le sezioni 1–5 descrivono la base storica. Per la nuova calibrazione e le prove aggiornate vedi §6–7.
 
 ## 1 · La prova che cambia la priorità
 
@@ -95,9 +95,34 @@ Per la variante dinamica del paziente di 71 anni sono concordati i seguenti requ
 
 **Modifica applicata al caso originale.** Con NIV o NIV-ST attiva, escludere valore, curva e allarmi EtCO₂, controllo manuale e nuovi campioni di trend EtCO₂. Evitare sia lo zero fittizio sia una PaCO₂ continua. La regola è circoscritta a b-resp.
 
-**Limite del modello.** Nel percorso sintetico storico la stima della PaCO₂ usa ancora l’EtCO₂ interna. Il canale escluso dall’interfaccia non equivale a un modello arterioso indipendente. Per la variante dinamica verificare la produzione delle EGA e la continuità al primo intervento prima della validazione.
+## 7 · Pressioni arteriose e andamento simulato, 13 dicembre 2026
 
-**Da definire.** EGA basale e di ingresso, coefficienti della meccanica e degli scambi, tempi e criteri di risposta insufficiente. Il miglioramento a 30 minuti resta uno dei possibili percorsi didattici.
+**Interfaccia.** In Esami → EGA il selettore mmHg / kPa cambia entrambe le pressioni, le soglie e il confronto dei campioni. La regia ricorda la preferenza sul browser, inizialmente kPa. Il cambio lascia invariati Hb, Hct, pH e dati memorizzati. Il referto pubblicato conserva le unità scelte al momento dell’invio. Ripubblicarlo per aggiornare le unità sul monitor. Il confronto nel debriefing permette una scelta locale. Il monitor mantiene il proprio comando per l’EtCO₂. Le pressioni emodinamiche restano in mmHg. Internamente i gas mantengono i mmHg per compatibilità, con fattore di presentazione 0,133322368.
+
+**Origine dei dati.** La PaCO₂ del copione b-resp dipende dalla fase. Un gradiente didattico specifico per fase riproduce la traccia capnografica storica quando disponibile. La misura espiratoria non modifica la PaCO₂. Il percorso dinamico usa il bilancio della CO₂ e stima il segnale espiratorio in funzione di spazio morto e flusso. Nell’inizializzazione dinamica senza dato arterioso il valore predefinito è 5,3 kPa. I casi manuali storici senza pressione arteriosa corrente conservano la stima sintetica da capnografia. I referti programmati mantengono la precedenza.
+
+### Proposta per il copione, da rivedere clinicamente
+
+Ipotesi di compenso cronico con PaCO₂ 6,9 kPa e bicarbonato 31 mmol/L. Il bicarbonato varia di 0,1 mmol/L per mmHg di variazione acuta. Il pH deriva da Henderson–Hasselbalch. Le tre pressioni arteriose di CO₂ sono bersagli di fase. La PaO₂ è una stima dalla saturazione con limite alveolare. I campioni includono una piccola variabilità riproducibile.
+
+| Fase | pH nominale | PaCO₂ kPa | PaO₂ kPa circa | HCO₃⁻ mmol/L | SpO₂ |
+|---|---:|---:|---:|---:|---:|
+| Accesso | 7,31 | 8,5 | 6,8 | 32,2 | 86% |
+| Peggioramento | 7,24 | 10,7 | 5,8 | 33,8 | 79% |
+| Ramo favorevole dopo NIV | 7,37 | 7,3 | 8,1 | 31,3 | 91% |
+
+La modifica della sola FiO₂ a ventilatore già attivo e collegato applica la differenza di SpO₂ calcolata, conservando la fase. Al passaggio 21 → 22% nel peggioramento la SpO₂ resta 79% per il profilo originale e sale a 81% con il preset sperimentale. La PaCO₂ di fase resta invariata. Restano da verificare altri comandi, il passaggio da standby e la risposta all’ossigeno con variazioni V/Q.
+
+### Due prove offline del motore dinamico
+
+Eseguire `node scripts/review-copd.mjs`. Stesso peggioramento, metabolismo V2, FiO₂ 30%, perfusione 5,25 L/min, 70 kg, 38,1 °C. Si impone la ventilazione alveolare effettiva per isolare l’effetto dell’eliminazione di CO₂. Le due righe sono prove del motore, separate dal copione e dalle impostazioni di supporto del ventilatore.
+
+| Ventilazione alveolare | PaCO₂ a 5 / 30 / 60 min, kPa | pH a 5 / 30 / 60 min | SaO₂ a 30 min |
+|---|---|---|---:|
+| 3,6 L/min | 9,34 / 7,32 / 6,97 | 7,29 / 7,38 / 7,39 | 98,1% |
+| 1,8 L/min | 11,31 / 12,87 / 13,54 | 7,22 / 7,17 / 7,15 | 92,4% |
+
+Il secondo ramo permette di discutere una saturazione in ripresa mentre l’acidosi peggiora. Nel primo ramo la saturazione supera quella del copione. Prima di collegare i rami al caso occorre calibrare l’ossigenazione e ottenere la ventilazione alveolare da supporto, perdite e fatica. Nessun esito automatico o soglia di fallimento è stato approvato. I numeri sono ipotesi di simulazione. Per i criteri qualitativi di verifica vedi [6–7].
 
 ## Fonti e trasferibilità
 
@@ -106,3 +131,5 @@ Per la variante dinamica del paziente di 71 anni sono concordati i seguenti requ
 3. [Rochwerg et al., linee guida ERS/ATS sulla NIV, 2017, sezione BPCO](https://www.thoracic.org/statements/resources/cc/niv-guidelines.pdf). Valutazione temporale della risposta.
 4. [Studio sul sensore naso-buccale in NIV, PMID 25852962](https://pubmed.ncbi.nlm.nih.gov/25852962/). Limiti della stima della PaCO₂ con questa interfaccia.
 5. [Abdo e Heunks, Critical Care 2012](https://pmc.ncbi.nlm.nih.gov/articles/PMC3682248/). Meccanismi dell'ipercapnia associata all'ossigeno.
+6. [BTS Quality Standards for acute NIV](https://bmjopenrespres.bmj.com/content/5/1/e000283). Monitoraggio e andamento di pH, PaCO₂ e FR.
+7. [Studio sulla concordanza tra CO₂ espirata e arteriosa nella BPCO](https://pubmed.ncbi.nlm.nih.gov/20224417/). La variabilità individuale limita la stima inversa.

@@ -95,5 +95,18 @@ test('script wins until an actual settings change, including standby',()=>{
   assert.deepEqual([r.server.spo2,r.server.etco2],[79,68]);
   r.onVentEvent({v:{...vent,on:false}});
   assert.equal(r.server.vAppl.act,true);
-  assert.notEqual(r.server.etco2,68);
+  assert.equal(r.server.etco2,68); // No change in the scripted arterial phase.
+});
+
+test('a small oxygen edit does not reset the deteriorating COPD patient',()=>{
+  const r=room(),c=find('b-resp');
+  r.onVentEvent({v:vent});
+  r.startCase(c);
+  r.applyPhase(c,1);
+  for(const fio2 of [21,22,22,21]){
+    r.onVentEvent({v:{...vent,fio2}});
+    assert.ok(r.server.spo2>=79&&r.server.spo2<=82);
+    assert.deepEqual([r.server.rr,r.server.hr,r.server.etco2],[34,128,68]);
+  }
+  assert.equal(r.server.spo2,79);
 });

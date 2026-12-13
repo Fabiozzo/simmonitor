@@ -85,7 +85,7 @@ test('existing COPD scenario retains scripted and linked NIV phase behaviour', (
   assert.equal(regia.s.rr,30);
   assert.equal(regia.s.spo2,86);
   assert.equal(regia.s.vent,null);
-  regia.onVentEvent({v:{...VDEF,mode:'NIV',dps:10,on:true}});
+  regia.onVentEvent({v:{...VDEF,mode:'NIV',dps:10,on:true,fio2:21}});
   regia.applyPhase(scenario,2);
   assert.equal(regia.s.phaseIdx,2);
   assert.equal(regia.s.vent.mode,'NIV');
@@ -99,5 +99,6 @@ test('existing COPD scenario retains scripted and linked NIV phase behaviour', (
   assert.deepEqual(Object.keys(regia.s.trk),[]);
   regia.onVentEvent({v:{...regia.s.vent,fio2:65}});
   assert.equal(regia.s.trk.spo2,35);
-  assert.ok(regia.s.trk.etco2>0);
+  assert.equal(regia.s.etco2,47);
+  assert.equal(regia.s.trk.etco2,undefined);
 });

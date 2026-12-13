@@ -5,7 +5,7 @@ const sampleLimit = 24;
 const sampleId = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const audiences = new Set(['monitor','schermo','tutti']);
 const templates = new Set(['simtact','poct']);
-const units = new Set(['conventional','si']);
+const units = new Set(['conventional','si','si-mmHg','conventional-kPa']);
 const allowedFields = {
   sample:['sampleType','immediate'],publish:['to','template','units'],supplement:['values']
 };
@@ -126,7 +126,7 @@ export function issueBloodGas(state,clock,action,now,context) {
     return {state:{...state,egaSamples:updated},clock};
   }
 
-  const {to,template='simtact',units:system='conventional'} = action;
+  const {to,template='simtact',units:system='si'} = action;
   if (!audiences.has(to) || !templates.has(template) || !units.has(system)) return {reason:'invalid'};
   const {id,sampleType,sampledAt,availableAt,sampledDate,issuedDate,fio2,results,manual,baseline,samplingQuality,source,sources} = sample;
   const report = {id,sampleType,sampledAt,availableAt,sampledDate,issuedDate,fio2,

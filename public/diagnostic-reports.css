@@ -80,3 +80,10 @@
 .dr-ecg-report figcaption {padding:.45rem .6rem;font-size:.85rem;line-height:1.35;overflow-wrap:anywhere}
 .dr-ecg-report canvas {display:block;width:100%;height:auto}
 #mvBody .dr-ecg-report {width:min(100%,1050px)}
+
+.dr-gas-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.dr-pressure{display:inline-flex;gap:2px;padding:3px;border:1px solid #526775;border-radius:10px;background:#101c25;width:max-content}
+.dr-pressure button{font:600 13px system-ui;cursor:pointer;min-height:36px;padding:0 12px;border:1px solid transparent;border-radius:7px;color:#adbfcc;background:transparent}
+.dr-pressure button[aria-pressed=true]{background:#263b47;color:white;border-color:#55717f;box-shadow:0 1px 3px #0004}
+.dr-pressure button:focus-visible{outline:2px solid #65ddd0}
+@media(pointer:coarse){.dr-pressure button{min-height:44px}}

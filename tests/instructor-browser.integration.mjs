@@ -161,6 +161,18 @@ async function checkManualEga(page){
   await page.waitForFunction(size=>Regia.s.egaSamples?.length===size+1,count);
   const sample=await page.evaluate(()=>Regia.s.egaSamples.at(-1));
   assert.equal(sample.source,'synthetic');
+  const toggle=page.locator('#rmGasPressure');
+  const report=page.locator('#ccActionPanel .dr-report');
+  for(const unit of ['kPa','mmHg','kPa']){
+    if(unit!=='kPa'||await toggle.locator('[aria-pressed=true]').innerText()!=='kPa')
+      await toggle.getByRole('button',{name:unit}).click();
+    assert.equal(await toggle.locator('[aria-pressed=true]').innerText(),unit);
+    for(const name of ['PaCO₂','PaO₂']){
+      const row=report.getByRole('row').filter({hasText:name}).first();
+      assert.equal(await row.locator('td').nth(1).innerText(),unit);
+    }
+    assert.deepEqual(await page.evaluate(()=>Regia.s.egaSamples.at(-1)),sample);
+  }
   assert.equal(sample.issuedDate,sample.sampledDate);
   assert.equal(sample.availableAt,sample.sampledAt);
   assert.deepEqual(await patient(),before);
@@ -748,10 +760,14 @@ async function checkTraditionalPatients(device){
   const pa=await owner.evaluate(()=>Regia.s.egaSamples.at(-1).results.paco2);
   assert.ok(Number.isFinite(pa));
   await openExams(owner);
+  await owner.locator('#rmGasPressure').getByRole('button',{name:'mmHg'}).click();
   await owner.locator('#rmEgaTarget').selectOption('monitor');
   await owner.locator('#rmPublishEga').click();
   await monitor.waitForFunction(pa=>Monitor.s.show?.report?.results?.paco2===pa,pa);
   assert.equal(await monitor.evaluate(()=>Monitor.derived().etco2),null);
+  assert.equal(await monitor.evaluate(()=>Monitor.s.show.report.units),'si-mmHg');
+  const publishedGas=monitor.locator('#mvBody .dr-report').getByRole('row').filter({hasText:'PaCO₂'}).first();
+  assert.equal(await publishedGas.locator('td').nth(1).innerText(),'mmHg');
   await closeAction(owner);
   await settings(true,40);
   await monitor.waitForFunction(()=>Monitor.s.spo2!==86);

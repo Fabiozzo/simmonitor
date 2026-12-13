@@ -573,7 +573,11 @@
   if(tab)tab.textContent=t("debrief");
   const number=Intl.NumberFormat(locale,{maximumFractionDigits:2});
   const calendar=Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"medium"});
-  const metricLabel=key=>metrics[key][index]+(metrics[key][4]?" · "+metrics[key][4]:"");
+  const reportUnits=root.SimtactDiagnosticReports;
+  const arterial=key=>key==="paco2"||key==="pao2";
+  const gasUnit=reportUnits?.pressureUnit()??"mmHg";
+  const metricValue=(key,value)=>arterial(key)&&Number.isFinite(value)?reportUnits?.pressureValue(value,gasUnit)??value:value;
+  const metricLabel=key=>metrics[key][index]+(metrics[key][4]?" · "+(arterial(key)?gasUnit:metrics[key][4]):"");
   const drugName=key=>drugs[key]?.[index]??(typeof key==="string"?key.charAt(0).toUpperCase()+key.slice(1):"");
   const formatEvent=event=>describes(event,language,t);
   const categoryLabel=key=>t(key)??t("events");
@@ -1062,7 +1066,7 @@
     const group=node("section","deb-sample-summary");
     group.append(node("h4","",t(kind)+" · "+seconds((item.at-run.startedAt)/1000)));
     const values=node("dl","deb-data");
-    for(const [key,value] of Object.entries(item.values??{}))if(metrics[key]&&Number.isFinite(value))listEntry(values,metricLabel(key),number.format(value));
+    for(const [key,value] of Object.entries(item.values??{}))if(metrics[key]&&Number.isFinite(value))listEntry(values,metricLabel(key),number.format(metricValue(key,value)));
     group.append(values.childElementCount?values:node("p","note",t("missingValues")));trendDetails.append(group);
    }
    for(const bucket of bins){
@@ -1072,7 +1076,7 @@
     group.append(node("h4","",t(bucket.stream)+" · "+t("archivedWindow")+" "+
      rangeAt(bucket.at)+"–"+rangeAt(bucket.at+bucket.resolutionMs)));
     if(Number.isFinite(min))group.append(node("p","note",metricLabel(metric.value)+" · "+
-     number.format(min)+" ("+rangeAt(minAt)+") – "+number.format(max)+" ("+rangeAt(maxAt)+")"));
+     number.format(metricValue(metric.value,min))+" ("+rangeAt(minAt)+") – "+number.format(metricValue(metric.value,max))+" ("+rangeAt(maxAt)+")"));
     if(missing)group.append(node("p","note",t("unavailableSamples")+" "+number.format(missing)));
     trendDetails.append(group);
    }
@@ -1108,13 +1112,13 @@
     const unit=name==="dose"?data.unit:name==="canonicalDose"?data.canonicalUnit:null;
     const valueText=name==="drug"?drugName(value):name==="phase"&&Number.isInteger(value)?String(value+1):
      name==="from"||name==="to"?t(value==="mechanical"?"mechanicalSupport":
-      value==="manual"?"backupBreathing":value)??displayValue(value):displayValue(value);
+      value==="manual"?"backupBreathing":value)??displayValue(value):displayValue(metricValue(name,value));
     listEntry(list,label,valueText+(unit?" "+unit:""));
    }
    if(data.values){
     for(const [name,value] of Object.entries(data.values)){
      const label=metrics[name]?metricLabel(name):t(name);
-     if(label&&scalar(value))listEntry(list,label,displayValue(value));
+     if(label&&scalar(value))listEntry(list,label,displayValue(metricValue(name,value)));
      else if(name==="temp10"&&Number.isFinite(value))listEntry(list,metricLabel("temp"),number.format(value/10));
     }
    }
@@ -1199,7 +1203,7 @@
    for(const [key,value] of Object.entries(results)){
     if(!Number.isFinite(value))continue;
     const label=metrics[key]?metricLabel(key):known[key];
-    if(label)listEntry(values,label,number.format(value));
+    if(label)listEntry(values,label,number.format(metricValue(key,value)));
    }
    host.append(values);
   }
@@ -1274,7 +1278,7 @@
    for(let i=0;i<5;i++){
     const value=max-(max-min)*i/4,y=py(value);
     context.strokeStyle="#324757";context.beginPath();context.moveTo(left,y);context.lineTo(width-right,y);context.stroke();
-    if(values.length)chartLabel(number.format(value),left-5,y+4,"right");
+    if(values.length)chartLabel(number.format(metricValue(key,value)),left-5,y+4,"right");
    }
    for(let i=0;i<4;i++)chartLabel(seconds(interval*i/3000),left+w*i/3,height-8,i===0?"left":i===3?"right":"center");
    const markers=new Set(filteredEvents().map(event=>Math.round(px(observedTime(event)))));
