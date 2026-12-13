@@ -1,4 +1,5 @@
 import "../public/ecg-report.js";
+import "../public/respiratory-core.js";
 
 // Only fields required for the participant instruments cross the role boundary.
 const monitorFields = [
@@ -135,6 +136,11 @@ export function deviceState(state,role) {
   if (role==="screen") return {rev:state.rev,show};
   if (role!=="monitor"&&role!=="vent") return null;
   const view=flags(state,role==="monitor" ? monitorFields : ventilatorFields);
+  if(globalThis.SimtactRespiratory.egaOnlyCO2(state)){
+    view.egaOnlyCO2=true;
+    view.co2On=false;
+    delete view.etco2;
+  }
   const resus=state.resus;
   if (resus) {
     const source=resus.perfusion.compressions>0 ? "compressions"
@@ -146,6 +152,7 @@ export function deviceState(state,role) {
     view.show=show;
     view.lim=flags(state.lim,Object.keys(limits));
     view.trk=flags(state.trk,trendFields);
+    if(view.egaOnlyCO2)delete view.trk.etco2;
     view.modeledBreathing=Boolean(resus||state.hemoHandoff||state.cardioPulmonary);
   } else {
     view.vent=state.vent ? flags(state.vent,settingFields) : null;

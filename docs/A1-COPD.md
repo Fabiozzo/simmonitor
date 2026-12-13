@@ -2,11 +2,13 @@
 
 12 dicembre 2026 · Caso b-resp · [Base 6400e28](https://github.com/Fabiozzo/simmonitor/commit/6400e28d5dd388b92f67e257dc36cfb02ac8da7c) · [Altri profili](A1-PROFILES.md)
 
-**Raccomandazione.** Conservare il caso a copione e provare separatamente una variante dinamica. Il preset BPCO è un punto di partenza ragionevole per la meccanica. Prima di assegnarlo ai casi bisogna risolvere la discontinuità al primo intervento. Nessuna modifica clinica applicata. Le cifre sotto descrivono un software didattico e non indicano come trattare un paziente.
+**Raccomandazione.** Conservare il caso a copione e provare separatamente una variante dinamica. Il preset BPCO è un punto di partenza ragionevole per la meccanica. Prima di assegnarlo ai casi bisogna risolvere la discontinuità al primo intervento. Le formule fisiologiche restano invariate. Le cifre sotto descrivono un software didattico e non indicano come trattare un paziente.
+
+**Aggiornamento del 13 dicembre 2026.** Nel caso originale b-resp con ventilatore acceso in NIV o NIV-ST la CO₂ si valuta esclusivamente tramite EGA. I valori di EtCO₂ delle tabelle sono riferimenti interni della verifica del 12 dicembre, esclusi dalla visualizzazione in NIV. Vedi §6.
 
 ## 1 · La prova che cambia la priorità
 
-Nella fase di peggioramento l'istruttore vede un obiettivo di SpO₂ 79% ed EtCO₂ 68 mmHg. La sonda assegna il preset BPCO a una copia in memoria, mantiene la NIV invariata e cambia soltanto FiO₂ dal 21 al 22%. Un messaggio identico al precedente lascia intatto il copione. Un solo punto percentuale in più attiva il ricalcolo storico.
+Nella fase di peggioramento il copione storico imposta un obiettivo di SpO₂ 79% ed EtCO₂ 68 mmHg. La sonda assegna il preset BPCO a una copia in memoria, mantiene la NIV invariata e cambia soltanto FiO₂ dal 21 al 22%. Un messaggio identico al precedente lascia intatto il copione. Un solo punto percentuale in più attiva il ricalcolo storico.
 
 | Fase | Copione SpO₂ / EtCO₂ | Calcolo storico al 21% | Calcolo storico al 22% | Nuovo bersaglio di regia |
 |---|---:|---:|---:|---:|
@@ -75,14 +77,27 @@ A 300 secondi anche il controllo cambia. L'effetto differenziale del maggiore su
 2. **Meccanica.** A VT e R controllati accorciare il tempo espiratorio. Confrontare flusso a fine espirazione, volume intrappolato e auto-PEEP. Verificare anche il ramo con espirazione completa e un caso senza ostruzione [2].
 3. **Supporto e fatica.** Confrontare assistenza invariata, efficace e insufficiente. Registrare drive, FR totale, VT, VA, sforzo, riserva e pH. Nessun miglioramento imposto dal semplice passaggio del tempo. Verificare a 5, 30, 60 e 120 minuti simulati.
 4. **Farmaci.** Il catalogo attuale non contiene un modello specifico per salbutamolo o ipratropio. Per ora conservare l'intervento didattico manuale. In futuro confrontare responder e non responder, effetto progressivo sulle resistenze e ricadute su flusso, lavoro e gas. Evitare variazioni dirette prestabilite della saturazione.
-5. **Dispositivi.** Ripetere con T1 ed EM7, con e senza collegamento, confrontando capnografia disponibile, perdite, EGA, valori proiettati e debriefing. Verificare che il caso f-ps3 rimanga invariato. I risultati di questo dossier non sostituiscono queste prove.
+5. **Dispositivi.** Ripetere con T1 ed EM7, con e senza collegamento, verificando assenza di capnografia in NIV, perdite, EGA, valori proiettati e debriefing. Verificare che il caso f-ps3 rimanga invariato. I risultati di questo dossier non sostituiscono queste prove.
 
-## 6 · Decisioni cliniche aperte
+## 6 · Decisioni cliniche concordate il 13 dicembre 2026
 
-- Confermare per il prototipo un fenotipo ostruttivo con C 60 e R 22 come prima approssimazione. Non dichiarare ancora validati shunt, spazio morto o penalità V/Q.
-- Definire se il paziente ha ipercapnia cronica documentata, quale EGA iniziale usare e come si rileva la CO₂ durante NIV. Evitare valori assegnati senza una storia clinica coerente.
-- Conservare la FA e il ritorno sinusale nel copione originale. Per la prima prova dinamica isolare il problema respiratorio dal cambio di ritmo. Decidere se aggiungere in seguito la FA come evento separato.
-- Mantenere la risposta favorevole a 30 minuti come ramo didattico. Approvare separatamente i criteri di risposta insufficiente.
+Per la variante dinamica del paziente di 71 anni sono concordati i seguenti requisiti.
+
+1. BPCO grave con ostruzione a prevalente componente enfisematosa.
+2. Ipercapnia cronica con compenso metabolico preesistente.
+3. Riacutizzazione infettiva con broncospasmo e secrezioni.
+4. Fatica progressiva, reversibile in funzione del supporto effettivamente ricevuto.
+5. Risposta all’ossigeno dipendente dalla fisiopatologia, con possibilità di aggravamento dell’ipercapnia.
+6. Risposta progressiva e variabile ai broncodilatatori.
+7. Possibilità di successo o fallimento della NIV.
+8. FA come evento separato facoltativo. Conservare il ritmo previsto dal copione originale.
+9. Durante la NIV la CO₂ è valutata solo sui prelievi EGA. Il partecipante confronta PaCO₂ e pH dei campioni successivi. SpO₂ e FR restano monitorabili.
+
+**Modifica applicata al caso originale.** Con NIV o NIV-ST attiva, escludere valore, curva e allarmi EtCO₂, controllo manuale e nuovi campioni di trend EtCO₂. Evitare sia lo zero fittizio sia una PaCO₂ continua. La regola è circoscritta a b-resp.
+
+**Limite del modello.** Nel percorso sintetico storico la stima della PaCO₂ usa ancora l’EtCO₂ interna. Il canale escluso dall’interfaccia non equivale a un modello arterioso indipendente. Per la variante dinamica verificare la produzione delle EGA e la continuità al primo intervento prima della validazione.
+
+**Da definire.** EGA basale e di ingresso, coefficienti della meccanica e degli scambi, tempi e criteri di risposta insufficiente. Il miglioramento a 30 minuti resta uno dei possibili percorsi didattici.
 
 ## Fonti e trasferibilità
 

@@ -60,6 +60,9 @@ function mount({regia,readoutRows,after,manualAfter,tr}){
    if(stateText.textContent!==status)stateText.textContent=status;
    control.disabled=!connected;
   }
+  const gasOnly=root.SimtactRespiratory?.egaOnlyCO2(state)??false;
+  manualRows.etco2.hidden=gasOnly;
+  readoutRows.etco2.hidden=gasOnly;
   const pressureOn=!state.nibpOff||state.artOn;
   const active={
    hr:!state.leadsOff,spo2:!state.probeOff,sys:pressureOn,dia:pressureOn,

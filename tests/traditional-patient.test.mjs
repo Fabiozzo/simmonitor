@@ -42,7 +42,10 @@ test('traditional cases isolate all ordered pairs and restarts across Regia, Wor
     if(mode==='standby')r.onVentEvent({v:{...vent,on:false}});
     const settings=JSON.stringify(r.s.vent);
     r.startCase(b);
-    assert.deepEqual(snapshot(r),expected[i],mode+' '+a.id+' -> '+b.id);
+    const target=structuredClone(expected[i]);
+    // Only the vent projection suppresses the scripted internal CO2 target.
+    if(mode==='running'&&b.id==='b-resp')target[2][fields.indexOf('etco2')]=undefined;
+    assert.deepEqual(snapshot(r),target,mode+' '+a.id+' -> '+b.id);
     for(const s of [r.s,r.server]){
       assert.equal(s.vAppl.act,false);
       assert.deepEqual(Object.keys(s.trk),[]);

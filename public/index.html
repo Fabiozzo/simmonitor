@@ -1942,6 +1942,8 @@ function clean(o){
   s.caseId = (typeof o.caseId==='string' && /^[A-Za-z0-9_-]{1,40}$/.test(o.caseId)) ? o.caseId : '';
   s.phaseIdx = num(o.phaseIdx,0,99,0);
   cleanLung(s,o);
+  if(o.egaOnlyCO2===true)s.egaOnlyCO2=true;
+  if(s.egaOnlyCO2||globalThis.SimtactRespiratory?.egaOnlyCO2(s))s.co2On=false;
   s.hemo = SimtactPhysiology.cleanHemodynamicState(o.hemo);
   s.resus = globalThis.SimtactResuscitation?.cleanResuscitation(o.resus)??null;
   const support=o.deviceVentilation;
@@ -2759,7 +2761,7 @@ const Monitor = {
     }
     document.getElementById('kLead').onclick=()=>this.nextLead();
     document.getElementById('k12').onclick=()=>{ Audio_.unlock(); this.ecg12(); };
-    document.getElementById('kCo2').onclick=()=>{ Audio_.unlock(); const on=!this.s.co2On; this.s.co2On=on; this.render(); Sync.event({k:'co2', on, msg:on?T('capnografia attivata'):T('capnografia disattivata')}); };
+    document.getElementById('kCo2').onclick=()=>{ if(this.s.egaOnlyCO2)return; Audio_.unlock(); const on=!this.s.co2On; this.s.co2On=on; this.render(); Sync.event({k:'co2', on, msg:on?T('capnografia attivata'):T('capnografia disattivata')}); };
     this.initMenus();
     this.initZoll();
     document.getElementById('kBeep').onclick=e=>{ this.qrsBeep=!this.qrsBeep; e.currentTarget.setAttribute('aria-pressed',String(this.qrsBeep)); };
@@ -3166,7 +3168,7 @@ const Monitor = {
     Spot.show(s.skin==='spot');
     if(views.monitor.className!==cls || this.skinKey!==cls+key){ views.monitor.className=cls; this.skinKey=cls+key; this.applySkin(); }
     const pzT=T(s.pz); $('mPt').textContent = s.skin==='defib' ? pzT.charAt(0)+pzT.slice(1).toLowerCase() : pzT;
-    $('mBed').textContent=T(s.bed); $('kCo2').setAttribute('aria-pressed', String(!!s.co2On));
+    $('mBed').textContent=T(s.bed); $('kCo2').disabled=!!s.egaOnlyCO2; $('kCo2').setAttribute('aria-pressed', String(!!s.co2On));
     $('vHr').textContent = d.hr==null?'---':String(d.hr);
     $('vSpo2').textContent = d.spo2==null?'---':String(d.spo2);
     $('vRr').textContent = d.rr==null?'---':String(d.rr); $('vBr').textContent=$('vRr').textContent;
@@ -3784,6 +3786,7 @@ const Regia = {
     }
     const wasLinked=this.s.hemo?.linked;
     Object.assign(this.s, patch);
+    if(globalThis.SimtactRespiratory?.egaOnlyCO2(this.s))this.s.co2On=false;
     const eligible=this.s.cardioPulmonary?canIntegratePhysiology(this.s):SimtactPhysiology.canLink(this.s);
     if((wasLinked||patch.hemo?.linked)&&!eligible)this.unlinkHemodynamics('unsupported');
     if(!this.s.resus&&this.s.dia>=this.s.sys) this.s.dia=Math.max(0,this.s.sys-10);
@@ -4522,6 +4525,7 @@ Object.assign(Regia, {
       if(this.s.caseId&&JSON.stringify(cleanVent(previous))===JSON.stringify(v))return;
       if(this.s.caseId&&previous?.on&&!v.on&&this.s.vlink)this.s.vAppl.act=true;
       this.s.vent=v;
+      if(SimtactRespiratory.egaOnlyCO2(this.s))this.s.co2On=false;
       if(v.on&&this.s.hemo?.linked)this.unlinkHemodynamics('unsupported');
       this.ventApply(false); this.push();
     }
@@ -4560,7 +4564,7 @@ Object.assign(Regia, {
     }else if(!coupled&&P){
       tile(T('FR totale'), Math.round(P.fTot)+' /min'); tile(T('Vt espirato'), Math.round(P.vte)+' ml ('+(P.vte/P.kg).toFixed(1).replace('.',',')+'/kg)'); tile(T('Vol. minuto'), P.mv.toFixed(1).replace('.',',')+' l');
       tile(T('P picco / plateau'), Math.round(P.ppeak)+' / '+Math.round(P.pplat)); tile(T('Driving pressure'), Math.round(P.pplat-P.peepTot)+(P.autoP>=1?' · aPEEP '+Math.round(P.autoP):''));
-      tile('PaCO2', Math.round(P.paco2)+' mmHg · '+kpa(P.paco2)+' kPa'); tile('PaO2', Math.round(P.pao2)+' mmHg · '+kpa(P.pao2)+' kPa');
+      if(!SimtactRespiratory.egaOnlyCO2(s))tile('PaCO2', Math.round(P.paco2)+' mmHg · '+kpa(P.paco2)+' kPa'); tile('PaO2', Math.round(P.pao2)+' mmHg · '+kpa(P.pao2)+' kPa');
       tile('P/F', String(Math.round(P.pao2/P.fio2))); tile(T('Effetto su PA'), (P.dSys>0?'+':'')+Math.round(P.dSys)+' mmHg');
     } else if(!coupled && v && s.vAppl.act) tile(T('Paziente non ventilato'), T('apnea: EtCO2 0, la SpO2 scende'), 'wide');
     $('rvBreathing').hidden=!coupled;
@@ -4570,7 +4574,7 @@ Object.assign(Regia, {
     $('rvGasDetails').hidden=!(coupled?.gas&&mechanics);
     if(coupled?.gas&&mechanics){
       const {gas}=coupled;
-      tile('PaCO₂',Math.round(gas.paco2)+' mmHg','',gasSum);
+      if(!SimtactRespiratory.egaOnlyCO2(s))tile('PaCO₂',Math.round(gas.paco2)+' mmHg','',gasSum);
       tile('PaO₂',Math.round(gas.pao2)+' mmHg','',gasSum);
       tile('SaO₂',Math.round(gas.sao2)+' %','',gasSum);
       tile(T('Ventilazione alveolare stimata'),mechanics.alveolarVentilation.toLocaleString(LANG,{maximumFractionDigits:1})+' L/min','',gasSum);

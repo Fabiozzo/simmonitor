@@ -344,7 +344,13 @@
     });
   }
 
+  // Measurement policy of the authored COPD exercise, independent of gas kinetics.
+  function egaOnlyCO2(state){
+    return state?.caseId==='b-resp' && !!state.vent?.on && modeFlags(state.vent.mode).niv;
+  }
+
   root.SimtactRespiratory=Object.freeze({
+    egaOnlyCO2,
     legacyPhysio,cleanVentilator,mechanics,cleanGasExchange,initializeGasExchange,stepGasExchange,cleanRespiratoryEffects
   });
 })(globalThis);

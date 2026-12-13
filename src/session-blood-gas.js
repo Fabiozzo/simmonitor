@@ -67,7 +67,9 @@ function prepareSample(state,id,now,{generation,startedAt,programmed}={}) {
   const authored=programmed&&combineProgrammedBloodGas(
     programmed.fio2===undefined?synthetic:syntheticBloodGas(projected,programmed.fio2,seed,elapsed),baseline,programmed);
   const {hr,sys,dia,rr,temp10,etco2,spo2}=projected;
-  const snapshot={vitals:{hr,sys,dia,rr,temp10,etco2,spo2},phase:state.resus?.phase??'conventional'};
+  const vitals={hr,sys,dia,rr,temp10,spo2};
+  if(!globalThis.SimtactRespiratory.egaOnlyCO2(projected))vitals.etco2=etco2;
+  const snapshot={vitals,phase:state.resus?.phase??'conventional'};
   const source=authored?'programmed':'synthetic';
   const noFlow=hr===0||['vf','asys','pea','tdp'].includes(projected.rhythm)||projected.rhythm==='vt'&&!projected.vtPulse;
   const quality=noFlow?'stagnant':sys<75?'low-flow':undefined;

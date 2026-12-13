@@ -78,3 +78,25 @@ test('the offline service worker caches the application shell without caching ad
   for (const url of ['https://demo.test/admin.html','https://demo.test/api/me','https://demo.test/ws/1024',
     'https://other.test/']) assert.equal(await offline(url),undefined);
 });
+
+test('COPD during NIV exposes gas samples, not a continuous CO2 channel',async()=>{
+  const {physiologyValues}=await import('../src/history-capture.js');
+  for(const mode of ['NIV','NIV-ST']){
+    const state={caseId:'b-resp',vent:{on:true,mode},co2On:true,etco2:68,rr:34,spo2:79,trk:{etco2:50}};
+    for(const role of ['monitor','vent']){
+      const shown=deviceState(state,role);
+      assert.equal(shown.egaOnlyCO2,true);
+      assert.equal(shown.co2On,false);
+      assert.ok(!Object.hasOwn(shown,'etco2'));
+      assert.equal(shown.rr,34);
+      assert.equal(shown.spo2,79);
+    }
+    assert.equal(physiologyValues(state).etco2,undefined);
+    assert.equal(state.etco2,68);
+    for(const control of [{caseId:'other'},{vent:{mode,on:false}},{vent:{mode:'PCV+',on:true}}]){
+      const normal=deviceState({...state,...control},'monitor');
+      assert.equal(normal.etco2,68);
+      assert.equal(normal.co2On,true);
+    }
+  }
+});

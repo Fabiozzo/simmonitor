@@ -740,13 +740,26 @@ async function checkTraditionalPatients(device){
     return v.v.on&&v.v.fio2===21&&v.s.lung==='normale'&&v.s.vevt===''&&v.s.spo2===86;
   },device);
   const check=async()=>assert.deepEqual(await monitor.evaluate(()=>[Monitor.s.spo2,Monitor.s.etco2,Monitor.derived().spo2]),[86,54,86]);
-  await check();
+  await monitor.waitForFunction(()=>Monitor.s.egaOnlyCO2===true);
+  assert.deepEqual(await monitor.evaluate(()=>[Monitor.derived().etco2,Monitor.s.co2On,
+    document.getElementById('kCo2').disabled,document.getElementById('vEtco2').textContent]),[null,false,true,'---']);
+  await owner.waitForFunction(()=>Regia.pEls.etco2.w.hidden);
+  await checkManualEga(owner);
+  const pa=await owner.evaluate(()=>Regia.s.egaSamples.at(-1).results.paco2);
+  assert.ok(Number.isFinite(pa));
+  await openExams(owner);
+  await owner.locator('#rmEgaTarget').selectOption('monitor');
+  await owner.locator('#rmPublishEga').click();
+  await monitor.waitForFunction(pa=>Monitor.s.show?.report?.results?.paco2===pa,pa);
+  assert.equal(await monitor.evaluate(()=>Monitor.derived().etco2),null);
+  await closeAction(owner);
   await settings(true,40);
   await monitor.waitForFunction(()=>Monitor.s.spo2!==86);
   await settings(false,40);
   await owner.waitForFunction(()=>Regia.s.vent?.on===false);
   await monitor.evaluate(()=>Object.assign(Monitor.nibp,{sys:165,dia:99,map:121}));
   await start('b-resp',3);
+  await owner.waitForFunction(()=>!Regia.pEls.etco2.w.hidden);
   assert.equal(await monitor.evaluate(()=>Monitor.nibp.sys),null);
   await check();
   await start('f-anafilassi',4);

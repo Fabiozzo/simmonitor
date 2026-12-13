@@ -1,5 +1,6 @@
 // Select a compact record from accepted session state and validated device input.
 // The session remains the sole authority for the values and the simulation clock.
+import '../public/respiratory-core.js';
 import {scenarioVitals} from './session-scenario.js';
 
 const vitalKeys=['hr','sys','dia','spo2','rr','etco2','temp10'];
@@ -41,6 +42,7 @@ export function historyScenario(state) {
 export function physiologyValues(state) {
   if (!state) return {};
   const values=numeric(state,vitalKeys.slice(0,-1));
+  if(globalThis.SimtactRespiratory.egaOnlyCO2(state))delete values.etco2;
   if (Number.isFinite(state.temp10)) values.temp=state.temp10/10;
   if (Number.isFinite(values.sys)&&Number.isFinite(values.dia)) values.map=values.dia+(values.sys-values.dia)/3;
   if (state.cardioPulmonary) {
@@ -260,6 +262,7 @@ export function captureSessionEvents(before,after,cause,run) {
     const last=run.events.findLast(event=>event.category==='vitals'&&event.type==='manual');
     const values={};
     for (const key of vitalKeys) {
+      if(key==="etco2"&&globalThis.SimtactRespiratory.egaOnlyCO2(after))continue;
       const old=last?.data?.values?.[key]??before?.[key];
       if (Object.hasOwn(command,key)&&Number.isFinite(after[key])&&Math.abs(after[key]-old)>=thermalDelta[key]) values[key]=after[key];
     }
