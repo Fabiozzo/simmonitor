@@ -49,7 +49,41 @@ export function advanceVariation(state,m,variation,seconds){
   const filling=circulation?clamp(9.1/Math.max(3,circulation.gradient),0.6,2):1;
   const susceptibility=clamp(0.7*filling+(circulation?.rvSensitivity??0.3),0,2.5);
   const at=beat+cardiacPhase, target=at-2.5;
-  const history=[...(prev?.history??[]),{at,value:-inspiration*support*(1-effort)*susceptibility}];
+  const controlled=m.source==='mechanical'&&m.effectiveDrive===0&&state.vent?.on&&
+    !['NIV','NIV-ST'].includes(state.vent.mode)&&m.rr>0;
+  // A congested LV transmits less of the change in filling into stroke
+  // volume. Preserve RV afterload sensitivity as a separate contributor.
+  const gain=controlled?clamp(0.7*filling*(1-0.85*fraction(state.disease?.congestion??0))+
+    (circulation?.rvSensitivity??0.3),0,2.5):susceptibility;
+  const history=[...(prev?.history??[]),{at,value:-inspiration*support*(1-effort)*gain}];
+  // A clock step may span multiple beats. Evaluate every systole at its
+  // fractional respiratory phase, then publish only the last arterial sample.
+  if(prev?.indices)clock.indices=prev.indices;
+  if(controlled){
+    const start=(prev?.beat??0)+(prev?.cardiacPhase??0);
+    const pulses=[];
+    for(let n=(prev?.beat??0)+1;n<=beat;n++){
+      const lag=n-2.5;
+      while(history.length>2&&history[1].at<=lag)history.shift();
+      const [a,b]=history;
+      const delayed=b&&a.at<=lag&&b.at>a.at?a.value+(b.value-a.value)*fraction((lag-a.at)/(b.at-a.at)):0;
+      const progress=fraction((n-start)/(at-start));
+      const position=(prev?.phase??0)+progress*seconds*m.rr/60;
+      const elastic=depth*support*cycle(position+0.05);
+      // Direct thoracic pressure and delayed RV-to-LV transit coexist.
+      // Only the stroke component scales ejection. A small vascular component
+      // affects pulse pressure independently of stroke volume.
+      const svScale=1+0.012*elastic+0.06*delayed;
+      const pp=Math.min(80,state.sys-state.dia)*(svScale-1);
+      const tone=(1.4*slow+0.55*cycle(n*0.379))*variation.tone;
+      const common=3*elastic*fraction((state.sys-state.dia)/40);
+      pulses.push({breath:(prev?.breath??0)+Math.floor(position),svScale,
+        sys:common+tone+2*pp/3,dia:common+0.7*tone-pp/3});
+    }
+    const last=pulses.at(-1);
+    return {...clock,history:history.slice(-24),pulses,hr:last?hr:prev?.hr??0,
+      sys:last?.sys??prev?.sys??0,dia:last?.dia??prev?.dia??0};
+  }
   while(history.length>2&&history[1].at<=target)history.shift();
   clock.history=history.slice(-24);
   if(prev&&beat===prev.beat)return {...prev,...clock};

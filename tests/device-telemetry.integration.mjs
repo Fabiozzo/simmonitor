@@ -1304,6 +1304,24 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
           const archive=await history(observer,'get',{generation:example.scenario.generation});
           assert.deepEqual(archive.run.events.filter(e=>e.type.startsWith('plr-')).map(e=>e.type),['plr-start','plr-stop']);
         }
+        if(profile==='pulmonary-edema'){
+          const run=example.hemoRun;
+          observer.send('edit',{drive:0,artOn:true});
+          current=await stateAfter(observer,current.rev,s=>s.artOn&&s.cardioPulmonary?.drive===0);
+          const settings={on:true,mode:'(S)CMV',h:174,sex:'m',f:20,vt:600,peep:5,plim:45};
+          localVentilator.send('evt',{k:'vent',id:'ppv-vent',v:settings,msg:'Controlled ventilation'});
+          current=await stateAfter(observer,current.rev,s=>s.vent?.vt===600&&s.vent?.f===20);
+          for(let i=0;i<28&&!Number.isFinite(current.cardioPulmonary.variation?.indices?.ppv);i++)
+            current=await realTick(observer,run);
+          const index=current.cardioPulmonary.variation.indices;
+          assert.ok(index.ppv>0&&index.svv>0);
+          const view=await stateAfter(liveMonitor,current.rev-1);
+          assert.equal(view.ppv,index.ppv);
+          assert.ok(!view.svv&&!view.cardioPulmonary);
+          localVentilator.send('evt',{k:'vent',id:'ppv-niv',v:{...settings,mode:'NIV-ST'},msg:'Mask'});
+          current=await stateAfter(observer,current.rev,s=>s.vent?.mode==='NIV-ST');
+          assert.equal((await stateAfter(liveMonitor,current.rev-1)).ppv,undefined);
+        }
         if(profile==='hf-congestion'){
           const id=randomUUID(),run=example.hemoRun;
           observer.send('therapy',{type:'dose',id,run,drug:'furosemide',route:'iv',dose:40,unit:'mg'});

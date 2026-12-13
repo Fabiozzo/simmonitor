@@ -152,6 +152,10 @@ export function deviceState(state,role) {
     view.circulation={source,rate:source==="compressions" ? resus.rate : 0};
   } else if (state.hemoHandoff) view.circulation={source:"spontaneous",rate:0};
   if (role==="monitor") {
+    const cp=state.cardioPulmonary, indices=cp?.variation?.indices;
+    if(state.artOn&&state.airwaySettings?.variability&&state.rhythm==='sinus'&&!state.resus&&!state.scenario?.override&&
+      state.scenario?.status==='running'&&(!cp?.plr||cp.plr.phase==='done')&&
+      indices?.flags?.length===0&&Number.isFinite(indices.ppv))view.ppv=indices.ppv;
     if(state.renal)view.urineMl=Math.floor(state.renal.urine);
     if(state.patientRevision)view.patientRevision=state.patientRevision;
     view.show=show;

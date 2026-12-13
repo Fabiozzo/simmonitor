@@ -1,4 +1,5 @@
 import '../public/physiology-core.js';
+import {resetIndices} from './session-indices.js';
 import {breathingVariation,advanceVariation} from './session-variability.js';
 import '../public/respiratory-core.js';
 import '../public/cardiopulmonary-core.js';
@@ -75,7 +76,10 @@ export function setIntegratedVentilator(state,vent) {
   const oxygenBoostRemaining = !vent?.on || !vent.o2 ? 0
     : vent.o2!==state.vent?.o2 ? oxygenBoostDuration
     : state.cardioPulmonary.oxygenBoostRemaining;
-  return {...next,cardioPulmonary:{...state.cardioPulmonary,oxygenBoostRemaining}};
+  const updated={...next,cardioPulmonary:{...state.cardioPulmonary,oxygenBoostRemaining}};
+  const changed=['on','mode','f','vt','peep','dpc','dps','ie','h','sex','plim','ph','th','tl','pHi','pmv','ped']
+    .some(key=>state.vent?.[key]!==vent?.[key]);
+  return changed?resetIndices(updated):updated;
 }
 
 export function prepareRespiration(state,seconds,{arrest=false}={}) {

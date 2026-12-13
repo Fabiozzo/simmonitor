@@ -268,3 +268,15 @@ test('monitor keeps measured urine including zero, never echoes renal data as in
   }
   assert.equal(clean({...DEF,urineMl:-1}).urineMl,null);
 });
+
+test('ICU PPV uses the qualified session value only, independent of systolic pressure',()=>{
+  const s=clean({...DEF,artOn:true,ppv:16.8});
+  const ms={abpLabel:'ART',zeroUntil:0,ppv:true};
+  const display=(patient=s,settings=ms,pressure=90)=>Monitor.pulseVariation.call({s:patient,ms:settings},{art:{s:pressure},pulse:true},100);
+  assert.equal(display(),'17');
+  assert.equal(display(s,ms,145),'17');
+  assert.equal(display({...s,ppv:0}),'0');
+  for(const settings of [{ppv:false},{zeroUntil:500},{abpLabel:'UAP'}])assert.equal(display(s,{...ms,...settings}),'—');
+  assert.equal(display(clean({...DEF,artOn:true})),'—');
+  assert.ok(!('ppv' in Sync.editableState(s)));
+});

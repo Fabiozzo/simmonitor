@@ -8,6 +8,7 @@ import {completeBloodGasResults} from './session-blood-gas.js';
 import {hasMetabolism, upgradeSessionMetabolism} from './session-metabolism.js';
 import {advanceDisease,applyDiseaseCommand,diseaseDrivers,diseaseModifiers,keepDiseaseForPatient} from './session-disease.js';
 import {issuePlr,advancePlr,measurePlr} from './session-plr.js';
+import {measureIndices,resetIndices} from './session-indices.js';
 import {loadingVolume} from './session-renal.js';
 import {clearPatient,managedScenario,scenarioControl} from './session-eligibility.js';
 import {
@@ -223,8 +224,9 @@ function advanceCompensation(state,seconds) {
     adjusted.reserve,hemo.reserves,effects,circulation);
   let next = hemo.autonomic && project(integrated ? {...current,cardioPulmonary:cardiorespiration} : current,hemo,seconds);
   if (next && integrated) {
-    const flow = next.hemoHandoff?.co ?? engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects,circulation).co;
-    next = measurePlr(applyGasExchange(next,cardiorespiration,flow,seconds));
+    const hemodynamics=next.diseaseStatus??engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects,circulation);
+    const flow=next.hemoHandoff?.co??hemodynamics.co;
+    next=measureIndices(measurePlr(applyGasExchange(next,cardiorespiration,flow,seconds)),hemodynamics.sv);
   }
   return next;
 }
@@ -306,6 +308,7 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   delete patch.hemoHandoff;
   delete patch.renal;
   delete patch.urineMl;
+  delete patch.ppv;
   delete patch.therapy;
   delete patch.therapyElectrical;
   delete patch.cardioPulmonary;
@@ -365,7 +368,8 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
     const edit = editDuringResuscitation(state,patch,clock,legacy);
     return edit && {...edit,state:keepDiseaseForPatient(state,edit.state)};
   }
-  const next = editCardiopulmonaryDrive(keepDiseaseForPatient(state,{...state,...patch}),patch.drive);
+  let next = editCardiopulmonaryDrive(keepDiseaseForPatient(state,{...state,...patch}),patch.drive);
+  if(['artOn','drive','vlink','vevt','lC','lR'].some(k=>state[k]!==next[k]))next=resetIndices(next);
   const manual = overrideKeys.some(key=>Object.hasOwn(patch,key)) ||
     ((integrated||managedScenario(state)) && cardiopulmonaryVitalKeys.some(key=>Object.hasOwn(patch,key)));
   // An explicit legacy calculation carries its own static targets.

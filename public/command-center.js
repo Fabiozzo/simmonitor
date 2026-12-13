@@ -963,6 +963,36 @@ function mount(regia){
  const transitionLabel=node("label","cc-transition",tr("Transizione emodinamica","Hämodynamischer Übergang","Transition hémodynamique","Hemodynamic transition"));
  const transition=node("select");for(const v of [5,10,20,30,60,120]){const o=node("option","",v+" s");o.value=v;transition.append(o);}transition.value="20";transitionLabel.append(transition);advanced.append(transitionLabel);
  const output=node("div","cc-hemo-output");hemo.append(output);
+ const indices=node("p","note");indices.id="ccDynamicIndices";hemo.append(indices);
+ const limits={
+  arterial:tr("ART disattivata","ART ausgeschaltet","ART désactivée","ART off"),
+  rhythm:tr("ritmo non sinusale","kein Sinusrhythmus","rythme non sinusal","non-sinus rhythm"),
+  effort:tr("respiro spontaneo o ventilazione non controllata","Spontanatmung oder unkontrollierte Beatmung","respiration spontanée ou ventilation non contrôlée","spontaneous effort or uncontrolled ventilation"),
+  signal:tr("segnale insufficiente","Signal unzureichend","signal insuffisant","insufficient signal"),
+  override:tr("valori temporanei","temporäre Werte","valeurs temporaires","temporary values"),
+  plr:tr("PLR in corso","PLR läuft","PLR en cours","PLR in progress"),
+  niv:"NIV",volume:"VT < 8 mL/kg PBW",compliance:"C ≤ 30 mL/cmH₂O",
+  ratio:tr("FC/FR ≤ 3,6","HF/AF ≤ 3,6","FC/FR ≤ 3,6","HR/RR ≤ 3.6"),
+  right:tr("disfunzione o sovraccarico del ventricolo destro","Rechtsherzbelastung oder -dysfunktion","dysfonction ou surcharge du ventricule droit","RV dysfunction or overload")
+ };
+ function showIndices(patient){
+  const cp=patient?.cardioPulmonary, v=cp?.variation, index=v?.indices;
+  indices.hidden=!patient?.scenario||!!patient.resus;
+  if(indices.hidden)return;
+  const notAvailable=tr("PPV / SVV non disponibili","PPV / SVV nicht verfügbar","PPV / SVV indisponibles","PPV / SVV unavailable");
+  const blocked=patient.rhythm!=="sinus"?limits.rhythm:!patient.hemo?.autonomic?
+    tr("fisiologia sospesa","Physiologie pausiert","physiologie suspendue","physiology paused"):
+    !patient.airwaySettings?.variability?tr("variabilità cardiorespiratoria disattivata","kardiorespiratorische Variabilität aus","variabilité cardiorespiratoire désactivée","cardiorespiratory variability off"):
+    patient.scenario.override?limits.override:cp?.plr&&cp.plr.phase!=="done"?limits.plr:
+    !patient.artOn?limits.arterial:limits[index?.blocked?.[0]];
+  if(blocked){indices.textContent=notAvailable+" · "+blocked;return;}
+  const reading=Number.isFinite(index?.ppv)&&Number.isFinite(index?.svv)?
+    "PPV "+Math.round(index.ppv)+"% · SVV "+Math.round(index.svv)+"%":
+    index?.window?.sparse?notAvailable+" · "+limits.signal:
+    tr("PPV / SVV · Cicli acquisiti","PPV / SVV · Erfasste Zyklen","PPV / SVV · Cycles acquis","PPV / SVV · Cycles acquired")+" "+(index?.window?.cycles.length??0)+"/3";
+  indices.textContent=reading+(index?.flags?.length?" · "+tr("Interpretazione limitata","Eingeschränkt interpretierbar","Interprétation limitée","Limited interpretation")+" · "+
+    index.flags.map(k=>limits[k]).join(" · "):"");
+ }
  const apply=node("button","btn primary",tr("Applica FC e PA una volta","HF und BD einmal übernehmen","Appliquer FC et PA une fois","Apply HR and BP once"));apply.type="button";
  const staticActions=node("div","cc-hemo-mode");
  staticActions.append(linkedMode,apply);advanced.append(staticActions);
@@ -1030,6 +1060,7 @@ function mount(regia){
   const effects=dynamic?root.SimtactPharmacology?.deriveConventionalTherapy?.(patient.therapy,active.autonomic.drivers.hr,
    {sympatheticReserve:patient.neurology?.sympatheticReserve}):null;
   const coupled=patient?.cardioPulmonary;
+  showIndices(patient);
   const result=dynamic?(patient.diseaseStatus??engine.deriveHemodynamics(active.inputs,active.autonomic,effects,coupled?.circulation)):h&&engine.hemodynamics(h.inputs);
   const valid=h&&engine.targetPatch(h), eligible=canIntegratePhysiology(patient);
   const source=coupled?.mechanics?.source;

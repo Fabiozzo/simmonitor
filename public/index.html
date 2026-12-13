@@ -1108,7 +1108,7 @@ details.card[open] summary{margin-bottom:10px}
       <div style="--c:var(--pulse)"><span class="nl">Perf<svg viewBox="0 0 20 20"><rect x="1" y="1" width="18" height="18" rx="2" fill="#f2f2f2"/><path d="M6 14V10a4 4 0 0 1 8 0v4l1 1H5z" fill="none" stroke="#e33" stroke-width="1.4"/><path d="M4 4l12 12" stroke="#e33" stroke-width="1.6"/></svg></span><b id="vPerf">---</b></div>
     </div>
     <div class="box np icuonly" id="bC2d">
-      <div class="ppvl" style="--c:var(--art)"><span class="nl">PPV</span><b id="vPpv">---</b></div>
+      <div class="ppvl" style="--c:var(--art)"><span class="nl">PPV %</span><b id="vPpv">---</b></div>
       <div style="--c:var(--temp)"><span class="nl">Temp</span><b id="vTemp2">--</b></div>
     </div>
     <div class="box icuonly" id="bClk">
@@ -1942,6 +1942,7 @@ function clean(o){
   s.caseId = (typeof o.caseId==='string' && /^[A-Za-z0-9_-]{1,40}$/.test(o.caseId)) ? o.caseId : '';
   s.phaseIdx = num(o.phaseIdx,0,99,0);
   cleanLung(s,o);
+  s.ppv=Number.isFinite(o.ppv)&&o.ppv>=0&&o.ppv<200?o.ppv:null;
   if(Number.isFinite(o.variationTime)&&Number.isFinite(o.breathPhase)){
     s.variationTime=o.variationTime;s.breathPhase=o.breathPhase;
   }
@@ -2286,7 +2287,7 @@ const Sync = {
     return {db:this.dbOk, room:this.roomOk && !!this.nroom && this.nroom.connected(), monitors, vents};
   },
   editableState(state){
-    const {renal,urineMl,therapy,therapyElectrical,cardioPulmonary,metabolism,metabolismSettings,disease,diseaseStatus,scenario,egaSamples,pulseOxUsable,airwaySettings,neurology,show,...editable}=state;
+    const {ppv,renal,urineMl,therapy,therapyElectrical,cardioPulmonary,metabolism,metabolismSettings,disease,diseaseStatus,scenario,egaSamples,pulseOxUsable,airwaySettings,neurology,show,...editable}=state;
     if(Object.hasOwn(state,'show')&&!show?.report)editable.show=show;
     return editable;
   },
@@ -2961,6 +2962,11 @@ const Monitor = {
     if(k==='bav1'||k==='bav2a'||k==='bav2b') return hr<60?T('Bradi Sinus'):hr>100?T('Tachi Sinus'):T('Ritmo Sinus');
     return hr>100?T('Tachi SV'):hr<60?T('Bradi'):T('Ritmo SV');
   },
+  pulseVariation(d,now){
+    const {s,ms}=this;
+    return d.art&&d.pulse&&s.artOn&&ms.ppv&&now>=ms.zeroUntil&&Number.isFinite(s.ppv)&&
+      s.rhythm==='sinus'&&['ABP','ART','Ao'].includes(ms.abpLabel)?String(Math.round(s.ppv)):'—';
+  },
   renderIcu(d){
     const s=this.s, $=id=>document.getElementById(id), Q='-?-';
     const n=Math.min(8,Math.max(1,parseInt((String(s.bed).match(/\d+/)||['1'])[0],10)||1));
@@ -2984,7 +2990,7 @@ const Monitor = {
     $('vPvc').textContent = ecgOk ? (s.rhythm==='vt'?'99':'0') : Q;
     $('vSt').textContent = ecgOk && !['vt','paced'].includes(s.rhythm) ? '0.1' : Q;
     $('vPerf').textContent = pulse==null ? Q : (Math.max(0.2,Math.min(6,(this.disp.sys-60)/40))).toFixed(2);
-    $('vPpv').textContent = d.art && d.pulse ? String(Math.round(Math.max(3,Math.min(25,6+(100-d.art.s)*0.3)))) : Q;
+    $('vPpv').textContent=this.pulseVariation(d,Date.now());
     $('vTemp2').textContent=d.temp??Q;
     const ecg=this.traces&&this.traces[0]; if(ecg&&ecg.rlbl) ecg.rlbl.textContent=this.rhythmLabel(d.hr);
   },
