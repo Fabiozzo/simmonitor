@@ -97,6 +97,7 @@ export function startCompensation(state, profile, owner, now, run = owner) {
     }
     const next = project(starting,hemo);
     if (sameVitals(next) || state.resus) return finish(next);
+    if (state.hemoReason==='range' && managedScenario(state)) return finish(next);
     if (state.hemoHandoff) return finish(project(beginHandoff(starting,state.hemoHandoff.co),hemo));
     // A therapy override can change the projection while the clock is paused.
     // Reconstruct from the last committed sample for v2. Retain the saved v1 model on resume.
@@ -244,7 +245,12 @@ function advanceClock(state,clock,sender,now,managed) {
       lease=next.clock;
     } else {
       const next=advanceCompensation(patient,(boundary-at)/1000);
-      if (!next) return {state:scenarioControl(stopCompensation(patient,'range'),'paused'),clock:null};
+      if (!next) {
+        // Keep the last representable step intact for instructor recovery.
+        const frozen=managedScenario(patient)?{...pausePhysiology(patient),hemoReason:'range'}:
+          stopCompensation(patient,'range');
+        return {state:frozen,clock:null};
+      }
       patient=next;
       lease={...lease,at:boundary};
       if(managed&&managedScenario(patient)&&patient.disease?.config.autoPea===true&&

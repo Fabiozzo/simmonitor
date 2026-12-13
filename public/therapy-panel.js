@@ -301,7 +301,7 @@ function create(regia,tr,openPhysiology) {
  controls.append(node("summary","",labels.controls),weightForm,weightLock,conductionField,override,node("p","note",labels.clearNote));
  panel.append(controls);
 
- let pending=null, canAdminister=false, canConfigure=false, journalKey="", effectKey="", canonicalWeight, weightDraft=false;
+ let pending=null, canAdminister=false, canConfigure=false, rangeRecovery=false, journalKey="", effectKey="", canonicalWeight, weightDraft=false;
  const infusionRows=new Map();
  const favoriteButtons=new Map();
  for(const key of Object.keys(catalog)){
@@ -431,7 +431,7 @@ function create(regia,tr,openPhysiology) {
    if(canConfigure&&row.draft&&rate.checkValidity()&&rate.valueAsNumber>0)
     send("rate",{infusionId:item.id,dose:rate.valueAsNumber,unit:unit.value});
   };
-  stop.onclick=()=>{if(canConfigure)send("stop",{infusionId:item.id});};
+  stop.onclick=()=>{if(!stop.disabled)send("stop",{infusionId:item.id});};
   return row;
  }
 
@@ -455,8 +455,9 @@ function create(regia,tr,openPhysiology) {
     row.submitted=false;
    }
    row.latest=rateText;
-   row.rate.disabled=row.unit.disabled=row.stop.disabled=!canConfigure||!!pending;
-   row.change.disabled=row.stop.disabled||!row.draft||!(row.rate.valueAsNumber>0);
+   row.rate.disabled=row.unit.disabled=!canConfigure||!!pending;
+   row.stop.disabled=(!canConfigure&&!rangeRecovery)||!!pending;
+   row.change.disabled=row.rate.disabled||!row.draft||!(row.rate.valueAsNumber>0);
   }
   noInfusions.hidden=items.length>0;
  }
@@ -466,6 +467,7 @@ function create(regia,tr,openPhysiology) {
   const freeAdult=patient?.pz==="ADULTO"&&(!patient.caseId||patient.scenario?.status==="running");
   const hasClock=!!patient?.hemo?.autonomic||!!patient?.resus&&!patient.resus.paused;
   canConfigure=!!(Sync.wsOk&&freeAdult);
+  rangeRecovery=!!(Sync.wsOk&&patient?.scenario?.status==="paused"&&patient.hemoReason==="range");
   airway.sync(patient,canConfigure);
   const canStart=!patient?.resus&&!patient.scenario&&canIntegratePhysiology(patient);
   canAdminister=canConfigure&&(hasClock?!!patient.hemoRun:canStart);
@@ -474,7 +476,12 @@ function create(regia,tr,openPhysiology) {
    acknowledge(pending,state.journal.some(entry=>entry.id===pending.id)?"saved":"uncertain");
    return;
   }
-  const reason=!Sync.wsOk?labels.offline:patient.scenario&&!hasClock?labels.resumeScenario:!freeAdult?labels.unavailable:hasClock?"":
+  const reason=rangeRecovery?tr(
+   "Pressione fuori scala. Puoi fermare le infusioni. Gli effetti residui restano in pausa. Per azzerarli usa i controlli avanzati.",
+   "Druck ausserhalb des Messbereichs. Infusionen können gestoppt werden. Resteffekte bleiben pausiert und lassen sich in den erweiterten Einstellungen zurücksetzen.",
+   "Pression hors plage. Vous pouvez arrêter les perfusions. Les effets résiduels restent en pause et peuvent être effacés dans les réglages avancés.",
+   "Pressure out of range. You can stop infusions. Residual effects remain paused. Use advanced controls to reset them."):
+   !Sync.wsOk?labels.offline:patient.scenario&&!hasClock?labels.resumeScenario:!freeAdult?labels.unavailable:hasClock?"":
    patient.resus?labels.resumeResus:canStart?labels.autoStart:labels.unsupported;
   if(condition.textContent!==reason)condition.textContent=reason;
   condition.hidden=!reason;
@@ -528,7 +535,7 @@ function create(regia,tr,openPhysiology) {
   weightLock.hidden=!!state.weightEditable;
   conduction.checked=state.automaticConduction;
   conduction.disabled=!canConfigure||!!pending;
-  override.disabled=!canConfigure||!!pending||(!state.infusions.length&&!state.active.length&&!(state.effectiveVolume>0));
+  override.disabled=(!canConfigure&&!rangeRecovery)||!!pending||(!state.infusions.length&&!state.active.length&&!(state.effectiveVolume>0));
  }
  function reviseForm() {
   amount.value="";

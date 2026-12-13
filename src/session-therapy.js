@@ -15,7 +15,7 @@ const administration = new Set(['dose','start']);
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 
 export function requiresIntegratedTherapy(action) {
-  return administration.has(action?.type) && (engine.isNeuroRespiratoryDrug(action.drug) || action.drug==='nitroglycerin');
+  return administration.has(action?.type) && (engine.isNeuroRespiratoryDrug(action.drug) || ['nitroglycerin','norepinephrine','dobutamine'].includes(action.drug));
 }
 
 export function issueTherapy(state,clock,action,activate) {
@@ -66,12 +66,13 @@ export function therapyEffects(state,intrinsicRate=state.therapyElectrical?.hr ?
   if (!state.therapy) return undefined;
   return engine.deriveTherapy(state.therapy,{rhythm:state.rhythm,intrinsicRate,
     paceElectrical:state.rhythm==='paced' || !!state.resusPacing?.electrical,
-    sympatheticReserve:sympatheticReserve(state)});
+    pumpFunction:state.resus?.substrate?.contractility,sympatheticReserve:sympatheticReserve(state)});
 }
 
-export function conventionalTherapyEffects(state,hemo) {
+export function conventionalTherapyEffects(state,hemo,withoutSupport=false) {
   const rate = hemo.autonomic?.drivers.hr ?? hemo.inputs.hr;
-  return engine.deriveConventionalTherapy(state.therapy,rate,{sympatheticReserve:sympatheticReserve(state,hemo)});
+  return engine.deriveConventionalTherapy(state.therapy,rate,{sympatheticReserve:sympatheticReserve(state,hemo),
+    pumpFunction:hemo.autonomic?.drivers.contractility??hemo.inputs.contractility,withoutSupport});
 }
 
 export function resuscitationElectricalProjection(state,effects) {

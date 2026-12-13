@@ -1,4 +1,6 @@
 import '../public/metabolism-core.js';
+import '../public/physiology-core.js';
+import {conventionalTherapyEffects} from './session-therapy.js';
 import '../public/pharmacology-core.js';
 import {diseaseModifiers} from './session-disease.js';
 import {managedScenario,physiologyPatient} from './session-eligibility.js';
@@ -38,6 +40,23 @@ export function effectiveMetabolicMechanics(state,mechanics) {
   return {...mechanics,source:'apnea',rr:0,tidalVolume:0,minuteVentilation:0,alveolarVentilation:0,deadSpace:1};
 }
 
+// Estimate only the extra metabolic load due to the two active agents.
+// Keep other drugs, reflex responses and filling fixed for both projections.
+// This comparison never advances a second patient or changes oxygen stores.
+export function cardiacDemandIncrement(state){
+  const {hemo,therapy,cardioPulmonary}=state;
+  if(state.resus||!hemo?.autonomic||!therapy||
+     !['norepinephrine','dobutamine'].some(id=>therapy.compartments?.[id]?.effect>0))return 0;
+  const engine=globalThis.SimtactPhysiology;
+  function work(withoutSupport){
+    const effects=conventionalTherapyEffects(state,hemo,withoutSupport);
+    const {hr,sys}=engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects,cardioPulmonary?.circulation);
+    const pump=engine.effectiveContractility(hemo.autonomic,effects);
+    return 0.65*hr*sys/(75*120)+0.35*pump/100;
+  }
+  return Math.min(0.18,0.10*Math.max(0,work(false)-work(true)));
+}
+
 function metabolicContext(state,mechanics,perfusion) {
   const {airwayObstructed} = state.metabolismSettings ?? {};
   const therapy = state.therapy && pharmacology.therapySummary(state.therapy);
@@ -54,7 +73,7 @@ function metabolicContext(state,mechanics,perfusion) {
     temperature:Number.isFinite(state.temp10) ? state.temp10/10 : undefined,
     apneicFio2:inspiredOxygen(state,mechanics),
     airwayObstructed,effects:{adrenergic,tissuePerfusion:microcirculation,oxygenUtilization:oxygenUse,
-      clearanceMultiplier:clearance,demandMultiplier:(demand??1)+extraDemand,lactateStress:stress,
+      clearanceMultiplier:clearance,demandMultiplier:(demand??1)+extraDemand+cardiacDemandIncrement(state),lactateStress:stress,
       hemoglobinDelta:hemoglobin==null ? undefined : hemoglobin-baselineHemoglobin}};
 }
 

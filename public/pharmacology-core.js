@@ -38,9 +38,9 @@
     // Simulation scale only. Arrival and clearance use the common flow model.
     nitroglycerin:{scale:160, arrival:5, effect:12, halfLife:180},
     norepinephrine:{scale:30, arrival:5, effect:10, halfLife:40,
-      chronotropy:5,inotropy:13,arterialTone:95},
+      chronotropy:5,inotropy:13,arterialTone:95,venousTone:63},
     dobutamine:{scale:180, arrival:6, effect:12, halfLife:75,
-      chronotropy:17,inotropy:70,arterialTone:-22,conduction:0.10},
+      chronotropy:26,inotropy:70,arterialTone:-22,venousTone:-10,conduction:0.10},
     atropine:{scale:450, arrival:5, effect:12, halfLife:220,
       chronotropy:45,conduction:0.32},
     amiodarone:{scale:100000, arrival:7, effect:16, halfLife:600,
@@ -299,15 +299,19 @@
       neuromuscularBlock:independent(rocuronium,succinylcholine)};
   }
 
-  function deriveTherapy(raw,{rhythm='sinus',intrinsicRate=75,paceElectrical=false,sympatheticReserve=1}={}){
+  function deriveTherapy(raw,{rhythm='sinus',intrinsicRate=75,paceElectrical=false,sympatheticReserve=1,pumpFunction=100,withoutSupport=false}={}){
     const state=cleanTherapy(raw);
     if(!state||!hasTherapyActivity(state))return {...neutral};
     const sinus=!paceElectrical&&sinusRhythms.has(rhythm);
     const av=state.automaticConduction&&!paceElectrical&&avDependent.has(rhythm);
     const rate=Number.isFinite(intrinsicRate)?intrinsicRate:75;
     const sympathetic=Number.isFinite(sympatheticReserve)?clamp(sympatheticReserve,0,1):1;
+    // Bound the recruitable inotropic response using pre-drug pump function.
+    // This is a simulation proxy, independent of the autonomic reflex.
+    const recruitment=Number.isFinite(pumpFunction)?clamp(pumpFunction/100,0.2,1):1;
     const effects={...neutral};
     for(const drug of ids){
+      if(withoutSupport&&(drug==='norepinephrine'||drug==='dobutamine'))continue;
       const intensity=drug==='fentanyl'?opioidAction(state):normalized(state,drug).intensity;
       if(drug==='crystalloid'){
         effects.volume=45*intensity;
@@ -317,7 +321,7 @@
         // Redistribute volume without removing it. The arterial component
         // grows more slowly at low relative exposures.
         if(intensity>0){
-          effects.venousTone=-78*intensity;
+          effects.venousTone=(effects.venousTone??0)-78*intensity;
           effects.arterialTone-=75*intensity*intensity;
         }
         continue;
@@ -330,21 +334,28 @@
         continue;
       }
       const profile=drugs[drug];
+      if(profile.venousTone&&intensity>0){
+        effects.venousTone=(effects.venousTone??0)+profile.venousTone*intensity;
+      }
+      // At higher exposure, rate acceleration becomes more prominent than
+      // further inotropy. The baroreflex remains in the circulation model.
+      const rateEffect=drug==='dobutamine'?intensity*(0.35+0.65*intensity):intensity;
       for(const field of ['inotropy','arterialTone','coronaryPerfusion']){
-        effects[field]+=(profile[field]??0)*intensity;
+        const gain=field==='inotropy'&&drug==='dobutamine'?0.25+0.60*recruitment:1;
+        effects[field]+=(profile[field]??0)*intensity*gain;
       }
       const reserve=drug==='atropine'?clamp((100-rate)/55,0,1):1;
-      if(sinus)effects.chronotropy+=(profile.chronotropy??0)*intensity*reserve;
+      if(sinus)effects.chronotropy+=(profile.chronotropy??0)*rateEffect*reserve;
       if(av&&(drug!=='atropine'||sinus))effects.conduction+=(profile.conduction??0)*intensity*reserve;
     }
     for(const [field,bounds] of Object.entries(effectBounds))effects[field]=clamp(effects[field],...bounds);
     return effects;
   }
 
-  function deriveConventionalTherapy(state,intrinsicRate,{sympatheticReserve}={}){
+  function deriveConventionalTherapy(state,intrinsicRate,{sympatheticReserve,pumpFunction,withoutSupport}={}){
     if(!state)return undefined;
     const rate=Number.isFinite(intrinsicRate)?clamp(intrinsicRate,0,300):75;
-    const effects=deriveTherapy(state,{rhythm:'sinus',intrinsicRate:rate,sympatheticReserve});
+    const effects=deriveTherapy(state,{rhythm:'sinus',intrinsicRate:rate,sympatheticReserve,pumpFunction,withoutSupport});
     // The conventional model has a ventricular rate input and no AV state.
     // Use a reversible rate projection only for impaired conduction.
     return {...effects,chronotropy:effects.chronotropy+rate*Math.min(0,effects.conduction)};

@@ -1289,6 +1289,20 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
         assert.ok(example.hemoRun);
         assert.equal(example.metabolism.modelVersion,2);
         let current=example;
+        if(profile==='lv-shock'){
+          const run=example.hemoRun;
+          for(const drug of ['norepinephrine','dobutamine']){
+            const id=randomUUID();
+            observer.send('therapy',{type:'start',id,run,drug,route:'iv',dose:1,unit:'mcg/min'});
+            current=await stateAfter(observer,current.rev,s=>s.therapy?.infusions.some(x=>x.id===id));
+          }
+          const [first,second]=current.therapy.infusions;
+          observer.send('therapy',{type:'stop',id:randomUUID(),run,infusionId:first.id});
+          current=await stateAfter(observer,current.rev,s=>s.therapy?.infusions.length===1);
+          assert.equal(current.therapy.infusions[0].id,second.id);
+          assert.equal(current.hemoRun,run);
+          assert.ok(!latest(monitor).therapy);
+        }
         if(profile==='scape'){
           const id=randomUUID(),run=example.hemoRun;
           observer.send('therapy',{type:'start',id,run,drug:'nitroglycerin',route:'iv',dose:3.6,unit:'mg/h'});
