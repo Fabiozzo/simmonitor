@@ -149,6 +149,7 @@ function create(regia,tr,openPhysiology) {
  const summaryFor=core.therapySummary;
  const drugs={
   epinephrine:tr("Adrenalina","Adrenalin","Adrénaline","Epinephrine"),
+  furosemide:tr("Furosemide","Furosemid","Furosémide","Furosemide"),
   nitroglycerin:tr("Nitroglicerina","Nitroglycerin","Trinitrine","Nitroglycerin"),
   norepinephrine:tr("Noradrenalina","Noradrenalin","Noradrénaline","Norepinephrine"),
   dobutamine:tr("Dobutamina","Dobutamin","Dobutamine","Dobutamine"),
@@ -273,7 +274,11 @@ function create(regia,tr,openPhysiology) {
  const preload=node("p","note");
  const effectsPanel=node("details","cc-therapy-details");
  effectsPanel.append(node("summary","",tr("Intensità residua simulata","Simulierte Restwirkung","Effet résiduel simulé","Simulated residual intensity")),liveEffects,noEffects,preload);
- doses.append(infusions,noInfusions,fluids,effectsPanel);
+ const urine=node("p","note cc-therapy-urine");
+ const renal=node("details","cc-therapy-details");
+ const metrics=node("p","note");
+ renal.append(node("summary","",tr("Funzione renale simulata","Simulierte Nierenfunktion","Fonction rénale simulée","Simulated renal function")),metrics);
+ doses.append(infusions,noInfusions,fluids,urine,renal,effectsPanel);
  panel.append(doses);
 
  const last=node("p","note cc-therapy-last");
@@ -511,7 +516,19 @@ function create(regia,tr,openPhysiology) {
   noEffects.hidden=entries.length>0;
   fluids.hidden=!(state.fluidDelivered>0);
   if(!fluids.hidden)fluids.textContent=labels.fluid+" "+measure(state.fluidDelivered,"mL");
-  preload.hidden=!(state.effectiveVolume>0);
+  const r=patient?.renal;
+  urine.hidden=renal.hidden=!r;
+  if(r){
+   const ml=x=>measure(Math.round(x),"mL");
+   urine.textContent=tr("Diuresi","Diurese","Diurèse","Urine output")+" "+ml(Math.floor(r.urine))+
+    " · "+measure(Math.round(r.rate),"mL/h")+" ("+measure(Math.round(100*r.rate/state.weight)/100,"mL/kg/h")+") · "+
+    tr("Cristalloidi − urine","Kristalloide − Urin","Cristalloïdes − urines","Crystalloids − urine")+" "+ml(r.intake-r.urine);
+   metrics.textContent=(r.gfr==null?"":tr("Gradiente","Gradient","Gradient","Gradient")+" "+
+    measure(Math.round(r.gradient),"mmHg")+" · GFR "+measure(Math.round(r.gfr),"mL/min")+" · ")+
+    tr("Δ intravascolare","Δ intravasal","Δ intravasculaire","Intravascular Δ")+" "+ml(r.vascular)+" · "+
+    tr("Δ interstiziale","Δ interstitiell","Δ interstitiel","Interstitial Δ")+" "+ml(r.interstitial);
+  }
+  preload.hidden=!!r||!(state.effectiveVolume>0);
   if(!preload.hidden)preload.textContent=labels.preload+" "+
    measure(Math.round(state.effectiveVolume*100)/100,tr("p.p.","Pp.","pp","pp"));
   const lastEntry=state.last;

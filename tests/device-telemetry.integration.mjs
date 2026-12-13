@@ -1279,6 +1279,7 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       }
       assert.ok(!monitor.messages.some(frame=>frame.t.startsWith('scenario-')));
 
+      const liveMonitor=await open('role=monitor',device,{code});
       const examples=['hemorrhage','sepsis','scape','hf-congestion','lv-shock','pulmonary-edema','cardiogenic-left','cardiogenic-right','pulmonary-embolism','tension-pneumothorax'];
       let before=old;
       for (const profile of examples) {
@@ -1289,6 +1290,14 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
         assert.ok(example.hemoRun);
         assert.equal(example.metabolism.modelVersion,2);
         let current=example;
+        if(profile==='hf-congestion'){
+          const id=randomUUID(),run=example.hemoRun;
+          observer.send('therapy',{type:'dose',id,run,drug:'furosemide',route:'iv',dose:40,unit:'mg'});
+          current=await stateAfter(observer,example.rev,s=>s.therapy?.journal.some(x=>x.id===id));
+          assert.equal(current.renal.reserve,100);
+          const view=await stateAfter(liveMonitor,example.rev,s=>s.urineMl===0);
+          assert.ok(!view.renal&&!view.therapy);
+        }
         if(profile==='lv-shock'){
           const run=example.hemoRun;
           for(const drug of ['norepinephrine','dobutamine']){
@@ -1301,7 +1310,7 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
           current=await stateAfter(observer,current.rev,s=>s.therapy?.infusions.length===1);
           assert.equal(current.therapy.infusions[0].id,second.id);
           assert.equal(current.hemoRun,run);
-          assert.ok(!latest(monitor).therapy);
+          assert.ok(!(await stateAfter(liveMonitor,current.rev-1)).therapy);
         }
         if(profile==='scape'){
           const id=randomUUID(),run=example.hemoRun;
@@ -1313,7 +1322,7 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
           observer.send('therapy',{type:'stop',id:randomUUID(),run,infusionId:id});
           current=await stateAfter(observer,changed.rev,s=>s.therapy?.infusions.length===0);
           assert.deepEqual(current.therapy.journal.map(entry=>entry.type),['start','rate','stop']);
-          assert.ok(!latest(monitor).therapy);
+          assert.ok(!(await stateAfter(liveMonitor,current.rev-1)).therapy);
         }
         if (profile==='sepsis') {
           const id=randomUUID();

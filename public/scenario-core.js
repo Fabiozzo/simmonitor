@@ -50,12 +50,12 @@
   }
 
   function initialTherapy(patient){
-    if(patient?.therapies===undefined&&patient?.weight===undefined)return null;
+    if(patient?.therapies===undefined&&patient?.weight===undefined&&patient?.renalReserve===undefined)return null;
     return validateInitialTherapies(patient.therapies??[],patient.weight);
   }
 
   function validatePatient(raw){
-    if(!only(raw,['metabolism','respiration','therapies','weight']))return null;
+    if(!only(raw,['metabolism','respiration','therapies','weight','renalReserve']))return null;
     const patient={};
     if(raw.metabolism!==undefined){
       const {limits,bloodChemistryLimits}=root.SimtactMetabolism;
@@ -69,6 +69,10 @@
       const {airwayObstructed}=patient.respiration;
       if(airwayObstructed!==undefined&&patient.metabolism?.airwayObstructed!==undefined&&
         airwayObstructed!==patient.metabolism.airwayObstructed)return null;
+    }
+    if(raw.renalReserve!==undefined){
+      if(!within(raw.renalReserve,[0,100]))return null;
+      patient.renalReserve=raw.renalReserve;
     }
     if(raw.weight!==undefined){
       if(!within(raw.weight,root.SimtactPharmacology.limits.weightRange))return null;

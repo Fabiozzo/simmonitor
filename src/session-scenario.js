@@ -1,3 +1,4 @@
+import {initializeRenal} from "./session-renal.js";
 import '../public/scenario-core.js';
 import {observedVitals} from './session-variability.js';
 import '../public/disease-core.js';
@@ -40,15 +41,17 @@ function visibleDefinition(document,caseId,parsed) {
     fasi:parsed.phases,diseaseScenario:parsed.specification};
 }
 
+
 function stagePatient(state,plan,run) {
   const {initial,patient}=plan.definition.diseaseScenario;
   const {airwayObstructed,...airwaySettings}=patient?.respiration??{};
   const metabolismSettings={...patient?.metabolism,
     ...(airwayObstructed===undefined?{}:{airwayObstructed})};
   const {hemoglobin}=metabolism.cleanSettings(metabolismSettings);
+  const therapy=engine.initialTherapy(patient);
   return {...clearPatient(state),...plan.initialState,skin:plan.definition.monitor,
     caseId:plan.definition.id,phaseIdx:0,metabolismSettings,airwaySettings,
-    therapy:engine.initialTherapy(patient),disease:{...disease.initialize(initial,{hemoglobin}),generation:run},
+    therapy,renal:initializeRenal(patient?.renalReserve,therapy),disease:{...disease.initialize(initial,{hemoglobin}),generation:run},
     scenario:{caseId:plan.definition.id,mode:plan.definition.diseaseScenario.mode,generation:run,
       phaseRevision:1,phaseIdx:0,status:'running',elapsed:0,phaseStartedAt:0,override:null,lastAction:null},
     scenarioPlan:{...plan,applied:[]}};

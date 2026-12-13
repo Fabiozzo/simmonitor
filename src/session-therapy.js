@@ -1,4 +1,4 @@
-import '../public/pharmacology-core.js';
+import {stepRenal,initializeRenal,receiveFluid,volumeEffects} from './session-renal.js';
 import {physiologyPatient} from './session-eligibility.js';
 
 const engine = globalThis.SimtactPharmacology;
@@ -15,7 +15,7 @@ const administration = new Set(['dose','start']);
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 
 export function requiresIntegratedTherapy(action) {
-  return administration.has(action?.type) && (engine.isNeuroRespiratoryDrug(action.drug) || ['nitroglycerin','norepinephrine','dobutamine'].includes(action.drug));
+  return administration.has(action?.type) && (engine.isNeuroRespiratoryDrug(action.drug) || ['furosemide','nitroglycerin','norepinephrine','dobutamine'].includes(action.drug));
 }
 
 export function issueTherapy(state,clock,action,activate) {
@@ -37,21 +37,26 @@ export function issueTherapy(state,clock,action,activate) {
   // A replay of the first command can arrive without a run after it already acquired the clock.
   if (therapy===current) return {duplicate:true};
   if (action.run!==clock?.run) return {reason:'stale'};
+  const renal=state.renal?receiveFluid(state.renal,therapy):
+    action.drug==='furosemide'?initializeRenal(100,therapy,true):null;
+  const changes=renal?{therapy,renal}:{therapy};
   if (administration.has(action.type) && !clock) {
     const started = activate?.() ?? {reason:'unavailable'};
     if (started.reason) return started;
-    return {...started,state:{...started.state,therapy},acquired:true};
+    return {...started,state:{...started.state,...changes},acquired:true};
   }
-  return {state:{...state,therapy},clock};
+  return {state:{...state,...changes},clock};
 }
 
 export function advanceTherapy(state,seconds,perfusion) {
   if (!state.therapy || seconds<=0) return state;
-  let therapy=state.therapy;
+  let {therapy,renal}=state;
   for (let elapsed=0;elapsed<seconds;elapsed+=0.5) {
-    therapy=engine.stepTherapy(therapy,Math.min(0.5,seconds-elapsed),{perfusion});
+    const dt=Math.min(0.5,seconds-elapsed);
+    therapy=engine.stepTherapy(therapy,dt,{perfusion});
+    if(therapy&&renal)renal=stepRenal({...state,renal},therapy,dt,perfusion);
   }
-  return therapy ? {...state,therapy} : state;
+  return therapy ? {...state,therapy,...(renal?{renal}:{})} : state;
 }
 
 export function sympatheticReserve(state,hemo=state.hemo) {
@@ -64,15 +69,15 @@ export function sympatheticReserve(state,hemo=state.hemo) {
 
 export function therapyEffects(state,intrinsicRate=state.therapyElectrical?.hr ?? state.hr) {
   if (!state.therapy) return undefined;
-  return engine.deriveTherapy(state.therapy,{rhythm:state.rhythm,intrinsicRate,
+  return volumeEffects(state,engine.deriveTherapy(state.therapy,{rhythm:state.rhythm,intrinsicRate,
     paceElectrical:state.rhythm==='paced' || !!state.resusPacing?.electrical,
-    pumpFunction:state.resus?.substrate?.contractility,sympatheticReserve:sympatheticReserve(state)});
+    pumpFunction:state.resus?.substrate?.contractility,sympatheticReserve:sympatheticReserve(state)}));
 }
 
 export function conventionalTherapyEffects(state,hemo,withoutSupport=false) {
   const rate = hemo.autonomic?.drivers.hr ?? hemo.inputs.hr;
-  return engine.deriveConventionalTherapy(state.therapy,rate,{sympatheticReserve:sympatheticReserve(state,hemo),
-    pumpFunction:hemo.autonomic?.drivers.contractility??hemo.inputs.contractility,withoutSupport});
+  return volumeEffects(state,engine.deriveConventionalTherapy(state.therapy,rate,{sympatheticReserve:sympatheticReserve(state,hemo),
+    pumpFunction:hemo.autonomic?.drivers.contractility??hemo.inputs.contractility,withoutSupport}));
 }
 
 export function resuscitationElectricalProjection(state,effects) {

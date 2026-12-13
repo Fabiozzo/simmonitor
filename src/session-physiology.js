@@ -298,6 +298,8 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   delete patch.resus;
   delete patch.resusPacing;
   delete patch.hemoHandoff;
+  delete patch.renal;
+  delete patch.urineMl;
   delete patch.therapy;
   delete patch.therapyElectrical;
   delete patch.cardioPulmonary;

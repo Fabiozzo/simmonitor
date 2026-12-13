@@ -39,6 +39,7 @@ export function diseaseLungInputs(state) {
 
 function retainedCrystalloid(state) {
   const {weight,compartments} = state.therapy ?? {};
+  if(state.renal&&weight>0)return Math.max(0,state.renal.vascular)/(70*weight);
   const atEffectSite = compartments?.crystalloid?.effect;
   // The PK pool contains delivered fluid in mL. Reuse its 30% retention and
   // nominal blood volume of 70 mL/kg for dilution only, not for preload again.

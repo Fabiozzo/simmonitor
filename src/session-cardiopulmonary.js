@@ -116,7 +116,8 @@ export function advanceCirculation(cardiorespiration,seconds,{hemo,effects,basel
     : modifiers.rvFunction-0.65*hemo.inputs.obstruction;
   const circulation = coupling.stepCirculation(cardiorespiration.circulation,seconds,{
     transit:!!cardiorespiration.variation,
-    mechanics:cardiorespiration.mechanics,baseline,volume:drivers.volume,fluid:effects?.volume,
+    mechanics:cardiorespiration.mechanics,baseline,volume:drivers.volume+Math.min(0,effects?.volume??0),
+    fluid:Math.max(0,effects?.volume??0),
     contractility:drivers.contractility,obstruction:drivers.obstruction,
     venousTone:100*(hemo.autonomic.responses?.vasoconstrictor??hemo.autonomic.response??0)+(modifiers?.venousTone??0)+(effects?.venousTone??0),
     leftCongestion:modifiers?.leftCongestion,

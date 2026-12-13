@@ -258,3 +258,13 @@ test('NIBP counts each deflation sample once, rejects failed readings and preser
   legacy.sampleNibp(); legacy.s.sys=140; legacy.finishNibp();
   assert.equal(legacy.nibp.sys,140);
 });
+
+test('monitor keeps measured urine including zero, never echoes renal data as instructor edits',()=>{
+  for(const urineMl of [0,53]){
+    const patient=clean({...DEF,urineMl});
+    assert.equal(patient.urineMl,urineMl);
+    const edit=Sync.editableState({...patient,renal:{reserve:22}});
+    assert.ok(!('urineMl' in edit)&&!('renal' in edit));
+  }
+  assert.equal(clean({...DEF,urineMl:-1}).urineMl,null);
+});

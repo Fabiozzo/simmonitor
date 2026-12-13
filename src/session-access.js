@@ -152,6 +152,7 @@ export function deviceState(state,role) {
     view.circulation={source,rate:source==="compressions" ? resus.rate : 0};
   } else if (state.hemoHandoff) view.circulation={source:"spontaneous",rate:0};
   if (role==="monitor") {
+    if(state.renal)view.urineMl=Math.floor(state.renal.urine);
     if(state.patientRevision)view.patientRevision=state.patientRevision;
     view.show=show;
     view.lim=flags(state.lim,Object.keys(limits));

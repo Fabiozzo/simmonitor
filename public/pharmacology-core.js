@@ -36,6 +36,7 @@
     epinephrine:{scale:350, arrival:5, effect:9, halfLife:65,
       chronotropy:38,inotropy:34,arterialTone:70,coronaryPerfusion:20,conduction:0.12},
     // Simulation scale only. Arrival and clearance use the common flow model.
+    furosemide:{scale:30000,arrival:45,effect:270,halfLife:1800},
     nitroglycerin:{scale:160, arrival:5, effect:12, halfLife:180},
     norepinephrine:{scale:30, arrival:5, effect:10, halfLife:40,
       chronotropy:5,inotropy:13,arterialTone:95,venousTone:63},
@@ -69,6 +70,8 @@
   };
 
   function makeCatalog(drug){
+    if(drug==='furosemide')return Object.freeze({bolusUnits:Object.freeze(['mg']),
+      rateUnits:Object.freeze(['mg/h']),routes:Object.freeze(['iv'])});
     if(drug==='nitroglycerin')return Object.freeze({bolusUnits:Object.freeze([]),
       rateUnits:Object.freeze(['mcg/min','mg/h']),routes:Object.freeze(['iv'])});
     const bolusUnits=Object.freeze(drug==='crystalloid'?['mL','mL/kg']:['mcg','mg','mcg/kg','mg/kg']);
@@ -128,7 +131,7 @@
       !Array.isArray(raw.journal)||raw.journal.length>maxJournal||
       !object(raw.compartments))return null;
     const missing=ids.filter(drug=>!Object.hasOwn(raw.compartments,drug));
-    if(missing.some(drug=>(drug!=='nitroglycerin'&&!isNeuroRespiratoryDrug(drug))||raw.infusions.some(entry=>entry?.drug===drug)||
+    if(missing.some(drug=>(drug!=='nitroglycerin'&&drug!=='furosemide'&&!isNeuroRespiratoryDrug(drug))||raw.infusions.some(entry=>entry?.drug===drug)||
         raw.journal.some(entry=>entry?.drug===drug)))return null;
     if(!ids.every(drug=>missing.includes(drug)||object(raw.compartments[drug])&&
         phases.every(key=>range(raw.compartments[drug][key],0,maxPool))))return null;
@@ -373,5 +376,6 @@
 
   root.SimtactPharmacology=Object.freeze({catalog,limits,convertAmount,initializeTherapy,cleanTherapy,
     hasTherapyActivity,isNeuroRespiratoryDrug,canAppend,applyTherapy,stepTherapy,deriveTherapy,deriveConventionalTherapy,
+    diureticIntensity:state=>normalized(state,"furosemide").intensity,
     deriveNeuroRespiratory,therapySummary});
 })(globalThis);

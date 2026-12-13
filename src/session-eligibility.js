@@ -16,7 +16,7 @@ export function scenarioControl(state,status,clearOverride=false) {
 export function clearPatient(state) {
   return {...state,hemo:null,hemoRun:'',hemoReason:'',hemoHandoff:null,
     cardioPulmonary:null,metabolism:null,metabolismSettings:null,pulseOxUsable:null,
-    therapy:null,therapyElectrical:null,egaSamples:[],airwaySettings:null,neurology:null,
+    renal:null,therapy:null,therapyElectrical:null,egaSamples:[],airwaySettings:null,neurology:null,
     resus:null,resusPacing:null,disease:null,diseaseResus:null,diseaseStatus:null,
     trend:0,trk:{},show:null,scenario:null,scenarioPlan:null};
 }

@@ -228,6 +228,7 @@ function therapyFields(patient,tr){
  const therapies=patient.therapies??(patient.therapies=[]);
  const catalog=root.SimtactPharmacology.catalog;
  const drugLabels=Object.fromEntries(Object.keys(catalog).map(key=>[key,key]));
+ drugLabels.furosemide=tr("Furosemide","Furosemid","Furosémide","Furosemide");
  drugLabels.nitroglycerin=tr("Nitroglicerina","Nitroglycerin","Trinitrine","Nitroglycerin");
  const add=node("button",tr("Aggiungi terapia","Therapie hinzufügen","Ajouter une thérapie","Add therapy"),"btn");
  add.type="button";
@@ -235,6 +236,11 @@ function therapyFields(patient,tr){
   const fields=node("div",undefined,"cc-scenario-fields");
   fields.append(labelled(tr("Peso per la terapia (kg)","Gewicht für die Therapie (kg)","Poids pour la thérapie (kg)","Therapy weight (kg)"),
    number("edScenarioWeight",patient.weight,[2,350],"any",value=>setOptional(patient,"weight",value))));
+  fields.append(labelled(tr("Riserva renale (% · vuoto = automatica alla prima furosemide)",
+    "Nierenreserve (% · leer = automatisch ab erster Furosemidgabe)",
+    "Réserve rénale (% · vide = automatique dès le premier furosémide)",
+    "Renal reserve (% · blank = automatic on first furosemide)"),
+   number("edScenarioRenal",patient.renalReserve,[0,100],1,value=>setOptional(patient,"renalReserve",value))));
   for(let i=0;i<therapies.length;i++){
    const item=therapies[i], prefix="edScenarioTherapy"+i;
    const row=node("div",undefined,"cc-scenario-fields cc-scenario-therapy");
