@@ -28,7 +28,7 @@ test('disease settings are additive, bounded and reject invalid profiles and inp
 });
 
 test('every profile scales with severity, selected history, progression and compensatory reserve',()=>{
-  for(const profile of [...profiles,'copd','pulmonary-edema']){
+  for(const profile of [...profiles,'copd','pulmonary-edema','scape','hf-congestion','lv-shock']){
     const levels=severities.map(severity=>make(profile,{severity}));
     assert.ok(levels[0].burden<levels[1].burden&&levels[1].burden<levels[2].burden,profile);
     const stable=make(profile,{priorMinutes:30});
@@ -135,7 +135,7 @@ test('causal relief accepts explicit progress only in the proper obstructive pro
 });
 
 test('domain evolution is independent of serialization and uses simulated intervals',()=>{
-  for(const profile of [...profiles,'copd','pulmonary-edema']){
+  for(const profile of [...profiles,'copd','pulmonary-edema','scape','hf-congestion','lv-shock']){
     const untreated=make(profile,{progression:true,priorMinutes:5});
     const settings={retainedCrystalloidFraction:0.2};
     const split=disease.advance(disease.advance(untreated,120,settings),180,settings);

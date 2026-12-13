@@ -10,8 +10,16 @@
     moderate:{burden:0.56,bloodLoss:0.27,bleedingRate:0.013},
     severe:{burden:0.84,bloodLoss:0.50,bleedingRate:0.022}
   });
+  // Illustrative relative gains and time constants (simulation seconds).
+  const leftProfiles=Object.freeze({
+    'pulmonary-edema':{pumpLoss:46,substrate:0.56,fill:95,drain:240},
+    scape:{pumpLoss:23,substrate:0.23,fill:40,drain:135},
+    'hf-congestion':{pumpLoss:48,substrate:0.56,fill:240,drain:600},
+    'lv-shock':{pumpLoss:79,substrate:0.67,fill:105,drain:300}
+  });
+  const leftProfile=profile=>Object.hasOwn(leftProfiles,profile)?{...leftProfiles[profile]}:null;
   const progressionMinutes=Object.freeze({
-    hemorrhage:null,'pulmonary-edema':28,copd:90,sepsis:32,'cardiogenic-left':28,'cardiogenic-right':28,
+    hemorrhage:null,scape:8,'hf-congestion':120,'lv-shock':22,'pulmonary-edema':28,copd:90,sepsis:32,'cardiogenic-left':28,'cardiogenic-right':28,
     'pulmonary-embolism':25,'tension-pneumothorax':9
   });
   const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate','autoPea'];
@@ -61,7 +69,7 @@
         hemorrhage:{bloodLoss,redCellMass:1-bloodLoss,retainedCrystalloid:0,
           initialHemoglobin:bounded(hemoglobin,2,25,13),bleedingRate}};
     }
-    if(profile==='pulmonary-edema'){
+    if(leftProfile(profile)){
       const burden=progression?advanceBurden(base.burden,priorMinutes,profile):base.burden;
       return {...base,burden,congestion:0.65*burden,distress:0.65*burden};
     }
@@ -71,7 +79,7 @@
   function isDisease(state){
     if(state?.version!==1||!validateSettings(state.config)||!within(state.elapsed,0,Number.MAX_SAFE_INTEGER)||
        !within(state.burden,0,1)||!within(state.source,0,1))return false;
-    if(state.config.profile==='pulmonary-edema')return within(state.congestion,0,1)&&within(state.distress,0,1);
+    if(leftProfile(state.config.profile))return within(state.congestion,0,1)&&within(state.distress,0,1);
     if(state.config.profile!=='hemorrhage')return true;
     const ledger=state.hemorrhage;
     return within(ledger?.bloodLoss,0,maxBloodLoss)&&within(ledger.redCellMass,0,1)&&
@@ -136,11 +144,20 @@
         microcirculation:1-0.63*burden,oxygenUse:1-0.34*burden,demand:1+0.45*burden,
         clearance:1-0.59*burden,stress:0.85*burden};
     }
-    if(profile==='pulmonary-edema'){
+    if(leftProfile(profile)){
       const {congestion,distress}=state;
-      return {...neutral,contractility:-46*burden,lvFunction:100-46*burden,
+      const loss=leftProfile(profile).pumpLoss*burden;
+      const common={...neutral,contractility:-loss,lvFunction:100-loss,
         svr:18*burden+16*distress,stress:0.45*distress,
         complianceMultiplier:1-0.56*congestion,shunt:32*congestion};
+      if(profile==='scape'){
+        // Venoconstriction redistributes the existing volume.
+        const surge=burden*(0.30+0.70*distress);
+        return {...common,venousTone:100*surge,svr:100*surge,stress:0.85*surge};
+      }
+      if(profile==='hf-congestion')return {...common,volume:24*burden,svr:14*burden+10*distress};
+      if(profile==='lv-shock')return {...common,svr:45*burden+10*distress};
+      return common;
     }
     if(profile==='cardiogenic-left'){
       return {...neutral,contractility:-82*burden,shunt:28*burden};
@@ -161,5 +178,5 @@
       alveolarDeadSpace:15*unrelieved,complianceMultiplier:1-0.50*unrelieved};
   }
 
-  root.SimtactDisease=Object.freeze({validateSettings,initialize,advance,availableInterventions,intervene,modifiers});
+  root.SimtactDisease=Object.freeze({leftProfile,validateSettings,initialize,advance,availableInterventions,intervene,modifiers});
 })(globalThis);

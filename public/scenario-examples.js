@@ -121,6 +121,39 @@
       }
     },
     {
+      profile:'scape',mode:'dynamic',severity:'severe',progression:false,priorMinutes:0,reserve:45,
+      stato:{hr:112,sys:202,dia:116,spo2:86,rr:32,temp10:370,lRecl:65},
+      metabolism:{hemoglobin:14,lactate:2,bicarbonate:23,paco2:34},
+      translations:{
+        it:['SCAPE · edema polmonare ipertensivo','Dispnea improvvisa e ipertensione marcata.','In pochi minuti compaiono ortopnea e sudorazione. Peso riferito stabile.','Rivalutazione','Confrontare pressione, sforzo respiratorio ed EGA nel tempo.'],
+        de:['SCAPE · hypertensives Lungenödem','Plötzliche Dyspnoe bei starker Hypertonie.','Binnen Minuten Orthopnoe und Schweissausbruch. Gewicht unverändert.','Verlauf','Blutdruck, Atemarbeit und BGA im Verlauf vergleichen.'],
+        fr:['SCAPE · œdème pulmonaire hypertensif','Dyspnée brutale et hypertension marquée.','Orthopnée et sueurs en quelques minutes. Poids stable.','Réévaluation','Comparer la pression, le travail respiratoire et les gaz du sang.'],
+        en:['SCAPE · hypertensive pulmonary oedema','Abrupt breathlessness and severe hypertension.','Orthopnoea and sweating within minutes. No recent weight gain.','Reassessment','Compare blood pressure, respiratory effort and blood gases over time.']
+      }
+    },
+    {
+      profile:'hf-congestion',mode:'dynamic',severity:'severe',progression:false,priorMinutes:0,reserve:65,
+      stato:{hr:96,sys:126,dia:80,spo2:90,rr:26,temp10:370,lRecl:65},
+      metabolism:{hemoglobin:13,lactate:1.7,bicarbonate:25,paco2:39},
+      translations:{
+        it:['Scompenso cardiaco congestizio','Dispnea progressiva e aumento ponderale.','Ortopnea da tre notti, edemi declivi e aumento di 4 kg in una settimana.','Rivalutazione','Confrontare il sollievo respiratorio con la persistenza della congestione.'],
+        de:['Herzinsuffizienz mit Volumenüberlastung','Zunehmende Dyspnoe und Gewichtszunahme.','Seit drei Nächten Orthopnoe, Beinödeme und 4 kg Gewichtszunahme in einer Woche.','Verlauf','Atemerleichterung und verbleibende Stauung vergleichen.'],
+        fr:['Insuffisance cardiaque congestive','Dyspnée progressive et prise de poids.','Orthopnée depuis trois nuits, œdèmes des jambes et prise de 4 kg en une semaine.','Réévaluation','Comparer le soulagement respiratoire et la congestion résiduelle.'],
+        en:['Congestive heart failure','Progressive breathlessness and weight gain.','Three nights of orthopnoea, leg swelling and a 4 kg weight gain in one week.','Reassessment','Compare respiratory relief with persistent congestion.']
+      }
+    },
+    {
+      profile:'lv-shock',mode:'dynamic',severity:'severe',progression:false,priorMinutes:0,reserve:45,
+      stato:{hr:108,sys:82,dia:57,spo2:89,rr:28,temp10:366,lRecl:65},
+      metabolism:{hemoglobin:14,lactate:4,bicarbonate:19,paco2:34},
+      translations:{
+        it:['Shock cardiogeno con edema polmonare','Insufficienza di pompa e ipoperfusione.','Estremità fredde, polso debole, oliguria riferita e rantoli bilaterali.','Rivalutazione','Confrontare ossigenazione, portata, pressione e lattato.'],
+        de:['Kardiogener Schock mit Lungenödem','Pumpversagen und Minderperfusion.','Kalte Extremitäten, schwacher Puls, Oligurie und beidseits Rasselgeräusche.','Verlauf','Oxygenierung, Herzzeitvolumen, Blutdruck und Laktat vergleichen.'],
+        fr:['Choc cardiogénique avec œdème pulmonaire','Défaillance de pompe et hypoperfusion.','Extrémités froides, pouls faible, oligurie et crépitants bilatéraux.','Réévaluation','Comparer oxygénation, débit, pression et lactate.'],
+        en:['Cardiogenic shock with pulmonary oedema','Pump failure and hypoperfusion.','Cold extremities, weak pulse, reduced urine output and bilateral crackles.','Reassessment','Compare oxygenation, cardiac output, blood pressure and lactate.']
+      }
+    },
+    {
       profile:'pulmonary-edema',mode:'dynamic',severity:'severe',progression:false,priorMinutes:0,reserve:75,
       stato:{hr:105,sys:148,dia:88,spo2:88,rr:28,drive:28,etco2:32,temp10:370,lRecl:65},
       metabolism:{hemoglobin:14,lactate:2,bicarbonate:23,paco2:36},
@@ -170,7 +203,7 @@
       return {
         id:'sim-ex-'+profile,titolo,descrizione,categoria:categories[lang],monitor:'icu',builtin:true,media:[],
         diseaseScenario:{version:1,mode,initial:{profile,severity,progression,priorMinutes,reserve},
-          patient:{metabolism:{...metabolism},...(['copd','pulmonary-edema'].includes(profile)?{respiration:{variability:true}}:{})}},
+          patient:{metabolism:{...metabolism},...(['copd','pulmonary-edema','scape','hf-congestion','lv-shock'].includes(profile)?{respiration:{variability:true}}:{})}},
         fasi:[
           {nome:titolo,note:entryNote,stato:{rhythm:'sinus',co2On:true,...stato},nibp:true,trend:0,mostra:'',
             dopo:[{label:review,fase:1,tipo:'',intervento:''}]},

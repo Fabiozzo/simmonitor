@@ -407,7 +407,7 @@
 
   // Measurement policy of the authored COPD and pulmonary oedema exercises, independent of gas kinetics.
   function egaOnlyCO2(state){
-    return (state?.caseId==='b-resp'||['copd','pulmonary-edema'].includes(state?.disease?.config?.profile)) && !!state.vent?.on && modeFlags(state.vent.mode).niv;
+    return (state?.caseId==='b-resp'||['copd','pulmonary-edema','scape','hf-congestion','lv-shock'].includes(state?.disease?.config?.profile)) && !!state.vent?.on && modeFlags(state.vent.mode).niv;
   }
 
   root.SimtactRespiratory=Object.freeze({

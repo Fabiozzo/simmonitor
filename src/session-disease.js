@@ -32,7 +32,7 @@ export function diseaseLungInputs(state) {
   if (!modifiers || (state.vevt==='pnx' && state.disease.config.profile==='tension-pneumothorax')) return null;
   const {complianceMultiplier=1,shunt=0,alveolarDeadSpace=0,thoracicPressure=0} = modifiers;
   if (complianceMultiplier===1 && shunt===0 && alveolarDeadSpace===0 && thoracicPressure===0) return null;
-  const edema=state.disease.config.profile==='pulmonary-edema';
+  const edema=disease.leftProfile(state.disease.config.profile);
   return {...(edema?{lRecl:state.lRecl??65}:{}),lC:(state.lC??50)*complianceMultiplier,lShunt:(state.lShunt??5)+shunt,
     lVd:(state.lVd??5)+alveolarDeadSpace,thoracicPressure};
 }
@@ -47,15 +47,16 @@ function retainedCrystalloid(state) {
 
 // Relative congestion, not a wedge pressure or a measured lung water volume.
 // Read the preceding sample so mechanics never depend on their own output.
-function advanceEdema(patient,next,seconds){
+function advanceEdema(patient,next,seconds,profile){
   const cp=patient.cardioPulmonary;
   if(!cp?.mechanics||patient.resus)return next;
   const {mechanics:m,circulation:c,gas}=cp;
   const bound=x=>Math.min(1,Math.max(0,x));
   const relax=(x,target,tau)=>x+(bound(target)-x)*-Math.expm1(-seconds/tau);
-  const load=0.56*next.burden+0.45*(c.lvAfterload-1)+
+  // Differentiate hydrostatic load from redistribution and pump failure.
+  const load=profile.substrate*next.burden+0.45*(c.lvAfterload-1)+
     0.012*(c.stressed-30)-0.055*(c.pleuralPressure+4.3);
-  const congestion=relax(next.congestion,load,load>next.congestion?95:240);
+  const congestion=relax(next.congestion,load,load>next.congestion?profile.fill:profile.drain);
   const hypoxia=bound((95-gas.sao2)/15);
   const distress=relax(next.distress,0.85*congestion+0.35*hypoxia-0.042*(m.muscleAssist??0),14);
   return {...next,congestion,distress};
@@ -65,7 +66,8 @@ export function advanceDisease(state,seconds,{hemorrhageFlowFraction}={}) {
   if (!state.disease || seconds<=0) return state;
   const next=disease.advance(state.disease,seconds,
     {retainedCrystalloidFraction:retainedCrystalloid(state),hemorrhageFlowFraction});
-  return {...state,disease:next?.config.profile==='pulmonary-edema'?advanceEdema(state,next,seconds):next};
+  const profile=disease.leftProfile(next?.config.profile);
+  return {...state,disease:profile?advanceEdema(state,next,seconds,profile):next};
 }
 
 export function applyDiseaseCommand(state,clock,command,generation) {

@@ -1279,7 +1279,7 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       }
       assert.ok(!monitor.messages.some(frame=>frame.t.startsWith('scenario-')));
 
-      const examples=['hemorrhage','sepsis','pulmonary-edema','cardiogenic-left','cardiogenic-right','pulmonary-embolism','tension-pneumothorax'];
+      const examples=['hemorrhage','sepsis','scape','hf-congestion','lv-shock','pulmonary-edema','cardiogenic-left','cardiogenic-right','pulmonary-embolism','tension-pneumothorax'];
       let before=old;
       for (const profile of examples) {
         const caseId='sim-ex-'+profile;

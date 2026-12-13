@@ -4,8 +4,8 @@ import {issueScenario} from '../src/session-scenario.js';
 import {setIntegratedVentilator,validatedVentilator} from '../src/session-cardiopulmonary.js';
 import {advance} from './copd-response.mjs';
 
-export function startEdema(){
-  const doc=globalThis.SimtactScenarioExamples.cases().find(c=>c.id==='sim-ex-pulmonary-edema');
+export function startEdema(profile='pulmonary-edema'){
+  const doc=globalThis.SimtactScenarioExamples.cases().find(c=>c.id==='sim-ex-'+profile);
   return issueScenario({pz:'ADULTO',caseId:'',vlink:true,trk:{}},null,
     {type:'start',id:'test',caseId:doc.id},'owner',0,'first',doc);
 }
@@ -14,8 +14,8 @@ export function support(run,peep=8,dps=8,fio2=21){
   const vent=validatedVentilator({mode:'NIV',on:peep!==null,peep:peep??0,dps,fio2,h:174,sex:'m'});
   return {...run,state:setIntegratedVentilator(run.state,vent)};
 }
-export function courses(){
-  const initial=advance(startEdema(),60);
+export function courses(profile){
+  const initial=advance(startEdema(profile),60);
   const early=advance(support(initial),20);
   const niv=advance(early,280);
   return {initial,early,niv,unassisted:advance(initial,300),high:advance(support(initial,20),300),
