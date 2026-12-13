@@ -7,6 +7,7 @@ import {
 import {completeBloodGasResults} from './session-blood-gas.js';
 import {hasMetabolism, upgradeSessionMetabolism} from './session-metabolism.js';
 import {advanceDisease,applyDiseaseCommand,diseaseDrivers,diseaseModifiers,keepDiseaseForPatient} from './session-disease.js';
+import {loadingVolume} from './session-renal.js';
 import {clearPatient,managedScenario,scenarioControl} from './session-eligibility.js';
 import {
   activateResuscitationMetabolism, advanceResuscitation, editDuringResuscitation, issueResuscitation,
@@ -207,7 +208,7 @@ function advanceCompensation(state,seconds) {
   const effects = conventionalTherapyEffects(current,hemo);
   const integrated = hasCardiopulmonaryState(current);
   const cardiorespiration = integrated ? advanceCirculation(prepareRespiration(current,seconds),seconds,{
-    hemo,effects,modifiers,baseline:engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects)
+    hemo,effects,modifiers,loading:loadingVolume(current),baseline:engine.deriveHemodynamics(hemo.inputs,hemo.autonomic,effects)
   }) : undefined;
   const circulation = cardiorespiration?.circulation;
   const targets=diseaseDrivers(hemo.inputs,modifiers);

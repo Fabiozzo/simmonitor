@@ -37,8 +37,16 @@ export function issueTherapy(state,clock,action,activate) {
   // A replay of the first command can arrive without a run after it already acquired the clock.
   if (therapy===current) return {duplicate:true};
   if (action.run!==clock?.run) return {reason:'stale'};
-  const renal=state.renal?receiveFluid(state.renal,therapy):
+  let renal=state.renal?receiveFluid(state.renal,therapy):
     action.drug==='furosemide'?initializeRenal(100,therapy,true):null;
+  // A baseline describes the last new bag, never a rate change or a replay.
+  if(renal&&action.drug==='crystalloid'&&administration.has(action.type)){
+    const {sv,co}=state.diseaseStatus??{};
+    const venous=state.cardioPulmonary?.circulation?.venousPressure;
+    const baseline=!state.resus&&sv>0&&Number.isFinite(co)&&Number.isFinite(venous)?
+      {sv,co,venous,at:current.elapsed,intake:current.fluidDelivered,generation:state.disease?.generation}:null;
+    renal={...renal,baseline};
+  }
   const changes=renal?{therapy,renal}:{therapy};
   if (administration.has(action.type) && !clock) {
     const started = activate?.() ?? {reason:'unavailable'};

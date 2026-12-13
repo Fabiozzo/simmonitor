@@ -277,7 +277,8 @@ function create(regia,tr,openPhysiology) {
  const urine=node("p","note cc-therapy-urine");
  const renal=node("details","cc-therapy-details");
  const metrics=node("p","note");
- renal.append(node("summary","",tr("Funzione renale simulata","Simulierte Nierenfunktion","Fonction rénale simulée","Simulated renal function")),metrics);
+ const comparison=node("p","note cc-fluid-comparison");
+ renal.append(node("summary","",tr("Emodinamica e funzione renale simulate","Simulierte Hämodynamik und Nierenfunktion","Hémodynamique et fonction rénale simulées","Simulated haemodynamics and renal function")),comparison,metrics);
  doses.append(infusions,noInfusions,fluids,urine,renal,effectsPanel);
  panel.append(doses);
 
@@ -523,6 +524,17 @@ function create(regia,tr,openPhysiology) {
    urine.textContent=tr("Diuresi","Diurese","Diurèse","Urine output")+" "+ml(Math.floor(r.urine))+
     " · "+measure(Math.round(r.rate),"mL/h")+" ("+measure(Math.round(100*r.rate/state.weight)/100,"mL/kg/h")+") · "+
     tr("Cristalloidi − urine","Kristalloide − Urin","Cristalloïdes − urines","Crystalloids − urine")+" "+ml(r.intake-r.urine);
+   const b=r.baseline, status=patient.diseaseStatus;
+   const venous=patient.cardioPulmonary?.circulation?.venousPressure;
+   comparison.hidden=!b||b.generation!==patient.disease?.generation||!!patient.resus||
+    !Number.isFinite(venous)||!Number.isFinite(status?.sv)||!Number.isFinite(status.co)||!(b.sv>0);
+   if(!comparison.hidden){
+    const pair=(x,y,unit)=>formats.number.format(Math.round(10*x)/10)+" → "+measure(Math.round(10*y)/10,unit);
+    comparison.textContent=tr("Dall’ultimo avvio di cristalloidi","Seit letzter Kristalloidgabe","Depuis le dernier début de perfusion de cristalloïdes","Since last crystalloid start")+
+     " · "+simTime(state.elapsed-b.at)+" · "+ml(state.fluidDelivered-b.intake)+
+     " · SV "+pair(b.sv,status.sv,"mL")+" ("+measure(Math.round(100*(status.sv/b.sv-1)),"%")+")"+
+     " · CO "+pair(b.co,status.co,"L/min")+" · "+tr("P venosa","Venendruck","P veineuse","Venous pressure")+" "+pair(b.venous,venous,"mmHg");
+   }
    metrics.textContent=(r.gfr==null?"":tr("Gradiente","Gradient","Gradient","Gradient")+" "+
     measure(Math.round(r.gradient),"mmHg")+" · GFR "+measure(Math.round(r.gfr),"mL/min")+" · ")+
     tr("Δ intravascolare","Δ intravasal","Δ intravasculaire","Intravascular Δ")+" "+ml(r.vascular)+" · "+

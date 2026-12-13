@@ -26,7 +26,9 @@
   }
   function cleanCirculation(raw){
     if(raw?.version!==1||!Object.keys(fields).every(key=>Number.isFinite(raw[key])))return null;
-    return {version:1,...(Number.isFinite(raw.rightFactor)?{
+    return {version:1,...(Number.isFinite(raw.pulmonaryLoad)?{
+      pulmonaryLoad:bounded(raw.pulmonaryLoad,0,1,0)
+    }:{}),...(Number.isFinite(raw.rightFactor)?{
       rightFactor:bounded(raw.rightFactor,...fields.strokeFactor),
       rvSensitivity:bounded(raw.rvSensitivity,0,2,0)
     }:{}),
@@ -45,6 +47,29 @@
       0.90*distended+0.025*trapped),...fields.pulmonaryResistance);
   }
 
+  // Added vascular volume is already in total. Only its incremental conversion
+  // to forward flow and filling pressure changes here. See docs/A1-FLUID.md.
+  function fluidLoad(context,total,rightFunction,leftFunction){
+    const added=bounded(context.loading,0,45,0);
+    const deficit=Math.max(0,nominalVolume-bounded(context.volume,30,130,100));
+    const surplus=Math.max(0,added-deficit);
+    const full=bounded((total-100)/25,0,1,0);
+    const right=bounded((100-rightFunction)/70,0,1,0);
+    const left=bounded((100-leftFunction)/65,0,1,0);
+    const wet=bounded(context.leftCongestion,0,1,0);
+    // A weak pump can be intolerant even on the rising limb of the curve.
+    const exposed=surplus+(added-surplus)*bounded((total-60)/40,0,1,0);
+    const systemic=Math.max(right,0.48*left,0.4*full);
+    const pulmonary=Math.max(wet,left*0.75);
+    const limited=Math.max(right,left,wet,full*0.75);
+    return {
+      // Flatten the existing rising preload curve without adding a second gain.
+      plateau:1/(1+0.006*limited*surplus),
+      pressure:Math.min(14,0.43*systemic*exposed),
+      lung:Math.min(1,0.032*pulmonary*exposed)
+    };
+  }
+
   function stepCirculation(raw,dt,context={}){
     const previous=cleanCirculation(raw)??initializeCirculation();
     if(!Number.isFinite(dt)||dt<=0)return previous;
@@ -60,7 +85,10 @@
     const stressedTarget=bounded(restingStressed+redistribution,3,total,restingStressed);
     const stressed=bounded(approach(previous.stressed,stressedTarget,step,2.4),3,total,stressedTarget);
     const unstressed=total-stressed;
-    const pmsf=3+0.37*stressed; // illustrative venous capacitance slope
+    const added=fluidLoad(context,total,rightFunction,leftFunction);
+    // Reduced capacitance raises systemic and atrial pressure together.
+    // Preserve the reference gradient so pressure alone cannot create flow.
+    const pmsf=3+0.37*stressed+added.pressure; // illustrative venous capacitance slope
     const pleuralPressure=approach(previous.pleuralPressure,
       bounded(mechanics?.pleuralPressure,...fields.pleuralPressure),step,3);
     const pleural=(pleuralPressure-restingPleuralPressure)*mmHgPerCmH2O;
@@ -86,14 +114,14 @@
     // Relative loads change the slope of that response once. The existing model
     // remains responsible for the original influence of volume and inotropy.
     const fillingRange=7; // mmHg from the response intercept to its reference point
-    const zeroFlowAtrial=restingAtrial+pleural-fillingRange;
+    const zeroFlowAtrial=restingAtrial+added.pressure+pleural-fillingRange;
     const potential=pmsf-zeroFlowAtrial;
     const excess=Math.max(0,potential-referenceGradient-fillingRange);
     const drive=Math.max(0,potential-0.8*congestion*excess);
-    const atLoad=load=>bounded(drive/(referenceGradient+fillingRange/(rightResponse(load)*lvFactor)),
+    const atLoad=load=>bounded(added.plateau*drive/(referenceGradient+fillingRange/(rightResponse(load)*lvFactor)),
       ...fields.strokeFactor);
     const target=atLoad(rvAfterload);
-    const capacity=pmsf/referenceGradient; // atmospheric outflow floor avoids negative atrial suction
+    const capacity=(pmsf-added.pressure)/referenceGradient; // atmospheric outflow floor avoids negative atrial suction
     // Optional transit of the relative loading signal. Preserve the same
     // equilibrium and do not apply preload or ventricular gains twice.
     const transit=context.transit===true;
@@ -108,7 +136,7 @@
     const venousPressure=Math.max(0,pmsf-gradient);
     const uncoupledFlow=bounded(baseline?.co,0,30,5.25);
     const venousReturn=bounded(uncoupledFlow*rightFactor,...fields.venousReturn);
-    return cleanCirculation({version:1,...(transit?{rightFactor,rvSensitivity}:{}),strokeFactor,venousPressure,pleuralPressure,pmsf,gradient,
+    return cleanCirculation({version:1,...(added.lung>0?{pulmonaryLoad:added.lung}:{}),...(transit?{rightFactor,rvSensitivity}:{}),strokeFactor,venousPressure,pleuralPressure,pmsf,gradient,
       venousReturn,stressed,unstressed,pulmonaryResistance:resistance,rvAfterload,lvAfterload});
   }
 

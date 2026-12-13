@@ -1297,6 +1297,13 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
           assert.equal(current.renal.reserve,100);
           const view=await stateAfter(liveMonitor,example.rev,s=>s.urineMl===0);
           assert.ok(!view.renal&&!view.therapy);
+          const bag=randomUUID();
+          observer.send('therapy',{type:'dose',id:bag,run,drug:'crystalloid',route:'iv',dose:250,unit:'mL'});
+          current=await stateAfter(observer,current.rev,s=>s.therapy?.journal.some(x=>x.id===bag));
+          assert.equal(current.renal.intake,250);
+          assert.ok(current.renal.baseline.sv>0);
+          const participant=await stateAfter(liveMonitor,current.rev-1);
+          assert.ok(!participant.renal&&!participant.therapy&&!participant.diseaseStatus);
         }
         if(profile==='lv-shock'){
           const run=example.hemoRun;

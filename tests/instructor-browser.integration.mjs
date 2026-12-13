@@ -388,6 +388,7 @@ async function startScenario(page,{duplicate=false}={}){
     for(const [key,value] of Object.entries(authoredBloodChemistry)){
       await page.locator('#edScenarioMetabolism-'+key).fill(String(value));
     }
+    await page.locator('#edScenarioRenal').fill('100');
     await page.getByRole('button',{name:'Salva caso',exact:true}).click();
     const saved=page.locator('#rMyCases .ccard').filter({has:page.getByRole('heading',{name:copyTitle,exact:true})});
     await saved.getByRole('button',{name:'Modifica',exact:true}).click();
@@ -612,6 +613,10 @@ async function checkEducationalWorkflow(owner,monitor){
   await owner.locator('#ccTherapyUnit').selectOption('mL');
   await owner.locator('#ccTherapies form button[type=submit]').first().click();
   await owner.waitForFunction(()=>Regia.s.therapy?.journal?.some(item=>item.drug==='crystalloid'));
+  const fluidComparison=owner.locator('#ccTherapies .cc-fluid-comparison');
+  await fluidComparison.locator('..').locator('summary').click();
+  await fluidComparison.waitFor({state:'visible'});
+  assert.match(await fluidComparison.innerText(),/250 mL.*SV.*→.*CO.*mmHg/);
   await closeAction(owner);
   await owner.locator('#ccPause').click();
   await status(owner,'paused');

@@ -110,12 +110,12 @@ export function activateMetabolism(state,perfusion,{reset=false,mechanics}={}) {
   return initializeSessionMetabolism(patient,effectiveMetabolicMechanics(patient,breathing),perfusion,{reset});
 }
 
-export function advanceCirculation(cardiorespiration,seconds,{hemo,effects,baseline,modifiers}) {
+export function advanceCirculation(cardiorespiration,seconds,{hemo,effects,baseline,modifiers,loading}) {
   const drivers = hemo.autonomic.drivers;
   const rightFunction = modifiers?.rvFunction==null ? undefined
     : modifiers.rvFunction-0.65*hemo.inputs.obstruction;
   const circulation = coupling.stepCirculation(cardiorespiration.circulation,seconds,{
-    transit:!!cardiorespiration.variation,
+    transit:!!cardiorespiration.variation,loading,
     mechanics:cardiorespiration.mechanics,baseline,volume:drivers.volume+Math.min(0,effects?.volume??0),
     fluid:Math.max(0,effects?.volume??0),
     contractility:drivers.contractility,obstruction:drivers.obstruction,

@@ -60,7 +60,7 @@ function advanceEdema(patient,next,seconds,profile){
   // Accumulation also responds to loss of forward stroke volume. Avoid
   // interpreting high venous tone as newly administered volume.
   const backlog=next.config.profile==='pulmonary-edema'?0:0.25*Math.max(0,1-c.strokeFactor);
-  const target=load+backlog;
+  const target=load+backlog+(c.pulmonaryLoad??0);
   const congestion=relax(next.congestion,target,target>next.congestion?profile.fill:profile.drain);
   const hypoxia=bound((95-gas.sao2)/15);
   const distress=relax(next.distress,0.85*congestion+0.35*hypoxia-0.042*(m.muscleAssist??0),14);

@@ -11,6 +11,7 @@ export function initializeRenal(reserve,therapy,late=false){
   // On late activation preserve the preload already attributed to previous fluids.
   const vascular=late?bloodVolume(therapy)*pk.deriveTherapy(therapy).volume/100:intake;
   return {reserve:reserve??100,intake,urine:0,vascular,interstitial:intake-vascular,
+    ...(late&&intake>0?{priorIntake:intake}:{}),
     gradient:null,gfr:null,rate:0};
 }
 
@@ -23,6 +24,14 @@ export function volumeEffects(state,effects){
   if(!state.renal||!effects)return effects;
   const volume=100*state.renal.vascular/bloodVolume(state.therapy);
   return {...effects,volume:Math.min(45,Math.max(-70,volume))};
+}
+
+// Do not reclassify fluid given before late renal activation as a fresh challenge.
+export function loadingVolume(state){
+  const r=state.renal;
+  if(!r||!state.therapy)return 0;
+  const added=Math.min(r.vascular,r.intake-(r.priorIntake??0));
+  return 100*Math.max(0,added)/bloodVolume(state.therapy);
 }
 
 export function stepRenal(state,therapy,seconds,flow){
