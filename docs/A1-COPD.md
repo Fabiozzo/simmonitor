@@ -212,3 +212,27 @@ Nell'editor avanzato, fra le opzioni respiratorie, selezionare **Variabilità ca
 Con `start({variability:true})` da `scripts/copd-response.mjs`, avanzare di 50 s e poi campionare `scenarioVitals` ogni 0,5 s fino a 60 s inclusi. Nel caso di riferimento senza assistenza si osservano FC 115–120/min, PA 127–132/75–77 mmHg, FR 30–31/min e volume corrente 257–278 mL. Questi intervalli descrivono la prova software. Ampiezze, tempi, segno della risposta pressoria nelle diverse condizioni di carico e attenuazione sotto sedazione richiedono revisione clinica.
 
 Prove mirate con `node --test tests/variability.test.mjs tests/monitor-telemetry-capture.test.mjs`. Riferimenti qualitativi per [modulazione respiratoria della frequenza cardiaca](https://pmc.ncbi.nlm.nih.gov/articles/PMC5039876/) e [interazioni cuore-polmone](https://pmc.ncbi.nlm.nih.gov/articles/PMC11319696/).
+
+## 11 · Interazione cuore-polmone e transito polmonare
+
+Per la prova in regia usare la BPCO dinamica oppure duplicare uno scenario fisiologico adulto e attivare **Variabilità cardiorespiratoria**. La stessa opzione abilita il transito durante la circolazione convenzionale. Nessuna nuova manopola. Il modello medio preesistente rimane disponibile a opzione spenta. Arresto e rianimazione mantengono il proprio modello.
+
+**Spunto clinico.** Grübler et al., [Swiss Med Wkly 2017, pp. 6–7 e fig. 4](https://doi.org/10.4414/smw.2017.14491), descrivono il ritardo fra variazione della gittata destra e risposta arteriosa periferica. Richiamano anche il caso di una marcata variabilità della pressione differenziale in presenza di disfunzione destra. Confronto con [Jozwiak et al., 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11319696/) e [Mahjoub et al., 2009](https://pubmed.ncbi.nlm.nih.gov/19623051/). Il simulatore non deduce la risposta ai fluidi dalle oscillazioni e non propone soglie cliniche.
+
+**Implementazione.** La pressione pleurica stimata, il volume efficace e la resistenza polmonare alimentavano già l'equilibrio di portata. Ora il ritorno venoso segue il fattore destro. La gittata sinistra segue quel fattore con un filtro del primo ordine la cui costante di tempo equivale a 2,5 battiti a FC fra 40 e 160/min. Si trasferisce un fattore di carico relativo, senza simulare volumi anatomici o accumulo di sangue nel polmone. A regime il punto di equilibrio resta invariato a parità di ingressi.
+
+La componente ciclica usa la pressione di plateau meno PEEP totale, la profondità del respiro e la quota passiva. La sensibilità destra è stimata perturbando solo nel calcolo il postcarico relativo di 0,05 e osservando il calo frazionale della portata obiettivo per unità di carico. Il motore interpola lo stimolo registrato 2,5 cicli cardiaci prima. L'effetto modifica la pressione differenziale mantenendo la PAM prima di arrotondamenti e limiti. Questa componente osservata non rientra nel baroriflesso. Il ritardo, le ampiezze e la forma sinusoidale sono ipotesi didattiche. Il campionamento a 0,5 s limita la risoluzione alle frequenze elevate.
+
+### Prove ripetibili
+
+Eseguire `node scripts/heart-lung.mjs`. Con compensi fissi, VT 450 mL, FR 14/min e PEEP 5 → 14 → 5 cmH₂O, i valori seguenti sono portate simulate in L/min. Ogni fase dura 60 s. Volume e funzione destra sono indici interni con riferimento 100.
+
+| Profilo | Prima | A 2 s dal cambio | A 60 s | Dopo il ripristino |
+|---|---:|---:|---:|---:|
+| Riferimento | 4,44 | 4,37 | 3,51 | 4,44 |
+| Volume 65 | 2,64 | 2,57 | 1,79 | 2,64 |
+| Funzione destra 50 | 4,32 | 4,23 | 3,13 | 4,32 |
+
+- Con resistenza elevata e PEEP esterna fissa a 5, passando da 14 a 30 atti/min l'auto-PEEP sale da 1,57 a 6,28 cmH₂O e la portata passa da 4,26 a 3,72 L/min.
+- In una prova separata, con stessa volemia, stessa ventilazione e pressione differenziale basale fissata a 40 mmHg, l'escursione massima meno minima in 30 s passa da 8,73 a 9,98 mmHg riducendo la funzione destra da 100 a 50. Questa escursione assoluta è distinta dalla PPV percentuale.
+- `node --test tests/heart-lung.test.mjs tests/variability.test.mjs tests/cardiopulmonary-core.test.mjs` verifica anche il caso BPCO con riflessi attivi, la continuità dopo serializzazione, l'inversione della risposta e la possibilità di beneficio del reclutamento. I risultati non sono previsioni di risposta individuale.

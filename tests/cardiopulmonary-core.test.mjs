@@ -143,3 +143,18 @@ test('pressure, flow and vessel-load changes are bounded and continuous on accep
   assert.ok(disconnected.pleuralPressure<sustained.pleuralPressure);
   assert.ok(disconnected.strokeFactor>sustained.strokeFactor);
 });
+
+test('dynamic pulmonary transit separates right and left responses and converges without double loading',()=>{
+  const context={baseline,transit:true,volume:75,mechanics:{pleuralPressure:3,autoPeep:6}};
+  const initial=run({...context,mechanics:{}});
+  const early=run(context,initial,2);
+  assert.ok(early.rightFactor<early.strokeFactor&&early.strokeFactor<initial.strokeFactor);
+  assert.ok(early.venousReturn<baseline.co*early.strokeFactor);
+  assert.deepEqual(flow.cleanCirculation(JSON.parse(JSON.stringify(early))),early);
+  const settled=run(context,early);
+  assert.ok(Math.abs(settled.strokeFactor-run({...context,transit:false}).strokeFactor)<1e-6);
+  const recovery=run({...context,mechanics:{}},settled,2);
+  assert.ok(recovery.rightFactor>recovery.strokeFactor);
+  assert.ok(Math.abs(run({...context,mechanics:{}},recovery).strokeFactor-initial.strokeFactor)<1e-6);
+  assert.equal(run({...context,transit:false},early).rightFactor,undefined);
+});

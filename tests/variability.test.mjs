@@ -53,3 +53,23 @@ test('shared observations preserve baseline, instructor override and participant
   state.scenario.status='manual';
   assert.equal(scenarioVitals(state),state);
 });
+
+test('delayed pulse variation follows prior breaths and RV sensitivity at fixed filling pressure',()=>{
+  const passive={...breath,source:'mechanical',effectiveDrive:0,peakAirwayPressure:30,
+    plateauAirwayPressure:22,peep:5,autoPeep:2};
+  function trace(gradient,rvSensitivity,m=passive){
+    const s={...patient,cardioPulmonary:{circulation:{gradient,rvSensitivity}}};
+    return Array.from({length:24},()=>{
+      const v=advanceVariation(s,m,{tone:0},0.5);
+      s.cardioPulmonary.variation=v;
+      return v.sys-v.dia;
+    });
+  }
+  const base=trace(9,0.3);
+  assert.deepEqual(base,trace(9,0.3,{...passive,peakAirwayPressure:60}));
+  for(const series of [trace(4,0.3),trace(9,0.7)]){
+    assert.deepEqual(series.slice(0,5),base.slice(0,5));
+    assert.ok(Math.max(...series)>Math.max(...base));
+  }
+  assert.ok(trace(4,0.7,{...passive,plateauAirwayPressure:7}).every(p=>p===0));
+});

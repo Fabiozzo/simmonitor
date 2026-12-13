@@ -28,11 +28,13 @@ export function advanceVariation(state,m,variation,seconds){
   const beat=(prev?.beat??0)+Math.floor(beats);
   const clock={time,breath,phase,beat,cardiacPhase};
   if(state.rhythm!=='sinus'||state.hr<35||state.sys<35||state.sys-state.dia<6)return {...clock,hr:0,sys:0,dia:0};
-  if(prev&&beat===prev.beat)return {...prev,...clock};
+
   const depth=fraction(m.tidalVolume/(7*m.pbw));
   const assisted=m.source==='mechanical'||m.source==='manual';
   const effort=m.rr>0&&m.source!=='manual'?fraction(m.effectiveDrive/m.rr):0;
-  const support=assisted?fraction((m.peakAirwayPressure-m.peep)/15):0;
+  // Use the elastic swing, excluding resistive peak pressure and trapped PEEP.
+  const swing=(m.plateauAirwayPressure??m.peakAirwayPressure)-m.peep-(m.autoPeep??0);
+  const support=assisted?fraction(swing/15):0;
   const inspiration=depth*cycle(phase+0.05);
   const slow=cycle(time/10.7)+0.35*cycle(time/23.9);
   const beatWave=cycle(beat*0.379);
@@ -41,7 +43,21 @@ export function advanceVariation(state,m,variation,seconds){
   const transmission=assisted?2*support-effort: -effort;
   const excursion=inspiration*transmission*fraction((state.sys-state.dia)/40);
   const vascular=(1.4*slow+0.55*beatWave)*variation.tone;
-  return {...clock,hr,sys:vascular+4*excursion,dia:0.7*vascular+1.2*excursion};
+  // Sample actual insufflations so a settings change cannot retroactively
+  // change the previous breaths. Interpolate in cardiac cycles, not wall time.
+  const circulation=state.cardioPulmonary.circulation;
+  const filling=circulation?clamp(9.1/Math.max(3,circulation.gradient),0.6,2):1;
+  const susceptibility=clamp(0.7*filling+(circulation?.rvSensitivity??0.3),0,2.5);
+  const at=beat+cardiacPhase, target=at-2.5;
+  const history=[...(prev?.history??[]),{at,value:-inspiration*support*(1-effort)*susceptibility}];
+  while(history.length>2&&history[1].at<=target)history.shift();
+  clock.history=history.slice(-24);
+  if(prev&&beat===prev.beat)return {...prev,...clock};
+  const [a,b]=history;
+  const delayed=b&&a.at<=target&&b.at>a.at?a.value+(b.value-a.value)*fraction((target-a.at)/(b.at-a.at)):0;
+  // Redistribute pulse pressure around the same MAP.
+  const pulse=0.045*Math.min(80,state.sys-state.dia)*delayed;
+  return {...clock,hr,sys:vascular+4*excursion+2*pulse/3,dia:0.7*vascular+1.2*excursion-pulse/3};
 }
 
 export function observedVitals(state){

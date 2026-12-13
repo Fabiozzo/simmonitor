@@ -26,7 +26,11 @@
   }
   function cleanCirculation(raw){
     if(raw?.version!==1||!Object.keys(fields).every(key=>Number.isFinite(raw[key])))return null;
-    return {version:1,...Object.fromEntries(Object.entries(fields).map(([key,range])=>[key,bounded(raw[key],...range)]))};
+    return {version:1,...(Number.isFinite(raw.rightFactor)?{
+      rightFactor:bounded(raw.rightFactor,...fields.strokeFactor),
+      rvSensitivity:bounded(raw.rvSensitivity,0,2,0)
+    }:{}),
+      ...Object.fromEntries(Object.entries(fields).map(([key,range])=>[key,bounded(raw[key],...range)]))};
   }
   function approach(current,target,dt,tau){
     return current+(target-current)*-Math.expm1(-dt/tau);
@@ -65,7 +69,7 @@
     const resistance=approach(previous.pulmonaryResistance,pulmonaryResistance(mechanics),step,4.5);
     const rvAfterload=resistance/nominalPulmonaryResistance;
     const lvAfterload=bounded(bounded(baseline?.svr,4,28.8,16)/16-pleural/84,...fields.lvAfterload);
-    const rvFactor=bounded(1/Math.max(0.1,1+0.60*(100/rightFunction)*(rvAfterload-1)),0.4,1.35,1);
+    const rightResponse=load=>bounded(1/Math.max(0.1,1+0.60*(100/rightFunction)*(load-1)),0.4,1.35,1);
     const lvFactor=bounded(1/(1+0.18*(100/leftFunction)*(lvAfterload-1)),0.45,1.45,1.45);
     // Intersect a linear venous-return curve with a linear filling response.
     // At nominal loads and pleural pressure, both curves meet the original flow.
@@ -74,15 +78,25 @@
     const fillingRange=7; // mmHg from the response intercept to its reference point
     const zeroFlowAtrial=restingAtrial+pleural-fillingRange;
     const drive=Math.max(0,pmsf-zeroFlowAtrial);
-    const target=bounded(drive/(referenceGradient+fillingRange/(rvFactor*lvFactor)),
+    const atLoad=load=>bounded(drive/(referenceGradient+fillingRange/(rightResponse(load)*lvFactor)),
       ...fields.strokeFactor);
+    const target=atLoad(rvAfterload);
     const capacity=pmsf/referenceGradient; // atmospheric outflow floor avoids negative atrial suction
-    const strokeFactor=Math.min(capacity,approach(previous.strokeFactor,Math.min(capacity,target),step,2.5));
-    const gradient=strokeFactor*referenceGradient;
+    // Optional transit of the relative loading signal. Preserve the same
+    // equilibrium and do not apply preload or ventricular gains twice.
+    const transit=context.transit===true;
+    // Local fractional decline in target per unit of relative RV load.
+    // Probe the same curve without changing the patient's mean flow.
+    const rvSensitivity=transit&&target>0.01?(1-atLoad(rvAfterload+0.05)/target)/0.05:0;
+    const rightStart=transit?(previous.rightFactor??previous.strokeFactor):previous.strokeFactor;
+    const rightFactor=Math.min(capacity,approach(rightStart,Math.min(capacity,target),step,2.5));
+    const transitSeconds=150/bounded(baseline?.hr,40,160,75);
+    const strokeFactor=transit?approach(previous.strokeFactor,rightFactor,step,transitSeconds):rightFactor;
+    const gradient=rightFactor*referenceGradient;
     const venousPressure=Math.max(0,pmsf-gradient);
     const uncoupledFlow=bounded(baseline?.co,0,30,5.25);
-    const venousReturn=bounded(uncoupledFlow*strokeFactor,...fields.venousReturn);
-    return cleanCirculation({version:1,strokeFactor,venousPressure,pleuralPressure,pmsf,gradient,
+    const venousReturn=bounded(uncoupledFlow*rightFactor,...fields.venousReturn);
+    return cleanCirculation({version:1,...(transit?{rightFactor,rvSensitivity}:{}),strokeFactor,venousPressure,pleuralPressure,pmsf,gradient,
       venousReturn,stressed,unstressed,pulmonaryResistance:resistance,rvAfterload,lvAfterload});
   }
 
