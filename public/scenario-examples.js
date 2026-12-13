@@ -119,6 +119,25 @@
           'Dyspnoeic synthetic adult. Compare compliance and perfusion during oxygenation or ventilation.',
           'Cause relieved','Explicit relief reduces pleural pressure. Compliance and cardiac output respond through the model.']
       }
+    },
+    {
+      profile:'copd',mode:'dynamic',severity:'severe',progression:false,priorMinutes:0,reserve:100,
+      stato:{hr:112,sys:150,dia:88,spo2:86,rr:30,etco2:54,temp10:378,co2On:false},
+      metabolism:{hemoglobin:14,lactate:1.6,bicarbonate:32.2,paco2:64},
+      translations:{
+        it:['BPCO riacutizzata · dinamica','Prototipo sperimentale con fatica respiratoria e risposta alla NIV.',
+          'Uomo di 71 anni, dispnea da tre giorni e ipercapnia cronica. Prelevare una prima EGA.',
+          'Rivalutazione','Confrontare EGA, frequenza, volumi e sforzo. La rivalutazione lascia evolvere il paziente.'],
+        de:['COPD-Exazerbation · dynamisch','Experimentelles Modell mit Atemmuskelermüdung und NIV.',
+          '71 Jahre, seit drei Tagen Atemnot, chronische Hyperkapnie. Erste BGA abnehmen.',
+          'Verlauf','BGA, Frequenz, Volumina und Atemarbeit vergleichen. Der Zustand wird weiter berechnet.'],
+        fr:['Exacerbation de BPCO · dynamique','Prototype expérimental avec fatigue respiratoire et VNI.',
+          'Homme de 71 ans, dyspnée depuis trois jours et hypercapnie chronique. Prélever les gaz du sang.',
+          'Réévaluation','Comparer les gaz, la fréquence, les volumes et les efforts. Le patient continue à évoluer.'],
+        en:['COPD exacerbation · dynamic','Experimental respiratory muscle fatigue and NIV response.',
+          '71-year-old man with chronic hypercapnia and three days of dyspnoea. Obtain an initial blood gas.',
+          'Reassessment','Compare gases, rate, volumes and effort. Reassessment leaves the simulation running.']
+      }
     }
   ];
 

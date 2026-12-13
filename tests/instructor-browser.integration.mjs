@@ -784,8 +784,35 @@ async function checkTraditionalPatients(device){
     await vent.waitForFunction(([device,lung])=>(device==='vent'?Vent:VentEM).s.lung===lung,[device,lung]);
     assert.equal(await monitor.evaluate(()=>Monitor.s.patientRevision),4);
   }
+  await settings(true,30);
+  await owner.waitForFunction(()=>Regia.s.vent?.on);
+  await owner.locator('#ccScenarioMenu').selectOption('sim-ex-copd');
+  await owner.locator('dialog.cc-scenario-confirm button.primary').click();
+  await owner.waitForFunction(()=>Regia.s.disease?.config.profile==='copd'&&Regia.s.cardioPulmonary?.muscles?.reserve>0);
+  await monitor.waitForFunction(()=>Monitor.s.egaOnlyCO2===true);
+  assert.equal(await monitor.evaluate(()=>Monitor.derived().etco2),null);
+  await vent.waitForFunction(device=>{
+    const v=device==='vent'?Vent:VentEM;
+    return v.s.cardioPulmonary?.mechanics?.lungInputs?.lR===22&&v.v.on;
+  },device);
+  await openExams(owner);
+  await owner.locator('#rmDrawEga').click();
+  await owner.waitForFunction(()=>Regia.s.egaSamples?.at(-1)?.source==='physiological');
+  const gas=await owner.evaluate(()=>Regia.s.egaSamples.at(-1).results);
+  assert.ok(gas.paco2>50&&gas.paco2<80);
+  await closeAction(owner);
+  assert.deepEqual(await owner.evaluate(()=>{
+    const original=Regia.s.metabolism.gas.sao2;
+    try{
+      return [69,85].map(value=>{
+        Regia.s.metabolism.gas.sao2=value;
+        Regia.ccRefresh();
+        return !!document.querySelector('#ccModelLimit').getClientRects().length;
+      });
+    }finally{Regia.s.metabolism.gas.sao2=original;Regia.ccRefresh();}
+  }),[true,false]);
   for(const page of [vent,monitor,owner])await page.context().close();
-  console.log(device+' traditional patients PASS');
+  console.log(device+' traditional patients and dynamic COPD PASS');
 }
 
 try{

@@ -11,7 +11,7 @@
     severe:{burden:0.84,bloodLoss:0.50,bleedingRate:0.022}
   });
   const progressionMinutes=Object.freeze({
-    hemorrhage:null,sepsis:32,'cardiogenic-left':28,'cardiogenic-right':28,
+    hemorrhage:null,copd:90,sepsis:32,'cardiogenic-left':28,'cardiogenic-right':28,
     'pulmonary-embolism':25,'tension-pneumothorax':9
   });
   const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate'];
@@ -122,6 +122,8 @@
       // The volume effect from therapy is already applied in the session.
       return {...neutral,volume:-100*ledger.bloodLoss,stress:0.2*burden,hemoglobin:concentration};
     }
+    // COPD mechanics and muscle reserve are evaluated in the respiratory loop.
+    if(profile==='copd')return neutral;
     if(profile==='sepsis'){
       return {...neutral,svr:-68*burden,venousTone:-65*burden,contractility:-26*burden**2,
         microcirculation:1-0.63*burden,oxygenUse:1-0.34*burden,demand:1+0.45*burden,

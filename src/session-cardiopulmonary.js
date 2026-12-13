@@ -45,7 +45,10 @@ export function startCardiopulmonary(state) {
   const {drive,rr,vAppl} = state;
   const simulatedDrive = Number.isFinite(drive) && (drive>0 || vAppl?.act || activeVentilator(state))
     ? drive : Number.isFinite(rr) ? rr : 14;
-  return {...state,cardioPulmonary:{
+  const saved=state.disease?.savedMuscles;
+  const {savedMuscles,...disease}=state.disease??{};
+  return {...state,...(saved?{disease}:{}),cardioPulmonary:{
+    ...(saved?{muscles:saved}:{}),
     version:1,drive:boundedDrive(simulatedDrive),gas:respiratory.initializeGasExchange(state),
     mechanics:null,circulation:coupling.initializeCirculation(),perfusion:null,oxygenBoostRemaining:0
   }};
@@ -53,6 +56,8 @@ export function startCardiopulmonary(state) {
 
 export function stopCardiopulmonary(state) {
   return hasCardiopulmonaryState(state) ? {...state,cardioPulmonary:null,
+    ...(state.disease?.config.profile==='copd'&&state.cardioPulmonary.muscles?
+      {disease:{...state.disease,savedMuscles:state.cardioPulmonary.muscles}}:{}),
     ...(Object.hasOwn(state,'neurology') ? {neurology:null} : {}),
     ...(Object.hasOwn(state,'pulseOxUsable') ? {pulseOxUsable:null} : {})} : state;
 }
@@ -77,13 +82,17 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const oxygenBoost = cardiorespiration.oxygenBoostRemaining>0;
   const inputs = respiratoryInputs(state,arrest);
   const lungInputs = diseaseLungInputs(state);
+  const muscles=state.disease?.config.profile==='copd'
+    ?respiratory.muscleResponse(state,seconds,arrest):null;
   const {spontaneousVentilation,...ventilation} = respiratory.mechanics(lungInputs ? {...state,...lungInputs} : state,
     activeVentilator(state),{
-    drive:arrest?0:cardiorespiration.drive,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
+    drive:arrest?0:muscles?.rate??cardiorespiration.drive,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
   });
   const mechanics = effectiveMetabolicMechanics(state,lungInputs ? {...ventilation,lungInputs} : ventilation);
   const neurology = describeNeurology(state,inputs,mechanics,spontaneousVentilation);
-  return {...cardiorespiration,mechanics,neurology,
+  const {muscles:previous,...rest}=cardiorespiration;
+  const balance=muscles&&!arrest?respiratory.muscleBalance(muscles,mechanics,seconds):muscles;
+  return {...rest,...(balance?{muscles:balance}:{}),mechanics,neurology,
     oxygenBoostRemaining:Math.max(0,cardiorespiration.oxygenBoostRemaining-seconds)};
 }
 

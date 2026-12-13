@@ -21,6 +21,13 @@ export function diseaseDrivers(inputs, modifiers) {
 }
 
 export function diseaseLungInputs(state) {
+  if(state.disease?.config.profile==='copd'){
+    // Scale obstruction from a normal lung. Do not stack it on an existing preset.
+    const scale=state.disease.burden/0.84;
+    return {lC:Math.max(state.lC??50,50+10*scale),lR:Math.max(state.lR??10,10+12*scale),
+      lVd:Math.max(state.lVd??5,5+20*scale),lVq:Math.max(state.lVq??0,12*scale),lShunt:Math.max(state.lShunt??5,5+7*scale),
+      lRecl:Math.min(state.lRecl??30,30-20*scale)};
+  }
   const modifiers = diseaseModifiers(state);
   if (!modifiers || (state.vevt==='pnx' && state.disease.config.profile==='tension-pneumothorax')) return null;
   const {complianceMultiplier=1,shunt=0,alveolarDeadSpace=0,thoracicPressure=0} = modifiers;

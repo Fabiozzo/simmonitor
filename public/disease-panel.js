@@ -50,6 +50,7 @@ function create(regia,tr,manual,onResume) {
   sepsis:tr("Shock distributivo (sepsi)","Distributiver Schock (Sepsis)","Choc distributif (sepsis)","Distributive shock (sepsis)"),
   "cardiogenic-left":tr("Shock cardiogeno sinistro","Linksventrikulärer Schock","Choc cardiogénique gauche","Left ventricular shock"),
   "cardiogenic-right":tr("Shock cardiogeno destro","Rechtsventrikulärer Schock","Choc cardiogénique droit","Right ventricular shock"),
+  "copd":tr("BPCO riacutizzata","COPD-Exazerbation","Exacerbation de BPCO","COPD exacerbation"),
   "pulmonary-embolism":tr("Embolia polmonare","Lungenembolie","Embolie pulmonaire","Pulmonary embolism"),
   "tension-pneumothorax":tr("Pneumotorace iperteso","Spannungspneumothorax","Pneumothorax sous tension","Tension pneumothorax")
  };

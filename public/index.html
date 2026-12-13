@@ -1943,7 +1943,7 @@ function clean(o){
   s.phaseIdx = num(o.phaseIdx,0,99,0);
   cleanLung(s,o);
   if(o.egaOnlyCO2===true)s.egaOnlyCO2=true;
-  if(s.egaOnlyCO2||globalThis.SimtactRespiratory?.egaOnlyCO2(s))s.co2On=false;
+  if(s.egaOnlyCO2||globalThis.SimtactRespiratory?.egaOnlyCO2({...s,disease:o.disease}))s.co2On=false;
   s.hemo = SimtactPhysiology.cleanHemodynamicState(o.hemo);
   s.resus = globalThis.SimtactResuscitation?.cleanResuscitation(o.resus)??null;
   const support=o.deviceVentilation;
@@ -4595,6 +4595,14 @@ Object.assign(Regia, {
       if(!SimtactRespiratory.egaOnlyCO2(s))tile('PaCO₂',pressure(gas.paco2),'',gasSum);
       tile('PaO₂',pressure(gas.pao2),'',gasSum);
       tile('SaO₂',Math.round(gas.sao2)+' %','',gasSum);
+      if(coupled.muscles){
+        const labels={it:['Riserva muscolare simulata','Carico inspiratorio stimato'],
+          de:['Simulierte Muskelreserve','Geschätzte Inspirationslast'],
+          fr:['Réserve musculaire simulée','Charge inspiratoire estimée'],
+          en:['Simulated muscle reserve','Estimated inspiratory load']}[LANG];
+        tile(labels[0],Math.round(100*coupled.muscles.reserve)+' %','',gasSum);
+        tile(labels[1],coupled.muscles.load.toLocaleString(LANG,{maximumFractionDigits:1})+' cmH₂O','',gasSum);
+      }
       tile(T('Ventilazione alveolare stimata'),mechanics.alveolarVentilation.toLocaleString(LANG,{maximumFractionDigits:1})+' L/min','',gasSum);
       tile(T('Pressione pleurica stimata'),mechanics.pleuralPressure.toLocaleString(LANG,{maximumFractionDigits:1})+' cmH₂O','',gasSum);
     }

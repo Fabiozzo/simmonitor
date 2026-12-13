@@ -833,7 +833,14 @@ function mount(regia){
  const phaseName=node("p","cc-session-phase");
  const phaseLine=node("div","cc-phase-line"),next=by("rNext");
  phaseLine.append(phaseName,next);
- context.append(phaseLine);
+ const modelLimit=node("p","note",tr("Ipossiemia estrema. Risposta circolatoria non modellata.",
+    "Extreme Hypoxämie. Kreislaufreaktion nicht modelliert.",
+    "Hypoxémie extrême. Réponse circulatoire non modélisée.",
+    "Extreme hypoxaemia. Circulatory response not modelled."));
+ modelLimit.id="ccModelLimit";
+ modelLimit.hidden=true;
+ modelLimit.setAttribute("role","alert");
+ context.append(phaseLine,modelLimit);
  const sessionControls=node("div","cc-session-controls");
  const utilities=node("button","btn cc-utilities",tr("Menu","Menü","Menu","Menu"));
  utilities.type="button";utilities.id="ccUtilities";utilities.dataset.ccAction="more";
@@ -1199,6 +1206,7 @@ function mount(regia){
   const phase=activeCase?.fasi?.[s.phaseIdx]?.nome??"";
   if(phaseName.textContent!==phase)phaseName.textContent=phase;
   phaseLine.hidden=!activeCase?.fasi?.length;
+  modelLimit.hidden=!(s.disease?.config.profile==="copd"&&s.metabolism?.gas?.sao2<70);
   next.hidden=!activeCase?.fasi?.[s.phaseIdx+1];
   load.hidden=!!activeCase;
   const generation=s.scenario?.generation;

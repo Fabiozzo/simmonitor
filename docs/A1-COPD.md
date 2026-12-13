@@ -133,3 +133,34 @@ Il secondo ramo permette di discutere una saturazione in ripresa mentre l’acid
 5. [Abdo e Heunks, Critical Care 2012](https://pmc.ncbi.nlm.nih.gov/articles/PMC3682248/). Meccanismi dell'ipercapnia associata all'ossigeno.
 6. [BTS Quality Standards for acute NIV](https://bmjopenrespres.bmj.com/content/5/1/e000283). Monitoraggio e andamento di pH, PaCO₂ e FR.
 7. [Studio sulla concordanza tra CO₂ espirata e arteriosa nella BPCO](https://pubmed.ncbi.nlm.nih.gov/20224417/). La variabilità individuale limita la stima inversa.
+
+## 8 · BPCO riacutizzata · dinamica (13 dicembre 2026)
+
+In **Esempi fisiologici** selezionare **BPCO riacutizzata · dinamica** (`sim-ex-copd`). Il caso si può duplicare. Il caso originale `b-resp` resta a copione. Si parte dall'accesso con ritmo sinusale, PaCO₂ 8,5 kPa, HCO₃⁻ 32,2 mmol/L, FR 30 e SpO₂ 86%. La fase «Rivalutazione» non cambia alcun parametro. Il formatore può confrontare i prelievi mentre il motore continua ad avanzare. In NIV e NIV-ST la CO₂ rimane disponibile solo tramite EGA. In regia, nel dettaglio «Scambio gassoso simulato», riserva e carico sono indicatori interni sperimentali.
+
+### Come viene calcolato il decorso
+
+1. Il profilo `copd` in `session-disease.js` imposta limiti di meccanica e scambio dipendenti dalla gravità. Nel caso grave C 60, R 22, spazio morto alveolare aggiuntivo 25%, reclutabilità 10%. Shunt 12% e penalità V/Q 12 sono ipotesi sperimentali distinte dal preset storico. La progressione del substrato è disattivata nell'esempio. La fatica evolve comunque.
+2. In `respiratory-core.js`, `muscleResponse` regola la frequenza richiesta sulla PaCO₂, sul pH e sulla saturazione del passo precedente, con costante di tempo di 18 s. Il drive impostato è il riferimento. Il drive nullo, l'arresto e gli effetti farmacologici conservano la precedenza. Sotto il 30% di riserva la frequenza sostenibile si riduce. La riserva iniziale dipende dalla gravità o dall'impostazione esplicita della riserva respiratoria.
+3. La riserva modifica il contributo muscolare al volume corrente. Le equazioni esistenti calcolano tempi, intrappolamento, auto-PEEP e volume assistito. Si assume che l'80% della frazione di perdita riduca il volume inspirato efficace prima di sottrarre lo spazio morto. Il calcolo separa atti spontanei e obbligatori in NIV-ST. Il ventilatore riceve lo stesso drive efficace e lo stesso fattore muscolare.
+4. In `muscleBalance` il fabbisogno di pressione combina elasticità, resistenza al flusso e auto-PEEP. Si usa una richiesta di volume di 5 ml/kg di peso predetto. Il contributo di assistenza è attenuato dalle perdite. La pressione residua moltiplicata per la frazione inspiratoria del minuto è un indice di carico in cmH₂O. È un'approssimazione, distinta dal lavoro misurato in joule. Sopra 5,2 cmH₂O la riserva si consuma in proporzione all'eccesso relativo con scala di 600 s. Sotto questo valore recupera in proporzione al margine con scala di 420 s. Si integra esponenzialmente sul tempo simulato.
+5. Il metabolismo V2 riceve la ventilazione alveolare risultante e la perfusione. I gas aggiornati influenzano il passo successivo. Non si assegna un esito al paziente. Pausa e controllo manuale conservano la riserva. Il riavvio ripristina le condizioni iniziali.
+
+### Confronto riproducibile del motore di sessione
+
+Eseguire `node scripts/copd-response.mjs`. Dopo 2 minuti di respiro spontaneo lo stesso stato viene copiato in più prove. La FiO₂ delle prove NIV è identica. Gli interventi del test sono impostazioni del ventilatore e comparsa o rimozione di una perdita. Nessuna ventilazione alveolare è imposta. Tempi dall'inizio del caso, valori arrotondati. Le pressioni sono in kPa.
+
+| Prova | Min | FR | VA L/min | PaCO₂ | PaO₂ | pH | SaO₂ % |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Prima della NIV | 2 | 31 | 2,49 | 8,74 | 6,40 | 7,31 | 83,4 |
+| Assistenza inferiore | 30 | 37 | 1,72 | 11,23 | 8,97 | 7,21 | 93,1 |
+| Assistenza superiore | 30 | 20 | 3,90 | 6,47 | 12,15 | 7,41 | 97,1 |
+| Prima della perdita | 10 | 24 | 3,94 | 7,57 | 12,09 | 7,36 | 97,0 |
+| Perdita dal minuto 10 | 15 | 31 | 1,30 | 9,16 | 7,59 | 7,29 | 89,2 |
+| Perdita risolta al minuto 15 | 20 | 26 | 3,90 | 7,99 | 12,04 | 7,34 | 97,0 |
+
+### Limiti per la revisione clinica
+
+La struttura del modello si ispira al carico da iperinflazione e auto-PEEP [2, 8]. Le costanti e le traiettorie sono ipotesi tecniche. Il valore al minuto 30 con maggiore assistenza supera l'ossigenazione del copione. In assenza di supporto o con perdita protratta la SaO₂ può raggiungere valori estremi mentre frequenza cardiaca e pressione restano irrealisticamente conservate. Sotto il 70% di SaO₂ il prototipo segnala in regia il limite della risposta circolatoria. Questa soglia è una scelta di interfaccia, priva di validazione clinica. Il simulatore non deduce automaticamente arresto, alterazione della coscienza o fallimento della NIV. Restano da calibrare accoppiamento cardiocircolatorio, risposta all'ossigeno, asincronie, secrezioni e broncodilatazione.
+
+8. [COPD exacerbations · 3. Pathophysiology](https://pmc.ncbi.nlm.nih.gov/articles/PMC2104611/). Carico inspiratorio e iperinflazione dinamica.

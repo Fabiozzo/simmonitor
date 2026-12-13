@@ -216,6 +216,40 @@
     return cleanVentilator({sex:vent?.sex,h:vent?.h,on:true,mode:'PCV+',f:10,dpc:12,peep:0,ie:2,fio2:fio2*100});
   }
 
+  // Experimental adult COPD loop. Pressure-time load is a proxy for effort,
+  // not a measured work integral. All time constants use simulated seconds.
+  function muscleResponse(state,seconds,arrest=false){
+    const cp=state.cardioPulmonary, generation=state.disease.generation;
+    const prior=cp.muscles?.generation===generation?cp.muscles:null;
+    const burden=state.disease.burden;
+    const reserve=prior?.reserve??bounded(state.airwaySettings?.respiratoryReserve,0,1,1-0.45*burden);
+    const rate=prior?.rate??cp.drive;
+    if(arrest)return {generation,reserve,rate,load:0,pressure:0};
+    const gas=cp.gas, ph=state.metabolism?.acidBase?.ph??7.35;
+    const stimulus=0.25*(gas.paco2-64)+35*(7.31-ph)+0.22*Math.min(12,86-gas.sao2);
+    const demand=cp.drive>0?bounded(cp.drive+stimulus,Math.min(10,cp.drive),45,cp.drive):0;
+    const target=demand*(0.55+0.45*Math.min(1,reserve/0.3));
+    const dt=bounded(seconds,0,5,0);
+    const nextRate=cp.drive===0?0:rate+(target-rate)*-Math.expm1(-dt/18);
+    return {generation,reserve,rate:nextRate,load:prior?.load??0,pressure:prior?.pressure??0};
+  }
+
+  function muscleBalance(muscles,breaths,seconds){
+    const {effectiveDrive:rate,compliance,resistance,pbw,autoPeep,muscleAssist}=breaths;
+    const ti=Math.min(1,24/Math.max(1,rate));
+    const desiredLitres=pbw*0.005;
+    const elastic=desiredLitres*1000/compliance;
+    const resistive=resistance*desiredLitres/ti;
+    const pressure=rate>0?Math.max(0,elastic+resistive+autoPeep-muscleAssist):0;
+    const load=pressure*ti*rate/60;
+    const exhaustion=Math.max(0,load/5.2-1)/600;
+    const recovery=Math.max(0,1-load/5.2)/420;
+    const speed=exhaustion+recovery;
+    const dt=bounded(seconds,0,5,0);
+    const reserve=speed>0?muscles.reserve+(recovery/speed-muscles.reserve)*-Math.expm1(-speed*dt):muscles.reserve;
+    return {...muscles,reserve,load,pressure};
+  }
+
   function mechanics(patient={},rawVent=patient.vent,options={}){
     const vent=cleanVentilator(rawVent);
     const input={lC:bounded(patient.lC,5,150,50),lR:bounded(patient.lR,2,80,10),
@@ -230,8 +264,13 @@
     const ventilatoryEffort=Math.max(0,1-(1-centralActivity)*(1+0.7*(1-reserve)));
     const drive=bounded((ownRate+painDrive)*ventilatoryEffort,0,60,0);
     const muscleStrength=1-effects.neuromuscularBlock;
-    const tidalTransmission=muscleStrength*Math.sqrt(ventilatoryEffort);
+    const strength=options.muscles?1-0.65*(1-options.muscles.reserve)**2:1;
     const effectiveDrive=muscleStrength>=0.12?Math.round(drive):0;
+    // Smooth the historic 5/6/7 ml/kg rate bands without changing legacy devices.
+    const band=effectiveDrive>28?5:effectiveDrive>20?6:7;
+    const continuous=bounded(5+(28-drive)/8,5,7,5);
+    const tidalTransmission=muscleStrength*Math.sqrt(ventilatoryEffort)*strength*
+      (options.muscles?Math.min(1,continuous/band):1);
     const disconnected=!!vent?.on&&patient.vevt==='disconnessione';
     const powered=!!vent?.on&&!disconnected;
     const mechanical=powered&&vent.mode!=='HiFlowO2';
@@ -243,7 +282,12 @@
       vevt:manual&&input.vevt==='disconnessione'?'':input.vevt},support,!manual&&options.oxygenBoost===true,tidalTransmission):null;
     const spontaneous=spontaneousBreaths(lung,kg,effectiveDrive,tidalTransmission);
     const minuteVentilation=supported?.mvE??spontaneous.minuteVentilation;
-    const alveolarVentilation=supported?supported.VA*(1-supported.leak):spontaneous.alveolarVentilation;
+    // The leak measurement is expiratory. Assume part of it occurs on
+    // inspiration before subtracting the fixed airway/mask dead volume.
+    const alveolarVentilation=options.muscles&&supported?.M.niv
+      ? (supported.fM*Math.max(0,supported.vtM*(1-0.8*supported.leak)/1000-supported.VDan)+
+         supported.fS*Math.max(0,supported.vtS*(1-0.8*supported.leak)/1000-supported.VDan))*(1-lung.vdA)
+      :supported?supported.VA*(1-supported.leak):spontaneous.alveolarVentilation;
     const rr=supported?.fTot??effectiveDrive;
     const peep=supported?.peep??0;
     const autoPeep=supported?.autoP??spontaneous.autoP;
@@ -269,7 +313,9 @@
     const temp=bounded(patient.temp10,250,450,370)/10;
     const effectiveSpontaneous=rr>0&&alveolarVentilation>0.05;
     const source=manual?'manual':mechanical?'mechanical':effectiveSpontaneous?'spontaneous':'apnea';
-    return {source,rr,drive,effectiveDrive,...(tidalTransmission<1?{tidalTransmission}:{}),
+    const muscleAssist=supported&&!manual?
+      (supported.fS>0?supported.dSup??0:supported.dPm)*(1-supported.leak)**2+Math.min(autoPeep,peep*0.6):0;
+    return {source,rr,drive,effectiveDrive,...(options.muscles?{muscleAssist}:{}),...(tidalTransmission<1?{tidalTransmission}:{}),
       ...(options.describeSpontaneous===true?{spontaneousVentilation:spontaneous.minuteVentilation}:{}),
       tidalVolume:supported?.vte??spontaneous.tidal,
       minuteVentilation,alveolarVentilation,deadSpace,alveolarDeadSpace:lung.vdA,shunt,lowVq:lung.vq,
@@ -358,11 +404,11 @@
 
   // Measurement policy of the authored COPD exercise, independent of gas kinetics.
   function egaOnlyCO2(state){
-    return state?.caseId==='b-resp' && !!state.vent?.on && modeFlags(state.vent.mode).niv;
+    return (state?.caseId==='b-resp'||state?.disease?.config?.profile==='copd') && !!state.vent?.on && modeFlags(state.vent.mode).niv;
   }
 
   root.SimtactRespiratory=Object.freeze({
-    egaOnlyCO2,scriptedGas,
+    egaOnlyCO2,scriptedGas,muscleResponse,muscleBalance,
     legacyPhysio,cleanVentilator,mechanics,cleanGasExchange,initializeGasExchange,stepGasExchange,cleanRespiratoryEffects
   });
 })(globalThis);
