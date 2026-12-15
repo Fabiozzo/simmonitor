@@ -1,6 +1,7 @@
 // Educational adult model. All volumes are mL relative to the starting patient.
 // Only the session clock advances this state. See docs/A1-RENAL.md.
 import '../public/pharmacology-core.js';
+import {healthyPhase} from './session-eligibility.js';
 const pk=globalThis.SimtactPharmacology;
 const unit=x=>Math.max(0,Math.min(1,x));
 const bloodVolume=therapy=>70*therapy.weight;
@@ -46,7 +47,12 @@ export function stepRenal(state,therapy,seconds,flow){
   const relax=(from,to,tau)=>from+(to-from)*-Math.expm1(-seconds/tau);
   const gfr=filtering?relax(r.gfr??target,target,35):0;
   const response=pk.diureticIntensity(therapy);
-  const desired=therapy.weight*(0.9+17*response)*(gfr/115)*Math.sqrt(available);
+  // Experimental k10 (per minute) applied to retained vascular expansion
+  // only. Reuse the filtration gate and the existing 75 s response lag.
+  const expansion=healthyPhase(state)?Math.max(0,Math.min(r.vascular,
+    r.intake-(r.priorIntake??0)-r.urine)):0;
+  const loadRate=Math.min(0.022*60*expansion,therapy.weight*15);
+  const desired=(therapy.weight*(0.9+17*response)+loadRate)*(gfr/115)*Math.sqrt(available);
   const rate=filtering?relax(r.rate,desired,75):0;
   const urine=r.urine+rate*seconds/3600;
   const net=r.intake-urine;

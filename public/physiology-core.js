@@ -37,14 +37,19 @@
     const volume=bounded(input.volume,30,130,100)/100;
     const contractility=bounded(input.contractility,20,150,100)/100;
     const svr=16*bounded(input.svr,25,180,100)/100;
-    const hr=bounded(input.hr,30,200,nominalHeartRate);
+    const sinus=circulation?.sinus;
+    const rate=bounded(input.hr,30,200,nominalHeartRate);
+    const hr=sinus?bounded(rate+bounded(sinus.rate,-6,6,0),30,200,rate):rate;
     const obstruction=bounded(input.obstruction,0,85,0)/100;
     const compliance=bounded(input.compliance,0.7,3,1.65); // ml/mmHg
     // Saturating preload proxy, followed by the filling curve for this model version.
     const preload=preloadAt(volume);
     const filling=fillingAt(hr);
     const strokeFactor=circulation?bounded(circulation.strokeFactor,0,1.55,1):1;
-    const sv=70*preload*contractility*(1-obstruction)*filling*strokeFactor;
+    // Transient left stroke modulation must not accumulate in the next
+    // step's slowly varying cardiopulmonary filling state.
+    const sv=70*preload*contractility*(1-obstruction)*filling*strokeFactor*
+      (sinus?bounded(sinus.stroke,0.97,1.03,1):1);
     const co=sv*hr/1000;
     const venousPressure=circulation?bounded(circulation.venousPressure,0,32,5):5;
     const map=venousPressure+co*svr;

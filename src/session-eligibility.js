@@ -20,3 +20,10 @@ export function clearPatient(state) {
     resus:null,resusPacing:null,disease:null,diseaseResus:null,diseaseStatus:null,
     trend:0,trk:{},show:null,scenario:null,scenarioPlan:null};
 }
+
+// Scope experimental resting responses to the healthy starting profile.
+// A later pathological phase uses its own substrate and response rules.
+export function healthyPhase(state){
+  return managedScenario(state)&&!state.disease&&!state.resus&&
+    state.scenarioPlan?.definition?.diseaseScenario?.initial?.profile==='healthy';
+}

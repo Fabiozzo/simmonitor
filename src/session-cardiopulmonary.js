@@ -128,7 +128,8 @@ export function advanceCirculation(cardiorespiration,seconds,{hemo,effects,basel
     rvFunction:rightFunction,lvFunction:modifiers?.leftCongestion==null?modifiers?.lvFunction:
       globalThis.SimtactPhysiology.effectiveContractility(hemo.autonomic,effects)
   });
-  return {...cardiorespiration,circulation};
+  const sinus=cardiorespiration.variation?.sinus;
+  return {...cardiorespiration,circulation:sinus?{...circulation,sinus}:circulation};
 }
 
 export function applyGasExchange(state,cardiorespiration,perfusion,seconds) {

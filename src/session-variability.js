@@ -1,4 +1,4 @@
-import {managedScenario} from './session-eligibility.js';
+import {healthyPhase,managedScenario} from './session-eligibility.js';
 // Deterministic, simulation-clock only. Keep haemodynamic observations out
 // of the baroreflex. Spontaneous breaths, in contrast, enter gas exchange.
 const cycle=x=>Math.sin(2*Math.PI*x);
@@ -38,6 +38,15 @@ export function advanceVariation(state,m,variation,seconds){
   const inspiration=depth*cycle(phase+0.05);
   const slow=cycle(time/10.7)+0.35*cycle(time/23.9);
   const beatWave=cycle(beat*0.379);
+  // In the healthy spontaneous case use one respiratory driver upstream
+  // of filling and reflexes. Never add these oscillations again on display.
+  if(healthyPhase(state)&&m.source==='spontaneous'&&effort>0){
+    const respiratoryDrive=variation.tone*inspiration*effort;
+    return {...clock,hr:0,sys:0,dia:0,history:[],sinus:{
+      rate:3.2*respiratoryDrive+variation.tone*(0.8*slow+0.55*beatWave),
+      stroke:1-0.03*respiratoryDrive
+    }};
+  }
   const rsa=4.5*inspiration*effort*(1-0.7*support);
   const hr=variation.tone*(rsa+0.8*slow+0.55*beatWave);
   const transmission=assisted?2*support-effort: -effort;
@@ -86,7 +95,7 @@ export function advanceVariation(state,m,variation,seconds){
   }
   while(history.length>2&&history[1].at<=target)history.shift();
   clock.history=history.slice(-24);
-  if(prev&&beat===prev.beat)return {...prev,...clock};
+  if(prev&&!prev.sinus&&beat===prev.beat)return {...prev,...clock};
   const [a,b]=history;
   const delayed=b&&a.at<=target&&b.at>a.at?a.value+(b.value-a.value)*fraction((target-a.at)/(b.at-a.at)):0;
   // Redistribute pulse pressure around the same MAP.
