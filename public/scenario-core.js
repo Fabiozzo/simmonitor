@@ -197,7 +197,9 @@
     if(!only(diseaseScenario,['version','mode','initial','patient'])||diseaseScenario.version!==1||
       !['dynamic','hybrid'].includes(diseaseScenario.mode))return {ok:false,reason:'invalid-scenario'};
     const {mode}=diseaseScenario;
-    const initial=root.SimtactDisease.validateSettings(diseaseScenario.initial);
+    const raw=diseaseScenario.initial;
+    const initial=raw?.profile==='healthy'&&only(raw,['profile'])?{profile:'healthy'}:
+      root.SimtactDisease.validateSettings(raw);
     if(!initial)return {ok:false,reason:'invalid-disease'};
     const specification={version:1,mode,initial};
     if(diseaseScenario.patient!==undefined){
@@ -216,7 +218,7 @@
       const possibleProfiles=[initial,...phases.filter(phase=>phase.physiologyAction?.type==='replace-disease')
         .map(phase=>phase.physiologyAction.config)];
       const pathology=root.SimtactDisease;
-      const available=new Set(possibleProfiles.flatMap(profile=>pathology.availableInterventions(pathology.initialize(profile)))
+      const available=new Set(possibleProfiles.filter(p=>p.profile!=='healthy').flatMap(profile=>pathology.availableInterventions(pathology.initialize(profile)))
         .map(action=>action.type));
       const invalid=phases.findIndex(phase=>phase.diseaseAction&&!available.has(phase.diseaseAction.type));
       if(invalid>=0)return {ok:false,reason:'invalid-action',phase:invalid};

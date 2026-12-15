@@ -174,7 +174,7 @@
     return modelVersion===2?withAcidStores(state,samplingQuality(flow)):state;
   }
 
-  // Explicit offline candidate for a resting adult. Never called by the
+  // Explicit gas balance for a resting adult. Never called by the
   // ordinary initializer: scenarios may intentionally start away from balance.
   function restingGasBalance(raw,context){
     const m=cleanMetabolism(raw);

@@ -150,11 +150,11 @@ test('a causal action requires a compatible substrate somewhere in the hybrid ca
   assert.ok(scenario.validateCase(replacement).ok);
 });
 
-test('all eleven synthetic scenarios validate, translate and can be copied without modifying the built-ins',()=>{
+test('all twelve synthetic scenarios validate, translate and can be copied without modifying the built-ins',()=>{
   const ids=new Set();
   for(const language of ['it','de','fr','en']){
     const localized=examples.cases(language);
-    assert.equal(localized.length,11);
+    assert.equal(localized.length,12);
     for(const example of localized){
       ids.add(example.id);
       assert.equal(example.fasi.length,2);
@@ -164,11 +164,44 @@ test('all eleven synthetic scenarios validate, translate and can be copied witho
       assert.ok(example.fasi.every(phase=>phase.note.length>=35));
     }
   }
-  assert.equal(ids.size,11);
+  assert.equal(ids.size,12);
   assert.notEqual(examples.cases('it')[0].titolo,examples.cases('de')[0].titolo);
   const copy=examples.cases('en')[0];
   copy.diseaseScenario.initial.reserve=10;
   copy.fasi[1].diseaseAction.type='relieve';
   assert.equal(examples.cases('en')[0].diseaseScenario.initial.reserve,75);
   assert.equal(examples.cases('en')[0].fasi[1].diseaseAction.type,'control');
+});
+
+test('the four localized healthy editors preserve blank gases and support later disease onset',async t=>{
+  await import('../public/scenario-panel.js');
+  const original=globalThis.document;
+  t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document;});
+  globalThis.document={documentElement:{},getElementById:()=>null,createElement:tag=>({
+    tag,children:[],setAttribute(){},append(...items){this.children.push(...items);},
+    replaceChildren(...items){this.children=items;}
+  })};
+  function field(node,id){
+    if(node.id===id)return node;
+    for(const child of node.children??[]){
+      const result=field(child,id);
+      if(result)return result;
+    }
+  }
+  for(const [i,language] of ['it','de','fr','en'].entries()){
+    document.documentElement.lang=language;
+    const doc=examples.cases(language).find(item=>item.id==='sim-ex-healthy');
+    const tr=(...strings)=>strings[i];
+    const panel=globalThis.SimtactScenarioPanel;
+    const editor=panel.prepareEditor(doc,tr);
+    assert.ok(!field(editor,'edScenarioSeverity'));
+    for(const key of ['Initial-spo2','Initial-etco2','Metabolism-paco2'])
+      assert.equal(field(editor,'edScenario'+key).value,'');
+    const phase=panel.phaseEditor(doc,1,tr);
+    const action=field(phase,'edScenarioPhaseAction1');
+    action.value='replace-disease';
+    action.onchange();
+    assert.equal(doc.fasi[1].physiologyAction.config.profile,'hemorrhage');
+    assert.ok(scenario.validateCase(doc).ok);
+  }
 });

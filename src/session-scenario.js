@@ -1,3 +1,5 @@
+import {prepareRespiration} from './session-cardiopulmonary.js';
+import {upgradeSessionMetabolism} from './session-metabolism.js';
 import {initializeRenal} from "./session-renal.js";
 import '../public/scenario-core.js';
 import {observedVitals} from './session-variability.js';
@@ -51,7 +53,7 @@ function stagePatient(state,plan,run) {
   const therapy=engine.initialTherapy(patient);
   return {...clearPatient(state),...plan.initialState,skin:plan.definition.monitor,
     caseId:plan.definition.id,phaseIdx:0,metabolismSettings,airwaySettings,
-    therapy,renal:initializeRenal(patient?.renalReserve,therapy),disease:{...disease.initialize(initial,{hemoglobin}),generation:run},
+    therapy,renal:initializeRenal(patient?.renalReserve,therapy),disease:initial.profile==='healthy'?null:{...disease.initialize(initial,{hemoglobin}),generation:run},
     scenario:{caseId:plan.definition.id,mode:plan.definition.diseaseScenario.mode,generation:run,
       phaseRevision:1,phaseIdx:0,status:'running',elapsed:0,phaseStartedAt:0,override:null,lastAction:null},
     scenarioPlan:{...plan,applied:[]}};
@@ -104,11 +106,29 @@ function enterPhase(state,clock,index,{now,nonce,audience,first=false}) {
       phaseStartedAt:scenario.elapsed,lastAction:applied.outcome}},clock:applied.clock};
 }
 
+// Only at start/restart. A ventilator already running is an intervention
+// from t=0, not part of the patient's preceding spontaneous equilibrium.
+function restingStart(patient,plan){
+  const s=upgradeSessionMetabolism(patient);
+  const first=plan.definition.fasi[0],v=first.stato;
+  if(first.physiologyAction||s.therapy?.journal.length||s.metabolismSettings?.paco2!=null||
+      v.spo2!=null||v.etco2!=null||s.metabolismSettings?.airwayObstructed||
+      s.airwaySettings?.bagging||s.cardioPulmonary.drive<=0||s.rr===0||s.vevt)return s;
+  const {mechanics}=prepareRespiration({...s,vent:null,airwaySettings:{...s.airwaySettings,variability:false}},0);
+  const balanced=metabolism.restingGasBalance(s.metabolism,{mechanics,perfusion:s.cardioPulmonary.perfusion,
+    temperature:s.temp10/10,weight:s.therapy?.weight??mechanics.pbw});
+  if(!balanced)return s;
+  const {gas}=balanced;
+  return {...s,metabolism:balanced,spo2:Math.round(gas.sao2),etco2:gas.etco2,rr:Math.round(gas.rr),
+    cardioPulmonary:{...s.cardioPulmonary,gas}};
+}
+
 function beginScenario(state,plan,owner,now,nonce,audience) {
   const prepared=stagePatient(state,plan,nonce);
   const started=requestCompensation(prepared,{metabolism:true},null,owner,now,nonce);
   if (!started.state) return started;
-  const initial=enterPhase(started.state,started.clock,0,{now,nonce,audience,first:true});
+  const patient=plan.definition.diseaseScenario.initial.profile==='healthy'?restingStart(started.state,plan):started.state;
+  const initial=enterPhase(patient,started.clock,0,{now,nonce,audience,first:true});
   return {...initial,acquired:!!initial.clock};
 }
 

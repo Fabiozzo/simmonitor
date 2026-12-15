@@ -134,7 +134,13 @@ function prepareEditor(doc,tr,rebuild,initialPhase){
    copy.courses[config.progression?"progressive":"stable"]].filter(Boolean).join(" · ");
  };
  let rateField;
- panel.append(profileFields(config,tr,"edScenario",update),summary);
+ const healthy=config.profile==="healthy";
+ if(healthy)panel.append(node("p",tr(
+  "Adulto sano a riposo. Lascia vuoti SpO₂, EtCO₂ e PaCO₂ per calcolare i gas iniziali in equilibrio.",
+  "Gesunder Erwachsener in Ruhe. SpO₂, EtCO₂ und PaCO₂ leer lassen, um die Blutgase im Gleichgewicht zu berechnen.",
+  "Adulte sain au repos. Laisser SpO₂, EtCO₂ et PaCO₂ vides pour calculer les gaz initiaux à l’équilibre.",
+  "Healthy adult at rest. Leave SpO₂, EtCO₂ and PaCO₂ blank to calculate initial gases at equilibrium."),"note"));
+ else panel.append(profileFields(config,tr,"edScenario",update),summary);
  update();
  const expanded=node("details",undefined,"cc-scenario-advanced");
  expanded.append(node("summary",tr("Configurazione avanzata del paziente","Erweiterte Patienteneinstellungen","Configuration avancée du patient","Advanced patient setup")));
@@ -155,7 +161,7 @@ function prepareEditor(doc,tr,rebuild,initialPhase){
   number("edScenarioBleedingRate",config.bleedingRate===undefined?undefined:config.bleedingRate*100,[0,8],"any",
    value=>setOptional(config,"bleedingRate",value===undefined?undefined:value/100)));
  reserve.append(rateField);update();
- expanded.append(history,reserve);
+ if(!healthy)expanded.append(history,reserve);
  const patient=specification.patient??(specification.patient={});
  const first=doc.fasi[0];
  if(first){
@@ -287,7 +293,7 @@ function phaseEditor(doc,index,tr){
    delete phase.diseaseAction;
    delete phase.physiologyAction;
    if(value==="control"||value==="relieve")phase.diseaseAction={type:value};
-   else if(value==="replace-disease")phase.physiologyAction={type:value,config:{...doc.diseaseScenario.initial}};
+   else if(value==="replace-disease")phase.physiologyAction={type:value,config:doc.diseaseScenario.initial.profile==="healthy"?defaults():{...doc.diseaseScenario.initial}};
    else if(value==="override")phase.physiologyAction={type:value,seconds:30,values:{}};
    else if(value)phase.physiologyAction={type:value};
    render();

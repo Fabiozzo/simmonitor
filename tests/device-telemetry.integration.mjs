@@ -1280,13 +1280,24 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
       assert.ok(!monitor.messages.some(frame=>frame.t.startsWith('scenario-')));
 
       const liveMonitor=await open('role=monitor',device,{code});
-      const examples=['hemorrhage','sepsis','scape','hf-congestion','lv-shock','pulmonary-edema','cardiogenic-left','cardiogenic-right','pulmonary-embolism','tension-pneumothorax'];
+      const examples=['healthy','hemorrhage','sepsis','scape','hf-congestion','lv-shock','pulmonary-edema','cardiogenic-left','cardiogenic-right','pulmonary-embolism','tension-pneumothorax'];
       let before=old;
       for (const profile of examples) {
         const caseId='sim-ex-'+profile;
         await ack(observer,'start',null,{caseId});
         const example=await stateAfter(observer,before.rev,state=>state.caseId===caseId);
-        assert.equal(example.disease.config.profile,profile);
+        if(profile==='healthy'){
+          assert.ok(!example.disease);
+          assert.equal(example.spo2,97);
+          const id=randomUUID();
+          observer.send('ega',{type:'sample',id});
+          const sampled=await stateAfter(observer,example.rev,s=>s.egaSamples?.some(x=>x.id===id));
+          const sample=sampled.egaSamples.find(x=>x.id===id);
+          assert.equal(sample.source,'physiological');
+          assert.ok(Math.abs(sample.results.pao2*0.133322368-11.81)<0.02);
+          const view=await stateAfter(liveMonitor,before.rev,s=>s.spo2===97);
+          assert.ok(!view.metabolism&&!view.renal&&!view.therapy);
+        }else assert.equal(example.disease.config.profile,profile);
         assert.ok(example.hemoRun);
         assert.equal(example.metabolism.modelVersion,2);
         let current=example;

@@ -54,12 +54,13 @@ function resuscitate(session,type,settings={}){
   return next;
 }
 
-test('all eleven built-in cases run with a stable single authority and preserve their modes',()=>{
+test('all twelve built-in cases run with a stable single authority and preserve their modes',()=>{
   const cases=globalThis.SimtactScenarioExamples.cases('it');
-  assert.equal(cases.length,11);
+  assert.equal(cases.length,12);
   for(const definition of cases){
     const active=advance(begin(definition,definition.id),30);
-    assert.equal(active.state.disease.config.profile,definition.diseaseScenario.initial.profile);
+    if(definition.diseaseScenario.initial.profile==='healthy')assert.equal(active.state.disease,null);
+    else assert.equal(active.state.disease.config.profile,definition.diseaseScenario.initial.profile);
     assert.equal(active.state.scenario.elapsed,30);
     assert.equal(active.state.metabolism.elapsed,30);
     assert.equal(active.state.scenario.status,'running');
@@ -246,4 +247,58 @@ test('delayed CPR tick accounts for phase boundaries and does not age during int
   assert.ok(Math.abs(time.compressions-0.87)<1e-8);
   assert.ok(Math.abs(tick.state.metabolism.elapsed-session.state.metabolism.elapsed-1.6)<1e-8);
   assert.ok(Math.abs(tick.state.therapy.elapsed-session.state.therapy.elapsed-1.6)<1e-8);
+});
+
+const healthyExample=()=>globalThis.SimtactScenarioExamples.cases().find(c=>c.id==='sim-ex-healthy');
+
+test('healthy adult B starts without disease and preserves the trajectory across phases and JSON reload',()=>{
+  const initial=begin(healthyExample(),'copy');
+  const s=initial.state;
+  assert.equal(s.disease,null);
+  assert.equal(s.metabolism.modelVersion,2);
+  assert.equal(s.renal.urine,0);
+  assert.equal(s.therapy.elapsed,0);
+  assert.equal(s.spo2,97);
+  assert.equal(s.airwaySettings.variability,true);
+  assert.ok(Math.abs(s.metabolism.gas.pao2*0.133322368-11.81)<0.01);
+  assert.ok(Math.abs(s.metabolism.gas.paco2*0.133322368-5.21)<0.01);
+  const mid=advance(initial,1200);
+  const review=command(JSON.parse(JSON.stringify(mid)),'phase',{index:1});
+  assert.deepEqual(review.state.metabolism,mid.state.metabolism);
+  const end=advance(review,2400);
+  assert.equal(end.state.spo2,97);
+  assert.equal(end.state.metabolism.elapsed,3600);
+  assert.equal(end.state.metabolism.oxygen.debt,0);
+  assert.ok(Math.abs(end.state.metabolism.gas.pao2-s.metabolism.gas.pao2)<1);
+  assert.ok(end.state.renal.urine>60);
+  const restart=command(end,'restart');
+  assert.deepEqual(restart.state.metabolism,s.metabolism);
+  assert.deepEqual(restart.state.renal,s.renal);
+});
+
+test('healthy adult copies respect manual gases and prescribed disease onset',()=>{
+  const copy=healthyExample();
+  Object.assign(copy.fasi[0].stato,{spo2:90,etco2:42});
+  copy.diseaseScenario.patient.metabolism.paco2=53;
+  copy.fasi[1].physiologyAction={type:'replace-disease',config:{profile:'hemorrhage',severity:'mild'}};
+  const start=begin(copy);
+  const g=start.state.metabolism.gas;
+  assert.deepEqual([g.sao2,g.etco2,g.paco2],[90,42,53]);
+  const next=command(advance(start,3),'phase',{index:1});
+  assert.equal(next.state.disease.config.profile,'hemorrhage');
+  assert.equal(next.state.metabolism.elapsed,3);
+  const altered=healthyExample();
+  altered.diseaseScenario.initial.progression=true;
+  assert.equal(globalThis.SimtactScenario.validateCase(altered).ok,false);
+});
+
+test('a linked ventilator acts on the resting reference from the first step',()=>{
+  const doc=healthyExample();
+  const vent={on:true,mode:'NIV',h:174,sex:'m',fio2:40,peep:5,dps:8};
+  const linked=command({state:{...starter,vent},clock:null},'start',{caseId:doc.id},{doc});
+  const control=begin(doc);
+  assert.deepEqual(linked.state.metabolism.gas,control.state.metabolism.gas);
+  const treated=advance(linked,60).state;
+  assert.equal(treated.cardioPulmonary.mechanics.fio2,0.4);
+  assert.ok(treated.metabolism.gas.pao2>advance(control,60).state.metabolism.gas.pao2+10);
 });

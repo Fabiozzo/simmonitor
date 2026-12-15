@@ -190,6 +190,25 @@
           '71-year-old man with chronic hypercapnia and three days of dyspnoea. Obtain an initial blood gas.',
           'Reassessment','Compare gases, rate, volumes and effort. Reassessment leaves the simulation running.']
       }
+    },
+    {
+      profile:'healthy',mode:'hybrid',
+      stato:{hr:75,sys:117,dia:75,rr:14,temp10:370,lShunt:2,artOn:true},
+      metabolism:{hemoglobin:14,lactate:1,bicarbonate:24.4},
+      translations:{
+        it:['Adulto sano a riposo','Osservare il paziente stabile in respiro spontaneo.',
+          'Adulto di 70 kg in aria ambiente. Confrontare i parametri vitali e la prima emogasanalisi.',
+          'Rivalutazione','Ripetere la gasometria e confrontarla con il valore iniziale senza riavviare il caso.'],
+        de:['Gesunder Erwachsener in Ruhe','Stabile Vitalwerte bei Spontanatmung beobachten.',
+          'Erwachsener, 70 kg, unter Raumluft. Vitalwerte und erste Blutgasanalyse vergleichen.',
+          'Verlaufskontrolle','Die Blutgasanalyse wiederholen und ohne Neustart mit dem Ausgangswert vergleichen.'],
+        fr:['Adulte sain au repos','Observer les constantes en ventilation spontanée.',
+          'Adulte de 70 kg en air ambiant. Comparer les constantes et la première gazométrie.',
+          'Réévaluation','Répéter la gazométrie et comparer les résultats sans redémarrer le scénario.'],
+        en:['Healthy adult at rest','Observe a stable patient breathing spontaneously.',
+          'A 70 kg adult breathing room air. Compare the vital signs and the initial blood gas.',
+          'Reassessment','Repeat the blood gas and compare results without restarting the scenario.']
+      }
     }
   ];
 
@@ -202,8 +221,9 @@
       const [titolo,descrizione,entryNote,review,reviewNote]=translations[lang];
       return {
         id:'sim-ex-'+profile,titolo,descrizione,categoria:categories[lang],monitor:'icu',builtin:true,media:[],
-        diseaseScenario:{version:1,mode,initial:{profile,severity,progression,priorMinutes,reserve},
-          patient:{metabolism:{...metabolism},...(['copd','pulmonary-edema','scape','hf-congestion','lv-shock'].includes(profile)?{respiration:{variability:true}}:{})}},
+        diseaseScenario:{version:1,mode,initial:profile==='healthy'?{profile}:{profile,severity,progression,priorMinutes,reserve},
+          patient:profile==='healthy'?{weight:70,renalReserve:100,respiration:{variability:true,fio2:0.21},metabolism:{...metabolism}}:
+            {metabolism:{...metabolism},...(['copd','pulmonary-edema','scape','hf-congestion','lv-shock'].includes(profile)?{respiration:{variability:true}}:{})}},
         fasi:[
           {nome:titolo,note:entryNote,stato:{rhythm:'sinus',co2On:true,...stato},nibp:true,trend:0,mostra:'',
             dopo:[{label:review,fase:1,tipo:'',intervento:''}]},
