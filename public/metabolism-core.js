@@ -174,6 +174,34 @@
     return modelVersion===2?withAcidStores(state,samplingQuality(flow)):state;
   }
 
+  // Explicit offline candidate for a resting adult. Never called by the
+  // ordinary initializer: scenarios may intentionally start away from balance.
+  function restingGasBalance(raw,context){
+    const m=cleanMetabolism(raw);
+    if(!m||m.elapsed!==0||m.stores.oxygenDebt||context?.mechanics?.source!=='spontaneous')return null;
+    const {settings,referenceWeight}=m;
+    const env=conditions(settings,referenceWeight,context,m.modelVersion===2);
+    const {va,flow,hb,demand,fio2,lowVq,shunt,rr}=env;
+    if(va<=0.05||flow<3.5||rr<=0||hb!==m.oxygen.hb)return null;
+    // Solve ventilation = transfer = consumption, including recirculating
+    // shunted blood. Require a fully aerobic solution, never clamp a deficit.
+    const fraction=fio2-demand/(stpdPerLitre*va);
+    const endCapillary=dryPressure*fraction-lowVq*0.21/fio2;
+    if(endCapillary<=0)return null;
+    const cao2=oxygenContent(endCapillary,hb)-demand*shunt/(10*flow*(1-shunt));
+    const oxygen=transport(cao2,hb,demand,flow,extractionLimit(settings,env),0);
+    if(oxygen.vo2!==demand)return null;
+    const pao2=inverseOxygen(cao2,p=>oxygenContent(p,hb));
+    const production=0.82*demand;
+    const paco2=co2VentilationConstant*production/va;
+    if(paco2<limits.paco2[0]||paco2>limits.paco2[1])return null;
+    const scale=referenceWeight/70;
+    const gas={pao2,sao2:100*saturation(pao2),paco2,rr,etco2:endTidalTarget(paco2,env)};
+    const stores={...m.stores,lungO2:settings.frc*stpdPerLitre*fraction,bloodO2:24*scale*cao2,
+      arterialCO2:11*scale*paco2,tissueCO2:42*scale*(paco2+production/(flow*6.7))};
+    return {...m,gas,oxygen,stores,acidBase:acidBase(paco2,stores.buffer)};
+  }
+
   function withAcidStores(state,quality){
     return {...state,modelVersion:2,samplingQuality:quality,
       stores:{...state.stores,tissueAcid:0,arterialAcid:0},rates:{...state.rates,...emptyAcidRates()}};
@@ -302,9 +330,13 @@
       rates:{acidProduction:production,acidWashout:washout,acidClearance:clearance}};
   }
 
+  function endTidalTarget(paco2,env){
+    return Math.max(0,paco2-2-26*env.deadSpace)*Math.min(1,env.flow/3.5);
+  }
+
   function endTidal(previous,paco2,env,seconds){
     if(env.flow<=0||env.rr<=0||env.va<=0.05)return 0;
-    const target=Math.max(0,paco2-2-26*env.deadSpace)*Math.min(1,env.flow/3.5);
+    const target=endTidalTarget(paco2,env);
     return Math.min(paco2,previous+(target-previous)*-Math.expm1(-seconds/3));
   }
 
@@ -343,5 +375,5 @@
 
   root.SimtactMetabolism=Object.freeze({defaultSettings,limits,cleanSettings,cleanEffects,
     bloodChemistryDefaults,bloodChemistryLimits,validBloodChemistry,cleanBloodChemistry,
-    initializeMetabolism,cleanMetabolism,stepMetabolism,upgradeMetabolism});
+    initializeMetabolism,cleanMetabolism,stepMetabolism,upgradeMetabolism,restingGasBalance});
 })(globalThis);

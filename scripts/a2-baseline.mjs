@@ -6,15 +6,15 @@ import {tickPhysiology} from '../src/session-physiology.js';
 import {issueAirwaySettings} from '../src/session-airway.js';
 import {apply} from './nitrate-response.mjs';
 
-export function healthy(variability=false){
+export function healthy(variability=false,{shunt=5,drive=14,reserve=100}={}){
   // The scenario schema requires a profile. COPD has neutral circulatory drivers.
   // Clear it in phase zero, before the first calculation of lung mechanics.
   const doc={id:'a2-healthy',nome:'A2',monitor:'icu',
     diseaseScenario:{version:1,mode:'hybrid',initial:{profile:'copd',severity:'mild',progression:false},
-      patient:{weight:70,renalReserve:100,respiration:{variability,fio2:0.21},
+      patient:{weight:70,renalReserve:reserve,respiration:{variability,fio2:0.21},
         metabolism:{hemoglobin:14,lactate:1,bicarbonate:24.4,paco2:40}}},
     fasi:[{nome:'Sano',stato:{rhythm:'sinus',hr:75,sys:117,dia:75,rr:14,spo2:97,
-      etco2:36,temp10:370,artOn:true,drive:14},physiologyAction:{type:'clear-disease'},dopo:[]}]};
+      etco2:36,temp10:370,artOn:true,drive,lShunt:shunt},physiologyAction:{type:'clear-disease'},dopo:[]}]};
   return issueScenario({pz:'ADULTO',caseId:'',vlink:true,trk:{}},null,
     {type:'start',id:'test',caseId:doc.id},'owner',0,'first',doc);
 }
@@ -51,8 +51,8 @@ function change(run,trial,on){
     {type:'stop',id:'stop',infusionId:trial});
 }
 
-export function trace({variability=false,trial=null,continued=false,restore=false}={}){
-  let run=healthy(variability);
+export function trace({variability=false,trial=null,continued=false,restore=false,start=healthy}={}){
+  let run=start(variability);
   const expected={...run.state.metabolism.stores},hash=createHash('sha256');
   const initial=run.state.metabolism.stores;
   const totals={};
