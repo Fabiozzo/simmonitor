@@ -358,6 +358,11 @@
     const residualEffort=edema?Math.max(0,musclePressure-muscleAssist):musclePressure;
     const inspiratoryFraction=0.1+0.48*bounded(options.distress,0,1,0);
     const muscleSwing=inspiratoryFraction*residualEffort*spontaneousShare;
+    // Pressure-time burden, not measured work (J) or esophageal pressure.
+    // Exclude mandatory breaths from the patient-generated component.
+    const spontaneousRate=supported?.fS??effectiveDrive;
+    const spontaneousTi=supported?.tiS??Math.min(1,24/Math.max(1,spontaneousRate));
+    const muscleLoad=spontaneousRate>0?residualEffort*spontaneousTi*spontaneousRate/60:0;
     const pleuralPressure=-3.2+transmission*alveolarPressure-muscleSwing+
       (patient.vevt==='pnx'?12:bounded(options.thoracicPressure,0,24,0));
     const transpulmonaryPressure=alveolarPressure-pleuralPressure;
@@ -385,7 +390,7 @@
     const temp=bounded(patient.temp10,250,450,370)/10;
     const effectiveSpontaneous=rr>0&&alveolarVentilation>0.05;
     const source=manual?'manual':mechanical?'mechanical':effectiveSpontaneous?'spontaneous':'apnea';
-    return {source,rr,drive,effectiveDrive,...(edema?{muscleSwing}:{}),...(options.muscles||edema?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
+    return {source,rr,drive,effectiveDrive,...(edema?{muscleSwing,muscleLoad}:{}),...(options.muscles||edema?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
       ...(options.describeSpontaneous===true?{spontaneousVentilation:spontaneous.minuteVentilation}:{}),
       tidalVolume:supported?.vte??spontaneous.tidal,
       ...(ventilationBudget?{ventilationBudget}:{}),
