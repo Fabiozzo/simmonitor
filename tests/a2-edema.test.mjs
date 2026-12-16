@@ -204,3 +204,47 @@ test('A2.4e: recruited units recover part of compliance without changing edema o
   assert.deepEqual(diseaseModifiers(closed),diseaseModifiers(opened));
   assert.deepEqual(diseaseLungInputs(JSON.parse(JSON.stringify(opened))),b);
 });
+
+test('A2.4f: elastic, resistive and threshold loads are nonnegative and support reduces patient pressure at matched mechanics',()=>{
+  const r=globalThis.SimtactRespiratory;
+  const patient={lC:35,lR:12,lShunt:30,lRecl:65,drive:24};
+  const run=(ps=0,p=patient)=>r.mechanics(p,
+    {mode:'NIV',on:true,peep:8,dps:ps,fio2:40,h:174,sex:'m'},
+    {drive:p.drive,edemaEffort:0,distress:0.5});
+  const base=run(),assist=run(8),obstruction=run(0,{...patient,lR:35});
+  for(const m of [base,assist,obstruction]){
+    const w=m.workProxy;
+    for(const key of ['elastic','resistive','threshold','assistance','patientPressure','pressureTimeLoad']){
+      assert.ok(Number.isFinite(w[key])&&w[key]>=0);
+    }
+    assert.equal(w.patientPressure,Math.max(0,w.elastic+w.resistive+w.threshold-w.assistance));
+  }
+  assert.ok(obstruction.workProxy.resistive>base.workProxy.resistive);
+  assert.ok(assist.workProxy.assistance>base.workProxy.assistance);
+  const leak=run(8,{...patient,vevt:'perdita'});
+  assert.ok(leak.workProxy.assistance<assist.workProxy.assistance);
+  const apnea=run(8,{...patient,drive:0});
+  assert.equal(apnea.workProxy.pressureTimeLoad,0);
+});
+test('A2.4f: high load and impaired oxygen supply erode reserve; unloading permits recovery',()=>{
+  const {state}=advance(arm(initial('scape')),60);
+  const gen=state.disease.generation;
+  function make(load,supply,reserve=0.7){
+    const oxygen=state.metabolism.oxygen;
+    return {...state,cardioPulmonary:{...state.cardioPulmonary,
+      edemaNeuro:{generation:gen,reserve,pattern:0,relativeLoad:1,supply},
+      mechanics:{...state.cardioPulmonary.mechanics,workProxy:{pressureTimeLoad:load}}},
+      metabolism:{...state.metabolism,oxygen:{...oxygen,vo2:oxygen.demand*supply}}};
+  }
+  const heavy=prepareRespiration(make(12,0.4),5);
+  const aerobic=prepareRespiration(make(12,1),5);
+  const unloaded=prepareRespiration(make(0.5,1),5);
+  assert.ok(heavy.edemaNeuro.reserve<aerobic.edemaNeuro.reserve);
+  assert.ok(aerobic.edemaNeuro.reserve<0.7&&unloaded.edemaNeuro.reserve>0.7);
+  assert.ok(heavy.edemaNeuro.pattern>0&&unloaded.edemaNeuro.pattern<0);
+  const source=make(12,0.4);
+  assert.deepEqual(prepareRespiration(JSON.parse(JSON.stringify(source)),0.5),prepareRespiration(source,0.5));
+  assert.equal(prepareRespiration(source,0).edemaNeuro.reserve,0.7);
+  assert.equal(prepareRespiration({...source,cardioPulmonary:{...source.cardioPulmonary,drive:0}},5).mechanics.effectiveDrive,0);
+  assert.equal(prepareRespiration(source,5,{arrest:true}).mechanics.effectiveDrive,0);
+});
