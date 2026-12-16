@@ -12,6 +12,7 @@ function sample(run,profile,branch,seconds){
     residualFluid:round(s.disease.edemaFluid??s.disease.congestion),
     compliance:round(m.compliance),shunt:round(m.shunt),lowVq:round(m.lowVq),
     muscleLoad:round(m.muscleLoad),muscleSwing:round(m.muscleSwing),
+    workProxy:m.workProxy??null,edemaNeuro:cp.edemaNeuro??null,
     ventilationBudget:m.ventilationBudget??null,minuteVentilation:round(m.minuteVentilation),
     totalVolumeIndex:round(c.stressed+c.unstressed),
     oxygenDebt:round(s.metabolism.stores.oxygenDebt),lactate:round(s.metabolism.lactate.arterial),
