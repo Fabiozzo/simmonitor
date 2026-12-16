@@ -46,7 +46,15 @@ export function diseaseLungInputs(state) {
   // affects lung mechanics only; it is not an additional blood-volume pool.
   const residual=edema&&Number.isFinite(state.disease.edemaFluid)?
     0.35*Math.max(0,state.disease.edemaFluid-state.disease.congestion):0;
-  return {...(edema?{lRecl:state.lRecl??65}:{}),lC:(state.lC??50)*(complianceMultiplier-0.56*residual),
+  // Recover a limited fraction of the edema-related compliance loss as
+  // units reopen. Use the previous step, never the current pressure target,
+  // and do not exceed authored compliance or alter the fluid index.
+  const loss=1-complianceMultiplier+0.56*residual;
+  const cp=state.cardioPulmonary;
+  const recruited=edema&&!state.resus&&cp?.edemaEffort?.generation===state.disease.generation&&
+    Number.isFinite(cp?.mechanics?.recruitment)?Math.min(1,Math.max(0,cp.mechanics.recruitment)):0;
+  const effectiveLoss=loss*(1-0.35*recruited);
+  return {...(edema?{lRecl:state.lRecl??65}:{}),lC:(state.lC??50)*(1-effectiveLoss),
     lShunt:(state.lShunt??5)+shunt+32*residual,
     lVd:(state.lVd??5)+alveolarDeadSpace,thoracicPressure};
 }
