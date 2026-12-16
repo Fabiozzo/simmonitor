@@ -309,8 +309,10 @@
     const chemo=bounded(options.edemaEffort,-1,1,0);
     const effortScale=Number.isFinite(options.edemaEffort)?
       bounded(6+(24-drive)/8,5,7,5)/band*(1+(chemo<0?0.65:0.22)*chemo):1;
+    const neuro=options.neuromechanical;
+    const neuralDepth=neuro?bounded(neuro.depth,0.65,1.15,1):1;
     const tidalTransmission=effortScale*muscleStrength*Math.sqrt(ventilatoryEffort)*strength*bounded(options.depthScale,0.94,1.06,1)*
-      (options.muscles?Math.min(1,continuous/band):1);
+      (options.muscles?Math.min(1,continuous/band):1)*neuralDepth;
     const disconnected=!!vent?.on&&patient.vevt==='disconnessione';
     const powered=!!vent?.on&&!disconnected;
     const mechanical=powered&&vent.mode!=='HiFlowO2';
@@ -363,6 +365,22 @@
     const spontaneousRate=supported?.fS??effectiveDrive;
     const spontaneousTi=supported?.tiS??Math.min(1,24/Math.max(1,spontaneousRate));
     const muscleLoad=spontaneousRate>0?residualEffort*spontaneousTi*spontaneousRate/60:0;
+    // Estimate the equation-of-motion terms for a spontaneous breath.
+    // Use inspiratory tidal displacement and mean inspiratory flow; the
+    // resulting rectangular pressure-time proxy is not measured PTP.
+    // Mandatory breaths (including bagging) do not enter this estimate.
+    const effortVolume=spontaneousRate>0?(supported?.vtS??spontaneous.tidal)/1000:0;
+    const effortTime=Math.max(0.15,spontaneousTi);
+    const elasticLoad=1000*effortVolume/lung.C;
+    const resistiveLoad=lung.R*effortVolume/effortTime;
+    const thresholdLoad=Math.max(0,autoPeep-Math.min(autoPeep,peep*0.6));
+    const deliveredAssist=supported&&!manual&&spontaneousRate>0?
+      Math.max(0,supported.dSup??0)*(1-supported.leak)**2:0;
+    const patientPressure=spontaneousRate>0?
+      Math.max(0,elasticLoad+resistiveLoad+thresholdLoad-deliveredAssist):0;
+    const pressureTimeLoad=patientPressure*effortTime*spontaneousRate/60;
+    const workProxy=edema?{elastic:elasticLoad,resistive:resistiveLoad,threshold:thresholdLoad,
+      assistance:deliveredAssist,patientPressure,pressureTimeLoad,leak:supported?.leak??0}:null;
     const pleuralPressure=-3.2+transmission*alveolarPressure-muscleSwing+
       (patient.vevt==='pnx'?12:bounded(options.thoracicPressure,0,24,0));
     const transpulmonaryPressure=alveolarPressure-pleuralPressure;
@@ -390,7 +408,7 @@
     const temp=bounded(patient.temp10,250,450,370)/10;
     const effectiveSpontaneous=rr>0&&alveolarVentilation>0.05;
     const source=manual?'manual':mechanical?'mechanical':effectiveSpontaneous?'spontaneous':'apnea';
-    return {source,rr,drive,effectiveDrive,...(edema?{muscleSwing,muscleLoad}:{}),...(options.muscles||edema?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
+    return {source,rr,drive,effectiveDrive,...(edema?{muscleSwing,muscleLoad,workProxy}:{}),...(options.muscles||edema?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
       ...(options.describeSpontaneous===true?{spontaneousVentilation:spontaneous.minuteVentilation}:{}),
       tidalVolume:supported?.vte??spontaneous.tidal,
       ...(ventilationBudget?{ventilationBudget}:{}),
