@@ -221,20 +221,24 @@
 
   // Experimental adult COPD loop. Pressure-time load is a proxy for effort,
   // not a measured work integral. All time constants use simulated seconds.
+  const endurance=reserve=>0.55+0.45*Math.min(1,reserve/0.3);
   function muscleResponse(state,seconds,arrest=false){
     const cp=state.cardioPulmonary, generation=state.disease.generation;
     const prior=cp.muscles?.generation===generation?cp.muscles:null;
     const burden=state.disease.burden;
     const reserve=prior?.reserve??bounded(state.airwaySettings?.respiratoryReserve,0,1,1-0.45*burden);
     const rate=prior?.rate??cp.drive;
-    if(arrest)return {generation,reserve,rate,load:0,pressure:0};
+    if(arrest)return {generation,reserve,rate,demand:0,sustainable:0,load:0,pressure:0};
     const gas=cp.gas, ph=state.metabolism?.acidBase?.ph??7.35;
     const stimulus=0.25*(gas.paco2-64)+35*(7.31-ph)+0.22*Math.min(12,86-gas.sao2);
     const demand=cp.drive>0?bounded(cp.drive+stimulus,Math.min(10,cp.drive),45,cp.drive):0;
-    const target=demand*(0.55+0.45*Math.min(1,reserve/0.3));
+    const target=demand*endurance(reserve);
     const dt=bounded(seconds,0,5,0);
     const nextRate=cp.drive===0?0:rate+(target-rate)*-Math.expm1(-dt/18);
-    return {generation,reserve,rate:nextRate,load:prior?.load??0,pressure:prior?.pressure??0};
+    // Demand precedes the frequency limit, central depression and backup breaths.
+    const oxygen=state.metabolism?.oxygen;
+    const supply=oxygen?.demand>0?bounded(oxygen.vo2/oxygen.demand,0,1,1):1;
+    return {generation,reserve,demand,sustainable:target,supply,rate:nextRate,load:prior?.load??0,pressure:prior?.pressure??0};
   }
 
   function muscleBalance(muscles,breaths,seconds){
@@ -245,12 +249,16 @@
     const resistive=resistance*desiredLitres/ti;
     const pressure=rate>0?Math.max(0,elastic+resistive+autoPeep-muscleAssist):0;
     const load=pressure*ti*rate/60;
-    const exhaustion=Math.max(0,load/5.2-1)/600;
-    const recovery=Math.max(0,1-load/5.2)/420;
+    // Below the existing fatigue knee, the same absolute pressure-time load
+    // consumes a larger share of the remaining capacity. Never divide by rate.
+    const capacity=5.2*endurance(muscles.reserve);
+    const relativeLoad=load/capacity;
+    const exhaustion=Math.max(0,relativeLoad-1)/600;
+    const recovery=Math.max(0,1-relativeLoad)*(muscles.supply??1)/420;
     const speed=exhaustion+recovery;
     const dt=bounded(seconds,0,5,0);
     const reserve=speed>0?muscles.reserve+(recovery/speed-muscles.reserve)*-Math.expm1(-speed*dt):muscles.reserve;
-    return {...muscles,reserve,load,pressure};
+    return {...muscles,reserve,load,relativeLoad,pressure};
   }
 
   // COPD flow budget in L/min. Account for the two breath types independently:
