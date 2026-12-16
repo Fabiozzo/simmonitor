@@ -68,12 +68,48 @@ function canStartCompensation(state,profile) {
     (!state.resus || mayHandOffResuscitation(state));
 }
 
-function initializeMetabolicProjection(state,{reset=false}={}) {
+function initializeMetabolicProjection(state,{reset=false,mechanics}={}) {
   if (hasMetabolism(state) && !reset) return state.disease ? upgradeSessionMetabolism(state) : state;
   const {hemo} = state;
   const flow = state.hemoHandoff?.co ?? state.cardioPulmonary?.perfusion ?? engine.deriveHemodynamics(
     hemo.inputs,hemo.autonomic,conventionalTherapyEffects(state,hemo),state.cardioPulmonary?.circulation).co;
-  return activateMetabolism(state,flow,{reset});
+  return activateMetabolism(state,flow,{reset,mechanics});
+}
+
+// Solve the inverse admission problem with disease, thoracic pressure and
+// baroreflex already present. Only these local iterates evolve. The ventilator
+// (even if already on) acts from the first real tick, never as a fit target.
+function fitScape(state,seed){
+  const modifiers=diseaseModifiers(state);
+  const {hr,sys,dia}=state;
+  const pp=sys-dia, map=dia+pp/3;
+  const inputs={...seed.inputs};
+  const reserve=(seed.reserve??100)*modifiers.reserve/100;
+  const reference=prepareRespiration({...state,vent:null,airwaySettings:{...state.airwaySettings,variability:false}},0);
+  let cp=reference,autonomic=seed.autonomic;
+  for(let i=0;i<450;i++){
+    const hemo={...seed,inputs,autonomic};
+    const effects=conventionalTherapyEffects(state,hemo);
+    const baseline=engine.deriveHemodynamics(inputs,autonomic,effects);
+    const previousStroke=cp.circulation.strokeFactor;
+    cp=advanceCirculation(cp,0.5,{hemo,effects,baseline,modifiers,loading:0});
+    const targets=diseaseDrivers(inputs,modifiers);
+    autonomic=engine.stepAutonomicState(autonomic,0.5,targets,reserve,hemo.reserves,effects,cp.circulation);
+    const x=engine.deriveHemodynamics(inputs,autonomic,effects,cp.circulation);
+    if(i>100&&Math.abs(previousStroke-cp.circulation.strokeFactor)<1e-5&&
+        Math.max(Math.abs(x.hr-hr),Math.abs(x.sys-sys),Math.abs(x.dia-dia))<0.01){
+      const checked=engine.cleanHemodynamicState({...hemo,autonomic});
+      if(!checked||['hr','contractility','svr'].some(k=>checked.inputs[k]!==inputs[k]))return null;
+      return project({...state,cardioPulmonary:{...state.cardioPulmonary,circulation:cp.circulation}},checked);
+    }
+    // Numerical relaxation gains only. Subtract the MAP change predicted
+    // from the pulse-pressure correction (delta SV = compliance * delta PP)
+    // before adjusting vascular resistance.
+    inputs.hr+=0.06*(hr-x.hr);
+    inputs.contractility+=0.06*(pp-x.pp);
+    inputs.svr+=0.04*(map-x.map-(pp-x.pp)*x.svr*inputs.compliance*hr/1000);
+  }
+  return null;
 }
 
 export function startCompensation(state, profile, owner, now, run = owner) {
@@ -84,10 +120,10 @@ export function startCompensation(state, profile, owner, now, run = owner) {
   const metabolic = profile?.metabolism===true || !!state.disease;
   let starting = profile?.cardiopulmonary===true || metabolic ? startCardiopulmonary(state) : state;
   const sameVitals = sample=>sample && vitalKeys.every(key=>sample[key]===state[key]);
-  const finish = sample=>{
+  const finish = (sample,mechanics)=>{
     if (!sample) return null;
     const patient = metabolic ? initializeMetabolicProjection(sample,{
-      reset:!hasCardiopulmonaryState(state)&&!state.disease&&!managedScenario(state)
+      mechanics,reset:!hasCardiopulmonaryState(state)&&!state.disease&&!managedScenario(state)
     }) : sample;
     return {state:{...patient,hemoReason:'',hemoRun:run},clock};
   };
@@ -122,6 +158,17 @@ export function startCompensation(state, profile, owner, now, run = owner) {
     }
   }
   hemo??=engine.fitHemodynamicState(state,settings,{effectsAt});
+  if(hemo&&state.disease?.config.profile==='scape'&&managedScenario(state)&&
+      state.scenario.elapsed===0&&!previous&&!state.cardioPulmonary&&!state.resus&&
+      !settings.configured?.length&&!state.therapy?.journal?.length&&!state.vevt&&
+      !state.metabolismSettings?.airwayObstructed&&!state.airwaySettings?.bagging&&
+      state.rr>0&&starting.cardioPulmonary?.drive>0){
+    const fitted=fitScape(starting,hemo);
+    if(sameVitals(fitted)){
+      // Seed gas stores from the same pre-support patient, even with NIV already on.
+      return finish(fitted,prepareRespiration({...fitted,vent:null},0).mechanics);
+    }
+  }
   const next = hemo && project(resetCirculation(starting),hemo);
   return sameVitals(next) ? finish(next) : null;
 }

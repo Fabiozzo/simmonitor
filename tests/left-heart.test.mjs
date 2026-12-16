@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {courses,startEdema} from '../scripts/edema-response.mjs';
+import {courses,startEdema,support} from '../scripts/edema-response.mjs';
 import {advance} from '../scripts/copd-response.mjs';
 import {scenarioVitals,issueScenario} from '../src/session-scenario.js';
 import {deviceState} from '../src/session-access.js';
@@ -70,7 +70,9 @@ test('shock admission fits the authored pressures with a weak pump and applies t
 });
 
 test('moderate unloading and excessive airway pressure have distinct effects in the SCAPE fixture',()=>{
-  assert.ok(cp(scape.niv).perfusion>cp(scape.unassisted).perfusion);
+  const ratio=cp(scape.niv).perfusion/cp(scape.unassisted).perfusion;
+  assert.ok(ratio>0.8&&ratio<1);
+  assert.ok(scape.niv.state.disease.congestion<scape.unassisted.state.disease.congestion);
   assert.ok(cp(scape.high).perfusion<cp(scape.niv).perfusion);
   assert.ok(scape.niv.state.metabolism.oxygen.demand<scape.unassisted.state.metabolism.oxygen.demand);
   assert.equal(scape.niv.state.metabolism.oxygen.debt,0);
@@ -107,4 +109,16 @@ test('paused shock resumes without refitting the pump or resetting tissue stores
   const later=advance(resumed,280);
   assert.deepEqual(later.state.metabolism.stores,shock.niv.state.metabolism.stores);
   assert.deepEqual(cp(later).circulation,cp(shock.niv).circulation);
+});
+
+test('a restored SCAPE session with the former neutral fit retains its low-flow NIV response',()=>{
+  const saved=startEdema('scape');
+  const s=saved.state;
+  s.hemo=globalThis.SimtactPhysiology.fitHemodynamicState(s,{linked:true,inputs:{},configured:[]});
+  s.cardioPulmonary.circulation=globalThis.SimtactCardiopulmonary.initializeCirculation();
+  const initial=advance(JSON.parse(JSON.stringify(saved)),60);
+  const unassisted=advance(initial,300);
+  const niv=advance(support(initial),300);
+  assert.equal(initial.state.sys,162);
+  assert.ok(cp(niv).perfusion>cp(unassisted).perfusion);
 });
