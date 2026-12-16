@@ -11,6 +11,8 @@ function sample(run,profile,branch,seconds){
     fio2:m.fio2,peep:m.peep,recruitmentTarget:round(m.recruitmentTarget),
     residualFluid:round(s.disease.edemaFluid??s.disease.congestion),
     compliance:round(m.compliance),shunt:round(m.shunt),lowVq:round(m.lowVq),
+    muscleLoad:round(m.muscleLoad),muscleSwing:round(m.muscleSwing),
+    ventilationBudget:m.ventilationBudget??null,minuteVentilation:round(m.minuteVentilation),
     totalVolumeIndex:round(c.stressed+c.unstressed),
     oxygenDebt:round(s.metabolism.stores.oxygenDebt),lactate:round(s.metabolism.lactate.arterial),
     urine:round(s.renal?.urine),netFluid:round(s.renal?s.renal.intake-s.renal.urine:null)};
