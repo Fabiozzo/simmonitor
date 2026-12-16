@@ -103,9 +103,18 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const target=edema&&state.metabolism&&cardiorespiration.drive>0?
     Math.tanh((state.metabolism.gas.paco2-reference)/12):0;
   const change=before+(target-before)*-Math.expm1(-Math.max(0,seconds)/20);
-  const edemaEffort=edema?{generation:edema.generation,change}:null;
+  // A smaller, faster arterial H+ channel complements the CO2 channel.
+  // Arterial pH already includes respiratory acid-base effects, so this is
+  // a bounded incremental peripheral gain, not a second full CO2 response.
+  // No bicarbonate correction or target PaCO2 is imposed on gas exchange.
+  const ph=state.metabolism?.acidBase?.ph;
+  const priorAcid=edema&&prior?.generation===edema.generation&&Number.isFinite(prior.acid)?prior.acid:0;
+  const acidTarget=edema&&cardiorespiration.drive>0&&Number.isFinite(ph)?
+    Math.tanh((7.4-ph)/0.16):0;
+  const acid=priorAcid+(acidTarget-priorAcid)*-Math.expm1(-Math.max(0,seconds)/8);
+  const edemaEffort=edema?{generation:edema.generation,change,acid}:null;
   const drive=edema&&cardiorespiration.drive>0?
-    Math.max(1,(cardiorespiration.drive+15*(edema.distress-0.65*edema.burden))*(1+0.35*change)):cardiorespiration.drive;
+    Math.max(1,(cardiorespiration.drive+15*(edema.distress-0.65*edema.burden))*(1+0.35*change+0.15*acid)):cardiorespiration.drive;
   const muscles=state.disease?.config.profile==='copd'
     ?respiratory.muscleResponse(state,seconds,arrest):null;
   // Optional COPD experiment. Use arterial pools, never displayed SpO2 or assumed FiO2.
@@ -128,7 +137,7 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
     drive:arrest?0:(muscles?.rate??drive)*(variation?.rate??1),
     // Optional internal sensitivity input. No new instructor/device command.
     nivMaskMl:cardiorespiration.nivMaskMl,
-    depthScale:variation?.volume,edemaEffort:edemaEffort?.change,distress:edema?.distress,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
+    depthScale:variation?.volume,edemaEffort:edemaEffort?edemaEffort.change+0.2*edemaEffort.acid:undefined,distress:edema?.distress,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
   });
   if(muscles?.referenceSat!==undefined){
     ventilation.haldaneReference=muscles.referenceSat;
