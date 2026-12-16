@@ -102,6 +102,8 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const {spontaneousVentilation,...ventilation} = respiratory.mechanics(lungInputs ? {...state,...lungInputs} : state,
     activeVentilator(state),{
     drive:arrest?0:(muscles?.rate??drive)*(variation?.rate??1),
+    // Optional internal sensitivity input. No new instructor/device command.
+    nivMaskMl:cardiorespiration.nivMaskMl,
     depthScale:variation?.volume,distress:edema?.distress,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
   });
   const mechanics = effectiveMetabolicMechanics(state,lungInputs ? {...ventilation,lungInputs} : ventilation);

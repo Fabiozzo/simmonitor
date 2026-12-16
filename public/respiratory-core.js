@@ -28,6 +28,9 @@
     return {C,R,shunt,recl,vdA,vq:s.lVq};
   }
 
+  const anatomicalMl=kg=>2.2*kg;
+  const defaultMaskMl=30;
+
   function ventilatedBreaths(s,v,oxygenBoost,tidalTransmission=1){
     const SimtactPhysiology=root.SimtactPhysiology;
     const M=modeFlags(v.mode), kg=Math.max(3,pbw(v.sex,v.h)), ev=s.vevt||'';
@@ -115,7 +118,7 @@
     const pplat = disc ? 0 : peepTot + (fM>0 ? vtM-addM : Math.min(vtS, C*(dS||0)))/C;
     const pmean = disc ? 0 : peepTot + (fM*ti*(ppeak-peep) + fS*tiS*(dSup||0)*0.7)/60*0.9;
     // gas exchange
-    const VDan = (2.2*kg + (v.offvent ? 0 : M.niv ? 30 : v.mode==='HiFlowO2' ? -0.7*kg : 0.6*kg))/1000;   // anatomic + circuit/mask, HFNC washes out part of it
+    const VDan = (anatomicalMl(kg) + (v.offvent ? 0 : M.niv ? defaultMaskMl : v.mode==='HiFlowO2' ? -0.7*kg : 0.6*kg))/1000;   // anatomic + circuit/mask, HFNC washes out part of it
     let VA = (fM*Math.max(0,vtM/1000-VDan) + fS*Math.max(0,vtS/1000-VDan))*(1-vdA);
     if(disc) VA=0;
     return {M,kg,ev,C,R,shunt,recl,vdA,vq,disc,leak,tau,drive,pmus,fio2,peep,peepTot,
@@ -206,7 +209,7 @@
     const tidal=unimpeded/(1+0.25*trapping);
     const autoP=Math.min(25,tidal*trapping/C);
     const minuteVentilation=drive*tidal/1000;
-    const alveolarVentilation=drive*Math.max(0,tidal/1000-2.2*kg/1000)*(1-vdA);
+    const alveolarVentilation=drive*Math.max(0,tidal/1000-anatomicalMl(kg)/1000)*(1-vdA);
     return {minuteVentilation,alveolarVentilation,tidal,autoP,pmus:unimpeded/C*1.15};
   }
 
@@ -250,6 +253,20 @@
     return {...muscles,reserve,load,pressure};
   }
 
+  // COPD flow budget in L/min. Account for the two breath types independently:
+  // a short assisted breath cannot borrow unused volume from a backup breath.
+  function partitionVentilation(kg,vdA,maskMl,{fM,vtM,fS,vtS,leak}){
+    const airway=anatomicalMl(kg)/1000;
+    const fixed=(anatomicalMl(kg)+maskMl)/1000;
+    const delivered=1-0.8*leak;
+    const mandatory=vtM*delivered/1000, spontaneous=vtS*delivered/1000;
+    const inspired=fM*mandatory+fS*spontaneous;
+    const anatomical=fM*Math.min(mandatory,airway)+fS*Math.min(spontaneous,airway);
+    const distal=fM*Math.max(0,mandatory-fixed)+fS*Math.max(0,spontaneous-fixed);
+    const instrumental=maskMl===0?0:Math.max(0,inspired-anatomical-distal);
+    return {inspired,anatomical,instrumental,alveolar:distal*vdA,effective:distal*(1-vdA)};
+  }
+
   function mechanics(patient={},rawVent=patient.vent,options={}){
     const vent=cleanVentilator(rawVent);
     const input={lC:bounded(patient.lC,5,150,50),lR:bounded(patient.lR,2,80,10),
@@ -284,10 +301,13 @@
     const minuteVentilation=supported?.mvE??spontaneous.minuteVentilation;
     // The leak measurement is expiratory. Assume part of it occurs on
     // inspiration before subtracting the fixed airway/mask dead volume.
-    const alveolarVentilation=options.muscles&&supported?.M.niv
-      ? (supported.fM*Math.max(0,supported.vtM*(1-0.8*supported.leak)/1000-supported.VDan)+
-         supported.fS*Math.max(0,supported.vtS*(1-0.8*supported.leak)/1000-supported.VDan))*(1-lung.vdA)
-      :supported?supported.VA*(1-supported.leak):spontaneous.alveolarVentilation;
+    const ventilationBudget=!options.muscles?null:
+      supported?.M.niv?partitionVentilation(kg,lung.vdA,
+        bounded(options.nivMaskMl,0,150,defaultMaskMl),supported):
+      !supported?partitionVentilation(kg,lung.vdA,0,
+        {fM:0,vtM:0,fS:effectiveDrive,vtS:spontaneous.tidal,leak:0}):null;
+    const alveolarVentilation=ventilationBudget?.effective??
+      (supported?supported.VA*(1-supported.leak):spontaneous.alveolarVentilation);
     const rr=supported?.fTot??effectiveDrive;
     const peep=supported?.peep??0;
     const autoPeep=supported?.autoP??spontaneous.autoP;
@@ -322,6 +342,7 @@
     return {source,rr,drive,effectiveDrive,...(edema?{muscleSwing}:{}),...(options.muscles||edema?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
       ...(options.describeSpontaneous===true?{spontaneousVentilation:spontaneous.minuteVentilation}:{}),
       tidalVolume:supported?.vte??spontaneous.tidal,
+      ...(ventilationBudget?{ventilationBudget}:{}),
       minuteVentilation,alveolarVentilation,deadSpace,alveolarDeadSpace:lung.vdA,shunt,lowVq:lung.vq,
       fio2:supported?.fio2??oxygen,meanAirwayPressure,peakAirwayPressure:supported?.ppeak??0,
       plateauAirwayPressure:supported?.pplat??0,alveolarPressure,peep,autoPeep,pleuralPressure,

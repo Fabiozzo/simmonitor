@@ -37,7 +37,8 @@ export function issueMetabolicSettings(state,clock,action) {
 
 export function effectiveMetabolicMechanics(state,mechanics) {
   if (!state.metabolismSettings?.airwayObstructed) return mechanics;
-  return {...mechanics,source:'apnea',rr:0,tidalVolume:0,minuteVentilation:0,alveolarVentilation:0,deadSpace:1};
+  const {ventilationBudget,...openAirway}=mechanics;
+  return {...openAirway,source:'apnea',rr:0,tidalVolume:0,minuteVentilation:0,alveolarVentilation:0,deadSpace:1};
 }
 
 // Estimate only the extra metabolic load due to the two active agents.
