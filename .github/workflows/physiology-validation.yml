@@ -21,6 +21,10 @@ jobs:
         run: |
           node scripts/a2-scape-ventilation.mjs --json > ventilation.json
           node --input-type=module -e 'import {readFileSync} from "node:fs"; const rows=JSON.parse(readFileSync("ventilation.json","utf8")); if(rows.length!==192) throw Error("Incomplete matrix"); for(const r of rows.filter(x=>[60,300,3600].includes(x.seconds))) console.log(JSON.stringify(r));'
+      - name: Four-phenotype oxygen pressure and withdrawal validation
+        run: |
+          node scripts/a2-edema-validation.mjs --json > edema-validation.json
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const rows=JSON.parse(readFileSync("edema-validation.json","utf8")); if(rows.length!==225) throw Error("Incomplete edema matrix"); for(const r of rows){for(const k of ["co","co2","ph","o2","congestion","residualFluid","recruit","compliance","shunt","lowVq","totalVolumeIndex"]){if(!Number.isFinite(r[k])) throw Error("Invalid "+k+" "+JSON.stringify(r));} if(r.congestion<0||r.congestion>1||r.residualFluid<0||r.residualFluid>1||r.shunt<0||r.shunt>0.8||r.lowVq<0||r.lowVq>60||r.co<0) throw Error("Out of bounds "+JSON.stringify(r));} for(const r of rows.filter(x=>x.seconds===3600||(["continued","withdrawn"].includes(x.branch)&&x.seconds===300))) console.log(JSON.stringify(r));'
       - name: Unit regression suite
         run: node --test tests/*.test.mjs
       - name: Session integration suite
@@ -30,5 +34,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ventilation-matrix
-          path: ventilation.json
+          path: |
+            ventilation.json
+            edema-validation.json
           if-no-files-found: ignore
