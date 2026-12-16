@@ -135,3 +135,23 @@ test('A2.4d: residual pulmonary fluid persists after unloading without a second 
   const upgraded=advanceDisease(legacy,0.5);
   assert.ok(Math.abs(upgraded.disease.edemaFluid-legacyDisease.congestion)<0.01);
 });
+
+test('A2.4d.2: recruitment and derecruitment lag pressure changes and retain their state',()=>{
+  const base=advance(initial('scape'),60);
+  const supported=arm(base,{peep:8,ps:0});
+  const first=prepareRespiration(supported.state,0.5);
+  const late=prepareRespiration(supported.state,60);
+  assert.ok(first.mechanics.recruitment>0);
+  assert.ok(first.mechanics.recruitment<late.mechanics.recruitment);
+  assert.ok(late.mechanics.recruitment<late.mechanics.recruitmentTarget);
+  const established=advance(supported,60);
+  const removed=arm(established,{peep:null,fio2:40});
+  const early=prepareRespiration(removed.state,0.5);
+  const after=prepareRespiration(removed.state,30);
+  assert.ok(early.mechanics.recruitment>after.mechanics.recruitment);
+  assert.ok(after.mechanics.recruitment>=after.mechanics.recruitmentTarget);
+  assert.deepEqual(advance(JSON.parse(JSON.stringify(established)),10).state.cardioPulmonary,
+    advance(established,10).state.cardioPulmonary);
+  assert.equal(prepareRespiration(established.state,0).mechanics.recruitment,
+    established.state.cardioPulmonary.mechanics.recruitment);
+});
