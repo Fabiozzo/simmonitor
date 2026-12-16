@@ -365,7 +365,14 @@
         -Math.expm1(-bounded(history.seconds,0,86400,0)/(recruitmentTarget>previousRecruitment?12:6)):
       recruitmentTarget;
     const overdistension=bounded((transpulmonaryPressure-11)/12,0,1,0);
-    const shunt=bounded(lung.shunt*(1-recruitment)+
+    // A small portion of edema-related impairment is poorly ventilated
+    // rather than completely unventilated. Partition the existing burden;
+    // do not add a second full shunt penalty. lowVq is the legacy O2
+    // pressure-deficit surrogate (mmHg at FiO2 0.21), not a V/Q ratio.
+    const edemaShunt=bounded(options.edemaShunt,0,Math.min(0.8,lung.shunt),0);
+    const partialVq=0.15*edemaShunt*(1-recruitment);
+    const lowVq=bounded(lung.vq+300*partialVq,0,60,0);
+    const shunt=bounded(lung.shunt*(1-recruitment)-partialVq+
       0.03*Math.max(0,5-peep-autoPeep)/5+0.06*overdistension,0,0.8,0.05);
     const deadSpace=minuteVentilation>0?bounded(1-alveolarVentilation/minuteVentilation,0,1,0):1;
     const temp=bounded(patient.temp10,250,450,370)/10;
@@ -375,7 +382,7 @@
       ...(options.describeSpontaneous===true?{spontaneousVentilation:spontaneous.minuteVentilation}:{}),
       tidalVolume:supported?.vte??spontaneous.tidal,
       ...(ventilationBudget?{ventilationBudget}:{}),
-      minuteVentilation,alveolarVentilation,deadSpace,alveolarDeadSpace:lung.vdA,shunt,lowVq:lung.vq,
+      minuteVentilation,alveolarVentilation,deadSpace,alveolarDeadSpace:lung.vdA,shunt,lowVq:options.edemaShunt===undefined?lung.vq:lowVq,
       fio2:supported?.fio2??oxygen,meanAirwayPressure,peakAirwayPressure:supported?.ppeak??0,
       plateauAirwayPressure:supported?.pplat??0,alveolarPressure,peep,autoPeep,pleuralPressure,
       transpulmonaryPressure,recruitment,...(history?{recruitmentTarget}:{}),overdistension,disconnected,
