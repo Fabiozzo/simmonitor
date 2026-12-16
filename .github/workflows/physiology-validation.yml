@@ -1,0 +1,32 @@
+name: Physiology validation
+on:
+  push:
+    branches:
+      - simtact/consolidation-a1
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  physiology:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Matched ventilation trajectories
+        run: |
+          node scripts/a2-scape-ventilation.mjs --json > ventilation.json
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const rows=JSON.parse(readFileSync("ventilation.json","utf8")); if(rows.length!==192) throw Error("Incomplete matrix"); for(const r of rows.filter(x=>[60,300,3600].includes(x.seconds))) console.log(JSON.stringify(r));'
+      - name: Unit regression suite
+        run: node --test tests/*.test.mjs
+      - name: Session integration suite
+        run: node --test tests/{dev-room,device-telemetry,history-upgrade,observer-access,presentation-access}.integration.mjs
+      - name: Archive diagnostic data
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ventilation-matrix
+          path: ventilation.json
+          if-no-files-found: ignore
