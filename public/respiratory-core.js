@@ -303,8 +303,12 @@
     const continuous=bounded(5+(28-drive)/8,5,7,5);
     // Compensate the device's discrete tidal bands with a continuous depth.
     // The pressure-generated volume remains independent of this patient effort.
+    // In left-heart scenarios, hypocapnia preferentially withdraws patient
+    // inspiratory motor output; pressure-generated tidal volume remains free.
+    // Experimental asymmetric gain, not a clinical PaCO2 target or limit.
+    const chemo=bounded(options.edemaEffort,-1,1,0);
     const effortScale=Number.isFinite(options.edemaEffort)?
-      bounded(6+(24-drive)/8,5,7,5)/band*(1+0.22*bounded(options.edemaEffort,-1,1,0)):1;
+      bounded(6+(24-drive)/8,5,7,5)/band*(1+(chemo<0?0.65:0.22)*chemo):1;
     const tidalTransmission=effortScale*muscleStrength*Math.sqrt(ventilatoryEffort)*strength*bounded(options.depthScale,0.94,1.06,1)*
       (options.muscles?Math.min(1,continuous/band):1);
     const disconnected=!!vent?.on&&patient.vevt==='disconnessione';
