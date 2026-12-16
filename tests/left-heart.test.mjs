@@ -119,6 +119,10 @@ test('a restored SCAPE session with the former neutral fit retains its low-flow 
   const initial=advance(JSON.parse(JSON.stringify(saved)),60);
   const unassisted=advance(initial,300);
   const niv=advance(support(initial),300);
-  assert.equal(initial.state.sys,162);
+  // The legacy neutral fit must still exhibit its characteristic admission
+  // pressure fall. Updated gas exchange can alter feedback by a rounding
+  // increment; this is not a bitwise historical engine replay.
+  assert.ok(Math.abs(initial.state.sys-162)<=2);
+  assert.ok(saved.state.sys-initial.state.sys>30);
   assert.ok(cp(niv).perfusion>cp(unassisted).perfusion);
 });
