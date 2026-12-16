@@ -147,7 +147,11 @@
     return settings.extractionLimit*(env.effects.tissuePerfusion??1)*(env.effects.oxygenUtilization??1);
   }
 
-  function initializeMetabolism({gas={},settings:rawSettings,mechanics,perfusion=5.25,weight,temperature,effects,modelVersion}={}){
+  // Effective tissue-to-arterial conductance per L/min of flow.
+  // Keep the same value for the entire life of the stores (A2.2b).
+  const carbonConductance=model=>model===2?3.71:6.7;
+
+  function initializeMetabolism({gas={},settings:rawSettings,mechanics,perfusion=5.25,weight,temperature,effects,modelVersion,co2Model}={}){
     const settings=cleanSettings(rawSettings);
     const referenceWeight=bounded(weight,25,220,bounded(mechanics?.pbw,25,220,70));
     const env=conditions(settings,referenceWeight,{mechanics,perfusion,temperature,effects},modelVersion===2);
@@ -161,7 +165,7 @@
     const baselineProduction=0.82*demand;
     const normalize=referenceWeight/70;
     const arterialCO2=11*normalize*paco2;
-    const tissuePressure=paco2+baselineProduction/(5.25*6.7);
+    const tissuePressure=paco2+baselineProduction/(5.25*carbonConductance(co2Model));
     const bloodVolume=24*normalize; // dL of effective rapidly exchanging blood
     const oxygen=transport(initialArterial,hb,demand,flow,extractionLimit(settings,env),0);
     const buffer=settings.bicarbonate+nonBicarbonateBuffer*(6.1+Math.log10(settings.bicarbonate/(co2Solubility*paco2))-7.4);
@@ -169,7 +173,7 @@
     const stores={frc:settings.frc,lungO2:settings.frc*stpdPerLitre*Math.min(fio2,(pao2+8+32*shunt)/dryPressure),
       bloodO2:bloodVolume*initialArterial,oxygenDebt:0,arterialCO2,tissueCO2:42*normalize*tissuePressure,
       arterialLactate,tissueLactate:lactateClearanceRate*arterialLactate/redistributionRate,buffer};
-    const state={version:1,elapsed:0,referenceWeight,settings,gas:{pao2,paco2,sao2:initialSaturation,etco2,rr},
+    const state={version:1,...(co2Model===2?{co2Model}:{}),elapsed:0,referenceWeight,settings,gas:{pao2,paco2,sao2:initialSaturation,etco2,rr},
       oxygen,acidBase:acidBase(paco2,buffer),lactate:{arterial:settings.lactate},stores,rates:emptyRates()};
     return modelVersion===2?withAcidStores(state,samplingQuality(flow)):state;
   }
@@ -198,7 +202,7 @@
     const scale=referenceWeight/70;
     const gas={pao2,sao2:100*saturation(pao2),paco2,rr,etco2:endTidalTarget(paco2,env)};
     const stores={...m.stores,lungO2:settings.frc*stpdPerLitre*fraction,bloodO2:24*scale*cao2,
-      arterialCO2:11*scale*paco2,tissueCO2:42*scale*(paco2+production/(flow*6.7))};
+      arterialCO2:11*scale*paco2,tissueCO2:42*scale*(paco2+production/(flow*carbonConductance(m.co2Model)))};
     return {...m,gas,oxygen,stores,acidBase:acidBase(paco2,stores.buffer)};
   }
 
@@ -217,11 +221,12 @@
       !finiteFields(raw.oxygen,['hb','cao2','do2','demand','vo2','extraction','debt'])||
       !finiteFields(raw.acidBase,['ph','bicarbonate','baseExcess','metabolic','respiratory'])||
       !finiteFields(raw.lactate,['arterial'])||!finiteFields(raw.rates,Object.keys(emptyRates())))return null;
+    if(raw.co2Model!==undefined&&raw.co2Model!==2)return null;
     if(raw.modelVersion!==undefined&&raw.modelVersion!==2)return null;
     if(raw.modelVersion===2&&(!['stagnant','low-flow','perfused'].includes(raw.samplingQuality)||
       !finiteFields(raw.stores,['tissueAcid','arterialAcid'])||
       !finiteFields(raw.rates,Object.keys(emptyAcidRates()))))return null;
-    return {version:1,elapsed:raw.elapsed,referenceWeight:raw.referenceWeight,settings:cleanSettings(raw.settings),
+    return {version:1,...(raw.co2Model===2?{co2Model:2}:{}),elapsed:raw.elapsed,referenceWeight:raw.referenceWeight,settings:cleanSettings(raw.settings),
       ...(raw.modelVersion===2?{modelVersion:2,samplingQuality:raw.samplingQuality}:{}),
       gas:{...raw.gas},oxygen:{...raw.oxygen},acidBase:{...raw.acidBase},lactate:{...raw.lactate},
       stores:{...raw.stores},rates:{...raw.rates}};
@@ -270,7 +275,7 @@
         lungVolumeOxygenChange:lungBefore-stores.lungO2}};
   }
 
-  function advanceCarbonDioxide(stores,env,oxygenUsed,minutes,scale){
+  function advanceCarbonDioxide(stores,env,oxygenUsed,minutes,scale,co2Model){
     const {flow,demand,va}=env;
     const arterialCapacity=11*scale;
     const tissueCapacity=42*scale;
@@ -279,7 +284,7 @@
     // A residual nonoxidative buffer source continues when oxidative demand
     // cannot be met. No CO2 crosses stagnant blood during complete no-flow.
     const production=0.82*oxygenUsed+0.30*Math.max(0,demand-oxygenUsed);
-    const exchange=clamp(flow*6.7*(tissuePressure-arterialPressure),
+    const exchange=clamp(flow*carbonConductance(co2Model)*(tissuePressure-arterialPressure),
       -stores.arterialCO2/minutes,stores.tissueCO2/minutes+production);
     const elimination=Math.min(stores.arterialCO2/minutes+exchange,
       va*arterialPressure/co2VentilationConstant*clamp(flow/0.6,0,1));
@@ -348,6 +353,7 @@
     const refined=previous.modelVersion===2;
     const env=conditions(settings,referenceWeight,context,refined);
     const versioned=refined?{modelVersion:2,samplingQuality:samplingQuality(env.flow)}:{};
+    if(previous.co2Model===2)versioned.co2Model=2;
     const rr=context.mechanics||env.blocked?env.rr:previous.gas.rr;
     if(seconds===0){
       const {hb,cao2}=previous.oxygen;
@@ -361,7 +367,7 @@
     const {pao2,sao2,oxygen,lungO2,bloodO2,oxygenDebt,rates:oxygenRates}=
       advanceOxygen(previous,settings,env,minutes,24*scale);
     const {paco2,arterialCO2,tissueCO2,rates:co2Rates}=
-      advanceCarbonDioxide(previous.stores,env,oxygenRates.oxygenConsumption,minutes,scale);
+      advanceCarbonDioxide(previous.stores,env,oxygenRates.oxygenConsumption,minutes,scale,previous.co2Model);
     const {arterialLactate,tissueLactate,buffer,lactate,rates:lactateRates}=
       advanceLactate(previous.stores,settings,env,oxygenRates.oxygenConsumption,minutes,referenceWeight,refined);
     const acid=refined?advanceAcid(previous.stores,settings,env,oxygenRates.oxygenConsumption,minutes,referenceWeight):null;

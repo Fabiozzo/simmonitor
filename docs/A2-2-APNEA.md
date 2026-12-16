@@ -1,5 +1,7 @@
 # A2.2 · Apnea e ripresa della ventilazione
 
+> Nota del 16 dicembre 2026. I valori seguenti documentano la versione precedente. Vedi [A2.2b](A2-2B-TARATURA.md) per la nuova cinetica della CO₂ e il confronto a parità di riserve polmonari.
+
 **Correzione tecnica verificata. Taratura dopo preossigenazione ancora aperta.** Il caso di prova è l'[adulto B](A2-1C-RISPOSTE.md) con variabilità disattivata per il confronto principale. Le prove di ripresa includono anche la variabilità attiva. Tempi e impostazioni servono solo a riprodurre il simulatore didattico. Non costituiscono tempi di sicurezza per una persona.
 
 ## Avvio e comandi
