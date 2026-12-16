@@ -128,13 +128,14 @@ function prepareEditor(doc,tr,rebuild,initialPhase){
  const specification=doc.diseaseScenario, config=specification.initial??(specification.initial=defaults());
  const summary=node("p",undefined,"note");
  const update=()=>{
+  if(oxygenField)oxygenField.hidden=config.profile!=="copd";
   if(strengthField)strengthField.hidden=config.profile!=="copd";
   if(config.profile!=="hemorrhage")delete config.bleedingRate;
    if(rateField)rateField.hidden=config.profile!=="hemorrhage"||!config.progression;
   summary.textContent=[copy.profiles[config.profile],copy.severities[config.severity??"moderate"],
    copy.courses[config.progression?"progressive":"stable"]].filter(Boolean).join(" · ");
  };
- let rateField,strengthField;
+ let rateField,strengthField,oxygenField;
  const healthy=config.profile==="healthy";
  if(healthy)panel.append(node("p",tr(
   "Adulto sano a riposo. Lascia vuoti SpO₂, EtCO₂ e PaCO₂ per calcolare i gas iniziali in equilibrio.",
@@ -220,7 +221,15 @@ function prepareEditor(doc,tr,rebuild,initialPhase){
    Math.round(respiration.inspiratoryStrength*100),[30,100],1,
    value=>setOptional(respiration,"inspiratoryStrength",value===undefined?undefined:value/100)));
  strengthField.hidden=config.profile!=="copd";
- respiratoryFields.append(strengthField);
+ oxygenField=labelled(tr("Sensibilità all’ossigeno sperimentale (0–100, vuoto = disattivata)",
+  "Experimentelle O₂-Empfindlichkeit (0–100, leer = aus)",
+  "Sensibilité expérimentale à l’O₂ (0–100, vide = désactivée)",
+  "Experimental oxygen sensitivity (0–100, blank = off)"),
+  number("edScenarioOxygenSensitivity",respiration.oxygenSensitivity===undefined?undefined:
+   Math.round(respiration.oxygenSensitivity*100),[0,100],1,
+   value=>setOptional(respiration,"oxygenSensitivity",value===undefined?undefined:value/100)));
+ oxygenField.hidden=config.profile!=="copd";
+ respiratoryFields.append(strengthField,oxygenField);
  for(const [key,title] of [
   ["variability",tr("Variabilità cardiorespiratoria","Kardiorespiratorische Variabilität","Variabilité cardiorespiratoire","Cardiorespiratory variability")],
   ["airwayObstructed",tr("Vie aeree ostruite","Verlegte Atemwege","Voies aériennes obstruées","Obstructed airway")],

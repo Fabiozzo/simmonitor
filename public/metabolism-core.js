@@ -221,6 +221,7 @@
       !finiteFields(raw.oxygen,['hb','cao2','do2','demand','vo2','extraction','debt'])||
       !finiteFields(raw.acidBase,['ph','bicarbonate','baseExcess','metabolic','respiratory'])||
       !finiteFields(raw.lactate,['arterial'])||!finiteFields(raw.rates,Object.keys(emptyRates())))return null;
+    if(raw.stores.haldane!==undefined&&(!Number.isFinite(raw.stores.haldane)||raw.stores.haldane>0.06))return null;
     if(raw.co2Model!==undefined&&raw.co2Model!==2)return null;
     if(raw.modelVersion!==undefined&&raw.modelVersion!==2)return null;
     if(raw.modelVersion===2&&(!['stagnant','low-flow','perfused'].includes(raw.samplingQuality)||
@@ -275,11 +276,13 @@
         lungVolumeOxygenChange:lungBefore-stores.lungO2}};
   }
 
-  function advanceCarbonDioxide(stores,env,oxygenUsed,minutes,scale,co2Model){
+  function advanceCarbonDioxide(stores,env,oxygenUsed,minutes,scale,co2Model,haldane){
+    // Oxyhaemoglobin carries less CO2 at a given pressure. Change capacity,
+    // never inject or subtract CO2 mass. Fluxes use the previous pressure.
     const {flow,demand,va}=env;
     const arterialCapacity=11*scale;
     const tissueCapacity=42*scale;
-    const arterialPressure=stores.arterialCO2/arterialCapacity;
+    const arterialPressure=stores.arterialCO2/(arterialCapacity*(1-(stores.haldane??0)));
     const tissuePressure=stores.tissueCO2/tissueCapacity;
     // A residual nonoxidative buffer source continues when oxidative demand
     // cannot be met. No CO2 crosses stagnant blood during complete no-flow.
@@ -290,7 +293,7 @@
       va*arterialPressure/co2VentilationConstant*clamp(flow/0.6,0,1));
     const tissueCO2=stores.tissueCO2+minutes*(production-exchange);
     const arterialCO2=stores.arterialCO2+minutes*(exchange-elimination);
-    return {arterialCO2,tissueCO2,paco2:arterialCO2/arterialCapacity,
+    return {arterialCO2,tissueCO2,paco2:arterialCO2/(arterialCapacity*(1-haldane)),
       rates:{co2Production:production,co2Transport:exchange,co2Elimination:elimination}};
   }
 
@@ -366,15 +369,19 @@
     const scale=referenceWeight/70;
     const {pao2,sao2,oxygen,lungO2,bloodO2,oxygenDebt,rates:oxygenRates}=
       advanceOxygen(previous,settings,env,minutes,24*scale);
+    const ref=context.mechanics?.haldaneReference;
+    const last=previous.stores.haldane??0;
+    const shift=Number.isFinite(ref)?clamp((sao2-ref)*0.0025*env.hb/14*bounded(context.mechanics.oxygenSensitivity,0,1,0),0,0.06):0;
+    const haldane=last+(shift-last)*-Math.expm1(-dt*clamp(env.flow/5,0,1)/15);
     const {paco2,arterialCO2,tissueCO2,rates:co2Rates}=
-      advanceCarbonDioxide(previous.stores,env,oxygenRates.oxygenConsumption,minutes,scale,previous.co2Model);
+      advanceCarbonDioxide(previous.stores,env,oxygenRates.oxygenConsumption,minutes,scale,previous.co2Model,haldane);
     const {arterialLactate,tissueLactate,buffer,lactate,rates:lactateRates}=
       advanceLactate(previous.stores,settings,env,oxygenRates.oxygenConsumption,minutes,referenceWeight,refined);
     const acid=refined?advanceAcid(previous.stores,settings,env,oxygenRates.oxygenConsumption,minutes,referenceWeight):null;
     return {version:1,...versioned,elapsed:previous.elapsed+dt,referenceWeight,settings,
       gas:{pao2,paco2,sao2,rr,etco2:endTidal(previous.gas.etco2,paco2,env,dt)},
       oxygen,acidBase:acidBase(paco2,acid?.buffer??buffer),lactate,
-      stores:{frc:settings.frc,lungO2,bloodO2,oxygenDebt,arterialCO2,tissueCO2,arterialLactate,tissueLactate,
+      stores:{...(haldane>0?{haldane}:{}),frc:settings.frc,lungO2,bloodO2,oxygenDebt,arterialCO2,tissueCO2,arterialLactate,tissueLactate,
         buffer:acid?.buffer??buffer,...acid?.stores},
       rates:{...oxygenRates,...co2Rates,...lactateRates,...acid?.rates}};
   }

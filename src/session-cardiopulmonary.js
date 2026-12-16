@@ -99,6 +99,20 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
     Math.max(1,cardiorespiration.drive+15*(edema.distress-0.65*edema.burden)):cardiorespiration.drive;
   const muscles=state.disease?.config.profile==='copd'
     ?respiratory.muscleResponse(state,seconds,arrest):null;
+  // Optional COPD experiment. Use arterial pools, never displayed SpO2 or assumed FiO2.
+  // The existing saturation term in muscleResponse already modulates drive.
+  const sensitivity=state.airwaySettings?.oxygenSensitivity;
+  if(muscles&&!arrest&&Number.isFinite(sensitivity)&&sensitivity>0){
+    const gas=cardiorespiration.gas;
+    const prior=cardiorespiration.muscles;
+    const same=prior?.generation===muscles.generation;
+    const previous=same?prior.oxygenMismatch??0:0;
+    const target=Math.min(1,sensitivity)*Math.max(0,Math.min(1,(gas.pao2-75)/100));
+    const dt=Math.max(0,Math.min(5,seconds));
+    muscles.oxygenMismatch=previous+(target-previous)*-Math.expm1(-dt/120);
+    muscles.referenceSat=same?prior.referenceSat??gas.sao2:gas.sao2;
+    lungInputs.lVd=Math.min(70,lungInputs.lVd+12*muscles.oxygenMismatch);
+  }
   const {spontaneousVentilation,...ventilation} = respiratory.mechanics(lungInputs ? {...state,...lungInputs} : state,
     activeVentilator(state),{
     drive:arrest?0:(muscles?.rate??drive)*(variation?.rate??1),
@@ -106,6 +120,10 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
     nivMaskMl:cardiorespiration.nivMaskMl,
     depthScale:variation?.volume,distress:edema?.distress,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
   });
+  if(muscles?.referenceSat!==undefined){
+    ventilation.haldaneReference=muscles.referenceSat;
+    ventilation.oxygenSensitivity=Math.min(1,sensitivity);
+  }
   const mechanics = effectiveMetabolicMechanics(state,lungInputs ? {...ventilation,lungInputs} : ventilation);
   const neurology = describeNeurology(state,inputs,mechanics,spontaneousVentilation);
   const {muscles:previous,variation:prior,...rest}=cardiorespiration;

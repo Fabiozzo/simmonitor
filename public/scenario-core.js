@@ -14,7 +14,7 @@
     dia:Object.freeze([0,250]),rr:Object.freeze([0,80]),spo2:Object.freeze([0,100]),etco2:Object.freeze([0,120])});
   const lungLimits={lC:[5,150],lR:[2,80],lShunt:[0,70],lRecl:[0,100],lVd:[0,70],lVq:[0,60],drive:[0,60]};
   const metabolicBounds={apneicFio2:[0.21,1]};
-  const respiratoryBounds={fio2:[0.21,1],pain:[0,1],respiratoryReserve:[0,1],inspiratoryStrength:[0.3,1]};
+  const respiratoryBounds={fio2:[0.21,1],pain:[0,1],respiratoryReserve:[0,1],inspiratoryStrength:[0.3,1],oxygenSensitivity:[0,1]};
   const contextKeys=['isch','temp10','leadsOff','probeOff','spo2Bad','nibpFail','co2On','artOn'];
   const monitorTypes=['defib','spot','icu'];
   const rhythms=['sinus','af','vt','vf','asys','pea','svt','bav1','bav2a','bav2b','bav3','tdp','paced'];
