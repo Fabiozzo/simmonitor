@@ -19,3 +19,18 @@ Tranche sperimentale sui quattro fenotipi sinistri e sul riferimento 3CPO. La pr
 ## Verifica
 
 Il workflow ripete 192 campioni di ventilazione e 225 campioni comparativi; il secondo archivio include ora carico muscolare, swing, ventilazione minuto e bilancio ventilatorio. Due test aggiuntivi controllano chiusura del bilancio, effetto del supporto, apnea, recupero della compliance e serializzazione. Nessun coefficiente costituisce una taratura clinica convalidata. Esito numerico da confrontare con A2.4d prima di chiudere la tranche; in particolare controllare SCAPE e il braccio CPAP 3CPO, senza imporre normalizzazione.
+
+## Primo confronto quantitativo
+
+Motore al commit 77ae62f, [CI riuscita](https://github.com/Fabiozzo/simmonitor/actions/runs/49914926301): 434 test unitari, 5 integrazioni, 5 verifiche storiche saltate. Confronto a 60 minuti, FiO2 40%, PEEP 8 e ΔPS 8 nel bilevel, dopo un minuto comune.
+
+| Fenotipo / braccio | PaCO2 A2.4d kPa | PaCO2 A2.4e kPa | pH A2.4e | PaO2 A2.4e kPa |
+|---|---:|---:|---:|---:|
+| 3CPO / ossigeno | 5,927 | 5,927 | 7,304 | 7,988 |
+| 3CPO / CPAP | 6,296 | 6,182 | 7,290 | 11,842 |
+| 3CPO / bilevel | 5,079 | 4,995 | 7,361 | 13,383 |
+| SCAPE / bilevel | 4,165 | 4,120 | 7,475 | 23,634 |
+| Congestizio / CPAP | 7,325 | 6,345 | 7,351 | 9,260 |
+| Shock / bilevel | 4,928 | 4,516 | 7,319 | 7,030 |
+
+Il vantaggio aggregato dei due supporti nel riferimento 3CPO sale da 0,24 a 0,34 kPa e da 0,016 a 0,022 unità di pH rispetto all'ossigeno. Rimane una lieve penalità della CPAP rispetto all'ossigeno per PaCO2/pH, a fronte di miglioramento della PaO2. Il confronto non replica i gruppi clinici; nessun coefficiente viene calibrato forzando la corrispondenza. Ulteriore revisione: carico elastico e resistivo, relazione con pattern respiratorio e consumo metabolico, sensibilità a maschere e perdite. I nuovi test specifici sono nel commit 118777b; la CI del motore precedente non include questi due test.
