@@ -126,10 +126,12 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const supply=oxygen?.demand>0?clamp(oxygen.vo2/oxygen.demand,0,1):1;
   const initialReserve=clamp(state.airwaySettings?.respiratoryReserve??1,0,1);
   const reserveBefore=sameNeuro?priorNeuro.reserve:initialReserve;
-  const capacity=4.5*(0.55+0.45*reserveBefore);
+  // A falling reserve should not collapse the fatigue threshold a second time.
+  // Use weak capacity feedback and slower exhaustion until clinically calibrated.
+  const capacity=5.2*(0.8+0.2*reserveBefore);
   const relative=load==null?1:load/capacity;
   const active=edema&&cardiorespiration.drive>0&&!state.metabolismSettings?.airwayObstructed;
-  const exhaustion=active?Math.max(0,relative-1)*(1+1.5*(1-supply))/1200:0;
+  const exhaustion=active?Math.max(0,relative-1)*(1+1.5*(1-supply))/2400:0;
   const recovery=active&&load!=null?Math.max(0,1-relative)*supply/600:0;
   const speed=exhaustion+recovery;
   const reserve=speed>0?reserveBefore+(recovery/speed-reserveBefore)*-Math.expm1(-speed*dt):reserveBefore;
@@ -137,11 +139,11 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const patternTarget=active&&load!=null?clamp((relative-1)*0.35,-0.25,0.5):0;
   const pattern=beforePattern+(patternTarget-beforePattern)*-Math.expm1(-dt/25);
   const edemaNeuro=edema?{generation:edema.generation,reserve,pattern,relativeLoad:relative,supply}:null;
-  const depth=clamp((1-0.16*pattern)*(1-0.35*(1-reserve)**2)*
+  const depth=clamp((1-0.16*pattern)*(1-0.25*(1-reserve)**2)*
     clamp(state.airwaySettings?.inspiratoryStrength??1,0.3,1),0.65,1.15);
   const drive=edema&&cardiorespiration.drive>0?
     Math.max(1,(cardiorespiration.drive+15*(edema.distress-0.65*edema.burden))*(1+0.35*change+0.15*acid)*
-      (1+0.15*pattern)*(0.85+0.15*reserve)):cardiorespiration.drive;
+      (1+0.15*pattern)*(0.9+0.1*reserve)):cardiorespiration.drive;
   const muscles=state.disease?.config.profile==='copd'
     ?respiratory.muscleResponse(state,seconds,arrest):null;
   // Optional COPD experiment. Use arterial pools, never displayed SpO2 or assumed FiO2.
