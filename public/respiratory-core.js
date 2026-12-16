@@ -354,7 +354,16 @@
     const pleuralPressure=-3.2+transmission*alveolarPressure-muscleSwing+
       (patient.vevt==='pnx'?12:bounded(options.thoracicPressure,0,24,0));
     const transpulmonaryPressure=alveolarPressure-pleuralPressure;
-    const recruitment=lung.recl*bounded((peep+autoPeep-3)/10,0,1,0);
+    const recruitmentTarget=lung.recl*bounded((peep+autoPeep-3)/10,0,1,0);
+    // Left-heart patients carry the preceding recruitment state. Pressure
+    // still determines the equilibrium; recruitment and collapse take time.
+    // These are illustrative kinetics, not clinical maneuver settings.
+    const history=options.recruitmentHistory;
+    const previousRecruitment=bounded(history?.previous,0,1,0);
+    const recruitment=history?
+      previousRecruitment+(recruitmentTarget-previousRecruitment)*
+        -Math.expm1(-bounded(history.seconds,0,86400,0)/(recruitmentTarget>previousRecruitment?12:6)):
+      recruitmentTarget;
     const overdistension=bounded((transpulmonaryPressure-11)/12,0,1,0);
     const shunt=bounded(lung.shunt*(1-recruitment)+
       0.03*Math.max(0,5-peep-autoPeep)/5+0.06*overdistension,0,0.8,0.05);
@@ -369,7 +378,7 @@
       minuteVentilation,alveolarVentilation,deadSpace,alveolarDeadSpace:lung.vdA,shunt,lowVq:lung.vq,
       fio2:supported?.fio2??oxygen,meanAirwayPressure,peakAirwayPressure:supported?.ppeak??0,
       plateauAirwayPressure:supported?.pplat??0,alveolarPressure,peep,autoPeep,pleuralPressure,
-      transpulmonaryPressure,recruitment,overdistension,disconnected,
+      transpulmonaryPressure,recruitment,...(history?{recruitmentTarget}:{}),overdistension,disconnected,
       compliance:lung.C,resistance:lung.R,pbw:kg,vco2:3*kg*bounded(1+0.1*(temp-37),0.4,1.8,1)};
   }
 
