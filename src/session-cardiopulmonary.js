@@ -137,6 +137,8 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
     drive:arrest?0:(muscles?.rate??drive)*(variation?.rate??1),
     // Optional internal sensitivity input. No new instructor/device command.
     nivMaskMl:cardiorespiration.nivMaskMl,
+    ...(edema?{recruitmentHistory:{seconds,previous:prior?.generation===edema.generation?
+      cardiorespiration.mechanics?.recruitment??0:0}}:{}),
     depthScale:variation?.volume,edemaEffort:edemaEffort?edemaEffort.change+0.2*edemaEffort.acid:undefined,distress:edema?.distress,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
   });
   if(muscles?.referenceSat!==undefined){
