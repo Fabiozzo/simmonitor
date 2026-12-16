@@ -268,7 +268,7 @@
     return {...muscles,reserve,load,relativeLoad,pressure};
   }
 
-  // COPD flow budget in L/min. Account for the two breath types independently:
+  // Linked respiratory flow budget in L/min. Account for the two breath types independently:
   // a short assisted breath cannot borrow unused volume from a backup breath.
   function partitionVentilation(kg,vdA,maskMl,{fM,vtM,fS,vtS,leak}){
     const airway=anatomicalMl(kg)/1000;
@@ -324,9 +324,16 @@
     const minuteVentilation=supported?.mvE??spontaneous.minuteVentilation;
     // The leak measurement is expiratory. Assume part of it occurs on
     // inspiration before subtracting the fixed airway/mask dead volume.
-    const ventilationBudget=!options.muscles?null:
+    // In cardiogenic edema use the same per-breath accounting as COPD.
+    // Expiratory positive pressure can wash out part of interface dead space.
+    // This assumes a nominal vented interface; the actual circuit is unknown.
+    const leftHeart=Number.isFinite(options.edemaEffort);
+    const maskMl=bounded(options.nivMaskMl,0,150,defaultMaskMl);
+    const effectiveMaskMl=leftHeart&&supported?.M.niv?
+      maskMl*(1-0.5*bounded(supported.peep/8,0,1,0)):maskMl;
+    const ventilationBudget=!options.muscles&&!leftHeart?null:
       supported?.M.niv?partitionVentilation(kg,lung.vdA,
-        bounded(options.nivMaskMl,0,150,defaultMaskMl),supported):
+        effectiveMaskMl,supported):
       !supported?partitionVentilation(kg,lung.vdA,0,
         {fM:0,vtM:0,fS:effectiveDrive,vtS:spontaneous.tidal,leak:0}):null;
     const alveolarVentilation=ventilationBudget?.effective??
