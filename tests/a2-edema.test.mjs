@@ -4,7 +4,7 @@ import {arm,initial,trials,read,delayedScape} from '../scripts/a2-edema.mjs';
 import {reference,comparison} from '../scripts/a2-3cpo.mjs';
 import {advance} from '../scripts/copd-response.mjs';
 import {prepareRespiration} from '../src/session-cardiopulmonary.js';
-import {diseaseModifiers} from '../src/session-disease.js';
+import {advanceDisease,diseaseLungInputs,diseaseModifiers} from '../src/session-disease.js';
 import {deviceState} from '../src/session-access.js';
 
 test('A2.4: separate gas feedback from distress, explicit apnea and display overrides',()=>{
@@ -114,4 +114,24 @@ test('A2.4c: arterial pH modulates effort at matched PaCO2, without overriding a
   const saved=JSON.parse(JSON.stringify({...make(7.20),cardioPulmonary:acid}));
   assert.deepEqual(prepareRespiration(saved,0.5).edemaEffort,
     prepareRespiration({...make(7.20),cardioPulmonary:acid},0.5).edemaEffort);
+});
+
+test('A2.4d: residual pulmonary fluid persists after unloading without a second volume effect',()=>{
+  const {state}=advance(initial('scape'),60);
+  const old={...state,disease:{...state.disease,congestion:0.6,edemaFluid:0.6},
+    cardioPulmonary:{...state.cardioPulmonary,circulation:{...state.cardioPulmonary.circulation,
+      lvAfterload:1,stressed:30,pleuralPressure:4,strokeFactor:1,pulmonaryLoad:0}}};
+  const unloaded=advanceDisease(old,300);
+  assert.ok(unloaded.disease.congestion<0.3);
+  assert.ok(unloaded.disease.edemaFluid>0.55);
+  const {edemaFluid,...legacyDisease}=unloaded.disease;
+  const legacy={...unloaded,disease:legacyDisease};
+  const wet=diseaseLungInputs(unloaded),dry=diseaseLungInputs(legacy);
+  assert.ok(wet.lC<dry.lC&&wet.lShunt>dry.lShunt);
+  assert.equal(wet.lRecl,dry.lRecl);
+  assert.deepEqual(diseaseModifiers(unloaded),diseaseModifiers(legacy));
+  assert.deepEqual(advanceDisease(JSON.parse(JSON.stringify(unloaded)),0.5).disease,
+    advanceDisease(unloaded,0.5).disease);
+  const upgraded=advanceDisease(legacy,0.5);
+  assert.ok(Math.abs(upgraded.disease.edemaFluid-legacyDisease.congestion)<0.01);
 });
