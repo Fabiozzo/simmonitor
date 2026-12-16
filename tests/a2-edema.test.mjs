@@ -174,3 +174,33 @@ test('A2.4d.3: low V/Q and shunt are distinct bounded outputs, with no direct Fi
   const healthy=prepareRespiration(arm(initial('scape')).state,0.5);
   assert.ok(healthy.mechanics.lowVq>0);
 });
+
+test('A2.4e: left-heart ventilation budget closes and positive expiratory pressure reduces nominal interface dead space',()=>{
+  const r=globalThis.SimtactRespiratory;
+  const patient={lC:30,lR:10,lShunt:35,lVq:0,lRecl:65,drive:25};
+  const measure=(peep,ps)=>r.mechanics(patient,
+    {mode:'NIV',on:true,peep,dps:ps,fio2:40,h:174,sex:'m'},
+    {drive:25,edemaEffort:0,distress:0.6,nivMaskMl:30});
+  for(const m of [measure(0,0),measure(8,0),measure(8,8)]){
+    const b=m.ventilationBudget;
+    assert.ok(Math.abs(b.inspired-b.anatomical-b.instrumental-b.alveolar-b.effective)<1e-9);
+    assert.equal(m.alveolarVentilation,b.effective);
+    assert.ok(m.muscleLoad>=0);
+  }
+  assert.ok(measure(8,0).ventilationBudget.instrumental<measure(0,0).ventilationBudget.instrumental);
+  assert.ok(measure(8,8).muscleLoad<measure(8,0).muscleLoad);
+  const apnea=r.mechanics({...patient,drive:0},null,{drive:0,edemaEffort:0,distress:0.6});
+  assert.equal(apnea.alveolarVentilation,0);
+  assert.equal(apnea.muscleLoad,0);
+});
+test('A2.4e: recruited units recover part of compliance without changing edema or vascular load',()=>{
+  const {state}=advance(arm(initial('hf-congestion'),{peep:8,ps:0}),60);
+  const set=recruitment=>({...state,cardioPulmonary:{...state.cardioPulmonary,
+    mechanics:{...state.cardioPulmonary.mechanics,recruitment}}});
+  const closed=set(0),opened=set(0.65);
+  const a=diseaseLungInputs(closed),b=diseaseLungInputs(opened);
+  assert.ok(b.lC>a.lC&&b.lC<=(state.lC??50));
+  assert.equal(a.lShunt,b.lShunt);
+  assert.deepEqual(diseaseModifiers(closed),diseaseModifiers(opened));
+  assert.deepEqual(diseaseLungInputs(JSON.parse(JSON.stringify(opened))),b);
+});
