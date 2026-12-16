@@ -89,3 +89,29 @@ test('A2.4c: hypocapnia withdraws patient effort without suppressing pressure-de
   assert.ok(supported.tidalVolume>low.tidalVolume);
   assert.ok(supported.alveolarVentilation>low.alveolarVentilation);
 });
+
+test('A2.4c: arterial pH modulates effort at matched PaCO2, without overriding apnea',()=>{
+  const {state}=arm(initial('scape'));
+  const make=(ph,drive=32)=>({...state,
+    cardioPulmonary:{...state.cardioPulmonary,drive},
+    metabolism:{...state.metabolism,acidBase:{...state.metabolism.acidBase,ph}}});
+  const acid=prepareRespiration(make(7.20),20);
+  const neutral=prepareRespiration(make(7.40),20);
+  const alk=prepareRespiration(make(7.60),20);
+  assert.equal(acid.edemaEffort.change,alk.edemaEffort.change);
+  assert.ok(acid.edemaEffort.acid>0&&alk.edemaEffort.acid<0);
+  assert.ok(acid.mechanics.drive>neutral.mechanics.drive&&neutral.mechanics.drive>alk.mechanics.drive);
+  assert.ok(acid.mechanics.alveolarVentilation>alk.mechanics.alveolarVentilation);
+  assert.equal(prepareRespiration(make(7.10,0),20).mechanics.effectiveDrive,0);
+  assert.equal(prepareRespiration(make(7.10),20,{arrest:true}).mechanics.effectiveDrive,0);
+  // A pre-A2.4c snapshot has no acid channel. First zero-duration
+  // projection must not introduce an instantaneous change.
+  const legacy=make(7.20);
+  legacy.cardioPulmonary.edemaEffort={generation:state.disease.generation,change:0.1};
+  const zero=prepareRespiration(legacy,0);
+  assert.equal(zero.edemaEffort.acid,0);
+  assert.equal(zero.edemaEffort.change,0.1);
+  const saved=JSON.parse(JSON.stringify({...make(7.20),cardioPulmonary:acid}));
+  assert.deepEqual(prepareRespiration(saved,0.5).edemaEffort,
+    prepareRespiration({...make(7.20),cardioPulmonary:acid},0.5).edemaEffort);
+});
