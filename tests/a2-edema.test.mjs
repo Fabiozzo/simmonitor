@@ -155,3 +155,22 @@ test('A2.4d.2: recruitment and derecruitment lag pressure changes and retain the
   assert.equal(prepareRespiration(established.state,0).mechanics.recruitment,
     established.state.cardioPulmonary.mechanics.recruitment);
 });
+
+test('A2.4d.3: low V/Q and shunt are distinct bounded outputs, with no direct FiO2 correction of shunt',()=>{
+  const r=globalThis.SimtactRespiratory;
+  const patient={lC:30,lR:10,lShunt:35,lVq:0,lRecl:65,drive:25};
+  const measure=(peep,fio2,edemaShunt)=>r.mechanics(patient,
+    {mode:'NIV',on:true,peep,dps:0,fio2,h:174,sex:'m'},
+    {drive:25,...(edemaShunt===undefined?{}:{edemaShunt})});
+  const legacy=measure(0,21),mixed=measure(0,21,0.30),oxygenated=measure(0,80,0.30);
+  assert.ok(mixed.shunt<legacy.shunt&&mixed.shunt>0);
+  assert.ok(mixed.lowVq>0&&mixed.lowVq<=60);
+  assert.equal(mixed.shunt,oxygenated.shunt);
+  assert.equal(mixed.lowVq,oxygenated.lowVq);
+  const recruited=measure(8,21,0.30);
+  assert.ok(recruited.shunt<mixed.shunt&&recruited.lowVq<mixed.lowVq);
+  assert.equal(measure(0,21,0).lowVq,legacy.lowVq);
+  assert.equal(measure(0,21,0).shunt,legacy.shunt);
+  const healthy=prepareRespiration(arm(initial('scape')).state,0.5);
+  assert.ok(healthy.mechanics.lowVq>0);
+});
