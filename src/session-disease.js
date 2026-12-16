@@ -10,13 +10,20 @@ const noDrivers={volume:0,contractility:0,svr:0,obstruction:0};
 const fields = {start:['config'],intervene:['generation','action'],clear:['generation']};
 
 export function diseaseModifiers(state,settings) {
-  return state?.disease ? disease.modifiers(state.disease,settings) : null;
+  if(!state?.disease)return null;
+  const modifiers=disease.modifiers(state.disease,settings);
+  if(!disease.leftProfile(state.disease.config.profile))return modifiers;
+  // The authored heart rate already includes initial distress. Only its change
+  // contributes to sympathetic drive, upstream of the existing baroreflex.
+  const {distress,burden}=state.disease;
+  return {...modifiers,distressRate:15*(distress-0.65*burden)*modifiers.reserve/100};
 }
 
 export function diseaseDrivers(inputs, modifiers) {
   if (!modifiers) return inputs;
   const adjusted = {...inputs};
   for (const key of driverKeys) adjusted[key] += modifiers[key] ?? 0;
+  if(modifiers.distressRate)adjusted.hr+=modifiers.distressRate;
   return adjusted;
 }
 

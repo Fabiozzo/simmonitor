@@ -136,7 +136,7 @@
     const {M,kg,ev,C,R,shunt,recl,vdA,vq,disc,leak,tau,pmus,fio2,peep,peepTot,
       bilevel,pressureCeiling,adaptive,apnea,assist,asv,mvTarget,fTot,fM,fS,ti,tiS,Ttot,
       autoP,vtM,vtS,dPm,dSup,limited,vti,vte,mvE,ppeak,pplat,pmean,VA}=ventilatedBreaths(s,v,now<v.o2,
-        bounded(tidalTransmission,0,1.06,1),s.cardioPulmonary?.version===1);
+        bounded(tidalTransmission,0,s.cardioPulmonary?.version===1?1.6:1.06,1),s.cardioPulmonary?.version===1);
     const A=[];
     const al=(p,m)=>A.push({p,m});
     const temp=(s.temp10||370)/10, vco2 = 3.0*kg*(1+0.1*(temp-37));
@@ -301,7 +301,11 @@
     // Smooth the historic 5/6/7 ml/kg rate bands without changing legacy devices.
     const band=effectiveDrive>28?5:effectiveDrive>20?6:7;
     const continuous=bounded(5+(28-drive)/8,5,7,5);
-    const tidalTransmission=muscleStrength*Math.sqrt(ventilatoryEffort)*strength*bounded(options.depthScale,0.94,1.06,1)*
+    // Compensate the device's discrete tidal bands with a continuous depth.
+    // The pressure-generated volume remains independent of this patient effort.
+    const effortScale=Number.isFinite(options.edemaEffort)?
+      bounded(6+(24-drive)/8,5,7,5)/band*(1+0.22*bounded(options.edemaEffort,-1,1,0)):1;
+    const tidalTransmission=effortScale*muscleStrength*Math.sqrt(ventilatoryEffort)*strength*bounded(options.depthScale,0.94,1.06,1)*
       (options.muscles?Math.min(1,continuous/band):1);
     const disconnected=!!vent?.on&&patient.vevt==='disconnessione';
     const powered=!!vent?.on&&!disconnected;

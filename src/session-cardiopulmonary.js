@@ -95,8 +95,17 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const lungInputs = diseaseLungInputs(state);
   const variation=breathingVariation(state,inputs,arrest);
   const edema=globalThis.SimtactDisease.leftProfile(state.disease?.config.profile)&&!arrest?state.disease:null;
+  // Left-heart scenarios have a distress drive but no COPD fatigue loop.
+  // Use the preceding arterial pool and a filtered change from the case baseline.
+  const prior=cardiorespiration.edemaEffort;
+  const reference=Math.max(35,Math.min(45,state.metabolism?.settings?.paco2??40));
+  const before=edema&&prior?.generation===edema.generation?prior.change:0;
+  const target=edema&&state.metabolism&&cardiorespiration.drive>0?
+    Math.tanh((state.metabolism.gas.paco2-reference)/12):0;
+  const change=before+(target-before)*-Math.expm1(-Math.max(0,seconds)/20);
+  const edemaEffort=edema?{generation:edema.generation,change}:null;
   const drive=edema&&cardiorespiration.drive>0?
-    Math.max(1,cardiorespiration.drive+15*(edema.distress-0.65*edema.burden)):cardiorespiration.drive;
+    Math.max(1,(cardiorespiration.drive+15*(edema.distress-0.65*edema.burden))*(1+0.35*change)):cardiorespiration.drive;
   const muscles=state.disease?.config.profile==='copd'
     ?respiratory.muscleResponse(state,seconds,arrest):null;
   // Optional COPD experiment. Use arterial pools, never displayed SpO2 or assumed FiO2.
@@ -119,7 +128,7 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
     drive:arrest?0:(muscles?.rate??drive)*(variation?.rate??1),
     // Optional internal sensitivity input. No new instructor/device command.
     nivMaskMl:cardiorespiration.nivMaskMl,
-    depthScale:variation?.volume,distress:edema?.distress,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
+    depthScale:variation?.volume,edemaEffort:edemaEffort?.change,distress:edema?.distress,muscles,oxygenBoost,thoracicPressure:lungInputs?.thoracicPressure,...inputs.options
   });
   if(muscles?.referenceSat!==undefined){
     ventilation.haldaneReference=muscles.referenceSat;
@@ -127,9 +136,9 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   }
   const mechanics = effectiveMetabolicMechanics(state,lungInputs ? {...ventilation,lungInputs} : ventilation);
   const neurology = describeNeurology(state,inputs,mechanics,spontaneousVentilation);
-  const {muscles:previous,variation:prior,...rest}=cardiorespiration;
+  const {muscles:previous,variation:oldVariation,edemaEffort:oldEffort,...rest}=cardiorespiration;
   const balance=muscles&&!arrest?respiratory.muscleBalance(muscles,mechanics,seconds):muscles;
-  return {...rest,...(variation?{variation:advanceVariation(state,mechanics,variation,seconds)}:{}),
+  return {...rest,...(edemaEffort?{edemaEffort}:{}),...(variation?{variation:advanceVariation(state,mechanics,variation,seconds)}:{}),
     ...(balance?{muscles:balance}:{}),mechanics,neurology,
     oxygenBoostRemaining:Math.max(0,cardiorespiration.oxygenBoostRemaining-seconds)};
 }

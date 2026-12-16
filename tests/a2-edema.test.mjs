@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {arm,initial,trials,read,delayedScape} from '../scripts/a2-edema.mjs';
+import {reference,comparison} from '../scripts/a2-3cpo.mjs';
+import {advance} from '../scripts/copd-response.mjs';
+import {prepareRespiration} from '../src/session-cardiopulmonary.js';
+import {diseaseModifiers} from '../src/session-disease.js';
+import {deviceState} from '../src/session-access.js';
+
+test('A2.4: separate gas feedback from distress, explicit apnea and display overrides',()=>{
+  const {state}=arm(initial('scape'));
+  function response(paco2,drive=32){
+    return prepareRespiration({...state,spo2:40,etco2:120,
+      cardioPulmonary:{...state.cardioPulmonary,drive},
+      metabolism:{...state.metabolism,gas:{...state.metabolism.gas,paco2}}},0.5);
+  }
+  const low=response(20),high=response(65);
+  assert.ok(low.edemaEffort.change<0&&high.edemaEffort.change>0);
+  assert.ok(high.mechanics.drive>low.mechanics.drive);
+  assert.ok(high.mechanics.tidalVolume>low.mechanics.tidalVolume);
+  assert.equal(response(70,0).mechanics.effectiveDrive,0);
+  assert.equal(prepareRespiration(state,0.5,{arrest:true}).mechanics.effectiveDrive,0);
+  assert.equal(prepareRespiration(state,0.5).edemaEffort.change,response(state.metabolism.gas.paco2).edemaEffort.change);
+});
+
+test('A2.4: no second stress offset at onset, chronotropic contribution respects reserve',()=>{
+  const {state}=initial('scape');
+  assert.equal(diseaseModifiers(state).distressRate,0);
+  const disease={...state.disease,distress:1};
+  assert.ok(diseaseModifiers({...state,disease}).distressRate>0);
+  const config={...disease.config,reserve:0};
+  assert.equal(diseaseModifiers({...state,disease:{...disease,config}}).distressRate,0);
+});
+
+test('A2.4: 3CPO gas reference and separate one-hour treatment arms',()=>{
+  const start=read(reference());
+  assert.equal(start.co2,7.6);
+  assert.equal(start.ph,7.22);
+  const [o,c,n]=comparison();
+  assert.ok(c.o2>o.o2&&n.o2>o.o2);
+  assert.ok(c.pleural>o.pleural&&n.pleural>c.pleural);
+  assert.ok(c.congestion<o.congestion&&n.congestion<c.congestion);
+  assert.ok(n.co2<o.co2&&n.ph>o.ph);
+  // Engineering regression check on the combined direction only.
+  assert.ok((c.co2+n.co2)/2<o.co2&&(c.ph+n.ph)/2>o.ph);
+});
+
+test('A2.4: nitrate and loop diuretic act through different compartments at matched NIV',()=>{
+  const base=initial('scape');
+  const run=key=>advance(arm(base,trials[key]),900);
+  const control=read(run('niv')),nitrate=read(run('nitrate')),loop=read(run('diuretic')),both=run('both');
+  assert.ok(nitrate.lv<control.lv&&nitrate.sbp<control.sbp);
+  assert.ok(loop.urine>control.urine&&read(both).urine>nitrate.urine);
+  const r=both.state.renal;
+  assert.ok(Math.abs(r.intake-r.urine-r.vascular-r.interstitial)<1e-6);
+  assert.deepEqual(read(advance(both,30)),read(advance(JSON.parse(JSON.stringify(both)),30)));
+});
+
+test('A2.4: delivered volumes remain synchronized when spontaneous effort increases',()=>{
+  const run=advance(arm(initial('hf-congestion'),trials.cpap),600);
+  const s=run.state,view=deviceState(s,'vent'),link=view.deviceVentilation;
+  const panel=globalThis.SimtactRespiratory.legacyPhysio({...view,...link.lungInputs,
+    drive:link.effectiveDrive,cardioPulmonary:{version:1}},view.vent,{tidalTransmission:link.tidalTransmission});
+  assert.ok(link.tidalTransmission>1.06);
+  assert.equal(panel.vte,s.cardioPulmonary.mechanics.tidalVolume);
+  assert.equal(view.egaOnlyCO2,true);
+  assert.ok(!('etco2' in view)&&!('edemaEffort' in view));
+});
+
+test('A2.4: delayed nitrate comparison uses matched ventilation and a common pretreatment minute',()=>{
+  const {rows}=delayedScape();
+  const [control,lower,higher]=rows.filter(row=>row.seconds===300);
+  assert.ok(control.sbp>lower.sbp&&lower.sbp>higher.sbp);
+  assert.ok(control.lv>lower.lv&&lower.lv>higher.lv);
+  assert.ok(control.congestion>lower.congestion&&lower.congestion>higher.congestion);
+  assert.ok(rows.every(r=>r.signal&&r.co>0));
+});
