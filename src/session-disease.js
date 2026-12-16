@@ -38,9 +38,16 @@ export function diseaseLungInputs(state) {
   const modifiers = diseaseModifiers(state);
   if (!modifiers || (state.vevt==='pnx' && state.disease.config.profile==='tension-pneumothorax')) return null;
   const {complianceMultiplier=1,shunt=0,alveolarDeadSpace=0,thoracicPressure=0} = modifiers;
-  if (complianceMultiplier===1 && shunt===0 && alveolarDeadSpace===0 && thoracicPressure===0) return null;
+  if (complianceMultiplier===1 && shunt===0 && alveolarDeadSpace===0 && thoracicPressure===0 &&
+      !(Number.isFinite(state.disease.edemaFluid)&&state.disease.edemaFluid>0)) return null;
   const edema=disease.leftProfile(state.disease.config.profile);
-  return {...(edema?{lRecl:state.lRecl??65}:{}),lC:(state.lC??50)*complianceMultiplier,lShunt:(state.lShunt??5)+shunt,
+  // A fraction of the lung impairment persists after hydrostatic unloading.
+  // The fast congestion index still drives haemodynamics. Residual fluid
+  // affects lung mechanics only; it is not an additional blood-volume pool.
+  const residual=edema&&Number.isFinite(state.disease.edemaFluid)?
+    0.35*Math.max(0,state.disease.edemaFluid-state.disease.congestion):0;
+  return {...(edema?{lRecl:state.lRecl??65}:{}),lC:(state.lC??50)*(complianceMultiplier-0.56*residual),
+    lShunt:(state.lShunt??5)+shunt+32*residual,
     lVd:(state.lVd??5)+alveolarDeadSpace,thoracicPressure};
 }
 
@@ -69,9 +76,16 @@ function advanceEdema(patient,next,seconds,profile){
   const backlog=next.config.profile==='pulmonary-edema'?0:0.25*Math.max(0,1-c.strokeFactor);
   const target=load+backlog+(c.pulmonaryLoad??0);
   const congestion=relax(next.congestion,target,target>next.congestion?profile.fill:profile.drain);
+  // Rapid changes in pulmonary vascular pressure are not equivalent to
+  // absorption of alveolar/interstitial fluid. The slow index is dimensionless.
+  // Legacy snapshots start from their saved congestion, not from a dry lung.
+  const fluid=Number.isFinite(next.edemaFluid)?bound(next.edemaFluid):next.congestion;
+  // A nominal four-hour time constant describes residual clearance, not a
+  // measured EVLW volume or validated patient-specific clearance rate.
+  const edemaFluid=relax(fluid,target,target>fluid?profile.fill:14400);
   const hypoxia=bound((95-gas.sao2)/15);
   const distress=relax(next.distress,0.85*congestion+0.35*hypoxia-0.042*(m.muscleAssist??0),14);
-  return {...next,congestion,distress};
+  return {...next,congestion,distress,edemaFluid};
 }
 
 export function advanceDisease(state,seconds,{hemorrhageFlowFraction}={}) {
