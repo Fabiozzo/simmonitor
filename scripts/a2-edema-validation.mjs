@@ -29,11 +29,13 @@ export function edemaValidation(){
     const arms=[
       ['air',{peep:null,fio2:21}],['oxygen40',{peep:null,fio2:40}],
       ['oxygen80',{peep:null,fio2:80}],['cpap',{peep:8,ps:0,fio2:40}],
-      ['niv',{peep:8,ps:8,fio2:40}],['high',{peep:20,ps:8,fio2:40}]
+      ['niv',{peep:8,ps:8,fio2:40}],['high',{peep:20,ps:8,fio2:40}],
+      ['niv-leak',{peep:8,ps:8,fio2:40}],['cpap-leak',{peep:8,ps:0,fio2:40}]
     ];
     let established;
     for(const [branch,settings] of arms){
       let run=arm(structuredClone(baseline),settings), previous=0;
+      if(branch.endsWith('-leak'))run.state={...run.state,vevt:'perdita'};
       for(const seconds of [5,30,60,300,900,3600]){
         run=advance(run,seconds-previous);
         rows.push(sample(run,profile,branch,seconds));
