@@ -113,8 +113,35 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
     Math.tanh((7.4-ph)/0.16):0;
   const acid=priorAcid+(acidTarget-priorAcid)*-Math.expm1(-Math.max(0,seconds)/8);
   const edemaEffort=edema?{generation:edema.generation,change,acid}:null;
+  // The previous breath supplies the load signal; do not solve a circular
+  // instantaneous drive/mechanics equation. Fatigue is reversible and only
+  // alters patient effort, never the ventilator's pressure-generated volume.
+  const priorNeuro=cardiorespiration.edemaNeuro;
+  const sameNeuro=edema&&priorNeuro?.generation===edema.generation;
+  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+  const priorLoad=cardiorespiration.mechanics?.workProxy?.pressureTimeLoad;
+  const load=edema&&prior?.generation===edema.generation&&Number.isFinite(priorLoad)?priorLoad:null;
+  const dt=Math.max(0,Math.min(5,seconds));
+  const oxygen=state.metabolism?.oxygen;
+  const supply=oxygen?.demand>0?clamp(oxygen.vo2/oxygen.demand,0,1):1;
+  const initialReserve=clamp(state.airwaySettings?.respiratoryReserve??1,0,1);
+  const reserveBefore=sameNeuro?priorNeuro.reserve:initialReserve;
+  const capacity=4.5*(0.55+0.45*reserveBefore);
+  const relative=load==null?1:load/capacity;
+  const active=edema&&cardiorespiration.drive>0&&!state.metabolismSettings?.airwayObstructed;
+  const exhaustion=active?Math.max(0,relative-1)*(1+1.5*(1-supply))/1200:0;
+  const recovery=active&&load!=null?Math.max(0,1-relative)*supply/600:0;
+  const speed=exhaustion+recovery;
+  const reserve=speed>0?reserveBefore+(recovery/speed-reserveBefore)*-Math.expm1(-speed*dt):reserveBefore;
+  const beforePattern=sameNeuro?priorNeuro.pattern:0;
+  const patternTarget=active&&load!=null?clamp((relative-1)*0.35,-0.25,0.5):0;
+  const pattern=beforePattern+(patternTarget-beforePattern)*-Math.expm1(-dt/25);
+  const edemaNeuro=edema?{generation:edema.generation,reserve,pattern,relativeLoad:relative,supply}:null;
+  const depth=clamp((1-0.16*pattern)*(1-0.35*(1-reserve)**2)*
+    clamp(state.airwaySettings?.inspiratoryStrength??1,0.3,1),0.65,1.15);
   const drive=edema&&cardiorespiration.drive>0?
-    Math.max(1,(cardiorespiration.drive+15*(edema.distress-0.65*edema.burden))*(1+0.35*change+0.15*acid)):cardiorespiration.drive;
+    Math.max(1,(cardiorespiration.drive+15*(edema.distress-0.65*edema.burden))*(1+0.35*change+0.15*acid)*
+      (1+0.15*pattern)*(0.85+0.15*reserve)):cardiorespiration.drive;
   const muscles=state.disease?.config.profile==='copd'
     ?respiratory.muscleResponse(state,seconds,arrest):null;
   // Optional COPD experiment. Use arterial pools, never displayed SpO2 or assumed FiO2.
@@ -137,6 +164,7 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
     drive:arrest?0:(muscles?.rate??drive)*(variation?.rate??1),
     // Optional internal sensitivity input. No new instructor/device command.
     nivMaskMl:cardiorespiration.nivMaskMl,
+    ...(edema?{neuromechanical:{depth}}:{}),
     ...(globalThis.SimtactDisease.leftProfile(state.disease?.config.profile)&&lungInputs?
       {edemaShunt:Math.max(0,lungInputs.lShunt-(state.lShunt??5))/100}:{}),
     ...(edema?{recruitmentHistory:{seconds,previous:prior?.generation===edema.generation?
@@ -149,9 +177,9 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   }
   const mechanics = effectiveMetabolicMechanics(state,lungInputs ? {...ventilation,lungInputs} : ventilation);
   const neurology = describeNeurology(state,inputs,mechanics,spontaneousVentilation);
-  const {muscles:previous,variation:oldVariation,edemaEffort:oldEffort,...rest}=cardiorespiration;
+  const {muscles:previous,variation:oldVariation,edemaEffort:oldEffort,edemaNeuro:oldNeuro,...rest}=cardiorespiration;
   const balance=muscles&&!arrest?respiratory.muscleBalance(muscles,mechanics,seconds):muscles;
-  return {...rest,...(edemaEffort?{edemaEffort}:{}),...(variation?{variation:advanceVariation(state,mechanics,variation,seconds)}:{}),
+  return {...rest,...(edemaEffort?{edemaEffort}:{}),...(edemaNeuro?{edemaNeuro}:{}),...(variation?{variation:advanceVariation(state,mechanics,variation,seconds)}:{}),
     ...(balance?{muscles:balance}:{}),mechanics,neurology,
     oxygenBoostRemaining:Math.max(0,cardiorespiration.oxygenBoostRemaining-seconds)};
 }
