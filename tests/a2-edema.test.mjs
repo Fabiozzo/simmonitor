@@ -75,3 +75,17 @@ test('A2.4: delayed nitrate comparison uses matched ventilation and a common pre
   assert.ok(control.congestion>lower.congestion&&lower.congestion>higher.congestion);
   assert.ok(rows.every(r=>r.signal&&r.co>0));
 });
+
+test('A2.4c: hypocapnia withdraws patient effort without suppressing pressure-delivered volume',()=>{
+  const respiratory=globalThis.SimtactRespiratory;
+  const patient={lC:50,lR:10,drive:24};
+  const evaluate=(ps,chemo)=>respiratory.mechanics(patient,
+    {mode:'NIV',on:true,peep:8,dps:ps,fio2:40,h:174,sex:'m'},
+    {drive:24,edemaEffort:chemo,distress:0.2});
+  const normal=evaluate(0,0),low=evaluate(0,-0.8),high=evaluate(0,0.8);
+  assert.equal(low.effectiveDrive,normal.effectiveDrive);
+  assert.ok(normal.tidalVolume-low.tidalVolume>high.tidalVolume-normal.tidalVolume);
+  const supported=evaluate(8,-0.8);
+  assert.ok(supported.tidalVolume>low.tidalVolume);
+  assert.ok(supported.alveolarVentilation>low.alveolarVentilation);
+});
