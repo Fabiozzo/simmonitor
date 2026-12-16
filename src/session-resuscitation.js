@@ -95,7 +95,9 @@ function resuscitationRespiration(state,seconds,{phase,ventilation,baseline}) {
   // same gas stores. The reference volume scales with predicted body weight.
   const alveolarVentilation = 4.2*mechanics.pbw/70*ventilation/100;
   const rr = baseline.rr || 10;
-  const effective = effectiveMetabolicMechanics(state,{...mechanics,source:'manual',rr,alveolarVentilation,
+  // This simplified manual input replaces all spontaneous flow estimates.
+  const {ventilationBudget,...manual}=mechanics;
+  const effective = effectiveMetabolicMechanics(state,{...manual,source:'manual',rr,alveolarVentilation,deadSpace:0.35,
     minuteVentilation:alveolarVentilation/0.65,tidalVolume:alveolarVentilation/0.65/rr*1000});
   return {...respiration,mechanics:effective};
 }

@@ -102,13 +102,14 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   // Optional COPD experiment. Use arterial pools, never displayed SpO2 or assumed FiO2.
   // The existing saturation term in muscleResponse already modulates drive.
   const sensitivity=state.airwaySettings?.oxygenSensitivity;
-  if(muscles&&!arrest&&Number.isFinite(sensitivity)&&sensitivity>0){
+  if(muscles&&Number.isFinite(sensitivity)&&sensitivity>0){
     const gas=cardiorespiration.gas;
     const prior=cardiorespiration.muscles;
     const same=prior?.generation===muscles.generation;
     const previous=same?prior.oxygenMismatch??0:0;
     const target=Math.min(1,sensitivity)*Math.max(0,Math.min(1,(gas.pao2-75)/100));
-    const dt=Math.max(0,Math.min(5,seconds));
+    // Preserve the pre-arrest reference and suspend V/Q adaptation until ROSC.
+    const dt=arrest?0:Math.max(0,Math.min(5,seconds));
     muscles.oxygenMismatch=previous+(target-previous)*-Math.expm1(-dt/120);
     muscles.referenceSat=same?prior.referenceSat??gas.sao2:gas.sao2;
     lungInputs.lVd=Math.min(70,lungInputs.lVd+12*muscles.oxygenMismatch);

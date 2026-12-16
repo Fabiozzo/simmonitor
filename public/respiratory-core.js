@@ -31,7 +31,7 @@
   const anatomicalMl=kg=>2.2*kg;
   const defaultMaskMl=30;
 
-  function ventilatedBreaths(s,v,oxygenBoost,tidalTransmission=1){
+  function ventilatedBreaths(s,v,oxygenBoost,tidalTransmission=1,integrated=false){
     const SimtactPhysiology=root.SimtactPhysiology;
     const M=modeFlags(v.mode), kg=Math.max(3,pbw(v.sex,v.h)), ev=s.vevt||'';
     const {C,R,shunt,recl,vdA,vq}=lungProperties(s);
@@ -72,9 +72,14 @@
     if(M.apnea && drive===0 && v.mode!=='HiFlowO2'){ apnea=true; if(v.apnea){ fM=kg>=30?12:20; dP=Math.max(v.dps,10); fS=0; } }
     const fTot = fM+fS;
     const Ttot = fTot>0 ? 60/fTot : 60;
-    if(bilevel) ti=bilevel.ti;
+    // In linked NIV-ST the backup rate is the total rate floor. The number
+    // of missed triggers is not the clock for an individual mandatory breath.
+    const mixedST=integrated&&v.mode==='NIV-ST'&&fM>0&&fS>0;
+    if(mixedST) ti=Ttot/(1+v.ie);
+    else if(bilevel) ti=bilevel.ti;
     else if(fM>0) ti=(fS===0?Ttot:60/Math.max(fM,1))/(1+v.ie);
     const tiS = Math.min(1.0, Ttot*0.4);
+    const meanTi=mixedST?(fM*ti+fS*tiS)/fTot:(fM>=fS?ti:tiS);
     const fill=t=>1-Math.exp(-t/Math.max(0.02,tau));
     const dPmax = SimtactPhysiology.pressureHeadroom(v.plim,peep);
     const pressureCeiling = M.hf || v.mode==='CPR' ? Infinity : Math.max(peep, M.vc ? v.pHi : v.plim);
@@ -92,7 +97,7 @@
       vtS = fS>0 ? Math.max(0, own*Math.max(0.3,1-dS/20) + C*Math.max(0,dS-autoP*0.5)*fill(tiS)) : 0;   // more support, less own effort
       if(v.mode==='HiFlowO2') vtS = fS>0 ? Math.max(4*kg*tidalTransmission, own) : 0;
       const vtAvg = fTot>0 ? (fM*vtM+fS*vtS)/fTot : 0;
-      const teAvg = bilevel ? bilevel.te : Math.max(0.15, Ttot-(fM>=fS?ti:tiS));
+      const teAvg = bilevel ? bilevel.te : Math.max(0.15, Ttot-meanTi);
       const x = Math.exp(-teAvg/Math.max(0.02,tau));
       autoP = fTot>0 ? Math.min(25, vtAvg*x/(1-x)/C) : 0;
     }
@@ -131,7 +136,7 @@
     const {M,kg,ev,C,R,shunt,recl,vdA,vq,disc,leak,tau,pmus,fio2,peep,peepTot,
       bilevel,pressureCeiling,adaptive,apnea,assist,asv,mvTarget,fTot,fM,fS,ti,tiS,Ttot,
       autoP,vtM,vtS,dPm,dSup,limited,vti,vte,mvE,ppeak,pplat,pmean,VA}=ventilatedBreaths(s,v,now<v.o2,
-        bounded(tidalTransmission,0,1.06,1));
+        bounded(tidalTransmission,0,1.06,1),s.cardioPulmonary?.version===1);
     const A=[];
     const al=(p,m)=>A.push({p,m});
     const temp=(s.temp10||370)/10, vco2 = 3.0*kg*(1+0.1*(temp-37));
@@ -306,7 +311,7 @@
     const kg=Math.max(3,pbw(vent?.sex??'m',vent?.h??174));
     const support=manual?manualVentilation(vent,oxygen):powered?vent:null;
     const supported=support?ventilatedBreaths({...input,drive:manual?0:effectiveDrive,
-      vevt:manual&&input.vevt==='disconnessione'?'':input.vevt},support,!manual&&options.oxygenBoost===true,tidalTransmission):null;
+      vevt:manual&&input.vevt==='disconnessione'?'':input.vevt},support,!manual&&options.oxygenBoost===true,tidalTransmission,true):null;
     const spontaneous=spontaneousBreaths(lung,kg,effectiveDrive,tidalTransmission);
     const minuteVentilation=supported?.mvE??spontaneous.minuteVentilation;
     // The leak measurement is expiratory. Assume part of it occurs on
