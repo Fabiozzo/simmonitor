@@ -300,6 +300,13 @@ export function applySessionEdit(state, changes, clock, dynamicEdit = false, leg
   const patch = {...changes};
   const startPatient=patch.startPatient===true&&patch.caseId&&patch.phaseIdx===0&&!managedScenario(state);
   delete patch.startPatient;
+  // Only a live edit can attach intent to a zero. Never infer it from a
+  // full seed or an older snapshot, where zero was also the empty value.
+  delete patch.apneaRequested;
+  if(!managedScenario(state)&&(legacy||['drive','rr','caseId','pz'].some(k=>Object.hasOwn(patch,k)))){
+    if(!legacy&&patch.drive===0&&!patch.caseId)patch.apneaRequested=true;
+    else if(state.apneaRequested)patch.apneaRequested=false;
+  }
   delete patch.rev;
   delete patch.hemoReason;
   delete patch.hemoRun;

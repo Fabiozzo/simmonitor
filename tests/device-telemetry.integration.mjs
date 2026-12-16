@@ -587,6 +587,25 @@ test('telemetry, physiology, diagnostics and history respect tenants, sessions, 
         peer.send('seed',patient);
         await stateAfter(peer,0);
       }
+      // Zero is also the historical seed default. Only the subsequent
+      // explicit edit should authorize apnea before the clock starts.
+      const breathing=await open('role=regia',trainer,{code:'5846'});
+      breathing.send('seed',{...patient,rr:14,spo2:97,etco2:36,drive:0,vlink:true});
+      const baseline=await stateAfter(breathing,0);
+      breathing.send('edit',{drive:0});
+      const requested=await stateAfter(breathing,baseline.rev);
+      breathing.send('hemo-start',{cardiopulmonary:true,metabolism:true});
+      const breathingRun=(await until(breathing.messages,x=>x.t==='hemo-owner')).data;
+      const linked=await stateAfter(breathing,requested.rev,s=>s.cardioPulmonary?.metabolic);
+      assert.equal(linked.cardioPulmonary.drive,0);
+      await delay(510);
+      breathing.send('hemo-tick',breathingRun);
+      const initialApnea=await stateAfter(breathing,linked.rev);
+      assert.equal(initialApnea.cardioPulmonary.mechanics.source,'apnea');
+      assert.equal(initialApnea.rr,0);
+      assert.ok(initialApnea.metabolism.gas.paco2>linked.metabolism.gas.paco2);
+      breathing.ws.close();
+
       observer.send('ega',{type:'sample',id:manualId});
       const manual=await stateAfter(observer,cleanSeed.rev,state=>!!sample(state,manualId));
       const firstManual=sample(manual,manualId);

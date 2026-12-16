@@ -9,7 +9,7 @@ import {
 import {describeNeurology,respiratoryInputs} from './session-airway.js';
 import {sympatheticReserve} from './session-therapy.js';
 import {diseaseLungInputs} from './session-disease.js';
-import {physiologyPatient} from './session-eligibility.js';
+import {managedScenario,physiologyPatient} from './session-eligibility.js';
 
 const respiratory = globalThis.SimtactRespiratory;
 const coupling = globalThis.SimtactCardiopulmonary;
@@ -45,7 +45,10 @@ export function canLinkCardiopulmonary(state) {
 export function startCardiopulmonary(state) {
   if (hasCardiopulmonaryState(state)) return state;
   const {drive,rr,vAppl} = state;
-  const simulatedDrive = Number.isFinite(drive) && (drive>0 || vAppl?.act || activeVentilator(state))
+  // Legacy snapshots default to zero even when no drive has been chosen.
+  // Managed scenarios already resolve an absent drive from the authored RR.
+  const explicitZero=drive===0&&(managedScenario(state)||state.apneaRequested===true);
+  const simulatedDrive = Number.isFinite(drive) && (drive>0 || explicitZero || vAppl?.act || activeVentilator(state))
     ? drive : Number.isFinite(rr) ? rr : 14;
   const saved=state.disease?.savedMuscles;
   const {savedMuscles,...disease}=state.disease??{};
@@ -86,6 +89,9 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const cardiorespiration = state.cardioPulmonary;
   const oxygenBoost = cardiorespiration.oxygenBoostRemaining>0;
   const inputs = respiratoryInputs(state,arrest);
+  // A zero central drive must still allow assisted ventilation, but a pain
+  // stimulus alone must not reverse the instructor's stop command.
+  if(cardiorespiration.drive===0&&(managedScenario(state)||state.apneaRequested))inputs.options.painDrive=0;
   const lungInputs = diseaseLungInputs(state);
   const variation=breathingVariation(state,inputs,arrest);
   const edema=globalThis.SimtactDisease.leftProfile(state.disease?.config.profile)&&!arrest?state.disease:null;
