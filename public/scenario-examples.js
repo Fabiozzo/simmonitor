@@ -212,18 +212,34 @@
     }
   ];
 
+  // Same initial gases and review phase. Only the patient's mechanics differ.
+  const copd=examples.find(item=>item.profile==='copd');
+  for(const [variant,lR,lC,respiratoryReserve,inspiratoryStrength,labels] of [
+    ['reserve',22,60,0.85,1,['Riserva conservata','Erhaltene Atemmuskelreserve','Réserve préservée','Preserved reserve']],
+    ['trapping',25,70,0.85,1,['Iperinflazione dinamica','Dynamische Überblähung','Hyperinflation dynamique','Dynamic hyperinflation']],
+    ['weakness',22,60,0.60,0.93,['Debolezza diaframmatica','Zwerchfellschwäche','Faiblesse diaphragmatique','Diaphragm weakness']]
+  ]){
+    const translations={};
+    for(const [i,lang] of ['it','de','fr','en'].entries()){
+      const [title,...rest]=copd.translations[lang];
+      translations[lang]=[title.split(' · ')[0]+' · '+labels[i],...rest];
+    }
+    examples.push({...copd,variant,translations,respiration:{fio2:0.24,respiratoryReserve,inspiratoryStrength},
+      stato:{...copd.stato,lR,lC}});
+  }
+
   const categories={it:'Esempi fisiologici',de:'Physiologische Beispiele',
     fr:'Exemples physiologiques',en:'Physiological examples'};
 
   function cases(language='it'){
     const lang=typeof language==='string'&&Object.hasOwn(categories,language)?language:'it';
-    return examples.map(({profile,mode,severity,progression,priorMinutes,reserve,stato,metabolism,diseaseAction,translations})=>{
+    return examples.map(({profile,variant,respiration,mode,severity,progression,priorMinutes,reserve,stato,metabolism,diseaseAction,translations})=>{
       const [titolo,descrizione,entryNote,review,reviewNote]=translations[lang];
       return {
-        id:'sim-ex-'+profile,titolo,descrizione,categoria:categories[lang],monitor:'icu',builtin:true,media:[],
+        id:'sim-ex-'+profile+(variant?'-'+variant:''),titolo,descrizione,categoria:categories[lang],monitor:'icu',builtin:true,media:[],
         diseaseScenario:{version:1,mode,initial:profile==='healthy'?{profile}:{profile,severity,progression,priorMinutes,reserve},
           patient:profile==='healthy'?{weight:70,renalReserve:100,respiration:{variability:true,fio2:0.21},metabolism:{...metabolism}}:
-            {metabolism:{...metabolism},...(['copd','pulmonary-edema','scape','hf-congestion','lv-shock'].includes(profile)?{respiration:{variability:true}}:{})}},
+            {metabolism:{...metabolism},...(['copd','pulmonary-edema','scape','hf-congestion','lv-shock'].includes(profile)?{respiration:{variability:true,...respiration}}:{})}},
         fasi:[
           {nome:titolo,note:entryNote,stato:{rhythm:'sinus',co2On:true,...stato},nibp:true,trend:0,mostra:'',
             dopo:[{label:review,fase:1,tipo:'',intervento:''}]},

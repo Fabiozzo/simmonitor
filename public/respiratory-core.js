@@ -238,7 +238,9 @@
     // Demand precedes the frequency limit, central depression and backup breaths.
     const oxygen=state.metabolism?.oxygen;
     const supply=oxygen?.demand>0?bounded(oxygen.vo2/oxygen.demand,0,1,1):1;
-    return {generation,reserve,demand,sustainable:target,supply,rate:nextRate,load:prior?.load??0,pressure:prior?.pressure??0};
+    // Baseline inspiratory capacity persists when reversible fatigue resolves.
+    const strengthScale=bounded(state.airwaySettings?.inspiratoryStrength,0.3,1,1);
+    return {generation,reserve,demand,sustainable:target,supply,strengthScale,rate:nextRate,load:prior?.load??0,pressure:prior?.pressure??0};
   }
 
   function muscleBalance(muscles,breaths,seconds){
@@ -251,7 +253,7 @@
     const load=pressure*ti*rate/60;
     // Below the existing fatigue knee, the same absolute pressure-time load
     // consumes a larger share of the remaining capacity. Never divide by rate.
-    const capacity=5.2*endurance(muscles.reserve);
+    const capacity=5.2*endurance(muscles.reserve)*(muscles.strengthScale??1);
     const relativeLoad=load/capacity;
     const exhaustion=Math.max(0,relativeLoad-1)/600;
     const recovery=Math.max(0,1-relativeLoad)*(muscles.supply??1)/420;
@@ -289,7 +291,7 @@
     const ventilatoryEffort=Math.max(0,1-(1-centralActivity)*(1+0.7*(1-reserve)));
     const drive=bounded((ownRate+painDrive)*ventilatoryEffort,0,60,0);
     const muscleStrength=1-effects.neuromuscularBlock;
-    const strength=options.muscles?1-0.65*(1-options.muscles.reserve)**2:1;
+    const strength=options.muscles?(options.muscles.strengthScale??1)*(1-0.65*(1-options.muscles.reserve)**2):1;
     const effectiveDrive=muscleStrength>=0.12?Math.round(drive):0;
     // Smooth the historic 5/6/7 ml/kg rate bands without changing legacy devices.
     const band=effectiveDrive>28?5:effectiveDrive>20?6:7;
