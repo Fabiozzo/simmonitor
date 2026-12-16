@@ -67,8 +67,13 @@ function metabolicContext(state,mechanics,perfusion) {
     diseaseModifiers(state,{hemoglobin:baselineHemoglobin}) ?? {};
   // Relative cost of spontaneous effort above quiet breathing. Do not
   // debit oxygen from the stores twice: the transport model limits uptake.
+  // Replace, rather than stack, the previous effort-based metabolic cost.
+  // A pressure-time proxy contributes above the nominal resting burden;
+  // oxygen delivery still limits actual uptake in the metabolism engine.
+  const load=mechanics?.workProxy?.pressureTimeLoad;
   const extraDemand=leftCongestion==null||state.resus||mechanics?.source==='apnea'?0:
-    Math.min(0.20,0.025*Math.max(0,(mechanics?.muscleSwing??0)-1));
+    Number.isFinite(load)?Math.min(0.20,0.022*Math.max(0,load-2)):
+      Math.min(0.20,0.025*Math.max(0,(mechanics?.muscleSwing??0)-1));
   return {settings:state.metabolismSettings,mechanics,perfusion,
     weight:therapy?.weight ?? mechanics?.pbw,
     temperature:Number.isFinite(state.temp10) ? state.temp10/10 : undefined,
