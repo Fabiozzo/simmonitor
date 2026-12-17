@@ -167,7 +167,7 @@
       return {...neutral,obstruction:66*burden,rvFunction:100-64*burden};
     }
     const unrelieved=burden*state.source;
-    if(unrelieved===0)return neutral;
+    if(unrelieved===0)return profile==='pulmonary-embolism'?{...neutral,embolicLoad:0}:neutral;
     if(profile==='pulmonary-embolism'){
       // Obstruction already limits forward flow. Use normal intrinsic RV
       // function so coupling does not infer a second impairment from it.
@@ -175,7 +175,7 @@
       // addition to wasted ventilation. lowVq is a pressure-deficit proxy
       // at room air, not a shunt fraction or a measured V/Q ratio.
       return {...neutral,obstruction:66*unrelieved,rvFunction:100,
-        alveolarDeadSpace:39*unrelieved,lowVq:45*unrelieved};
+        alveolarDeadSpace:39*unrelieved,lowVq:45*unrelieved,embolicLoad:unrelieved};
     }
     // Scale the existing pneumothorax mechanism. Downstream pleural pressure
     // drives reduced filling without a second offset on the forward flow.

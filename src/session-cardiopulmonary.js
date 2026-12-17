@@ -219,7 +219,8 @@ export function advanceCirculation(cardiorespiration,seconds,{hemo,effects,basel
     fluid:Math.max(0,effects?.volume??0),
     contractility:drivers.contractility,obstruction:drivers.obstruction,
     venousTone:100*(hemo.autonomic.responses?.vasoconstrictor??hemo.autonomic.response??0)+(modifiers?.venousTone??0)+(effects?.venousTone??0),
-    leftCongestion:modifiers?.leftCongestion,
+    leftCongestion:modifiers?.leftCongestion,embolicLoad:modifiers?.embolicLoad,
+    rightDisease:modifiers?.rvFunction!=null&&modifiers.rvFunction<100,
     rvFunction:rightFunction,lvFunction:modifiers?.leftCongestion==null?modifiers?.lvFunction:
       globalThis.SimtactPhysiology.effectiveContractility(hemo.autonomic,effects)
   });

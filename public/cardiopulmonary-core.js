@@ -29,6 +29,10 @@
     return {version:1,...(raw.recruited>0?{recruited:bounded(raw.recruited,0,6,0)}:{}),
       ...(Number.isFinite(raw.pulmonaryLoad)?{
       pulmonaryLoad:bounded(raw.pulmonaryLoad,0,1,0)
+    }:{}),...(Number.isFinite(raw.rvVascularLoad)?{
+      rvVascularLoad:bounded(raw.rvVascularLoad,0,1,0),
+      rvTotalAfterload:bounded(raw.rvTotalAfterload,0.5,9,1),
+      septalConstraint:bounded(raw.septalConstraint,0,1,0)
     }:{}),...(Number.isFinite(raw.rightFactor)?{
       rightFactor:bounded(raw.rightFactor,...fields.strokeFactor),
       rvSensitivity:bounded(raw.rvSensitivity,0,2,0)
@@ -95,12 +99,25 @@
     const pleuralPressure=approach(previous.pleuralPressure,
       bounded(mechanics?.pleuralPressure,...fields.pleuralPressure),step,3);
     const pleural=(pleuralPressure-restingPleuralPressure)*mmHgPerCmH2O;
-    const restingAtrial=5+0.047*(total-nominalVolume)+0.04*(100-rightFunction);
+    // The embolic obstruction already reduces uncoupled stroke volume.
+    // Keep the absolute vascular load diagnostic separate from the incremental
+    // mechanical afterload used by the relative flow model.
+    const rvProfile=Number.isFinite(context.embolicLoad)||context.rightDisease===true;
+    const vascular=rvProfile?approach(previous.rvVascularLoad??0,
+      bounded(context.embolicLoad,0,1,0),step,4.5):0;
+    const restingAtrial=5+0.047*(total-nominalVolume)+0.04*(100-rightFunction)+3*vascular;
     const referenceGradient=Math.max(0.25,3+0.37*restingStressed-restingAtrial);
     const resistance=approach(previous.pulmonaryResistance,pulmonaryResistance(mechanics),step,4.5);
     const rvAfterload=resistance/nominalPulmonaryResistance;
     const lvAfterload=bounded(bounded(baseline?.svr,4,28.8,16)/16-pleural/84,...fields.lvAfterload);
-    const rightResponse=load=>bounded(1/Math.max(0.1,1+0.60*(100/rightFunction)*(load-1)),0.4,1.35,1);
+    const rightResponse=load=>bounded(1/Math.max(0.1,1+0.60*(100/rightFunction)*(1+0.5*vascular)*(load-1)),0.4,1.35,1);
+    // Septal/pericardial constraint is an incremental penalty from excess
+    // filling in a vulnerable RV, not a second resting embolic obstruction.
+    const vulnerability=Math.max(vascular,bounded((100-rightFunction)/80,0,1,0));
+    const excessFilling=bounded((total-100)/25,0,1,0);
+    const septal=rvProfile?approach(previous.septalConstraint??0,
+      vulnerability*excessFilling,step,8):0;
+    const fillingFactor=1-0.25*septal;
     // A congested ventricle is less able to translate extra filling into
     // forward flow. Increased transmural pressure still opposes ejection.
     const congestion=bounded(context.leftCongestion,0,1,0);
@@ -128,7 +145,7 @@
     const potential=pmsf-zeroFlowAtrial;
     const excess=Math.max(0,potential-referenceGradient-fillingRange);
     const drive=Math.max(0,potential-0.8*congestion*excess);
-    const atLoad=load=>bounded(added.plateau*drive/(referenceGradient+fillingRange/(rightResponse(load)*lvFactor)),
+    const atLoad=load=>bounded(added.plateau*drive/(referenceGradient+fillingRange/(rightResponse(load)*lvFactor*fillingFactor)),
       ...fields.strokeFactor);
     const target=atLoad(rvAfterload);
     const capacity=(pmsf-added.pressure)/referenceGradient; // atmospheric outflow floor avoids negative atrial suction
@@ -146,7 +163,8 @@
     const venousPressure=Math.max(0,pmsf-gradient);
     const uncoupledFlow=bounded(baseline?.co,0,30,5.25);
     const venousReturn=bounded(uncoupledFlow*rightFactor,...fields.venousReturn);
-    return cleanCirculation({version:1,...(recruited>1e-6?{recruited}:{}),...(added.lung>0?{pulmonaryLoad:added.lung}:{}),...(transit?{rightFactor,rvSensitivity}:{}),strokeFactor,venousPressure,pleuralPressure,pmsf,gradient,
+    return cleanCirculation({version:1,...(recruited>1e-6?{recruited}:{}),...(added.lung>0?{pulmonaryLoad:added.lung}:{}),...(transit?{rightFactor,rvSensitivity}:{}),...(rvProfile?{rvVascularLoad:vascular,
+      rvTotalAfterload:rvAfterload*(1+2*vascular),septalConstraint:septal}:{}),strokeFactor,venousPressure,pleuralPressure,pmsf,gradient,
       venousReturn,stressed,unstressed,pulmonaryResistance:resistance,rvAfterload,lvAfterload});
   }
 
