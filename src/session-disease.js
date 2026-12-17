@@ -1,6 +1,7 @@
 import '../public/disease-core.js';
 import '../public/metabolism-core.js';
 import '../public/scenario-core.js';
+import {initializeRenal} from './session-renal.js';
 import {managedScenario,physiologyPatient} from './session-eligibility.js';
 
 const disease = globalThis.SimtactDisease;
@@ -157,7 +158,9 @@ export function applyDiseaseCommand(state,clock,command,generation) {
     const config=disease.validateSettings(command.config);
     if (!config) return {reason:'invalid'};
     const hemoglobin = metabolism.cleanSettings(state.metabolismSettings).hemoglobin;
-    return {state:{...state,disease:{...disease.initialize(config,{hemoglobin}),generation},diseaseStatus:null},clock};
+    const therapy=config.sepsisModel===2?(state.therapy??globalThis.SimtactPharmacology.initializeTherapy()):state.therapy;
+    const renal=config.sepsisModel===2?(state.renal??initializeRenal(100,therapy,true)):state.renal;
+    return {state:{...state,...(config.sepsisModel===2?{therapy,renal}:{}),disease:{...disease.initialize(config,{hemoglobin}),generation},diseaseStatus:null},clock};
   }
   if (!state.disease) return {reason:'unavailable'};
   if (typeof command.generation!=='string' || command.generation!==state.disease.generation) return {reason:'stale'};

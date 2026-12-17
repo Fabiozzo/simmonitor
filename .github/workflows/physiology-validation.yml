@@ -37,6 +37,10 @@ jobs:
         run: |
           node scripts/a2-hemorrhage.mjs --json > hemorrhage.json
           node --input-type=module -e 'import {readFileSync} from "node:fs"; const rows=JSON.parse(readFileSync("hemorrhage.json","utf8")); if(rows.length!==165)throw Error("Incomplete hemorrhage matrix"); for(const r of rows.filter(x=>x.seconds===900||x.seconds===1800)) console.log(JSON.stringify(r));'
+      - name: Septic phenotypes and macro-micro coherence
+        run: |
+          node scripts/a2-sepsis.mjs --json > sepsis.json
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const rows=JSON.parse(readFileSync("sepsis.json","utf8")); if(rows.length!==120)throw Error("Incomplete sepsis matrix"); for(const r of rows.filter(x=>x.seconds===900||x.seconds===3600)) console.log(JSON.stringify(r));'
       - name: Unit regression suite
         run: node --test tests/*.test.mjs
       - name: Session integration suite
@@ -52,4 +56,5 @@ jobs:
             embolism.json
             obstruction.json
             hemorrhage.json
+            sepsis.json
           if-no-files-found: ignore

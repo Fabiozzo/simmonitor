@@ -255,7 +255,26 @@
     advanced.diseaseScenario.initial.hemorrhageModel=2;
     advanced.diseaseScenario.patient.renalReserve=100;
     advanced.diseaseScenario.patient.weight=70;
-    return [...list,advanced];
+    const septic=['hyperdynamic','vasoplegic','mixed'].map((phenotype,i)=>{
+      const example=structuredClone(list.find(x=>x.id==='sim-ex-sepsis'));
+      const names={it:['iperdinamico','vasoplegico','misto'],de:['hyperdynamisch','vasoplegisch','gemischt'],
+        fr:['hyperdynamique','vasoplégique','mixte'],en:['hyperdynamic','vasoplegic','mixed']};
+      const source={it:'Controllo della fonte',de:'Herdkontrolle',fr:'Contrôle du foyer',en:'Source control'};
+      const note={it:'La fonte è controllata, ma infiammazione e alterazioni microcircolatorie si risolvono gradualmente.',
+        de:'Der Herd ist kontrolliert, Entzündung und Mikrozirkulationsstörung bilden sich jedoch langsam zurück.',
+        fr:'Le foyer est contrôlé, mais les anomalies inflammatoires et microcirculatoires régressent progressivement.',
+        en:'The infection source is controlled, but inflammation and microcirculatory dysfunction resolve gradually.'};
+      example.id='sim-ex-sepsis-v2-'+phenotype;
+      example.titolo+=' · V2 · '+names[lang][i];example.fasi[0].nome=example.titolo;
+      Object.assign(example.diseaseScenario.initial,{sepsisModel:2,sepsisPhenotype:phenotype});
+      example.diseaseScenario.mode='hybrid';example.diseaseScenario.patient.renalReserve=100;
+      example.diseaseScenario.patient.weight=70;
+      example.fasi[1].nome=source[lang];example.fasi[1].note=note[lang];
+      example.fasi[1].diseaseAction={type:'control-infection'};
+      example.fasi[0].dopo[0].label=source[lang];
+      return example;
+    });
+    return [...list,advanced,...septic];
   }
 
   root.SimtactScenarioExamples=Object.freeze({cases});

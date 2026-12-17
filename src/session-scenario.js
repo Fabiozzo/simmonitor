@@ -53,7 +53,7 @@ function stagePatient(state,plan,run) {
   const therapy=engine.initialTherapy(patient);
   return {...clearPatient(state),...plan.initialState,skin:plan.definition.monitor,
     caseId:plan.definition.id,phaseIdx:0,metabolismSettings,airwaySettings,
-    therapy,renal:initializeRenal(patient?.renalReserve,therapy),disease:initial.profile==='healthy'?null:{...disease.initialize(initial,{hemoglobin}),generation:run},
+    therapy,renal:initializeRenal(patient?.renalReserve??(initial.sepsisModel===2?100:undefined),therapy),disease:initial.profile==='healthy'?null:{...disease.initialize(initial,{hemoglobin}),generation:run},
     scenario:{caseId:plan.definition.id,mode:plan.definition.diseaseScenario.mode,generation:run,
       phaseRevision:1,phaseIdx:0,status:'running',elapsed:0,phaseStartedAt:0,override:null,lastAction:null},
     scenarioPlan:{...plan,applied:[]}};
@@ -75,7 +75,7 @@ function applyPhaseAction(state,clock,phase,nonce) {
     }
     case 'replace-disease': {
       const {hemoglobin}=metabolism.cleanSettings(state.metabolismSettings);
-      return finish({...state,disease:{...disease.initialize(action.config,{hemoglobin}),generation:nonce},diseaseStatus:null});
+      return finish({...state,...(action.config.sepsisModel===2&&!state.renal?{renal:initializeRenal(100,state.therapy,true)}:{}),disease:{...disease.initialize(action.config,{hemoglobin}),generation:nonce},diseaseStatus:null});
     }
     case 'clear-disease':
       return finish({...state,disease:null,diseaseStatus:null});

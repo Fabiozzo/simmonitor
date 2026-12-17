@@ -54,9 +54,9 @@ function resuscitate(session,type,settings={}){
   return next;
 }
 
-test('all sixteen built-in cases run with a stable single authority and preserve their modes',()=>{
+test('all nineteen built-in cases run with a stable single authority and preserve their modes',()=>{
   const cases=globalThis.SimtactScenarioExamples.cases('it');
-  assert.equal(cases.length,16);
+  assert.equal(cases.length,19);
   for(const definition of cases){
     const active=advance(begin(definition,definition.id),30);
     if(definition.diseaseScenario.initial.profile==='healthy')assert.equal(active.state.disease,null);

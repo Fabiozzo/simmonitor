@@ -150,11 +150,11 @@ test('a causal action requires a compatible substrate somewhere in the hybrid ca
   assert.ok(scenario.validateCase(replacement).ok);
 });
 
-test('all sixteen synthetic scenarios validate, translate and can be copied without modifying the built-ins',()=>{
+test('all nineteen synthetic scenarios validate, translate and can be copied without modifying the built-ins',()=>{
   const ids=new Set();
   for(const language of ['it','de','fr','en']){
     const localized=examples.cases(language);
-    assert.equal(localized.length,16);
+    assert.equal(localized.length,19);
     for(const example of localized){
       ids.add(example.id);
       assert.equal(example.fasi.length,2);
@@ -164,7 +164,7 @@ test('all sixteen synthetic scenarios validate, translate and can be copied with
       assert.ok(example.fasi.every(phase=>phase.note.length>=35));
     }
   }
-  assert.equal(ids.size,16);
+  assert.equal(ids.size,19);
   assert.notEqual(examples.cases('it')[0].titolo,examples.cases('de')[0].titolo);
   const copy=examples.cases('en')[0];
   copy.diseaseScenario.initial.reserve=10;
