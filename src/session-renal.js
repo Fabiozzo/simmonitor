@@ -43,7 +43,8 @@ export function stepRenal(state,therapy,seconds,flow){
   const forward=Number.isFinite(flow)?unit(flow/4.5):0;
   const available=forward*unit((gradient-15)/55)/(1+0.07*Math.max(0,venous-8));
   const filtering=available>0&&(!state.resus||state.resus.phase==='rosc');
-  const target=115*(r.reserve/100)*available;
+  const septic=state.disease?.config.sepsisModel===2?state.disease.septic:null;
+  const target=115*(r.reserve/100)*available*(septic?.renal??1);
   const relax=(from,to,tau)=>from+(to-from)*-Math.expm1(-seconds/tau);
   const gfr=filtering?relax(r.gfr??target,target,35):0;
   const response=pk.diureticIntensity(therapy);
@@ -57,6 +58,7 @@ export function stepRenal(state,therapy,seconds,flow){
   const urine=r.urine+rate*seconds/3600;
   const net=r.intake-urine;
   // A single exchange flux. Removed urine comes from plasma before refill.
-  const vascular=relax(r.vascular-(urine-r.urine),0.25*net,600);
+  const retained=septic?0.25*(1-0.60*septic.inflammation):0.25;
+  const vascular=relax(r.vascular-(urine-r.urine),retained*net,septic?600/(1+septic.inflammation):600);
   return {...r,gradient,gfr,rate,urine,vascular,interstitial:net-vascular};
 }

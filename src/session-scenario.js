@@ -66,6 +66,7 @@ function applyPhaseAction(state,clock,phase,nonce) {
   switch (action.type) {
     case 'control':
     case 'rebleed':
+    case 'control-infection':
     case 'transfuse':
     case 'relieve': {
       const applied=applyDiseaseCommand(state,clock,{type:'intervene',run:clock?.run,

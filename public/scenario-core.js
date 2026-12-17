@@ -87,7 +87,7 @@
 
   function validateDiseaseAction(raw){
     if(!isRecord(raw))return null;
-    if(raw.type==='control'||raw.type==='rebleed')return only(raw,['type'])?{type:raw.type}:null;
+    if(raw.type==='control'||raw.type==='rebleed'||raw.type==='control-infection')return only(raw,['type'])?{type:raw.type}:null;
     if(raw.type==='transfuse')return only(raw,['type','product','ml','id'])&&
       ['rbc','plasma','whole-blood'].includes(raw.product)&&within(raw.ml,[1,1500])&&
       typeof raw.id==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(raw.id)?

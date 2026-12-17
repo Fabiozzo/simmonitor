@@ -158,8 +158,17 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
     priorEmbolism.increment:0;
   const embolicIncrement=embolicBefore+(embolicTarget-embolicBefore)*-Math.expm1(-dt/18);
   const embolicDrive=embolism?{generation:embolism.generation,increment:embolicIncrement}:null;
-  const spontaneousDrive=embolicDrive&&cardiorespiration.drive>0?
-    boundedDrive(drive+embolicIncrement):drive;
+  const septic=state.disease?.config.sepsisModel===2&&!arrest?state.disease:null;
+  const priorSepsis=cardiorespiration.septicDrive;
+  const ph=state.metabolism?.acidBase?.ph;
+  const septicTarget=septic&&cardiorespiration.drive>0?
+    clamp(12*septic.septic.inflammation+18*Math.tanh((7.4-(ph??7.4))/0.22)+
+      0.22*(gas.paco2-reference)+0.18*Math.max(0,94-gas.sao2),-6,30):0;
+  const septicBefore=septic&&priorSepsis?.generation===septic.generation?priorSepsis.increment:0;
+  const septicIncrement=septicBefore+(septicTarget-septicBefore)*-Math.expm1(-dt/18);
+  const septicDrive=septic?{generation:septic.generation,increment:septicIncrement}:null;
+  const spontaneousDrive=cardiorespiration.drive>0?
+    boundedDrive(drive+(embolicDrive?embolicIncrement:septicDrive?septicIncrement:0)):drive;
   const muscles=state.disease?.config.profile==='copd'
     ?respiratory.muscleResponse(state,seconds,arrest):null;
   // Optional COPD experiment. Use arterial pools, never displayed SpO2 or assumed FiO2.
@@ -195,9 +204,9 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   }
   const mechanics = effectiveMetabolicMechanics(state,lungInputs ? {...ventilation,lungInputs} : ventilation);
   const neurology = describeNeurology(state,inputs,mechanics,spontaneousVentilation);
-  const {muscles:previous,variation:oldVariation,edemaEffort:oldEffort,edemaNeuro:oldNeuro,embolicDrive:oldEmbolism,...rest}=cardiorespiration;
+  const {muscles:previous,variation:oldVariation,edemaEffort:oldEffort,edemaNeuro:oldNeuro,embolicDrive:oldEmbolism,septicDrive:oldSepsis,...rest}=cardiorespiration;
   const balance=muscles&&!arrest?respiratory.muscleBalance(muscles,mechanics,seconds):muscles;
-  return {...rest,...(edemaEffort?{edemaEffort}:{}),...(edemaNeuro?{edemaNeuro}:{}),...(embolicDrive?{embolicDrive}:{}),...(variation?{variation:advanceVariation(state,mechanics,variation,seconds)}:{}),
+  return {...rest,...(edemaEffort?{edemaEffort}:{}),...(edemaNeuro?{edemaNeuro}:{}),...(embolicDrive?{embolicDrive}:{}),...(septicDrive?{septicDrive}:{}),...(variation?{variation:advanceVariation(state,mechanics,variation,seconds)}:{}),
     ...(balance?{muscles:balance}:{}),mechanics,neurology,
     oxygenBoostRemaining:Math.max(0,cardiorespiration.oxygenBoostRemaining-seconds)};
 }
