@@ -43,7 +43,8 @@ export function protocolMatrix(){
       const initial=sample(common);
       for(const p of settings){
         let run=ventilate(structuredClone(common),p),previous=0;
-        for(const seconds of [0,60,300,900,1800,3600]){
+        // Mechanics is initialized on the first actual session tick, not admission.
+        for(const seconds of [0.5,60,300,900,1800,3600]){
           if(seconds>previous)run=advance(run,seconds-previous);
           const s=sample(run),cp=run.state.cardioPulmonary,m=cp.mechanics,b=m.ventilationBudget;
           rows.push({reference:reference.id,vd,initialReserve:reserve,strength,pressure:p.id,seconds,
