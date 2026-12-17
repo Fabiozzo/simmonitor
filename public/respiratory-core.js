@@ -237,7 +237,7 @@
     const gas=cp.gas, ph=state.metabolism?.acidBase?.ph??7.35;
     const stimulus=0.25*(gas.paco2-64)+35*(7.31-ph)+0.22*Math.min(12,86-gas.sao2);
     const demand=cp.drive>0?bounded(cp.drive+stimulus,Math.min(10,cp.drive),45,cp.drive):0;
-    const refinement=state.disease.config.clinicalRefinement===1;
+    const refinement=state.disease.config?.clinicalRefinement===1;
     // Experimental recruitment of inspiratory effort independently of rate.
     // Chronic hypercapnia alone is not a new full respiratory stimulus.
     const reference=bounded(state.metabolism?.settings?.paco2,45,85,64);
