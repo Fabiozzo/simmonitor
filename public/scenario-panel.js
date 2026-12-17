@@ -71,6 +71,7 @@ function labels(tr){
    ica:tr("Ca²⁺ ionizzato","Ionisiertes Ca²⁺","Ca²⁺ ionisé","Ionised Ca²⁺"),
    glucose:tr("Glicemia","Glukose","Glycémie","Blood glucose")},
   actions:{"":tr("Nessuna","Keine","Aucune","None"),control:tr("Controlla il sanguinamento","Blutung stillen","Contrôler le saignement","Control bleeding"),
+   "control-infection":tr("Controlla la fonte infettiva","Infektionsherd kontrollieren","Contrôler le foyer infectieux","Control infection source"),
    rebleed:tr("Riattiva il sanguinamento","Blutung erneut öffnen","Réactiver le saignement","Resume bleeding"),
    transfuse:tr("Emoderivato simulato","Simuliertes Blutprodukt","Produit sanguin simulé","Simulated blood product"),
    relieve:tr("Rimuovi l’ostruzione","Obstruktion aufheben","Lever l’obstruction","Relieve obstruction"),
@@ -102,11 +103,24 @@ function profileFields(config,tr,prefix,changed){
   });
  const hemorrhageField=labelled(tr("Modello emorragico","Blutungsmodell","Modèle hémorragique","Haemorrhage model"),hemorrhageVersion);
  hemorrhageField.hidden=config.profile!=="hemorrhage";
+ const septicVersion=select(prefix+"SepsisModel",{legacy:tr("Classico","Klassisch","Classique","Classic"),
+  hyperdynamic:tr("V2 · iperdinamico","V2 · hyperdynamisch","V2 · hyperdynamique","V2 · hyperdynamic"),
+  vasoplegic:tr("V2 · vasoplegico","V2 · vasoplegisch","V2 · vasoplégique","V2 · vasoplegic"),
+  mixed:tr("V2 · misto cardiodepressivo","V2 · gemischt kardiodepressiv","V2 · mixte cardiodepressif","V2 · mixed cardiodepressive")},
+  config.sepsisModel===2?config.sepsisPhenotype??"vasoplegic":"legacy",value=>{
+   if(value==="legacy"){delete config.sepsisModel;delete config.sepsisPhenotype;}
+   else {config.sepsisModel=2;config.sepsisPhenotype=value;}
+   changed();
+  });
+ const septicField=labelled(tr("Fenotipo settico","Sepsisphänotyp","Phénotype septique","Sepsis phenotype"),septicVersion);
+ septicField.hidden=config.profile!=="sepsis";
  const arrest=labelled(tr("Arresto da ipossia","Hypoxischer Kreislaufstillstand","Arrêt hypoxique","Hypoxic arrest"),autoPea);
  arrest.hidden=config.profile!=="copd";
  fields.append(
   labelled(tr("Patologia","Erkrankung","Pathologie","Disease"),select(prefix+"Profile",copy.profiles,config.profile,key=>{
    config.profile=key;
+   septicField.hidden=key!=="sepsis";
+   if(septicField.hidden){delete config.sepsisModel;delete config.sepsisPhenotype;septicVersion.value="legacy";}
    hemorrhageField.hidden=key!=="hemorrhage";
    if(hemorrhageField.hidden){delete config.hemorrhageModel;hemorrhageVersion.value="legacy";}
    arrest.hidden=key!=="copd";
@@ -116,7 +130,7 @@ function profileFields(config,tr,prefix,changed){
   labelled(tr("Gravità","Schweregrad","Gravité","Severity"),select(prefix+"Severity",copy.severities,config.severity??"moderate",key=>{config.severity=key;changed();})),
   labelled(tr("Evoluzione spontanea","Spontaner Verlauf","Évolution spontanée","Spontaneous course"),select(prefix+"Progression",copy.courses,config.progression?"progressive":"stable",key=>{config.progression=key==="progressive";changed();}))
  );
- fields.append(arrest,hemorrhageField);
+ fields.append(arrest,hemorrhageField,septicField);
  return fields;
 }
 
@@ -322,7 +336,7 @@ function phaseEditor(doc,index,tr){
    delete phase.diseaseAction;
    delete phase.physiologyAction;
    if(value==="transfuse")phase.diseaseAction={type:value,product:"rbc",ml:300,id:"phase-blood-"+index};
-   else if(value==="control"||value==="relieve"||value==="rebleed")phase.diseaseAction={type:value};
+   else if(value==="control"||value==="relieve"||value==="rebleed"||value==="control-infection")phase.diseaseAction={type:value};
    else if(value==="replace-disease")phase.physiologyAction={type:value,config:doc.diseaseScenario.initial.profile==="healthy"?defaults():{...doc.diseaseScenario.initial}};
    else if(value==="override")phase.physiologyAction={type:value,seconds:30,values:{}};
    else if(value)phase.physiologyAction={type:value};

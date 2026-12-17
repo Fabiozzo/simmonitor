@@ -112,6 +112,11 @@ function create(regia,tr,manual,onResume) {
  const version=select("ccDiseaseHemorrhageModel",{legacy:tr("Classico","Klassisch","Classique","Classic"),
   advanced:tr("Avanzato (sperimentale)","Erweitert (experimentell)","Avancé (expérimental)","Advanced (experimental)")},"legacy");
  const versionField=field(tr("Modello emorragico","Blutungsmodell","Modèle hémorragique","Haemorrhage model"),version);
+ const septicVersion=select("ccDiseaseSepsisModel",{legacy:tr("Classico","Klassisch","Classique","Classic"),
+  hyperdynamic:tr("V2 · iperdinamico","V2 · hyperdynamisch","V2 · hyperdynamique","V2 · hyperdynamic"),
+  vasoplegic:tr("V2 · vasoplegico","V2 · vasoplegisch","V2 · vasoplégique","V2 · vasoplegic"),
+  mixed:tr("V2 · misto cardiodepressivo","V2 · gemischt kardiodepressiv","V2 · mixte cardiodepressif","V2 · mixed cardiodepressive")},"legacy");
+ const septicField=field(tr("Fenotipo settico","Sepsisphänotyp","Phénotype septique","Sepsis phenotype"),septicVersion);
  const rate=number("ccDiseaseBleedingRate",0,8,1,0.1);
  const rateField=field(tr("Perdita di sangue (% volemia/min)","Blutverlust (% Blutvolumen/min)","Perte de sang (% volémie/min)","Blood loss (% blood volume/min)"),rate);
  const custom=node("input");custom.type="checkbox";
@@ -120,7 +125,7 @@ function create(regia,tr,manual,onResume) {
  advancedFields.append(field(tr("Stato all'inizio","Ausgangszustand","État initial","Initial state"),compensationMode),
   field(tr("Durata precedente (min)","Bisherige Dauer (min)","Durée préalable (min)","Prior duration (min)"),prior),
   field(tr("Riserva compensatoria (%)","Kompensationsreserve (%)","Réserve compensatoire (%)","Compensatory reserve (%)"),reserve),
-  versionField,customRate,rateField);
+  versionField,septicField,customRate,rateField);
  advanced.append(node("summary",copy.settings),advancedFields);
  opening.append(advanced);
  const start=button(tr("Avvia profilo","Profil starten","Démarrer le profil","Start profile"),"start","btn primary");
@@ -140,7 +145,8 @@ function create(regia,tr,manual,onResume) {
  const resume=button(tr("Riprendi fisiologia","Physiologie fortsetzen","Reprendre la physiologie","Resume physiology"),"resume","btn primary");
  const takeover=button(copy.manual,"manual");
  const rebleed=button(tr("Riattiva sanguinamento","Blutung erneut öffnen","Réactiver le saignement","Resume bleeding"),"rebleed");
- actions.append(control,relieve,rebleed,resume,takeover);
+ const infectionControl=button(tr("Controlla fonte infettiva","Infektionsherd kontrollieren","Contrôler le foyer infectieux","Control infection source"),"control-infection");
+ actions.append(control,relieve,rebleed,infectionControl,resume,takeover);
  const activeDetails=node("details",undefined,"cc-disease-advanced");
  const activeValues=node("p",undefined,"note");
  const partialActions=node("div",undefined,"cc-disease-fields");
@@ -181,6 +187,7 @@ function create(regia,tr,manual,onResume) {
   const progressingHemorrhage=profile.value==="hemorrhage"&&progression.value==="progressive";
   versionField.hidden=profile.value!=="hemorrhage";
   version.disabled=versionField.hidden;
+  septicField.hidden=profile.value!=="sepsis";septicVersion.disabled=septicField.hidden;
   customRate.hidden=!progressingHemorrhage;
   rateField.hidden=!progressingHemorrhage||!custom.checked;
   rate.disabled=rateField.hidden;
@@ -191,10 +198,12 @@ function create(regia,tr,manual,onResume) {
   const config={profile:profile.value,severity:severity.value,progression:progression.value==="progressive",
    compensation:compensationMode.value,priorMinutes:prior.valueAsNumber,reserve:reserve.valueAsNumber};
   if(!version.disabled&&version.value==="advanced")config.hemorrhageModel=2;
+  if(!septicVersion.disabled&&septicVersion.value!=="legacy"){config.sepsisModel=2;config.sepsisPhenotype=septicVersion.value;}
   if(!rate.disabled)config.bleedingRate=rate.valueAsNumber/100;
   send("start",{config});
  };
  control.onclick=()=>send("intervene",{action:{type:"control"}});
+ infectionControl.onclick=()=>send("intervene",{action:{type:"control-infection"}});
  rebleed.onclick=()=>send("intervene",{action:{type:"rebleed"}});
  transfuse.onclick=()=>{
   if(!bloodVolume.checkValidity())return bloodVolume.reportValidity();
@@ -254,14 +263,16 @@ function create(regia,tr,manual,onResume) {
   const controlled=bleeding&&!hasSource,relieved=obstructed&&!hasSource;
   control.hidden=!interventions.some(({type})=>type==="control");
   relieve.hidden=!interventions.some(({type})=>type==="relieve");
+  infectionControl.hidden=!interventions.some(({type})=>type==="control-infection");
   rebleed.hidden=!interventions.some(({type})=>type==="rebleed");
   bloodFields.hidden=!interventions.some(({type})=>type==="transfuse");
-  causeLabel.hidden=!(bleeding||obstructed);
-  causeLine.hidden=!(controlled||relieved);
-  if(!causeLine.hidden)updateText(causeLine,controlled?copy.controlled:copy.relieved);
+  const septic=config.sepsisModel===2;
+  causeLabel.hidden=!(bleeding||obstructed||septic);
+  causeLine.hidden=!(controlled||relieved||septic&&!hasSource);
+  if(!causeLine.hidden)updateText(causeLine,controlled?copy.controlled:septic?tr("Fonte controllata; recupero graduale","Herd kontrolliert; langsame Erholung","Foyer contrôlé ; récupération progressive","Source controlled; gradual recovery"):copy.relieved);
   resume.hidden=activeClock||!conventional;
   const disabled=!Sync.wsOk||!!pending||!!patient.scenario&&patient.scenario.status!=="running";
-  for(const button of [control,relieve,rebleed,transfuse])button.disabled=disabled;
+  for(const button of [control,relieve,rebleed,transfuse,infectionControl])button.disabled=disabled;
   product.disabled=bloodVolume.disabled=disabled;
   clear.hidden=!!patient.scenario;
   clear.disabled=disabled||!!patient.resus;
