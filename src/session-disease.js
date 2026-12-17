@@ -138,7 +138,9 @@ export function advanceDisease(state,seconds,{hemorrhageFlowFraction}={}) {
     hemorrhageFlowFraction:hemorrhageFlowFraction??(flow===0?0:1),
     pressureFraction:Number.isFinite(map)?Math.max(0.15,Math.min(1.4,0.35+0.65*map/90)):1,
     oxygenSupply:oxygen?.demand>0?oxygen.vo2/oxygen.demand:1
-  }:{retainedCrystalloidFraction:retainedCrystalloid(state),hemorrhageFlowFraction,
+  }:{retainedCrystalloidFraction:state.disease.config.mixedWith?volume/100:retainedCrystalloid(state),
+    hemorrhageFlowFraction:hemorrhageFlowFraction??(state.disease.config.mixedWith&&flow===0?0:undefined),
+    ...(state.disease.config.mixedWith?{pressureFraction:Number.isFinite(map)?Math.max(0.15,Math.min(1.4,0.35+0.65*map/90)):1}:{}),
     ...(state.disease.config.sepsisModel===2?{sepsisContext:{map,flow,fluid:Math.max(0,volume/100),
       supply:oxygen?.demand>0?oxygen.vo2/oxygen.demand:1,
       pressor:therapy?globalThis.SimtactPharmacology.therapySummary(therapy).active.find(x=>x.drug==='norepinephrine')?.intensity??0:0}}:{})});

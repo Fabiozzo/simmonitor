@@ -225,7 +225,7 @@
       const available=new Set(possibleProfiles.filter(p=>p.profile!=='healthy').flatMap(profile=>pathology.availableInterventions(pathology.initialize(profile)))
         .map(action=>action.type));
       // A later phase may re-open a source after an earlier control action.
-      if(possibleProfiles.some(p=>p.hemorrhageModel===2&&p.progression&&p.bleedingRate!==0))available.add('rebleed');
+      if(possibleProfiles.some(p=>(p.hemorrhageModel===2&&p.progression&&p.bleedingRate!==0)||p.mixedWith==='hemorrhage'))available.add('rebleed');
       const invalid=phases.findIndex(phase=>phase.diseaseAction&&!available.has(phase.diseaseAction.type));
       if(invalid>=0)return {ok:false,reason:'invalid-action',phase:invalid};
     }

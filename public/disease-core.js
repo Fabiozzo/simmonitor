@@ -22,7 +22,7 @@
     hemorrhage:null,scape:8,'hf-congestion':120,'lv-shock':22,'pulmonary-edema':28,copd:90,sepsis:32,'cardiogenic-left':28,'cardiogenic-right':28,
     'pulmonary-embolism':25,'tension-pneumothorax':9
   });
-  const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate','autoPea','hemorrhageModel','sepsisModel','sepsisPhenotype'];
+  const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate','autoPea','hemorrhageModel','sepsisModel','sepsisPhenotype','mixedWith','mixedSeverity'];
   const maxBloodLoss=0.76;
   const maxRetained=0.45;
   const maxPriorMinutes=1440;
@@ -40,6 +40,8 @@
        typeof progression!=='boolean'||!['compensated','decompensated'].includes(compensation)||
        !within(reserve,0,100)||!within(priorMinutes,0,maxPriorMinutes)||
        (raw.autoPea!==undefined&&(profile!=='copd'||typeof raw.autoPea!=='boolean'))||
+       (raw.mixedWith!==undefined&&(raw.sepsisModel!==2||!['hemorrhage','cardiogenic-left','pulmonary-embolism'].includes(raw.mixedWith)||(raw.mixedWith==='cardiogenic-left'&&raw.sepsisPhenotype==='mixed')))||
+       (raw.mixedSeverity!==undefined&&(!raw.mixedWith||!Object.hasOwn(presets,raw.mixedSeverity)))||
        (raw.sepsisModel!==undefined&&(profile!=='sepsis'||raw.sepsisModel!==2))||
        (raw.sepsisPhenotype!==undefined&&(raw.sepsisModel!==2||!['hyperdynamic','vasoplegic','mixed'].includes(raw.sepsisPhenotype)))||
        (raw.hemorrhageModel!==undefined&&(profile!=='hemorrhage'||raw.hemorrhageModel!==2))||
@@ -48,6 +50,7 @@
       ...(raw.autoPea===true?{autoPea:true}:{}),
       ...(raw.hemorrhageModel===2?{hemorrhageModel:2}:{}),
       ...(raw.sepsisModel===2?{sepsisModel:2,sepsisPhenotype:raw.sepsisPhenotype??'vasoplegic'}:{}),
+      ...(raw.mixedWith?{mixedWith:raw.mixedWith,mixedSeverity:raw.mixedSeverity??'moderate'}:{}),
       ...(bleedingRate!==undefined?{bleedingRate}:{})};
   }
 
@@ -79,7 +82,8 @@
     if(config.sepsisModel===2){
       const burden=progression?advanceBurden(base.burden,priorMinutes,profile):base.burden;
       return {...base,burden,septic:{inflammation:burden,leak:0.08*burden,micro:1-0.42*burden,
-        utilization:1-0.25*burden,clearance:1-0.45*burden,pump:burden,lungWater:0,renal:1-0.22*burden}};
+        utilization:1-0.25*burden,clearance:1-0.45*burden,pump:burden,lungWater:0,renal:1-0.22*burden},
+        ...(config.mixedWith?{secondary:initialize({profile:config.mixedWith,severity:config.mixedSeverity,progression:config.mixedWith==='hemorrhage',...(config.mixedWith==='hemorrhage'?{hemorrhageModel:2}:{})},{hemoglobin}),mixedReserve:1}:{})};
     }
     if(leftProfile(profile)){
       const burden=progression?advanceBurden(base.burden,priorMinutes,profile):base.burden;
@@ -94,7 +98,8 @@
     if(leftProfile(state.config.profile))return within(state.congestion,0,1)&&within(state.distress,0,1);
     if(state.config.sepsisModel===2){
       const q=state.septic;
-      return ['inflammation','micro','utilization','clearance','pump','renal','lungWater'].every(k=>within(q?.[k],0,1))&&within(q?.leak,0,0.3);
+      return ['inflammation','micro','utilization','clearance','pump','renal','lungWater'].every(k=>within(q?.[k],0,1))&&within(q?.leak,0,0.3)&&
+        (state.config.mixedWith?state.secondary?.config?.profile===state.config.mixedWith&&!state.secondary.config.mixedWith&&state.secondary.config.severity===state.config.mixedSeverity&&(state.config.mixedWith!=='hemorrhage'||state.secondary.config.hemorrhageModel===2)&&isDisease(state.secondary)&&within(state.mixedReserve,0,1):state.secondary===undefined);
     }
     if(state.config.profile!=='hemorrhage')return true;
     const ledger=state.hemorrhage;
@@ -107,7 +112,7 @@
       within(ledger.bleedingRate,0,0.08);
   }
 
-  function advance(state,seconds,{retainedCrystalloidFraction,hemorrhageFlowFraction,pressureFraction,oxygenSupply,sepsisContext}={}){
+  function advance(state,seconds,{retainedCrystalloidFraction,hemorrhageFlowFraction,pressureFraction,oxygenSupply,sepsisContext,nativeVolumeOffset=0}={}){
     if(!isDisease(state))return null;
     if(!within(seconds,0,maxStep)||seconds===0)return state;
     const elapsed=Math.min(Number.MAX_SAFE_INTEGER,state.elapsed+seconds);
@@ -138,7 +143,10 @@
       const pump=relax(q.pump,inflammation,1800);
       // Organ-specific susceptibility remains even with an adequate MAP.
       const renal=relax(q.renal,bounded((1-0.35*inflammation)*(0.5+0.5*perfusion)*(0.8+0.2*delivery),0.08,1,1),600);
-      return {...state,elapsed,burden,septic:{inflammation,leak,micro,utilization,clearance,pump,lungWater,renal}};
+      const secondary=state.secondary?advance(state.secondary,seconds,{retainedCrystalloidFraction,hemorrhageFlowFraction,pressureFraction,oxygenSupply:delivery,nativeVolumeOffset:-leak}):null;
+      const loss=Math.max(0,0.85-delivery)/1500,gain=Math.max(0,delivery-0.90)/900,speed=loss+gain;
+      const mixedReserve=secondary&&speed>0?relax(state.mixedReserve,gain/speed,1/speed):state.mixedReserve;
+      return {...state,elapsed,burden,septic:{inflammation,leak,micro,utilization,clearance,pump,lungWater,renal},...(secondary?{secondary,mixedReserve}:{})};
     }
     if(profile!=='hemorrhage'){
       const burden=progression&&state.source>0?advanceBurden(state.burden,minutes,profile):state.burden;
@@ -153,7 +161,7 @@
       const deficit=Math.max(0,ledger.bloodLoss-ledger.productVolume-retained);
       const refillTarget=Math.min(0.25,0.38*deficit);
       const refill=ledger.refill+(refillTarget-ledger.refill)*-Math.expm1(-seconds/1800);
-      const total=Math.max(0.10,1-ledger.bloodLoss+retained+refill+ledger.productVolume);
+      const total=Math.max(0.10,1-ledger.bloodLoss+retained+refill+ledger.productVolume+bounded(nativeVolumeOffset,-0.3,0,0));
       const removed=Math.max(0,Math.min(maxBloodLoss-ledger.bloodLoss,total-0.10,
         ledger.bleedingRate*state.source*flow*pressure*minutes));
       const removedHbMass=Math.min(ledger.redCellMass,removed*ledger.redCellMass/total);
@@ -186,8 +194,8 @@
       return [...(state.source>0?[{type:'control'}]:state.hemorrhage.bleedingRate>0?[{type:'rebleed'}]:[]),
         {type:'transfuse'}];
     }
+    if(state.config.sepsisModel===2)return [...(state.source>0?[{type:'control-infection'}]:[]),...(state.secondary?availableInterventions(state.secondary):[])];
     if(state.source<=0)return [];
-    if(state.config.sepsisModel===2)return [{type:'control-infection'}];
     if(state.config.profile==='hemorrhage')return [{type:'control'}];
     if(['pulmonary-embolism','tension-pneumothorax'].includes(state.config.profile))return [{type:'relieve'}];
     return [];
@@ -195,6 +203,10 @@
 
   function intervene(state,action,{weight=70,hemoglobin}={}){
     if(!isRecord(action)||!availableInterventions(state).some(({type})=>type===action.type))return null;
+    if(state.secondary&&action.type!=='control-infection'){
+      const secondary=intervene(state.secondary,action,{weight,hemoglobin});
+      return secondary?{...state,secondary}:null;
+    }
     if(action.type==='transfuse'){
       const ledger=state.hemorrhage;
       const product=action.product;
@@ -218,6 +230,27 @@
     if(!Object.keys(action).every(key=>key==='type'||key==='remaining'))return null;
     const remaining=action.remaining===undefined?0:action.remaining;
     return within(remaining,0,1)&&remaining<state.source?{...state,source:remaining}:null;
+  }
+
+  function combineMixed(primary,state,{hemoglobin}={}){
+    const secondary=modifiers(state.secondary,{hemoglobin});
+    // Shared circulation: compose residual pump function and unshunted fraction.
+    const result={...primary,volume:primary.volume+secondary.volume,
+      contractility:100*((1+primary.contractility/100)*(1+secondary.contractility/100)-1),
+      svr:primary.svr+secondary.svr,venousTone:primary.venousTone+secondary.venousTone,
+      obstruction:secondary.obstruction,rvFunction:secondary.rvFunction,
+      ...(secondary.embolicLoad!==undefined?{embolicLoad:secondary.embolicLoad}:{}),
+      complianceMultiplier:primary.complianceMultiplier*secondary.complianceMultiplier,
+      shunt:100*(1-(1-primary.shunt/100)*(1-secondary.shunt/100)),
+      alveolarDeadSpace:secondary.alveolarDeadSpace,lowVq:secondary.lowVq??0,
+      stress:Math.min(1,primary.stress+secondary.stress),
+      reserve:Math.min(primary.reserve,secondary.reserve,100*state.mixedReserve)};
+    if(state.secondary.config.profile==='hemorrhage'){
+      const l=state.secondary.hemorrhage;
+      const total=Math.max(0.10,1-l.bloodLoss+l.retainedCrystalloid+l.refill+l.productVolume-state.septic.leak);
+      result.hemoglobin=bounded(hemoglobin,2,25,l.initialHemoglobin)*l.redCellMass/total;
+    }
+    return result;
   }
 
   function modifiers(state,{hemoglobin}={}){
@@ -244,11 +277,12 @@
         const q=state.septic,b=q.inflammation,phenotype=state.config.sepsisPhenotype;
         const vasoplegia=phenotype==='hyperdynamic'?0.70:1;
         const pumpLoss=phenotype==='mixed'?68:phenotype==='hyperdynamic'?8:24;
-        return {...neutral,svr:-66*b*vasoplegia,venousTone:-68*b*vasoplegia,
+        const primary={...neutral,svr:-66*b*vasoplegia,venousTone:-68*b*vasoplegia,
           volume:-100*q.leak,contractility:-pumpLoss*q.pump,
           microcirculation:q.micro,oxygenUse:q.utilization,clearance:q.clearance,
           demand:1+0.30*b,stress:0.72*b,complianceMultiplier:1-0.32*q.lungWater,shunt:18*q.lungWater,
           reserve:neutral.reserve*(1-0.25*b)};
+        return state.secondary?combineMixed(primary,state,{hemoglobin}):primary;
       }
       return {...neutral,svr:-68*burden,venousTone:-65*burden,contractility:-26*burden**2,
         microcirculation:1-0.63*burden,oxygenUse:1-0.34*burden,demand:1+0.45*burden,

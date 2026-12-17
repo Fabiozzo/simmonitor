@@ -161,7 +161,7 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const septic=state.disease?.config.sepsisModel===2&&!arrest?state.disease:null;
   const priorSepsis=cardiorespiration.septicDrive;
   const septicTarget=septic&&cardiorespiration.drive>0?
-    clamp(12*septic.septic.inflammation+18*Math.tanh((7.4-(ph??7.4))/0.22)+
+    clamp(12*septic.septic.inflammation+(septic.secondary?.config.profile==='pulmonary-embolism'?12*septic.secondary.burden*septic.secondary.source:0)+18*Math.tanh((7.4-(ph??7.4))/0.22)+
       0.22*(gas.paco2-reference)+0.18*Math.max(0,94-gas.sao2),-6,30):0;
   const septicBefore=septic&&priorSepsis?.generation===septic.generation?priorSepsis.increment:0;
   const septicIncrement=septicBefore+(septicTarget-septicBefore)*-Math.expm1(-dt/18);
