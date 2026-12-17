@@ -148,8 +148,8 @@
     const p=env.effects.tissuePerfusion??1,u=env.effects.oxygenUtilization??1;
     // Partial overlap hypothesis: retain both limitations, but do not assume
     // that all impaired extraction mechanisms are statistically independent.
-    const factor=env.effects.extractionOverlap?Math.min(p,u)*(0.5+0.5*Math.max(p,u)):p*u;
-    return settings.extractionLimit*factor;
+    return env.effects.extractionOverlap?settings.extractionLimit*Math.min(p,u)*(0.5+0.5*Math.max(p,u)):
+      settings.extractionLimit*p*u;
   }
 
   // Effective tissue-to-arterial conductance per L/min of flow.

@@ -122,6 +122,9 @@ function create(regia,tr,manual,onResume) {
  const mixedSeverity=select("ccDiseaseMixedSeverity",severities,"moderate");
  const mixedField=field(tr("Secondo meccanismo di shock","Zweiter Schockmechanismus","Deuxième mécanisme de choc","Second shock mechanism"),mixedWith);
  const mixedSeverityField=field(tr("Gravità del secondo meccanismo","Schweregrad des zweiten Mechanismus","Gravité du deuxième mécanisme","Secondary severity"),mixedSeverity);
+ const refinement=select("ccDiseaseClinicalRefinement",{baseline:tr("Base A3","Basis A3","Base A3","A3 baseline"),
+  candidate:tr("A4 sperimentale","A4 experimentell","A4 expérimental","A4 experimental")},"baseline");
+ const refinementField=field(tr("Revisione fisiologica","Physiologie-Revision","Révision physiologique","Physiology revision"),refinement);
  const rate=number("ccDiseaseBleedingRate",0,8,1,0.1);
  const rateField=field(tr("Perdita di sangue (% volemia/min)","Blutverlust (% Blutvolumen/min)","Perte de sang (% volémie/min)","Blood loss (% blood volume/min)"),rate);
  const custom=node("input");custom.type="checkbox";
@@ -130,7 +133,7 @@ function create(regia,tr,manual,onResume) {
  advancedFields.append(field(tr("Stato all'inizio","Ausgangszustand","État initial","Initial state"),compensationMode),
   field(tr("Durata precedente (min)","Bisherige Dauer (min)","Durée préalable (min)","Prior duration (min)"),prior),
   field(tr("Riserva compensatoria (%)","Kompensationsreserve (%)","Réserve compensatoire (%)","Compensatory reserve (%)"),reserve),
-  versionField,septicField,mixedField,mixedSeverityField,customRate,rateField);
+  versionField,septicField,mixedField,mixedSeverityField,refinementField,customRate,rateField);
  advanced.append(node("summary",copy.settings),advancedFields);
  opening.append(advanced);
  const start=button(tr("Avvia profilo","Profil starten","Démarrer le profil","Start profile"),"start","btn primary");
@@ -200,6 +203,8 @@ function create(regia,tr,manual,onResume) {
   mixedWith.disabled=mixedField.hidden;
   mixedSeverityField.hidden=mixedField.hidden||!mixedWith.value;
   mixedSeverity.disabled=mixedSeverityField.hidden;
+  refinementField.hidden=!(profile.value==='copd'||globalThis.SimtactDisease.leftProfile(profile.value)||(profile.value==='sepsis'&&septicVersion.value!=='legacy'));
+  refinement.disabled=refinementField.hidden;if(refinement.disabled)refinement.value='baseline';
   customRate.hidden=!progressingHemorrhage;
   rateField.hidden=!progressingHemorrhage||!custom.checked;
   rate.disabled=rateField.hidden;
@@ -212,6 +217,7 @@ function create(regia,tr,manual,onResume) {
   if(!version.disabled&&version.value==="advanced")config.hemorrhageModel=2;
   if(!septicVersion.disabled&&septicVersion.value!=="legacy"){config.sepsisModel=2;config.sepsisPhenotype=septicVersion.value;}
   if(!mixedWith.disabled&&mixedWith.value){config.mixedWith=mixedWith.value;config.mixedSeverity=mixedSeverity.value;}
+  if(!refinement.disabled&&refinement.value==='candidate')config.clinicalRefinement=1;
   if(!rate.disabled)config.bleedingRate=rate.valueAsNumber/100;
   send("start",{config});
  };

@@ -110,7 +110,7 @@ function profileFields(config,tr,prefix,changed){
   config.sepsisModel===2?config.sepsisPhenotype??"vasoplegic":"legacy",value=>{
    if(value==="legacy"){delete config.sepsisModel;delete config.sepsisPhenotype;}
    else {config.sepsisModel=2;config.sepsisPhenotype=value;}
-   updateMixed();changed();
+   updateMixed();updateRefinement();changed();
   });
  const septicField=labelled(tr("Fenotipo settico","Sepsisphänotyp","Phénotype septique","Sepsis phenotype"),septicVersion);
  septicField.hidden=config.profile!=="sepsis";
@@ -130,13 +130,24 @@ function profileFields(config,tr,prefix,changed){
   mixedSeverityField.hidden=mixedField.hidden||!config.mixedWith;
  }
  updateMixed();
+ const refinement=select(prefix+"ClinicalRefinement",{baseline:tr("Base A3","Basis A3","Base A3","A3 baseline"),
+  candidate:tr("A4 sperimentale","A4 experimentell","A4 expérimental","A4 experimental")},
+  config.clinicalRefinement===1?"candidate":"baseline",value=>{
+    if(value==="candidate")config.clinicalRefinement=1;else delete config.clinicalRefinement;changed();
+  });
+ const refinementField=labelled(tr("Revisione fisiologica","Physiologie-Revision","Révision physiologique","Physiology revision"),refinement);
+ function updateRefinement(){
+   refinementField.hidden=!(config.profile==="copd"||globalThis.SimtactDisease.leftProfile(config.profile)||(config.profile==="sepsis"&&config.sepsisModel===2));
+   if(refinementField.hidden){delete config.clinicalRefinement;refinement.value="baseline";}
+ }
+ updateRefinement();
  const arrest=labelled(tr("Arresto da ipossia","Hypoxischer Kreislaufstillstand","Arrêt hypoxique","Hypoxic arrest"),autoPea);
  arrest.hidden=config.profile!=="copd";
  fields.append(
   labelled(tr("Patologia","Erkrankung","Pathologie","Disease"),select(prefix+"Profile",copy.profiles,config.profile,key=>{
    config.profile=key;
    septicField.hidden=key!=="sepsis";
-   if(septicField.hidden){delete config.sepsisModel;delete config.sepsisPhenotype;septicVersion.value="legacy";}updateMixed();
+   if(septicField.hidden){delete config.sepsisModel;delete config.sepsisPhenotype;septicVersion.value="legacy";}updateMixed();updateRefinement();
    hemorrhageField.hidden=key!=="hemorrhage";
    if(hemorrhageField.hidden){delete config.hemorrhageModel;hemorrhageVersion.value="legacy";}
    arrest.hidden=key!=="copd";
@@ -146,7 +157,7 @@ function profileFields(config,tr,prefix,changed){
   labelled(tr("Gravità","Schweregrad","Gravité","Severity"),select(prefix+"Severity",copy.severities,config.severity??"moderate",key=>{config.severity=key;changed();})),
   labelled(tr("Evoluzione spontanea","Spontaner Verlauf","Évolution spontanée","Spontaneous course"),select(prefix+"Progression",copy.courses,config.progression?"progressive":"stable",key=>{config.progression=key==="progressive";changed();}))
  );
- fields.append(arrest,hemorrhageField,septicField,mixedField,mixedSeverityField);
+ fields.append(arrest,hemorrhageField,septicField,mixedField,mixedSeverityField,refinementField);
  return fields;
 }
 

@@ -58,6 +58,10 @@ jobs:
         run: |
           node scripts/a4-copd-protocol.mjs > a4-copd-protocol.json
           node --input-type=module -e 'import {readFileSync} from "node:fs";const r=JSON.parse(readFileSync("a4-copd-protocol.json"));console.log("A4_COPD "+JSON.stringify(r.summary));'
+      - name: A4 paired clinical hypotheses and therapeutic interactions
+        run: |
+          node scripts/a4-refinement.mjs > a4-refinement.json
+          node --input-type=module -e 'import {readFileSync} from "node:fs";const r=JSON.parse(readFileSync("a4-refinement.json"));console.log("A4_REFINED_COPD "+JSON.stringify(r.copdSummary));console.log("A4_FACTORIAL "+JSON.stringify(r.summary));console.log("A4_COUNTS "+JSON.stringify({copd:r.copd.length,factorial:r.rows.length}));'
       - name: Unit regression suite
         run: node --test tests/*.test.mjs
       - name: Session integration suite
@@ -79,4 +83,5 @@ jobs:
             a3-sensitivity.json
             a3-clinical.json
             a4-copd-protocol.json
+            a4-refinement.json
           if-no-files-found: ignore
