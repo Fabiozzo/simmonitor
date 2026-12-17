@@ -54,9 +54,9 @@ function resuscitate(session,type,settings={}){
   return next;
 }
 
-test('all fifteen built-in cases run with a stable single authority and preserve their modes',()=>{
+test('all sixteen built-in cases run with a stable single authority and preserve their modes',()=>{
   const cases=globalThis.SimtactScenarioExamples.cases('it');
-  assert.equal(cases.length,15);
+  assert.equal(cases.length,16);
   for(const definition of cases){
     const active=advance(begin(definition,definition.id),30);
     if(definition.diseaseScenario.initial.profile==='healthy')assert.equal(active.state.disease,null);
@@ -301,4 +301,22 @@ test('a linked ventilator acts on the resting reference from the first step',()=
   const treated=advance(linked,60).state;
   assert.equal(treated.cardioPulmonary.mechanics.fio2,0.4);
   assert.ok(treated.metabolism.gas.pao2>advance(control,60).state.metabolism.gas.pao2+10);
+});
+
+test('A2.6: advanced hemorrhage hybrid phases apply blood products once and reopen a controlled source',()=>{
+  const doc=structuredClone(defined);
+  doc.diseaseScenario.initial.hemorrhageModel=2;
+  doc.fasi=[{nome:'Entry',stato:{hr:75,sys:117,dia:75}},
+    {nome:'Control',stato:{},diseaseAction:{type:'control'}},
+    {nome:'Product',stato:{},diseaseAction:{type:'transfuse',product:'rbc',ml:300,id:'phase-rbc'}},
+    {nome:'Rebleed',stato:{},diseaseAction:{type:'rebleed'}}];
+  let run=advance(begin(doc),10);
+  run=command(run,'phase',{index:1},{id:'control'});
+  assert.equal(run.state.disease.source,0);
+  run=command(run,'phase',{index:2},{id:'product'});
+  assert.equal(run.state.disease.hemorrhage.productJournal.length,1);
+  run=command(run,'phase',{index:3},{id:'rebleed'});
+  assert.equal(run.state.disease.source,1);
+  run=command(run,'phase',{index:2},{id:'product-again'});
+  assert.equal(run.state.disease.hemorrhage.productJournal.length,1);
 });

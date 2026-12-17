@@ -109,6 +109,9 @@ function create(regia,tr,manual,onResume) {
  const prior=number("ccDiseasePriorMinutes",0,1440,0);
  const reserve=number("ccDiseaseReserve",0,100,100);
  const compensationMode=select("ccDiseaseCompensation",compensation,"compensated");
+ const version=select("ccDiseaseHemorrhageModel",{legacy:tr("Classico","Klassisch","Classique","Classic"),
+  advanced:tr("Avanzato (sperimentale)","Erweitert (experimentell)","Avancé (expérimental)","Advanced (experimental)")},"legacy");
+ const versionField=field(tr("Modello emorragico","Blutungsmodell","Modèle hémorragique","Haemorrhage model"),version);
  const rate=number("ccDiseaseBleedingRate",0,8,1,0.1);
  const rateField=field(tr("Perdita di sangue (% volemia/min)","Blutverlust (% Blutvolumen/min)","Perte de sang (% volémie/min)","Blood loss (% blood volume/min)"),rate);
  const custom=node("input");custom.type="checkbox";
@@ -117,7 +120,7 @@ function create(regia,tr,manual,onResume) {
  advancedFields.append(field(tr("Stato all'inizio","Ausgangszustand","État initial","Initial state"),compensationMode),
   field(tr("Durata precedente (min)","Bisherige Dauer (min)","Durée préalable (min)","Prior duration (min)"),prior),
   field(tr("Riserva compensatoria (%)","Kompensationsreserve (%)","Réserve compensatoire (%)","Compensatory reserve (%)"),reserve),
-  customRate,rateField);
+  versionField,customRate,rateField);
  advanced.append(node("summary",copy.settings),advancedFields);
  opening.append(advanced);
  const start=button(tr("Avvia profilo","Profil starten","Démarrer le profil","Start profile"),"start","btn primary");
@@ -136,7 +139,8 @@ function create(regia,tr,manual,onResume) {
  const relieve=button(tr("Rimuovi l’ostruzione","Obstruktion aufheben","Lever l’obstruction","Relieve obstruction"),"relieve","btn primary");
  const resume=button(tr("Riprendi fisiologia","Physiologie fortsetzen","Reprendre la physiologie","Resume physiology"),"resume","btn primary");
  const takeover=button(copy.manual,"manual");
- actions.append(control,relieve,resume,takeover);
+ const rebleed=button(tr("Riattiva sanguinamento","Blutung erneut öffnen","Réactiver le saignement","Resume bleeding"),"rebleed");
+ actions.append(control,relieve,rebleed,resume,takeover);
  const activeDetails=node("details",undefined,"cc-disease-advanced");
  const activeValues=node("p",undefined,"note");
  const partialActions=node("div",undefined,"cc-disease-fields");
@@ -145,7 +149,14 @@ function create(regia,tr,manual,onResume) {
  const partial=button(tr("Applica riduzione","Verringerung anwenden","Appliquer la réduction","Apply reduction"),"partial");
  partialActions.append(partialLabel,partial);
  const clear=button(tr("Rimuovi il profilo","Profil entfernen","Retirer le profil","Remove profile"),"clear");
- activeDetails.append(node("summary",copy.settings),activeValues,partialActions,clear);
+ const bloodFields=node("div",undefined,"cc-disease-fields");
+ const product=select("ccDiseaseBloodProduct",{rbc:tr("Concentrato eritrocitario","Erythrozytenkonzentrat","Concentré érythrocytaire","Packed red cells"),
+  plasma:tr("Plasma","Plasma","Plasma","Plasma"),"whole-blood":tr("Sangue intero","Vollblut","Sang total","Whole blood")},"rbc");
+ const bloodVolume=number("ccDiseaseBloodVolume",1,1500,300);
+ const transfuse=button(tr("Registra emoderivato simulato","Simuliertes Blutprodukt erfassen","Enregistrer le produit sanguin simulé","Record simulated blood product"),"transfuse");
+ bloodFields.append(field(tr("Prodotto","Produkt","Produit","Product"),product),
+  field(tr("Volume simulato (mL)","Simuliertes Volumen (mL)","Volume simulé (mL)","Simulated volume (mL)"),bloodVolume),transfuse);
+ activeDetails.append(node("summary",copy.settings),activeValues,partialActions,bloodFields,clear);
  active.append(stateLine,causeLabel,causeLine,actions,activeDetails);
  panel.append(active,feedback);
 
@@ -168,6 +179,8 @@ function create(regia,tr,manual,onResume) {
 
  function toggleRate() {
   const progressingHemorrhage=profile.value==="hemorrhage"&&progression.value==="progressive";
+  versionField.hidden=profile.value!=="hemorrhage";
+  version.disabled=versionField.hidden;
   customRate.hidden=!progressingHemorrhage;
   rateField.hidden=!progressingHemorrhage||!custom.checked;
   rate.disabled=rateField.hidden;
@@ -177,10 +190,17 @@ function create(regia,tr,manual,onResume) {
   event.preventDefault();
   const config={profile:profile.value,severity:severity.value,progression:progression.value==="progressive",
    compensation:compensationMode.value,priorMinutes:prior.valueAsNumber,reserve:reserve.valueAsNumber};
+  if(!version.disabled&&version.value==="advanced")config.hemorrhageModel=2;
   if(!rate.disabled)config.bleedingRate=rate.valueAsNumber/100;
   send("start",{config});
  };
  control.onclick=()=>send("intervene",{action:{type:"control"}});
+ rebleed.onclick=()=>send("intervene",{action:{type:"rebleed"}});
+ transfuse.onclick=()=>{
+  if(!bloodVolume.checkValidity())return bloodVolume.reportValidity();
+  const id=globalThis.crypto.randomUUID();
+  send("intervene",{action:{type:"transfuse",product:product.value,ml:bloodVolume.valueAsNumber,id}});
+ };
  relieve.onclick=()=>send("intervene",{action:{type:"relieve"}});
  partial.onclick=()=>send("intervene",{action:{type:"relieve",remaining:Number(fractions.value)}});
  clear.onclick=()=>send("clear");
@@ -234,12 +254,15 @@ function create(regia,tr,manual,onResume) {
   const controlled=bleeding&&!hasSource,relieved=obstructed&&!hasSource;
   control.hidden=!interventions.some(({type})=>type==="control");
   relieve.hidden=!interventions.some(({type})=>type==="relieve");
+  rebleed.hidden=!interventions.some(({type})=>type==="rebleed");
+  bloodFields.hidden=!interventions.some(({type})=>type==="transfuse");
   causeLabel.hidden=!(bleeding||obstructed);
   causeLine.hidden=!(controlled||relieved);
   if(!causeLine.hidden)updateText(causeLine,controlled?copy.controlled:copy.relieved);
   resume.hidden=activeClock||!conventional;
   const disabled=!Sync.wsOk||!!pending||!!patient.scenario&&patient.scenario.status!=="running";
-  for(const button of [control,relieve])button.disabled=disabled;
+  for(const button of [control,relieve,rebleed,transfuse])button.disabled=disabled;
+  product.disabled=bloodVolume.disabled=disabled;
   clear.hidden=!!patient.scenario;
   clear.disabled=disabled||!!patient.resus;
   resume.disabled=disabled||!!awaitingResume;
