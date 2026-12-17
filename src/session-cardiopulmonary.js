@@ -166,8 +166,8 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const septicBefore=septic&&priorSepsis?.generation===septic.generation?priorSepsis.increment:0;
   const septicIncrement=septicBefore+(septicTarget-septicBefore)*-Math.expm1(-dt/18);
   const septicDrive=septic?{generation:septic.generation,increment:septicIncrement}:null;
-  const spontaneousDrive=cardiorespiration.drive>0?
-    boundedDrive(drive+(embolicDrive?embolicIncrement:septicDrive?septicIncrement:0)):drive;
+  const spontaneousDrive=(embolicDrive||septicDrive)&&cardiorespiration.drive>0?
+    boundedDrive(drive+(embolicDrive?embolicIncrement:septicIncrement)):drive;
   const muscles=state.disease?.config.profile==='copd'
     ?respiratory.muscleResponse(state,seconds,arrest):null;
   // Optional COPD experiment. Use arterial pools, never displayed SpO2 or assumed FiO2.

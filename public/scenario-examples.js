@@ -265,7 +265,8 @@
         fr:'Le foyer est contrôlé, mais les anomalies inflammatoires et microcirculatoires régressent progressivement.',
         en:'The infection source is controlled, but inflammation and microcirculatory dysfunction resolve gradually.'};
       example.id='sim-ex-sepsis-v2-'+phenotype;
-      example.titolo+=' · V2 · '+names[lang][i];example.fasi[0].nome=example.titolo;
+      example.titolo+=' · V2 · '+names[lang][i];
+      example.fasi[0].nome=({it:'Sepsi',de:'Sepsis',fr:'Sepsis',en:'Sepsis'})[lang]+' V2 · '+names[lang][i];
       Object.assign(example.diseaseScenario.initial,{sepsisModel:2,sepsisPhenotype:phenotype});
       example.diseaseScenario.mode='hybrid';example.diseaseScenario.patient.renalReserve=100;
       example.diseaseScenario.patient.weight=70;

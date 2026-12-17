@@ -32,3 +32,8 @@ Azione `{type:'control-infection'}`, solo nel modello V2. La fonte viene disatti
 - Bench-to-bedside review: Sepsis is a disease of the microcirculation: https://pmc.ncbi.nlm.nih.gov/articles/PMC1065042/ — limiti di lattato e SvO2 come indicatori unici.
 
 I coefficienti, le costanti temporali e le soglie interne sono ipotesi didattiche, non derivazioni quantitative dei riferimenti. Nessuna validazione clinica, nessuna indicazione terapeutica e nessun rilascio implicito.
+
+### Prima esecuzione del banco
+Il banco dei 120 campioni è passato. La regressione ha rilevato un nome di fase troppo lungo (>60 caratteri) in un esempio V2; viene abbreviato senza cambiare il caso fisiologico. La correzione del drive limita inoltre il nuovo clamp ai soli profili embolico e settico, mantenendo la semantica preesistente altrove.
+
+A 60 minuti, nel fenotipo vasoplegico, il controllo non trattato produce PAM 54 mmHg, CO 4,88 L/min, micro 0,422 e lattato 9,57 mmol/L. Il braccio pressore produce PAM 67, CO 4,73, micro 0,516 e lattato 8,00. Il braccio combinato con controllo della fonte produce PAM 85, CO 7,77, micro 0,718 e lattato 1,93. Sono traiettorie sintetiche, non valori attesi per un paziente. Nel fenotipo misto non trattato, SvO2 84% coesiste con lattato 17,01 e VO2 76,89 mL/min; è un estremo del modello di estrazione, non una previsione clinica. La moltiplicazione dei limiti di perfusione/utilizzazione può amplificare la gravità del difetto e richiede futura calibrazione quantitativa. Nessuna forzatura dei valori di lattato o saturazione.
