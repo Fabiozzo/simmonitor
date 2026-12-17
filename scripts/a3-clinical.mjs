@@ -11,6 +11,8 @@ import {groups,simulate} from './a2-calibration.mjs';
 import {issueScenario} from '../src/session-scenario.js';
 import {isDeepStrictEqual} from 'node:util';
 import {performance} from 'node:perf_hooks';
+import '../public/metabolism-core.js';
+import '../public/cardiopulmonary-core.js';
 const kPa=0.133322368;
 const round=x=>Number.isFinite(x)?+x.toFixed(5):null;
 export function snapshot(run){
@@ -121,6 +123,28 @@ export function stability(){
   }
   return results;
 }
+// Isolated core convergence, not a variable-timestep session integrator.
+export function convergence(){
+  const met=globalThis.SimtactMetabolism,circ=globalThis.SimtactCardiopulmonary,rows=[];
+  for(const flow of [1.5,5.25]){
+    for(const step of [0.5,0.25,0.125]){
+      const normal={source:'spontaneous',fio2:0.21,rr:14,shunt:0.05,alveolarDeadSpace:0.05,alveolarVentilation:4.437};
+      const baseline={mechanics:normal,perfusion:5.25,weight:70,modelVersion:2,co2Model:2};
+      let m=met.initializeMetabolism(baseline);
+      const ctx={...baseline,perfusion:flow,mechanics:{...normal,rr:25,fio2:0.4,alveolarVentilation:2.5,shunt:0.25}};
+      let c=circ.initializeCirculation();
+      const cc={baseline:{co:5.25,hr:75,svr:16},volume:65,rvFunction:70,contractility:80,
+        mechanics:{pleuralPressure:5,shunt:0.25,recruitment:0.25,overdistension:0.1}};
+      for(let i=0;i<120/step;i++){m=met.stepMetabolism(m,step,ctx);c=circ.stepCirculation(c,step,cc);}
+      const result={paco2:round(m.gas.paco2*kPa),pao2:round(m.gas.pao2*kPa),ph:round(m.acidBase.ph),
+        lactate:round(m.lactate.arterial),strokeFactor:round(c.strokeFactor),stressed:round(c.stressed)};
+      for(const v of Object.values(result))if(!Number.isFinite(v))throw Error('Nonfinite convergence');
+      rows.push({flow,step,...result});
+    }
+  }
+  return rows.map(r=>{const fine=rows.find(x=>x.flow===r.flow&&x.step===0.125);
+    return {...r,deltaPaCO2:round(r.paco2-fine.paco2),deltaPaO2:round(r.pao2-fine.pao2),deltaPH:round(r.ph-fine.ph),deltaStrokeFactor:round(r.strokeFactor-fine.strokeFactor)};});
+}
 export function verifyRows(rows){
   for(const row of rows){
     for(const k of ['map','co','pao2','paco2','ph','do2','vo2','lactate'])if(!Number.isFinite(row[k]))throw Error('Nonfinite '+k+' '+JSON.stringify(row));
@@ -133,7 +157,7 @@ if(import.meta.main){
     const cohorts=cohortMatrix();verifyRows(cohorts);
     const comparisons=referenceComparisons(),numerics=stability();
     verifyRows(numerics.map(r=>r.final));
-    console.log(JSON.stringify({cohorts,comparisons,numerics,
+    console.log(JSON.stringify({cohorts,comparisons,numerics,convergence:convergence(),
       counts:{cohorts:cohorts.length,referenceCases:comparisons.apnea.length+comparisons.copd.length+comparisons.edema.length*3+3,numerics:numerics.length}},null,2));
   }
 }

@@ -53,7 +53,7 @@ jobs:
       - name: A3 cohorts, published benchmarks and numerical replay
         run: |
           node scripts/a3-clinical.mjs > a3-clinical.json
-          node --input-type=module -e 'import {readFileSync} from "node:fs"; const r=JSON.parse(readFileSync("a3-clinical.json")); console.log("A3_COUNTS "+JSON.stringify(r.counts));console.log("A3_REFERENCE "+JSON.stringify(r.comparisons));console.log("A3_NUMERICS "+JSON.stringify(r.numerics));if(r.counts.cohorts!==93||r.counts.numerics!==5)throw Error("Incomplete A3 matrix");'
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const r=JSON.parse(readFileSync("a3-clinical.json")); console.log("A3_COUNTS "+JSON.stringify(r.counts));console.log("A3_REFERENCE "+JSON.stringify(r.comparisons));console.log("A3_NUMERICS "+JSON.stringify(r.numerics));console.log("A3_CONVERGENCE "+JSON.stringify(r.convergence));if(r.counts.cohorts!==93||r.counts.numerics!==5)throw Error("Incomplete A3 matrix");'
       - name: Unit regression suite
         run: node --test tests/*.test.mjs
       - name: Session integration suite

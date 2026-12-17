@@ -18,11 +18,12 @@ try{
     await page.waitForURL(/#regia-\d{4}$/);
     await page.locator('#regia').waitFor({state:'visible'});
     const code=page.url().match(/#regia-(\d{4})$/)[1];
+    await page.waitForFunction(()=>Sync.wsOk&&Regia.s);
     const frames=[];
     const devices=[];
     for(const [route,selector] of [['monitor-'+code+'-icu','#monitor'],['vent-'+code,'#vent'],['ventem-'+code,'#vent']]){
       const device=await context.newPage();watch(device,route.split('-')[0]);devices.push(device);
-      device.on('websocket',ws=>ws.on('framereceived',f=>{try{const data=JSON.parse(f.payload.toString());if(data.t==='init'||data.t==='state')frames.push({route,type:data.t});}catch{}}));
+      device.on('websocket',ws=>ws.on('framereceived',f=>{try{const data=JSON.parse(f.payload.toString());if(data.t==='init'||data.t==='state')frames.push({route,type:data.t,hr:data.data?.hr});}catch{}}));
       await device.goto(origin+'/#'+route);
       await device.locator(selector).waitFor({state:'visible'});
       // Device overlays require a genuine browser gesture.
@@ -35,13 +36,20 @@ try{
     const deadline=Date.now()+15000;
     while(Date.now()<deadline&&!devices.every((_,i)=>frames.some(f=>f.route.startsWith(['monitor-','vent-','ventem-'][i]))))await page.waitForTimeout(200);
     assert.ok(devices.every((_,i)=>frames.some(f=>f.route.startsWith(['monitor-','vent-','ventem-'][i]))),'Missing device initial/state frame');
+    // Drive the same instructor edit path as the vital control, then verify
+    // the authoritative server update reached each independent device.
+    const edited=frames.length;
+    await page.evaluate(()=>Regia.set({hr:89}));
+    const editDeadline=Date.now()+15000;
+    while(Date.now()<editDeadline&&!devices.every((_,i)=>frames.slice(edited).some(f=>f.route.startsWith(['monitor-','vent-','ventem-'][i])&&f.hr===89)))await page.waitForTimeout(200);
+    assert.ok(devices.every((_,i)=>frames.slice(edited).some(f=>f.route.startsWith(['monitor-','vent-','ventem-'][i])&&f.hr===89)),'Instructor edit did not reach all devices');
     // Reload the ICU client and confirm reconnect to the same room.
     const before=frames.length;
     await devices[0].reload();
     const reconnect=Date.now()+15000;
     while(Date.now()<reconnect&&!frames.slice(before).some(f=>f.route.startsWith('monitor-')))await page.waitForTimeout(200);
     assert.ok(frames.slice(before).some(f=>f.route.startsWith('monitor-')),'Monitor reconnect failed');
-    report.push({width,roles:4,initialFrames:frames.length,monitorReconnect:true});
+    report.push({width,roles:4,initialFrames:frames.length,monitorReconnect:true,manualHRPropagation:true});
     await context.close();
   }
   assert.deepEqual(errors,[]);
