@@ -37,7 +37,14 @@ export function diseaseLungInputs(state) {
   }
   const modifiers = diseaseModifiers(state);
   if (!modifiers || (state.vevt==='pnx' && state.disease.config.profile==='tension-pneumothorax')) return null;
-  const {complianceMultiplier=1,shunt=0,alveolarDeadSpace=0,thoracicPressure=0,lowVq=0} = modifiers;
+  let {complianceMultiplier=1,shunt=0,alveolarDeadSpace=0,thoracicPressure=0,lowVq=0} = modifiers;
+  const thorax=state.disease.config.profile==='tension-pneumothorax'?state.disease.thorax:null;
+  if(thorax&&Number.isFinite(thorax.pressure)&&Number.isFinite(thorax.collapse)){
+    thoracicPressure=thorax.pressure;
+    complianceMultiplier=1-0.50*thorax.collapse;
+    shunt=20*thorax.collapse;
+    alveolarDeadSpace=15*thorax.collapse;
+  }
   if (complianceMultiplier===1 && shunt===0 && alveolarDeadSpace===0 && thoracicPressure===0 && lowVq===0 &&
       !(Number.isFinite(state.disease.edemaFluid)&&state.disease.edemaFluid>0)) return null;
   const edema=disease.leftProfile(state.disease.config.profile);
@@ -96,12 +103,33 @@ function advanceEdema(patient,next,seconds,profile){
   return {...next,congestion,distress,edemaFluid};
 }
 
+// Pressure unloading and reopening of compressed units are separate.
+// No direct change to vital signs or metabolic pools.
+function advanceThorax(patient,next,seconds){
+  const previous=patient.disease;
+  const old=previous.thorax;
+  const open=next.burden*next.source;
+  const priorOpen=previous.burden*previous.source;
+  const pressure=Number.isFinite(old?.pressure)?old.pressure:12*priorOpen;
+  const collapse=Number.isFinite(old?.collapse)?old.collapse:priorOpen;
+  const mechanical=patient.cardioPulmonary?.mechanics;
+  // A patent one-way leak can accumulate more pressure under positive
+  // pressure ventilation; the proxy is not a measured pleural pressure.
+  const airway=Math.max(0,Math.min(30,mechanical?.meanAirwayPressure??0));
+  const target=Math.min(24,open*(12+0.45*airway));
+  const relax=(a,b,tau)=>a+(b-a)*-Math.expm1(-seconds/tau);
+  const p=relax(pressure,target,target>pressure?8:2);
+  const lost=relax(collapse,open,open>collapse?12:45);
+  return {...next,thorax:{pressure:p<1e-6?0:p,collapse:lost<1e-6?0:lost}};
+}
+
 export function advanceDisease(state,seconds,{hemorrhageFlowFraction}={}) {
   if (!state.disease || seconds<=0) return state;
   const next=disease.advance(state.disease,seconds,
     {retainedCrystalloidFraction:retainedCrystalloid(state),hemorrhageFlowFraction});
   const profile=disease.leftProfile(next?.config.profile);
-  return {...state,disease:profile?advanceEdema(state,next,seconds,profile):next};
+  return {...state,disease:profile?advanceEdema(state,next,seconds,profile):
+    next?.config.profile==='tension-pneumothorax'?advanceThorax(state,next,seconds):next};
 }
 
 export function applyDiseaseCommand(state,clock,command,generation) {
