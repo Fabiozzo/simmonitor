@@ -4,10 +4,10 @@ import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 const manifest=JSON.parse(readFileSync(new URL('../baseline.json',import.meta.url)));
 const config=JSON.parse(readFileSync(new URL('../../wrangler.lab.jsonc',import.meta.url)));
-test('Lab hosting has no Medical bindings or public preview',()=>{
+test('Lab hosting enables only its dedicated workers.dev endpoint, no Medical bindings or version preview',()=>{
   assert.equal(config.name,'simtact-lab');
   assert.equal(config.assets.directory,'./lab/dist');
-  assert.equal(config.workers_dev,false);
+  assert.equal(config.workers_dev,true);
   assert.equal(config.preview_urls,false);
   assert.deepEqual(Object.keys(config).sort(),['assets','compatibility_date','name','preview_urls','workers_dev']);
   assert.deepEqual(Object.keys(config.assets),['directory']);
