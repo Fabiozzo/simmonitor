@@ -25,7 +25,7 @@ export const parameters=Object.freeze([
   entry('pe.lowVq','public/disease-core.js','lowVq:45*unrelieved',45,'mmHg proxy',[36,54],ref.pe,'pe'),
   entry('rv.septal','public/cardiopulmonary-core.js','const fillingFactor=1-0.25*septal;',0.25,'fraction',[0.20,0.30],ref.rv,null),
   entry('hemorrhage.refill','public/disease-core.js','0.38*deficit',0.38,'fraction',[0.304,0.456],ref.bleed,'hemorrhage'),
-  entry('sepsis.micro','public/disease-core.js','(1-0.45*inflammation)*(0.55+0.45*perfusion)-',0.45,'fraction',[0.36,0.54],ref.sepsis,'sepsis'),
+  entry('sepsis.micro','public/disease-core.js','const microTarget=bounded((1-0.45*inflammation)',0.45,'fraction',[0.36,0.54],ref.sepsis,'sepsis'),
   entry('sepsis.leak','public/disease-core.js','relax(q.leak,0.20*inflammation',0.20,'fraction',[0.16,0.24],ref.sepsis,'sepsis'),
   entry('mixed.reserve','public/disease-core.js','Math.max(0,0.85-delivery)/1500',1500,'s',[1200,1800],ref.mixed,'mixed'),
   entry('metabolism.co2Solubility','public/metabolism-core.js','const co2Solubility=0.0307;',0.0307,'mmol/L/mmHg',[0.0307,0.0307],ref.apnea,null,'physicochemical approximation')

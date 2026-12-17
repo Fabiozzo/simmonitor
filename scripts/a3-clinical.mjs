@@ -9,6 +9,7 @@ import {startEmbolism,relieve,sample as peSample} from './a2-embolism.mjs';
 import {startMixed,mixedSample} from './a2-mixed-shock.mjs';
 import {groups,simulate} from './a2-calibration.mjs';
 import {issueScenario} from '../src/session-scenario.js';
+import {isDeepStrictEqual} from 'node:util';
 import {performance} from 'node:perf_hooks';
 const kPa=0.133322368;
 const round=x=>Number.isFinite(x)?+x.toFixed(5):null;
@@ -114,7 +115,7 @@ export function stability(){
     const elapsedMs=performance.now()-t;
     const replay=advance(JSON.parse(JSON.stringify(mid)),600);
     const a=snapshot(end),b=snapshot(replay);
-    if(JSON.stringify(end.state)!==JSON.stringify(replay.state))throw Error('Replay divergence '+name);
+    if(!isDeepStrictEqual(end.state,replay.state))throw Error('Replay divergence '+name);
     results.push({name,seconds:1200,steps:2400,elapsedMs:round(elapsedMs),msPerStep:round(elapsedMs/2400),
       snapshotBytes:Buffer.byteLength(JSON.stringify(end.state)),replay:true,initial:snapshot(start),final:a,replayed:b});
   }

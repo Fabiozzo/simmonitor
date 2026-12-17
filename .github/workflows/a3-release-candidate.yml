@@ -1,0 +1,44 @@
+name: A3 browser and isolated DEV candidate
+on:
+  push:
+    branches:
+      - simtact/consolidation-a1
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - name: Build isolated DEV candidate only (never deploy)
+        run: npx --no-install wrangler deploy --config wrangler.dev.jsonc --dry-run --outdir a3-dev-bundle
+      - name: Install pinned browser harness
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2 --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Real browser device and reconnect smoke
+        run: |
+          npx --no-install wrangler dev --local --config wrangler.dev.jsonc --port 8787 > a3-worker.log 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8787/api/me >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8787/api/me
+          node scripts/a3-browser-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a3-dev-candidate
+          path: |
+            a3-dev-bundle
+            a3-browser
+            a3-worker.log
+          if-no-files-found: ignore
