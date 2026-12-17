@@ -5,8 +5,8 @@ import {apply} from './nitrate-response.mjs';
 import {action} from './a2-hemorrhage.mjs';
 const patient={pz:'ADULTO',caseId:'',rhythm:'sinus',hr:95,sys:117,dia:75,rr:20,spo2:96,etco2:34,
   temp10:385,vlink:true,drive:20,lC:50,lR:10,lShunt:5,lRecl:30,lVd:5,lVq:0,trk:{}};
-export function startSepsis(phenotype='vasoplegic',severity='severe',enhanced=true){
-  const config={profile:'sepsis',severity,progression:true,...(enhanced?{sepsisModel:2,sepsisPhenotype:phenotype}:{})};
+export function startSepsis(phenotype='vasoplegic',severity='severe',enhanced=true,secondary={}){
+  const config={profile:'sepsis',severity,progression:true,...(enhanced?{sepsisModel:2,sepsisPhenotype:phenotype,...secondary}:{})};
   const run=issueDisease(structuredClone(patient),null,{type:'start',config},'owner',0,'septic');
   if(!run.state||!run.clock)throw Error('Admission '+run.reason);
   return run;

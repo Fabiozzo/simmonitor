@@ -275,7 +275,19 @@
       example.fasi[0].dopo[0].label=source[lang];
       return example;
     });
-    return [...list,advanced,...septic];
+    const mixed=['hemorrhage','cardiogenic-left','pulmonary-embolism'].map((profile,i)=>{
+      const example=structuredClone(septic[1]);
+      const names={it:['Emorragia','Disfunzione VS','Embolia polmonare'],de:['Blutung','LV-Dysfunktion','Lungenembolie'],
+        fr:['Hémorragie','Dysfonction VG','Embolie pulmonaire'],en:['Haemorrhage','LV dysfunction','Pulmonary embolism']};
+      const suffix=names[lang][i];
+      example.id='sim-ex-mixed-'+profile;example.titolo='Sepsis V2 + '+suffix;example.fasi[0].nome=example.titolo;
+      example.descrizione={it:'Due cause indipendenti, un solo sistema circolatorio.',de:'Zwei unabhängige Ursachen, ein Kreislauf.',
+        fr:'Deux causes indépendantes, une seule circulation.',en:'Two independent causes, one circulation.'}[lang];
+      example.fasi[0].note=example.descrizione;
+      Object.assign(example.diseaseScenario.initial,{mixedWith:profile,mixedSeverity:'moderate'});
+      return example;
+    });
+    return [...list,advanced,...septic,...mixed];
   }
 
   root.SimtactScenarioExamples=Object.freeze({cases});

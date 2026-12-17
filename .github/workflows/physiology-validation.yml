@@ -41,6 +41,10 @@ jobs:
         run: |
           node scripts/a2-sepsis.mjs --json > sepsis.json
           node --input-type=module -e 'import {readFileSync} from "node:fs"; const rows=JSON.parse(readFileSync("sepsis.json","utf8")); if(rows.length!==120)throw Error("Incomplete sepsis matrix"); for(const r of rows.filter(x=>x.seconds===900||x.seconds===3600)) console.log(JSON.stringify(r));'
+      - name: Integrated mixed-shock validation
+        run: |
+          node scripts/a2-mixed-shock.mjs --json > mixed-shock.json
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const rows=JSON.parse(readFileSync("mixed-shock.json","utf8")); if(rows.length!==130)throw Error("Incomplete mixed matrix"); for(const r of rows.filter(x=>x.seconds===1800)) console.log(JSON.stringify(r));'
       - name: Unit regression suite
         run: node --test tests/*.test.mjs
       - name: Session integration suite
@@ -57,4 +61,5 @@ jobs:
             obstruction.json
             hemorrhage.json
             sepsis.json
+            mixed-shock.json
           if-no-files-found: ignore

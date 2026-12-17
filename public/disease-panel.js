@@ -117,6 +117,11 @@ function create(regia,tr,manual,onResume) {
   vasoplegic:tr("V2 · vasoplegico","V2 · vasoplegisch","V2 · vasoplégique","V2 · vasoplegic"),
   mixed:tr("V2 · misto cardiodepressivo","V2 · gemischt kardiodepressiv","V2 · mixte cardiodepressif","V2 · mixed cardiodepressive")},"legacy");
  const septicField=field(tr("Fenotipo settico","Sepsisphänotyp","Phénotype septique","Sepsis phenotype"),septicVersion);
+ const mixedWith=select("ccDiseaseMixedWith",{"":tr("Nessuno","Keiner","Aucun","None"),
+  hemorrhage:profiles.hemorrhage,"cardiogenic-left":profiles["cardiogenic-left"],"pulmonary-embolism":profiles["pulmonary-embolism"]},"");
+ const mixedSeverity=select("ccDiseaseMixedSeverity",severities,"moderate");
+ const mixedField=field(tr("Secondo meccanismo di shock","Zweiter Schockmechanismus","Deuxième mécanisme de choc","Second shock mechanism"),mixedWith);
+ const mixedSeverityField=field(tr("Gravità del secondo meccanismo","Schweregrad des zweiten Mechanismus","Gravité du deuxième mécanisme","Secondary severity"),mixedSeverity);
  const rate=number("ccDiseaseBleedingRate",0,8,1,0.1);
  const rateField=field(tr("Perdita di sangue (% volemia/min)","Blutverlust (% Blutvolumen/min)","Perte de sang (% volémie/min)","Blood loss (% blood volume/min)"),rate);
  const custom=node("input");custom.type="checkbox";
@@ -125,7 +130,7 @@ function create(regia,tr,manual,onResume) {
  advancedFields.append(field(tr("Stato all'inizio","Ausgangszustand","État initial","Initial state"),compensationMode),
   field(tr("Durata precedente (min)","Bisherige Dauer (min)","Durée préalable (min)","Prior duration (min)"),prior),
   field(tr("Riserva compensatoria (%)","Kompensationsreserve (%)","Réserve compensatoire (%)","Compensatory reserve (%)"),reserve),
-  versionField,septicField,customRate,rateField);
+  versionField,septicField,mixedField,mixedSeverityField,customRate,rateField);
  advanced.append(node("summary",copy.settings),advancedFields);
  opening.append(advanced);
  const start=button(tr("Avvia profilo","Profil starten","Démarrer le profil","Start profile"),"start","btn primary");
@@ -188,17 +193,25 @@ function create(regia,tr,manual,onResume) {
   versionField.hidden=profile.value!=="hemorrhage";
   version.disabled=versionField.hidden;
   septicField.hidden=profile.value!=="sepsis";septicVersion.disabled=septicField.hidden;
+  mixedField.hidden=septicField.hidden||septicVersion.value==="legacy";
+  const lv=mixedWith.querySelector('option[value="cardiogenic-left"]');
+  lv.disabled=septicVersion.value==="mixed";
+  if(lv.disabled&&mixedWith.value==="cardiogenic-left")mixedWith.value="";
+  mixedWith.disabled=mixedField.hidden;
+  mixedSeverityField.hidden=mixedField.hidden||!mixedWith.value;
+  mixedSeverity.disabled=mixedSeverityField.hidden;
   customRate.hidden=!progressingHemorrhage;
   rateField.hidden=!progressingHemorrhage||!custom.checked;
   rate.disabled=rateField.hidden;
  }
- profile.onchange=progression.onchange=custom.onchange=toggleRate;
+ profile.onchange=progression.onchange=custom.onchange=septicVersion.onchange=mixedWith.onchange=toggleRate;
  form.onsubmit=event=>{
   event.preventDefault();
   const config={profile:profile.value,severity:severity.value,progression:progression.value==="progressive",
    compensation:compensationMode.value,priorMinutes:prior.valueAsNumber,reserve:reserve.valueAsNumber};
   if(!version.disabled&&version.value==="advanced")config.hemorrhageModel=2;
   if(!septicVersion.disabled&&septicVersion.value!=="legacy"){config.sepsisModel=2;config.sepsisPhenotype=septicVersion.value;}
+  if(!mixedWith.disabled&&mixedWith.value){config.mixedWith=mixedWith.value;config.mixedSeverity=mixedSeverity.value;}
   if(!rate.disabled)config.bleedingRate=rate.valueAsNumber/100;
   send("start",{config});
  };
@@ -251,16 +264,17 @@ function create(regia,tr,manual,onResume) {
   if(!formHint.hidden)updateText(formHint,Sync.wsOk?copy.unavailable:copy.offline);
   if(!hasProfile){updateText(heading,copy.heading);return;}
 
-  const title=profiles[config.profile];
+  const title=profiles[config.profile]+(config.mixedWith?' + '+profiles[config.mixedWith]:'');
   updateText(heading,title);
   const status=activeClock?copy.running:patient.hemoReason==="manual"?copy.manual:copy.paused;
   updateText(stateLine,[severities[config.severity],status].filter(Boolean).join(" · "));
-  const bleeding=config.profile==="hemorrhage";
-  const embolism=config.profile==="pulmonary-embolism";
+  const bleeding=config.profile==="hemorrhage"||config.mixedWith==="hemorrhage";
+  const embolism=config.profile==="pulmonary-embolism"||config.mixedWith==="pulmonary-embolism";
   const obstructed=embolism||config.profile==="tension-pneumothorax";
   const interventions=root.SimtactDisease?.availableInterventions(disease)??[];
   const hasSource=disease.source>0;
-  const controlled=bleeding&&!hasSource,relieved=obstructed&&!hasSource;
+  const secondarySource=disease.secondary?.source??disease.source;
+  const controlled=bleeding&&secondarySource===0,relieved=obstructed&&secondarySource===0;
   control.hidden=!interventions.some(({type})=>type==="control");
   relieve.hidden=!interventions.some(({type})=>type==="relieve");
   infectionControl.hidden=!interventions.some(({type})=>type==="control-infection");
@@ -269,7 +283,7 @@ function create(regia,tr,manual,onResume) {
   const septic=config.sepsisModel===2;
   causeLabel.hidden=!(bleeding||obstructed||septic);
   causeLine.hidden=!(controlled||relieved||septic&&!hasSource);
-  if(!causeLine.hidden)updateText(causeLine,controlled?copy.controlled:septic?tr("Fonte controllata; recupero graduale","Herd kontrolliert; langsame Erholung","Foyer contrôlé ; récupération progressive","Source controlled; gradual recovery"):copy.relieved);
+  if(!causeLine.hidden)updateText(causeLine,[controlled?copy.controlled:"",relieved?copy.relieved:"",septic&&!hasSource?tr("Fonte controllata; recupero graduale","Herd kontrolliert; langsame Erholung","Foyer contrôlé ; récupération progressive","Source controlled; gradual recovery"):""].filter(Boolean).join(" · "));
   resume.hidden=activeClock||!conventional;
   const disabled=!Sync.wsOk||!!pending||!!patient.scenario&&patient.scenario.status!=="running";
   for(const button of [control,relieve,rebleed,transfuse,infectionControl])button.disabled=disabled;
@@ -277,8 +291,8 @@ function create(regia,tr,manual,onResume) {
   clear.hidden=!!patient.scenario;
   clear.disabled=disabled||!!patient.resus;
   resume.disabled=disabled||!!awaitingResume;
-  partialActions.hidden=!embolism||disease.source<=0.25;
-  for(const option of fractions.options)option.disabled=Number(option.value)>=disease.source;
+  partialActions.hidden=!embolism||secondarySource<=0.25;
+  for(const option of fractions.options)option.disabled=Number(option.value)>=secondarySource;
   if(fractions.selectedOptions[0]?.disabled)fractions.value=Array.from(fractions.options).find(option=>!option.disabled)?.value??"";
   fractions.disabled=partial.disabled=disabled;
   const age=formatted.format((config.priorMinutes??0)+(disease.elapsed??0)/60);
