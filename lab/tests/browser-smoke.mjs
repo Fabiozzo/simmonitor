@@ -13,8 +13,8 @@ try{
   await page.goto('http://127.0.0.1:'+server.address().port);await page.locator('#version').filter({hasText:'engine SHA-256'}).waitFor();
   await page.selectOption('#patient','sim-ex-copd');await page.selectOption('#revision','A4');await page.fill('#duration','0.5');await page.fill('#interval','5');await page.fill('#eventTime','0');await page.selectOption('#eventKind','niv');await page.click('#addEvent');await page.click('#run');
   await page.locator('#status').filter({hasText:'Complete · 7 samples'}).waitFor({timeout:60000});
-  await page.fill('#filter','obs.etco2');assert.match(await page.locator('#variables').innerText(),/suppressed/);
-  await page.selectOption('#units','mmHg');await page.fill('#filter','paco2');assert.match(await page.locator('#variables').innerText(),/mmHg/);
+  await page.fill('#filter','obs.etco2');await page.locator('#variables tr').filter({hasText:'Projected EtCO2'}).filter({hasText:'suppressed'}).waitFor();
+  await page.selectOption('#units','mmHg');await page.fill('#filter','paco2');await page.locator('#variables tr').filter({hasText:'PACO2 internal'}).filter({hasText:'mmHg'}).waitFor();
   const download=page.waitForEvent('download');await page.click('#json');assert.equal((await download).suggestedFilename(),'simtact-experiment.json');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
   await page.click('#reset');assert.equal(await page.locator('#status').innerText(),'Ready');await page.close();
