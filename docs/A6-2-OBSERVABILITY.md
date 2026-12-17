@@ -1,0 +1,9 @@
+# A6.2 — Physiological observability candidate
+
+A6.1 CI 50063653641 succeeded. This phase adds a read-only, browser-oriented variable registry and a Node-only adapter of the existing A3 coefficient registry with seven anchored A4 hypotheses. No equations, Medical source or deployment changed.
+
+Inspection distinguishes internal state from projected session values (not real device telemetry). Missing values remain null with unavailable status; invalid numerics and suppressed observations are separate. Gas display defaults to kPa with mmHg switch; internal engine units stay unchanged. NIV EtCO2 projection and unusable pulse oximetry are suppressed. Bounds are model invariants, not clinical reference intervals. Derived indexes and work proxies are identified as such. The catalogue is intentionally partial; pharmacology, resuscitation, detailed fluid/gas stores and full coefficient dependencies need further source audit.
+
+A3 historical sensitivity intervals are not physiological limits. A4 coefficients are illustrative hypotheses, anchored to source and linked to the existing A4 dossier; no numerical fitting or writable coefficients. The A3 catalogue is imported, not duplicated. A6.3 build should generate a static coefficient artifact from this Node adapter and keep Node fs out of the browser.
+
+Diagnostics report invalid registered numeric fields, selected model bounds and VO2 > DO2; they are not a complete mass-balance audit. Existing regression suites remain authoritative. Inspection does not modify run state. Tests cover fixture availability, gas unit conversion, suppression, read-only behavior and coefficient anchors. CI for A6.2 pending. Integrating selection of registry variables into trajectory sampling, full provenance/engine fingerprint and browser worker execution remain next-phase work.
