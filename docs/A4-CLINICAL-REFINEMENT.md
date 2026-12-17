@@ -37,3 +37,23 @@ Commit 14af93b contains candidate, UI and matrix. CI 50020799441, browser 500207
 - Shaheen et al., doi:10.4103/ejb.ejb_112_17: the small failure subgroup and adaptive pressure protocol limit inference.
 
 All hypotheses are for educational simulation. Quantitative calibration remains open; numerical improvement on one metric does not prove increased clinical fidelity. A5 physical acceptance is still required.
+
+
+## Measured A4 closure (17 Dec 2026)
+Candidate 5a770e2: [physiology CI 50021125143](https://github.com/Fabiozzo/simmonitor/actions/runs/50021125143) SUCCESS: 471 unit tests passed; 5 integration tests passed, 5 historical checks unavailable. [Chromium CI 50021125230](https://github.com/Fabiozzo/simmonitor/actions/runs/50021125230) SUCCESS. All 1296 A4 samples generated. Earlier isolated fatigue fixture failed because it had no disease config; optional access fixed without weakening tests.
+
+| Endpoint after 60 min | A3 | A4 | Clinical comparator where available |
+|---|---:|---:|---:|
+| COPD reported-success admission, mean-pressure PaCO2 range (kPa) | 8.55–18.31 | 8.176–19.149 | 6.786 |
+| COPD reported-failure admission, mean-pressure PaCO2 range (kPa) | 13.55–20.34 | 11.192–19.849 | 10.266 |
+| COPD reported-failure admission, PS12 PaCO2 range (kPa) | 9.26–13.81 | 7.932–13.497 | 10.266 |
+| 3CPO nominal mean CPAP/bilevel CO2 benefit (kPa) | 0.401 | 0.639 | 0.70 |
+| 3CPO nominal pH benefit | 0.0251 | 0.0391 | 0.03 |
+| 3CPO nominal HR benefit (/min) | 1 | 1 | 4 |
+| 3CPO nominal CPAP PaCO2 (kPa) | 6.150 | 5.781 | not directly estimated here |
+| Mixed cardiodepressive sepsis, untreated VO2 (mL/min) | 76.89 | 89.80 | no matched clinical data |
+| Mixed cardiodepressive sepsis, untreated SvO2 (%) | 84.04 | 81.25 | no matched clinical data |
+| Mixed cardiodepressive sepsis, untreated lactate (mmol/L) | 17.01 | 15.75 | no matched clinical data |
+| Vasoplegic sepsis, untreated lactate (mmol/L) | 9.57 | 7.99 | no matched clinical data |
+
+Decision: retain A4 opt-in for experimental DEV. Edema nominal CO2 contrast is closer to 3CPO, but pH contrast overshoots the mean, HR remains unchanged and CPAP pressure-time load can rise. COPD results mixed: strong subjects improve at matched pressures, but weak subjects may deteriorate and the success range remains above the observed mean; insufficient to replace A3. Septic VO2 increases without imposed normalization; the severe mixed phenotype remains extreme. No promotion to default. No retrospective coefficient fitting. A5 must compare both revisions in real use; clinical validation remains open.
