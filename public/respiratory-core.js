@@ -237,6 +237,12 @@
     const gas=cp.gas, ph=state.metabolism?.acidBase?.ph??7.35;
     const stimulus=0.25*(gas.paco2-64)+35*(7.31-ph)+0.22*Math.min(12,86-gas.sao2);
     const demand=cp.drive>0?bounded(cp.drive+stimulus,Math.min(10,cp.drive),45,cp.drive):0;
+    const refinement=state.disease.config.clinicalRefinement===1;
+    // Experimental recruitment of inspiratory effort independently of rate.
+    // Chronic hypercapnia alone is not a new full respiratory stimulus.
+    const reference=bounded(state.metabolism?.settings?.paco2,45,85,64);
+    const depthStimulus=refinement&&cp.drive>0?bounded(
+      0.012*Math.max(0,gas.paco2-reference)+0.9*Math.max(0,7.35-ph),0,0.25,0):0;
     const target=demand*endurance(reserve);
     const dt=bounded(seconds,0,5,0);
     const nextRate=cp.drive===0?0:rate+(target-rate)*-Math.expm1(-dt/18);
@@ -245,23 +251,30 @@
     const supply=oxygen?.demand>0?bounded(oxygen.vo2/oxygen.demand,0,1,1):1;
     // Baseline inspiratory capacity persists when reversible fatigue resolves.
     const strengthScale=bounded(state.airwaySettings?.inspiratoryStrength,0.3,1,1);
-    return {generation,reserve,demand,sustainable:target,supply,strengthScale,rate:nextRate,load:prior?.load??0,pressure:prior?.pressure??0};
+    return {generation,reserve,demand,sustainable:target,supply,strengthScale,rate:nextRate,load:prior?.load??0,pressure:prior?.pressure??0,
+      ...(refinement?{refinement:1,depthStimulus}:{})};
   }
 
   function muscleBalance(muscles,breaths,seconds){
     const {effectiveDrive:rate,compliance,resistance,pbw,autoPeep,muscleAssist}=breaths;
     const ti=Math.min(1,24/Math.max(1,rate));
-    const desiredLitres=pbw*0.005;
+    const refined=muscles.refinement===1;
+    const measured=breaths.copdWork;
+    // Blending with desired displacement avoids making a nearly ineffective
+    // breath appear cost-free; pressure-generated volume is not muscle work.
+    const desiredLitres=refined&&measured?0.5*pbw*0.005+0.5*measured.volume:pbw*0.005;
     const elastic=desiredLitres*1000/compliance;
     const resistive=resistance*desiredLitres/ti;
-    const pressure=rate>0?Math.max(0,elastic+resistive+autoPeep-muscleAssist):0;
-    const load=pressure*ti*rate/60;
+    const patientRate=refined&&measured?measured.rate:rate;
+    const pressure=patientRate>0?Math.max(0,elastic+resistive+autoPeep-muscleAssist):0;
+    const load=pressure*ti*patientRate/60;
     // Below the existing fatigue knee, the same absolute pressure-time load
     // consumes a larger share of the remaining capacity. Never divide by rate.
     const capacity=5.2*endurance(muscles.reserve)*(muscles.strengthScale??1);
     const relativeLoad=load/capacity;
-    const exhaustion=Math.max(0,relativeLoad-1)/600;
-    const recovery=Math.max(0,1-relativeLoad)*(muscles.supply??1)/420;
+    const supply=muscles.supply??1;
+    const exhaustion=Math.max(0,relativeLoad-1)*(refined?1+0.5*(1-supply):1)/600;
+    const recovery=Math.max(0,1-relativeLoad)*supply/420;
     const speed=exhaustion+recovery;
     const dt=bounded(seconds,0,5,0);
     const reserve=speed>0?muscles.reserve+(recovery/speed-muscles.reserve)*-Math.expm1(-speed*dt):muscles.reserve;
@@ -312,7 +325,7 @@
     const neuro=options.neuromechanical;
     const neuralDepth=neuro?bounded(neuro.depth,0.65,1.15,1):1;
     const tidalTransmission=effortScale*muscleStrength*Math.sqrt(ventilatoryEffort)*strength*bounded(options.depthScale,0.94,1.06,1)*
-      (options.muscles?Math.min(1,continuous/band):1)*neuralDepth;
+      (options.muscles?Math.min(1,continuous/band):1)*neuralDepth*(1+(options.muscles?.depthStimulus??0));
     const disconnected=!!vent?.on&&patient.vevt==='disconnessione';
     const powered=!!vent?.on&&!disconnected;
     const mechanical=powered&&vent.mode!=='HiFlowO2';
@@ -408,7 +421,9 @@
     const temp=bounded(patient.temp10,250,450,370)/10;
     const effectiveSpontaneous=rr>0&&alveolarVentilation>0.05;
     const source=manual?'manual':mechanical?'mechanical':effectiveSpontaneous?'spontaneous':'apnea';
-    return {source,rr,drive,effectiveDrive,...(edema?{muscleSwing,muscleLoad,workProxy}:{}),...(options.muscles||edema?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
+    return {source,rr,drive,effectiveDrive,...(edema?{muscleSwing,muscleLoad,workProxy}:{}),
+      ...(options.muscles?.refinement===1?{copdWork:{rate:manual?0:spontaneousRate,
+        volume:manual||spontaneousRate===0?0:effortVolume}}:{}),...(options.muscles||edema?{muscleAssist}:{}),...(tidalTransmission!==1?{tidalTransmission}:{}),
       ...(options.describeSpontaneous===true?{spontaneousVentilation:spontaneous.minuteVentilation}:{}),
       tidalVolume:supported?.vte??spontaneous.tidal,
       ...(ventilationBudget?{ventilationBudget}:{}),

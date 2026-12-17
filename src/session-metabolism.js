@@ -79,6 +79,7 @@ function metabolicContext(state,mechanics,perfusion) {
     temperature:Number.isFinite(state.temp10) ? state.temp10/10 : undefined,
     apneicFio2:inspiredOxygen(state,mechanics),
     airwayObstructed,effects:{adrenergic,tissuePerfusion:microcirculation,oxygenUtilization:oxygenUse,
+      extractionOverlap:state.disease?.config.sepsisModel===2&&state.disease.config.clinicalRefinement===1,
       clearanceMultiplier:clearance,demandMultiplier:(demand??1)+extraDemand+cardiacDemandIncrement(state),lactateStress:stress,
       hemoglobinDelta:hemoglobin==null ? undefined : hemoglobin-baselineHemoglobin}};
 }

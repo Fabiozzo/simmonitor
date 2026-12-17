@@ -22,7 +22,7 @@
     hemorrhage:null,scape:8,'hf-congestion':120,'lv-shock':22,'pulmonary-edema':28,copd:90,sepsis:32,'cardiogenic-left':28,'cardiogenic-right':28,
     'pulmonary-embolism':25,'tension-pneumothorax':9
   });
-  const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate','autoPea','hemorrhageModel','sepsisModel','sepsisPhenotype','mixedWith','mixedSeverity'];
+  const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate','autoPea','hemorrhageModel','sepsisModel','sepsisPhenotype','mixedWith','mixedSeverity','clinicalRefinement'];
   const maxBloodLoss=0.76;
   const maxRetained=0.45;
   const maxPriorMinutes=1440;
@@ -39,6 +39,8 @@
        typeof severity!=='string'||!Object.hasOwn(presets,severity)||
        typeof progression!=='boolean'||!['compensated','decompensated'].includes(compensation)||
        !within(reserve,0,100)||!within(priorMinutes,0,maxPriorMinutes)||
+       (raw.clinicalRefinement!==undefined&&(raw.clinicalRefinement!==1||
+         !(profile==='copd'||leftProfile(profile)||(profile==='sepsis'&&raw.sepsisModel===2))))||
        (raw.autoPea!==undefined&&(profile!=='copd'||typeof raw.autoPea!=='boolean'))||
        (raw.mixedWith!==undefined&&(raw.sepsisModel!==2||!['hemorrhage','cardiogenic-left','pulmonary-embolism'].includes(raw.mixedWith)||(raw.mixedWith==='cardiogenic-left'&&raw.sepsisPhenotype==='mixed')))||
        (raw.mixedSeverity!==undefined&&(!raw.mixedWith||!Object.hasOwn(presets,raw.mixedSeverity)))||
@@ -48,6 +50,7 @@
        (bleedingRate!==undefined&&(profile!=='hemorrhage'||!within(bleedingRate,0,0.08))))return null;
     return {profile,severity,progression,compensation,reserve,priorMinutes,
       ...(raw.autoPea===true?{autoPea:true}:{}),
+      ...(raw.clinicalRefinement===1?{clinicalRefinement:1}:{}),
       ...(raw.hemorrhageModel===2?{hemorrhageModel:2}:{}),
       ...(raw.sepsisModel===2?{sepsisModel:2,sepsisPhenotype:raw.sepsisPhenotype??'vasoplegic'}:{}),
       ...(raw.mixedWith?{mixedWith:raw.mixedWith,mixedSeverity:raw.mixedSeverity??'moderate'}:{}),

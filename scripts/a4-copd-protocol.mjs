@@ -18,9 +18,10 @@ export const settings=Object.freeze([
   {id:'mean-pressure',ipap:14.2,epap:6.8,fio2:33.8},
   {id:'prior-bench-pressure',ipap:17,epap:5,fio2:22}
 ]);
-export function admission(reference,{vd=45,reserve=0.85,strength=1}={}){
+export function admission(reference,{vd=45,reserve=0.85,strength=1,refined=false}={}){
   const doc=globalThis.SimtactScenarioExamples.cases().find(c=>c.id==='sim-ex-copd');
   const patient=doc.diseaseScenario.patient;
+  if(refined)doc.diseaseScenario.initial.clinicalRefinement=1;
   Object.assign(patient.respiration,{variability:false,respiratoryReserve:reserve,inspiratoryStrength:strength});
   Object.assign(patient.metabolism,{paco2:reference.paco2,bicarbonate:0.0307*reference.paco2*10**(reference.ph-6.1)});
   // The device rate is integer; retain the published decimal in the report.
@@ -35,11 +36,11 @@ export function ventilate(run,p){
   if(!vent)throw Error('Invalid bench settings');
   return {...run,state:setIntegratedVentilator(run.state,vent)};
 }
-export function protocolMatrix(){
+export function protocolMatrix(refined=false){
   const rows=[];
   for(const reference of references)for(const vd of [35,45,50])
     for(const reserve of [0.35,0.85])for(const strength of [0.45,1]){
-      const common=admission(reference,{vd,reserve,strength});
+      const common=admission(reference,{vd,reserve,strength,refined});
       const initial=sample(common);
       for(const p of settings){
         let run=ventilate(structuredClone(common),p),previous=0;

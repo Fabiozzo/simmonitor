@@ -139,7 +139,12 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const patternTarget=active&&load!=null?clamp((relative-1)*0.35,-0.25,0.5):0;
   const pattern=beforePattern+(patternTarget-beforePattern)*-Math.expm1(-dt/25);
   const edemaNeuro=edema?{generation:edema.generation,reserve,pattern,relativeLoad:relative,supply}:null;
-  const depth=clamp((1-0.16*pattern)*(1-0.25*(1-reserve)**2)*
+  // Previous recruitment improves effective inspiratory displacement in a
+  // partially reopened lung, separately from the ventilator's pressure term.
+  // Use the same tidalTransmission channel already sent to device clients.
+  const reopening=edema?.config.clinicalRefinement===1&&prior?.generation===edema.generation?
+    1+0.35*clamp(cardiorespiration.mechanics?.recruitment??0,0,1):1;
+  const depth=clamp(reopening*(1-0.16*pattern)*(1-0.25*(1-reserve)**2)*
     clamp(state.airwaySettings?.inspiratoryStrength??1,0.3,1),0.65,1.15);
   const drive=edema&&cardiorespiration.drive>0?
     Math.max(1,(cardiorespiration.drive+15*(edema.distress-0.65*edema.burden))*(1+0.35*change+0.15*acid)*
