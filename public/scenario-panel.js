@@ -71,6 +71,8 @@ function labels(tr){
    ica:tr("Ca²⁺ ionizzato","Ionisiertes Ca²⁺","Ca²⁺ ionisé","Ionised Ca²⁺"),
    glucose:tr("Glicemia","Glukose","Glycémie","Blood glucose")},
   actions:{"":tr("Nessuna","Keine","Aucune","None"),control:tr("Controlla il sanguinamento","Blutung stillen","Contrôler le saignement","Control bleeding"),
+   rebleed:tr("Riattiva il sanguinamento","Blutung erneut öffnen","Réactiver le saignement","Resume bleeding"),
+   transfuse:tr("Emoderivato simulato","Simuliertes Blutprodukt","Produit sanguin simulé","Simulated blood product"),
    relieve:tr("Rimuovi l’ostruzione","Obstruktion aufheben","Lever l’obstruction","Relieve obstruction"),
    "replace-disease":tr("Cambia patologia","Erkrankung ändern","Changer de pathologie","Change disease"),
    "clear-disease":tr("Rimuovi la patologia","Erkrankung entfernen","Retirer la pathologie","Clear disease"),
@@ -92,11 +94,21 @@ function profileFields(config,tr,prefix,changed){
    else delete config.autoPea;
    changed();
  });
+ const hemorrhageVersion=select(prefix+"HemorrhageModel",{legacy:tr("Classico","Klassisch","Classique","Classic"),
+  advanced:tr("Avanzato (sperimentale)","Erweitert (experimentell)","Avancé (expérimental)","Advanced (experimental)")},
+  config.hemorrhageModel===2?"advanced":"legacy",value=>{
+   if(value==="advanced")config.hemorrhageModel=2;else delete config.hemorrhageModel;
+   changed();
+  });
+ const hemorrhageField=labelled(tr("Modello emorragico","Blutungsmodell","Modèle hémorragique","Haemorrhage model"),hemorrhageVersion);
+ hemorrhageField.hidden=config.profile!=="hemorrhage";
  const arrest=labelled(tr("Arresto da ipossia","Hypoxischer Kreislaufstillstand","Arrêt hypoxique","Hypoxic arrest"),autoPea);
  arrest.hidden=config.profile!=="copd";
  fields.append(
   labelled(tr("Patologia","Erkrankung","Pathologie","Disease"),select(prefix+"Profile",copy.profiles,config.profile,key=>{
    config.profile=key;
+   hemorrhageField.hidden=key!=="hemorrhage";
+   if(hemorrhageField.hidden){delete config.hemorrhageModel;hemorrhageVersion.value="legacy";}
    arrest.hidden=key!=="copd";
    if(arrest.hidden){delete config.autoPea;autoPea.value="manual";}
    changed();
@@ -104,7 +116,7 @@ function profileFields(config,tr,prefix,changed){
   labelled(tr("Gravità","Schweregrad","Gravité","Severity"),select(prefix+"Severity",copy.severities,config.severity??"moderate",key=>{config.severity=key;changed();})),
   labelled(tr("Evoluzione spontanea","Spontaner Verlauf","Évolution spontanée","Spontaneous course"),select(prefix+"Progression",copy.courses,config.progression?"progressive":"stable",key=>{config.progression=key==="progressive";changed();}))
  );
- fields.append(arrest);
+ fields.append(arrest,hemorrhageField);
  return fields;
 }
 
@@ -309,7 +321,8 @@ function phaseEditor(doc,index,tr){
   const selectAction=select(id,copy.actions,action?.type??"",value=>{
    delete phase.diseaseAction;
    delete phase.physiologyAction;
-   if(value==="control"||value==="relieve")phase.diseaseAction={type:value};
+   if(value==="transfuse")phase.diseaseAction={type:value,product:"rbc",ml:300,id:"phase-blood-"+index};
+   else if(value==="control"||value==="relieve"||value==="rebleed")phase.diseaseAction={type:value};
    else if(value==="replace-disease")phase.physiologyAction={type:value,config:doc.diseaseScenario.initial.profile==="healthy"?defaults():{...doc.diseaseScenario.initial}};
    else if(value==="override")phase.physiologyAction={type:value,seconds:30,values:{}};
    else if(value)phase.physiologyAction={type:value};
@@ -319,6 +332,14 @@ function phaseEditor(doc,index,tr){
   panel.replaceChildren(labelled(tr("Azione all’ingresso in fase","Aktion beim Phasenwechsel","Action à l’entrée dans la phase","Action on phase entry"),selectAction));
   if(action?.type==="replace-disease"){
    panel.append(profileFields(action.config,tr,id,()=>{if(action.config.profile!=="hemorrhage")delete action.config.bleedingRate;}));
+  }
+  if(action?.type==="transfuse"){
+   panel.append(labelled(tr("Prodotto","Produkt","Produit","Product"),
+    select(id+"Product",{rbc:tr("Concentrato eritrocitario","Erythrozytenkonzentrat","Concentré érythrocytaire","Packed red cells"),
+     plasma:tr("Plasma","Plasma","Plasma","Plasma"),"whole-blood":tr("Sangue intero","Vollblut","Sang total","Whole blood")},
+     action.product,value=>{action.product=value;})),
+    labelled(tr("Volume simulato (mL)","Simuliertes Volumen (mL)","Volume simulé (mL)","Simulated volume (mL)"),
+     number(id+"Volume",action.ml,[1,1500],1,value=>setOptional(action,"ml",value))));
   }
   if(action?.type==="relieve"){
    panel.append(labelled(tr("Ostruzione residua (%)","Verbleibende Obstruktion (%)","Obstruction résiduelle (%)","Remaining obstruction (%)"),

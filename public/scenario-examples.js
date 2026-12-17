@@ -233,7 +233,7 @@
 
   function cases(language='it'){
     const lang=typeof language==='string'&&Object.hasOwn(categories,language)?language:'it';
-    return examples.map(({profile,variant,respiration,mode,severity,progression,priorMinutes,reserve,stato,metabolism,diseaseAction,translations})=>{
+    const list=examples.map(({profile,variant,respiration,mode,severity,progression,priorMinutes,reserve,stato,metabolism,diseaseAction,translations})=>{
       const [titolo,descrizione,entryNote,review,reviewNote]=translations[lang];
       return {
         id:'sim-ex-'+profile+(variant?'-'+variant:''),titolo,descrizione,categoria:categories[lang],monitor:'icu',builtin:true,media:[],
@@ -248,6 +248,14 @@
         ]
       };
     });
+    const advanced=structuredClone(list.find(x=>x.id==='sim-ex-hemorrhage'));
+    advanced.id='sim-ex-hemorrhage-v2';
+    advanced.titolo+=' · V2';
+    advanced.fasi[0].nome=advanced.titolo;
+    advanced.diseaseScenario.initial.hemorrhageModel=2;
+    advanced.diseaseScenario.patient.renalReserve=100;
+    advanced.diseaseScenario.patient.weight=70;
+    return [...list,advanced];
   }
 
   root.SimtactScenarioExamples=Object.freeze({cases});
