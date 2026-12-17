@@ -125,8 +125,19 @@ function advanceThorax(patient,next,seconds){
 
 export function advanceDisease(state,seconds,{hemorrhageFlowFraction}={}) {
   if (!state.disease || seconds<=0) return state;
-  const next=disease.advance(state.disease,seconds,
-    {retainedCrystalloidFraction:retainedCrystalloid(state),hemorrhageFlowFraction});
+  const enhanced=state.disease.config.hemorrhageModel===2;
+  const therapy=state.therapy;
+  const volume=state.renal&&therapy?.weight>0?Math.min(45,Math.max(-20,100*state.renal.vascular/(70*therapy.weight))):
+    (therapy?globalThis.SimtactPharmacology.deriveTherapy(therapy).volume:0);
+  const oxygen=state.metabolism?.oxygen;
+  const map=(state.sys+2*state.dia)/3;
+  const flow=state.cardioPulmonary?.perfusion;
+  const next=disease.advance(state.disease,seconds,enhanced?{
+    retainedCrystalloidFraction:volume/100,
+    hemorrhageFlowFraction:hemorrhageFlowFraction??(flow===0?0:1),
+    pressureFraction:Number.isFinite(map)?Math.max(0.15,Math.min(1.4,0.35+0.65*map/90)):1,
+    oxygenSupply:oxygen?.demand>0?oxygen.vo2/oxygen.demand:1
+  }:{retainedCrystalloidFraction:retainedCrystalloid(state),hemorrhageFlowFraction});
   const profile=disease.leftProfile(next?.config.profile);
   return {...state,disease:profile?advanceEdema(state,next,seconds,profile):
     next?.config.profile==='tension-pneumothorax'?advanceThorax(state,next,seconds):next};
@@ -153,8 +164,10 @@ export function applyDiseaseCommand(state,clock,command,generation) {
   }
   const requested = command.action;
   if (!requested || typeof requested!=='object' || Array.isArray(requested) ||
-      !Object.keys(requested).every(key=>key==='type'||(requested.type==='relieve'&&key==='remaining'))) return {reason:'invalid'};
-  const changed = disease.intervene(state.disease,requested);
+      !Object.keys(requested).every(key=>key==='type'||(requested.type==='relieve'&&key==='remaining')||
+        (requested.type==='transfuse'&&['product','ml','id'].includes(key)))) return {reason:'invalid'};
+  const changed = disease.intervene(state.disease,requested,{weight:state.therapy?.weight??70,
+    hemoglobin:metabolism.cleanSettings(state.metabolismSettings).hemoglobin});
   return changed && changed!==state.disease ? {state:{...state,disease:changed},clock} : {reason:'unavailable'};
 }
 

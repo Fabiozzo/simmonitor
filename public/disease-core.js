@@ -22,7 +22,7 @@
     hemorrhage:null,scape:8,'hf-congestion':120,'lv-shock':22,'pulmonary-edema':28,copd:90,sepsis:32,'cardiogenic-left':28,'cardiogenic-right':28,
     'pulmonary-embolism':25,'tension-pneumothorax':9
   });
-  const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate','autoPea'];
+  const settingKeys=['profile','severity','progression','compensation','reserve','priorMinutes','bleedingRate','autoPea','hemorrhageModel'];
   const maxBloodLoss=0.76;
   const maxRetained=0.45;
   const maxPriorMinutes=1440;
@@ -40,9 +40,11 @@
        typeof progression!=='boolean'||!['compensated','decompensated'].includes(compensation)||
        !within(reserve,0,100)||!within(priorMinutes,0,maxPriorMinutes)||
        (raw.autoPea!==undefined&&(profile!=='copd'||typeof raw.autoPea!=='boolean'))||
+       (raw.hemorrhageModel!==undefined&&(profile!=='hemorrhage'||raw.hemorrhageModel!==2))||
        (bleedingRate!==undefined&&(profile!=='hemorrhage'||!within(bleedingRate,0,0.08))))return null;
     return {profile,severity,progression,compensation,reserve,priorMinutes,
       ...(raw.autoPea===true?{autoPea:true}:{}),
+      ...(raw.hemorrhageModel===2?{hemorrhageModel:2}:{}),
       ...(bleedingRate!==undefined?{bleedingRate}:{})};
   }
 
@@ -67,7 +69,9 @@
       // blood and RBC mass. It does not itself dilute the remaining blood.
       return {...base,burden:hemorrhageBurden(bloodLoss),source:bleedingRate>0?1:0,
         hemorrhage:{bloodLoss,redCellMass:1-bloodLoss,retainedCrystalloid:0,
-          initialHemoglobin:bounded(hemoglobin,2,25,13),bleedingRate}};
+          initialHemoglobin:bounded(hemoglobin,2,25,13),bleedingRate,
+          ...(config.hemorrhageModel===2?{refill:0,productVolume:0,productHbMass:0,removedHbMass:bloodLoss,
+            reserveFraction:1,productJournal:[],rebleeds:0}: {})}};
     }
     if(leftProfile(profile)){
       const burden=progression?advanceBurden(base.burden,priorMinutes,profile):base.burden;
@@ -82,12 +86,16 @@
     if(leftProfile(state.config.profile))return within(state.congestion,0,1)&&within(state.distress,0,1);
     if(state.config.profile!=='hemorrhage')return true;
     const ledger=state.hemorrhage;
-    return within(ledger?.bloodLoss,0,maxBloodLoss)&&within(ledger.redCellMass,0,1)&&
-      within(ledger.retainedCrystalloid,0,maxRetained)&&within(ledger.initialHemoglobin,2,25)&&
+    const enhanced=state.config.hemorrhageModel===2;
+    return within(ledger?.bloodLoss,0,maxBloodLoss)&&within(ledger.redCellMass,0,enhanced?4:1)&&
+      (!enhanced||(within(ledger.refill,0,0.25)&&within(ledger.productVolume,0,1.2)&&
+        within(ledger.productHbMass,0,4)&&within(ledger.removedHbMass,0,4)&&within(ledger.reserveFraction,0,1)&&
+        Array.isArray(ledger.productJournal)&&ledger.productJournal.length<=64&&within(ledger.rebleeds,0,64)))&&
+      within(ledger.retainedCrystalloid,enhanced?-0.2:0,maxRetained)&&within(ledger.initialHemoglobin,2,25)&&
       within(ledger.bleedingRate,0,0.08);
   }
 
-  function advance(state,seconds,{retainedCrystalloidFraction,hemorrhageFlowFraction}={}){
+  function advance(state,seconds,{retainedCrystalloidFraction,hemorrhageFlowFraction,pressureFraction,oxygenSupply}={}){
     if(!isDisease(state))return null;
     if(!within(seconds,0,maxStep)||seconds===0)return state;
     const elapsed=Math.min(Number.MAX_SAFE_INTEGER,state.elapsed+seconds);
@@ -98,6 +106,31 @@
       return {...state,elapsed,burden};
     }
     const ledger=state.hemorrhage;
+    if(state.config.hemorrhageModel===2){
+      const retained=bounded(retainedCrystalloidFraction,-0.2,maxRetained,ledger.retainedCrystalloid);
+      const flow=bounded(hemorrhageFlowFraction,0,1,1);
+      const pressure=bounded(pressureFraction,0,1.4,1);
+      // Finite native-fluid redistribution, not an external infusion.
+      const deficit=Math.max(0,ledger.bloodLoss-ledger.productVolume-retained);
+      const refillTarget=Math.min(0.25,0.38*deficit);
+      const refill=ledger.refill+(refillTarget-ledger.refill)*-Math.expm1(-seconds/1800);
+      const total=Math.max(0.10,1-ledger.bloodLoss+retained+refill+ledger.productVolume);
+      const removed=Math.max(0,Math.min(maxBloodLoss-ledger.bloodLoss,total-0.10,
+        ledger.bleedingRate*state.source*flow*pressure*minutes));
+      const removedHbMass=Math.min(ledger.redCellMass,removed*ledger.redCellMass/total);
+      const bloodLoss=ledger.bloodLoss+removed;
+      const supply=bounded(oxygenSupply,0,1,1);
+      // Slow loss of recruitable compensation, separate from fast baroreflex.
+      const stress=Math.max(0,(bloodLoss-refill-ledger.productVolume-retained-0.25)/0.5);
+      const exhaustion=(0.6*stress+1.4*(1-supply))/1800;
+      const recovery=state.source===0?Math.max(0,supply-0.85)/600:0;
+      const speed=exhaustion+recovery;
+      const reserveFraction=speed>0?ledger.reserveFraction+(recovery/speed-ledger.reserveFraction)*
+        -Math.expm1(-speed*seconds):ledger.reserveFraction;
+      return {...state,elapsed,burden:hemorrhageBurden(bloodLoss),
+        hemorrhage:{...ledger,bloodLoss,redCellMass:ledger.redCellMass-removedHbMass,
+          removedHbMass:ledger.removedHbMass+removedHbMass,retainedCrystalloid:retained,refill,reserveFraction}};
+    }
     const retainedCrystalloid=bounded(retainedCrystalloidFraction,0,maxRetained,ledger.retainedCrystalloid);
     const flow=bounded(hemorrhageFlowFraction,0,1,1);
     const removed=Math.min(maxBloodLoss-ledger.bloodLoss,ledger.bleedingRate*state.source*flow*minutes);
@@ -109,14 +142,38 @@
   }
 
   function availableInterventions(state){
-    if(!isDisease(state)||state.source<=0)return [];
+    if(!isDisease(state))return [];
+    if(state.config.profile==='hemorrhage'&&state.config.hemorrhageModel===2){
+      return [...(state.source>0?[{type:'control'}]:state.hemorrhage.bleedingRate>0?[{type:'rebleed'}]:[]),
+        {type:'transfuse'}];
+    }
+    if(state.source<=0)return [];
     if(state.config.profile==='hemorrhage')return [{type:'control'}];
     if(['pulmonary-embolism','tension-pneumothorax'].includes(state.config.profile))return [{type:'relieve'}];
     return [];
   }
 
-  function intervene(state,action){
+  function intervene(state,action,{weight=70,hemoglobin}={}){
     if(!isRecord(action)||!availableInterventions(state).some(({type})=>type===action.type))return null;
+    if(action.type==='transfuse'){
+      const ledger=state.hemorrhage;
+      const product=action.product;
+      const concentration=product==='rbc'?20:product==='whole-blood'?13:product==='plasma'?0:null;
+      if(concentration===null||!within(action.ml,1,1500)||!within(weight,20,250)||
+        typeof action.id!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(action.id)||
+        !Object.keys(action).every(key=>['type','product','ml','id'].includes(key))||
+        ledger.productJournal.length>=64||ledger.productJournal.some(e=>e.id===action.id))return null;
+      const volume=action.ml/(70*weight);
+      const mass=volume*concentration/bounded(hemoglobin,2,25,ledger.initialHemoglobin);
+      if(ledger.productVolume+volume>1.2||ledger.productHbMass+mass>4||ledger.redCellMass+mass>4)return null;
+      return {...state,hemorrhage:{...ledger,productVolume:ledger.productVolume+volume,
+        productHbMass:ledger.productHbMass+mass,redCellMass:ledger.redCellMass+mass,
+        productJournal:[...ledger.productJournal,{id:action.id,product,ml:action.ml,at:state.elapsed}]}};
+    }
+    if(action.type==='rebleed'){
+      if(Object.keys(action).length!==1||state.hemorrhage.rebleeds>=64)return null;
+      return {...state,source:1,hemorrhage:{...state.hemorrhage,rebleeds:state.hemorrhage.rebleeds+1}};
+    }
     if(action.type==='control')return Object.keys(action).length===1?{...state,source:0}:null;
     if(!Object.keys(action).every(key=>key==='type'||key==='remaining'))return null;
     const remaining=action.remaining===undefined?0:action.remaining;
@@ -132,10 +189,13 @@
     const burden=state.burden;
     if(profile==='hemorrhage'){
       const ledger=state.hemorrhage;
-      const total=1-ledger.bloodLoss+ledger.retainedCrystalloid;
+      const enhanced=state.config.hemorrhageModel===2;
+      const internal=enhanced?ledger.refill+ledger.productVolume:0;
+      const total=Math.max(0.10,1-ledger.bloodLoss+ledger.retainedCrystalloid+internal);
       const concentration=bounded(hemoglobin,2,25,ledger.initialHemoglobin)*ledger.redCellMass/total;
       // The volume effect from therapy is already applied in the session.
-      return {...neutral,volume:-100*ledger.bloodLoss,stress:0.2*burden,hemoglobin:concentration};
+      return {...neutral,volume:100*(internal-ledger.bloodLoss),stress:0.2*burden,hemoglobin:concentration,
+        ...(enhanced?{reserve:neutral.reserve*ledger.reserveFraction}:{})};
     }
     // COPD mechanics and muscle reserve are evaluated in the respiratory loop.
     if(profile==='copd')return neutral;

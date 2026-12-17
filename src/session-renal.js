@@ -24,7 +24,7 @@ export function receiveFluid(renal,therapy){
 export function volumeEffects(state,effects){
   if(!state.renal||!effects)return effects;
   const volume=100*state.renal.vascular/bloodVolume(state.therapy);
-  return {...effects,volume:Math.min(45,Math.max(-70,volume))};
+  return {...effects,volume:Math.min(45,Math.max(state.disease?.config.hemorrhageModel===2?-20:-70,volume))};
 }
 
 // Do not reclassify fluid given before late renal activation as a fresh challenge.

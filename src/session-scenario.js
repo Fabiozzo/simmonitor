@@ -65,6 +65,8 @@ function applyPhaseAction(state,clock,phase,nonce) {
   const finish=(patient,lease=clock,result='applied')=>({state:patient,clock:lease,outcome:{type:action.type,result}});
   switch (action.type) {
     case 'control':
+    case 'rebleed':
+    case 'transfuse':
     case 'relieve': {
       const applied=applyDiseaseCommand(state,clock,{type:'intervene',run:clock?.run,
         generation:state.disease?.generation,action});

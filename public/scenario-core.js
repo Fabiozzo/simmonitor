@@ -87,7 +87,11 @@
 
   function validateDiseaseAction(raw){
     if(!isRecord(raw))return null;
-    if(raw.type==='control')return only(raw,['type'])?{type:'control'}:null;
+    if(raw.type==='control'||raw.type==='rebleed')return only(raw,['type'])?{type:raw.type}:null;
+    if(raw.type==='transfuse')return only(raw,['type','product','ml','id'])&&
+      ['rbc','plasma','whole-blood'].includes(raw.product)&&within(raw.ml,[1,1500])&&
+      typeof raw.id==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(raw.id)?
+      {type:raw.type,product:raw.product,ml:raw.ml,id:raw.id}:null;
     if(raw.type!=='relieve'||!only(raw,['type','remaining']))return null;
     if(raw.remaining===undefined)return {type:'relieve'};
     return within(raw.remaining,[0,1])&&raw.remaining<1?{type:'relieve',remaining:raw.remaining}:null;
@@ -220,6 +224,8 @@
       const pathology=root.SimtactDisease;
       const available=new Set(possibleProfiles.filter(p=>p.profile!=='healthy').flatMap(profile=>pathology.availableInterventions(pathology.initialize(profile)))
         .map(action=>action.type));
+      // A later phase may re-open a source after an earlier control action.
+      if(possibleProfiles.some(p=>p.hemorrhageModel===2&&p.progression&&p.bleedingRate!==0))available.add('rebleed');
       const invalid=phases.findIndex(phase=>phase.diseaseAction&&!available.has(phase.diseaseAction.type));
       if(invalid>=0)return {ok:false,reason:'invalid-action',phase:invalid};
     }
