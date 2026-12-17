@@ -29,9 +29,28 @@ Riesame delle equazioni e della documentazione precedente; non certificazione cl
 | A2.7 | DO2/VO2, microcircolazione e clearance distinti; recupero ritardato | Moltiplicazione dei limiti di estrazione può produrre VO2 molto bassa e lattato estremo; capillary leak non dimensionale |
 | A2.8 | Un circuito, due sorgenti causali, un bilancio di terapia; no-flow e replay | Solo tre combinazioni predefinite; niente triplo shock, ARDS dedicata, cinetica antibiotica, creatinina o coagulopatia; nessuna taratura su coorti |
 
-Il riferimento di Jentzer et al. 2024 (https://doi.org/10.1016/j.jacadv.2024.101432) distingue il fenotipo cardiogeno-vasodilatatorio da un singolo shock puro, evidenziando eterogeneità, difficoltà diagnostiche e disaccoppiamento metabolico. Il framework di Riccardi et al. 2026 (https://doi.org/10.1093/ehjacc/zuag148) conferma la natura dinamica e le incertezze dell'evidenza specifica. Il primer di Berg et al./gruppo autori del framework classificativo (https://pubmed.ncbi.nlm.nih.gov/39466889/) evidenzia l'assenza di classificazione emodinamica standardizzata. Le fonti motivano la composizione e la distinzione dei meccanismi; non forniscono coefficienti numerici convalidati per SIMTACT. I limiti di estrazione, i guadagni dei modelli precedenti e la scelta delle combinazioni devono restare esplicitamente sperimentali. Nessuna raccomandazione terapeutica.
+Il riferimento di Jentzer et al. 2024 (https://doi.org/10.1016/j.jacadv.2024.101432) distingue il fenotipo cardiogeno-vasodilatatorio da un singolo shock puro, evidenziando eterogeneità, difficoltà diagnostiche e disaccoppiamento metabolico. Il framework di Riccardi et al. 2026 (https://doi.org/10.1093/ehjacc/zuag148) conferma la natura dinamica e le incertezze dell'evidenza specifica. Il primer sul framework classificativo (https://pubmed.ncbi.nlm.nih.gov/39466889/) evidenzia l'assenza di classificazione emodinamica standardizzata. Le fonti motivano la composizione e la distinzione dei meccanismi; non forniscono coefficienti numerici convalidati per SIMTACT. I limiti di estrazione, i guadagni dei modelli precedenti e la scelta delle combinazioni devono restare esplicitamente sperimentali. Nessuna raccomandazione terapeutica.
 
 ## A2.8f — Validazione integrata e gate DEV
 `node scripts/a2-mixed-shock.mjs --json`: 130 campioni, tre combinazioni con otto bracci ciascuna (incluso controllo negativo nel caso LV), un braccio prodotti aggiuntivo in emorragia e un comparatore sepsi pura, cinque tempi. Controlli di conservazione, separazione delle cause, riserva, replay, coerenza DO2/VO2 e bilancio renale. Il workflow ripete anche i 962 campioni precedenti; totale atteso 1092. Gli esiti effettivi vanno riportati dopo CI. Test di regressione, scenario ibrido e archiviazione diagnostica costituiscono il gate software; il gate successivo, prima di un rilascio DEV, include verifica manuale delle quattro lingue, monitor/Regia/ventilatore su dispositivi reali e sospensione/ripresa/reconnessione. Non è stato autorizzato un merge o deploy in questa tranche.
 
 Priorità dopo la chiusura tecnica: ritaratura trasversale su riferimenti clinici con intervalli e coorti sintetiche, non ottimizzazione su un singolo punto, e smoke test DEV. La regressione tecnica non sostituisce né l'audit clinico indipendente né il collaudo reale.
+
+
+## Primo confronto misurato (motore 9da5602)
+[CI 49995860122](https://github.com/Fabiozzo/simmonitor/actions/runs/49995860122): tutti i banchi, incluso quello misto, sono passati. La suite ha rilevato una incompatibilità del nuovo selettore con la rappresentazione DOM minimale del test editor (querySelector non disponibile). Sostituito con accesso ai figli del select, senza modifica dei test precedenti; aggiunto un test specifico nelle quattro lingue. Regressione finale da verificare.
+
+| Caso a 30 min | Braccio | PAM mmHg | CO L/min | DO2 mL/min | Lattato mmol/L | GFR stimato mL/min |
+|---|---|---:|---:|---:|---:|---:|
+| Sepsi pura | Nessun intervento | 60,67 | 5,66 | 959,8 | 1,96 | 58,93 |
+| Sepsi + emorragia | Nessun intervento | 32,33 | 2,89 | 490,0 | 4,21 | 9,64 |
+| | Solo supporto combinato | 58,00 | 4,33 | 715,9 | 2,58 | 55,60 |
+| | Controllo emorragia | 55,33 | 4,60 | 829,7 | 3,08 | 45,54 |
+| | Controllo entrambe le fonti + supporto | 82,33 | 6,72 | 1114,8 | 1,66 | 96,16 |
+| Sepsi + disfunzione VS | Nessun intervento | 46,67 | 3,60 | 589,7 | 5,55 | 21,95 |
+| | Supporto + controllo fonte infettiva | 78,67 | 5,60 | 869,6 | 1,76 | 96,05 |
+| Sepsi + embolia | Nessun intervento | 50,67 | 3,77 | 637,1 | 4,86 | 26,42 |
+| | Riduzione completa causa embolica | 60,67 | 5,66 | 959,8 | 1,99 | 58,86 |
+| | Controllo entrambe le cause + supporto | 89,33 | 8,19 | 1381,4 | 1,46 | 96,12 |
+
+Nel caso emorragico, il supporto senza controllo della fonte aumenta la perdita cumulativa dal 56,27% al 61,14% rispetto al controllo non trattato; il controllo emorragico mantiene il 28,04% iniziale. Dopo controllo della fonte emorragica e prodotto eritrocitario, Hb 15,25 g/dL: valore influenzato dal proxy di perdita plasmatica settica, non una previsione trasfusionale. Il rilascio richiede verifica della plausibilità della concentrazione e delle dinamiche di diluizione. Nella PE, la rimozione completa rende il caso quasi sovrapponibile alla sepsi pura a parità di fonte infettiva attiva, mentre il supporto non elimina l'ostruzione. L'effetto dei trattamenti combinati non è una raccomandazione di terapia, né gli esiti sono comparati a una coorte clinica.

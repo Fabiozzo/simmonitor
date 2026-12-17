@@ -194,7 +194,7 @@ function create(regia,tr,manual,onResume) {
   version.disabled=versionField.hidden;
   septicField.hidden=profile.value!=="sepsis";septicVersion.disabled=septicField.hidden;
   mixedField.hidden=septicField.hidden||septicVersion.value==="legacy";
-  const lv=mixedWith.querySelector('option[value="cardiogenic-left"]');
+  const lv=Array.from(mixedWith.children).find(option=>option.value==="cardiogenic-left");
   lv.disabled=septicVersion.value==="mixed";
   if(lv.disabled&&mixedWith.value==="cardiogenic-left")mixedWith.value="";
   mixedWith.disabled=mixedField.hidden;

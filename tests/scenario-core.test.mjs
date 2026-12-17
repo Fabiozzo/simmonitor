@@ -205,3 +205,31 @@ test('the four localized healthy editors preserve blank gases and support later 
     assert.ok(scenario.validateCase(doc).ok);
   }
 });
+
+test('A2.8: four localized editors preserve valid mixed configurations and prevent duplicate pump profiles',async t=>{
+  await import('../public/scenario-panel.js');
+  const original=globalThis.document;
+  t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document;});
+  globalThis.document={documentElement:{},getElementById:()=>null,createElement:tag=>({
+    tag,children:[],setAttribute(){},append(...items){this.children.push(...items);},
+    replaceChildren(...items){this.children=items;}
+  })};
+  function field(node,id){
+    if(node.id===id)return node;
+    for(const child of node.children??[]){const result=field(child,id);if(result)return result;}
+  }
+  for(const [i,lang] of ['it','de','fr','en'].entries()){
+    document.documentElement.lang=lang;
+    const doc=examples.cases(lang).find(x=>x.id==='sim-ex-mixed-cardiogenic-left');
+    const editor=globalThis.SimtactScenarioPanel.prepareEditor(doc,(...strings)=>strings[i]);
+    const mix=field(editor,'edScenarioMixedWith'),sepsis=field(editor,'edScenarioSepsisModel');
+    assert.equal(mix.value,'cardiogenic-left');
+    sepsis.value='mixed';sepsis.onchange();
+    assert.equal(doc.diseaseScenario.initial.mixedWith,undefined);
+    assert.equal(mix.children.find(o=>o.value==='cardiogenic-left').disabled,true);
+    assert.ok(scenario.validateCase(doc).ok);
+    mix.value='hemorrhage';mix.onchange();
+    assert.equal(doc.diseaseScenario.initial.mixedWith,'hemorrhage');
+    assert.ok(scenario.validateCase(doc).ok);
+  }
+});

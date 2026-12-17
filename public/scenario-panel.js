@@ -122,7 +122,7 @@ function profileFields(config,tr,prefix,changed){
  const mixedSeverityField=labelled(tr("Gravità del secondo meccanismo","Schweregrad des zweiten Mechanismus","Gravité du deuxième mécanisme","Secondary severity"),mixedSeverity);
  function updateMixed(){
   mixedField.hidden=config.profile!=="sepsis"||config.sepsisModel!==2;
-  const lv=mixedWith.querySelector('option[value="cardiogenic-left"]');
+  const lv=Array.from(mixedWith.children).find(option=>option.value==="cardiogenic-left");
   lv.disabled=config.sepsisPhenotype==="mixed";
   if(mixedField.hidden||(lv.disabled&&config.mixedWith==="cardiogenic-left")){
    delete config.mixedWith;delete config.mixedSeverity;mixedWith.value="";
