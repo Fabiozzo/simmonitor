@@ -1,0 +1,54 @@
+name: Release 2.34-dev (isolated DEV only)
+on:
+  push:
+    branches:
+      - simtact/2.34-dev
+permissions:
+  contents: read
+concurrency:
+  group: simtact-dev-2-34-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/simtact/2.34-dev' && github.event.before == '4524345011ff0a3f07b6adf477252fa0bca879e1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify target and release metadata
+        run: |
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const cfg=readFileSync("wrangler.dev.jsonc","utf8"); const c=JSON.parse(cfg.replace(/^\/\/.*$/gm,"")); if(c.name!=="simtact-dev"||!c.workers_dev||c.preview_urls!==false||c.d1_databases||c.r2_buckets||c.routes||c.route)throw Error("Unexpected target"); if(!readFileSync("public/index.html","utf8").includes("const APP_VERSION = "+String.fromCharCode(39)+"2.34-dev"+String.fromCharCode(39)))throw Error("Unexpected version");'
+      - name: Verify authorized Cloudflare credentials available
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare deployment credentials are not available in repository Actions secrets. No deployment attempted."
+            exit 1
+          fi
+      - run: npm ci --no-audit --no-fund
+      - name: Revalidate exact release candidate
+        run: |
+          node --test tests/*.test.mjs
+          node --test tests/{dev-room,device-telemetry,history-upgrade,observer-access,presentation-access}.integration.mjs
+          npx --no-install wrangler deploy --config wrangler.dev.jsonc --dry-run
+      - name: Publish isolated simtact-dev
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --no-install wrangler deploy --config wrangler.dev.jsonc
+      - name: Confirm public DEV version
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS -H 'Cache-Control: no-cache' "https://simtact-dev.fabiolanzi.workers.dev/?release=2.34-dev-$i" | grep -Fq "const APP_VERSION = '2.34-dev';"; then
+              echo "Public DEV version 2.34-dev confirmed"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Deployment version not verified on public DEV endpoint"
+          exit 1

@@ -2,6 +2,14 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.34-dev — 2026-12-17 (candidate; remote deployment subject to verification)
+
+- Consolidamento A1–A3: equilibrio iniziale, BPCO, edema cardiogeno, shock ostruttivo, emorragico, settico e misto; 22 scenari fisiologici in quattro lingue.
+- Banco riproducibile: 1092 campioni A2, 93 endpoint di coorte, 33 confronti scientifici; 466 test unitari e 5 integrazioni eseguite, 5 verifiche storiche non eseguite.
+- Browser Chromium: Regia, ICU, T1, EM7, propagazione FC e reconnect. Build DEV isolata.
+- Modelli sperimentali per formazione, non validati clinicamente; nessun utilizzo clinico reale. Restano aperti i limiti NIV BPCO, estrazione settica, CPAP/bilevel e collaudo fisico.
+- Baseline eseguibile 0d2c024; il presente candidato modifica solo metadati di versione e procedura di pubblicazione DEV. Nessuna modifica PROD.
+
 ## 2.33-dev — 2026-12-06
 
 ### Menu della Regia essenziale
