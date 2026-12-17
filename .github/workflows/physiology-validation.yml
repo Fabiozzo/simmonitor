@@ -45,6 +45,15 @@ jobs:
         run: |
           node scripts/a2-mixed-shock.mjs --json > mixed-shock.json
           node --input-type=module -e 'import {readFileSync} from "node:fs"; const rows=JSON.parse(readFileSync("mixed-shock.json","utf8")); if(rows.length!==130)throw Error("Incomplete mixed matrix"); for(const r of rows.filter(x=>x.seconds===1800)) console.log(JSON.stringify(r));'
+      - name: A3 coefficient registry and isolated sensitivity
+        run: |
+          node scripts/a3-parameters.mjs > a3-parameters.json
+          node scripts/a3-sensitivity.mjs > a3-sensitivity.json
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; for(const r of JSON.parse(readFileSync("a3-sensitivity.json")))console.log("A3_SENS "+JSON.stringify(r));'
+      - name: A3 cohorts, published benchmarks and numerical replay
+        run: |
+          node scripts/a3-clinical.mjs > a3-clinical.json
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const r=JSON.parse(readFileSync("a3-clinical.json")); console.log("A3_COUNTS "+JSON.stringify(r.counts));console.log("A3_REFERENCE "+JSON.stringify(r.comparisons));console.log("A3_NUMERICS "+JSON.stringify(r.numerics));if(r.counts.cohorts!==93||r.counts.numerics!==5)throw Error("Incomplete A3 matrix");'
       - name: Unit regression suite
         run: node --test tests/*.test.mjs
       - name: Session integration suite
@@ -62,4 +71,7 @@ jobs:
             hemorrhage.json
             sepsis.json
             mixed-shock.json
+            a3-parameters.json
+            a3-sensitivity.json
+            a3-clinical.json
           if-no-files-found: ignore
