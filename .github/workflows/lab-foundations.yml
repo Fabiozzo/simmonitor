@@ -1,0 +1,27 @@
+name: A6 Lab foundations
+on:
+  push:
+    branches: [simtact/physiology-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  foundations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - name: Check foundation isolation
+        run: node --test lab/tests/*.test.mjs
+      - name: Medical unit regression
+        run: node --test tests/*.test.mjs
+      - name: Medical integration regression
+        run: node --test tests/{dev-room,device-telemetry,history-upgrade,observer-access,presentation-access}.integration.mjs
+      - name: Lab dry-run only
+        run: npx --no-install wrangler deploy --config wrangler.lab.jsonc --dry-run --outdir lab-dry-run

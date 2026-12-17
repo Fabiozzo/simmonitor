@@ -1,0 +1,13 @@
+# A6 architecture — proposed contract
+
+One repository, two independently versioned applications. Medical remains public/ and src/worker.js; Lab lives under lab/. Shared source remains in place; no copy or rewrite of equations. Lab must invoke the integrated session functions, not independently sequence the primitive equations. Dependency direction: Lab -> shared engine; never Medical -> Lab.
+
+## Runtime contract for A6.1
+Initialize from an authored synthetic scenario via issueScenario; retain the full {state, clock} pair. Advance via tickPhysiology with matching owner and monotone synthetic milliseconds, initially fixed 500 ms as in existing fixtures. Use the same validated intervention entry points as Medical. Reject unsupported actions and off-grid times explicitly. Define intervention-before-tick and sampling boundary ordering; test against existing fixture ordering, including time zero. Preserve scenario elapsed separately from experiment elapsed. Snapshot by value; no direct edits to derived state. Check invalid/paused/terminal clock transitions rather than silently extending trajectories. Do not introduce a different solver or claim arbitrary time-step support.
+
+Manifest includes schema version, engine commit, revision, authored scenario, initial clock, tick size, ordered interventions, sampling rules, variability settings, units, and (when sampling cohorts) PRNG algorithm and seed. Existing physiological variability is deterministic clock-based, not a seeded RNG. Seed controls future cohort sampling, not existing equations. A3/A4 flag set through admission configuration; no mid-run revision switching.
+
+Browser-first: dedicated Web Workers for simulation, main thread for rendering; bounded concurrency, cancellation and sampled output. Node runtime for CI; Node-only diagnostics remain offline or become versioned data artifacts. Browser build adapter to be selected in A6.1 after dependency traversal; only explicitly allowed shared modules enter Lab build. Never expose the whole repository as assets. No new dependency in Medical.
+
+## Deployment
+Proposed Worker simtact-lab, distinct origin, static assets rooted at lab/dist, no session/library bindings, D1, R2 or production secrets. Configuration is a dry-run foundation only. Access control and release authorization before external publication. No Medical deployment or changes to existing Wrangler configs. Initial persistence local (future IndexedDB), no identifiable patient information. No runtime network dependency on Medical. Independent version and commit manifest. Build and test from pinned revision; integrate A5 fixes by reviewed commits and regenerate evidence. Preserve prior experiment manifests.

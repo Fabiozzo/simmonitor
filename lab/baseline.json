@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "91b1c1e47d5e9ff65abe5933246176498791b72c",
+  "sourceBranch": "simtact/consolidation-a1",
+  "medicalVersion": "2.35-dev",
+  "defaultRevision": "A3",
+  "experimentalRevision": "A4",
+  "evidence": {
+    "candidate": "5a770e2",
+    "unitPassed": 471,
+    "integrationPassed": 5,
+    "historicalUnavailable": 5,
+    "source": "docs/A4-CLINICAL-REFINEMENT.md",
+    "rerunForA6": false
+  }
+}
