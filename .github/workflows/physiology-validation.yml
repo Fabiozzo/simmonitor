@@ -29,6 +29,10 @@ jobs:
         run: |
           node scripts/a2-embolism.mjs --json > embolism.json
           node --input-type=module -e 'import {readFileSync} from "node:fs"; const rows=JSON.parse(readFileSync("embolism.json","utf8")); if(rows.length!==95) throw Error("Incomplete embolism matrix"); for(const r of rows){for(const k of ["co","pao2","paco2","etco2","gap","ph","vd","lowVq","obstruction"]){if(!Number.isFinite(r[k]))throw Error("Invalid "+k+" "+JSON.stringify(r));}} for(const r of rows.filter(x=>x.seconds===900)) console.log(JSON.stringify(r));'
+      - name: Comparative right-heart and obstructive physiology
+        run: |
+          node scripts/a2-obstruction.mjs --json > obstruction.json
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const rows=JSON.parse(readFileSync("obstruction.json","utf8")); if(rows.length!==105)throw Error("Incomplete obstruction matrix"); for(const r of rows.filter(x=>x.seconds===900||(["decompressedHigh","continuedHigh"].includes(x.branch)&&x.seconds===5))) console.log(JSON.stringify(r));'
       - name: Unit regression suite
         run: node --test tests/*.test.mjs
       - name: Session integration suite
@@ -42,4 +46,5 @@ jobs:
             ventilation.json
             edema-validation.json
             embolism.json
+            obstruction.json
           if-no-files-found: ignore
