@@ -2,6 +2,18 @@
 
 The original SimMonitor history remains in Git. This file records SIMTACT DEV milestones, not production releases. All physiology remains an unvalidated educational approximation.
 
+## 2.35-dev — 2026-12-17 (experimental DEV candidate)
+
+- Includes the published 2.34-dev A1–A3 consolidation: 22 cases, four languages, integrated adult physiology, 1092 A2 samples and A3 benchmarking. Frozen previous DEV: 34bc980.
+- A4 opt-in clinical refinement for COPD, left-heart edema and sepsis V2. A3 remains default for existing and newly authored cases unless the instructor selects A4. No automatic migration.
+- 1296 A4 observations; 471/471 unit tests, 5/5 available integration tests, 5 historical checks unavailable; Chromium and DEV dry-run passed for 5a770e2.
+- Experimental, not clinically validated. COPD lower-support hypercapnia and severe septic extraction remain open; compare models in A5.
+- Publication subject to deployment verification; PROD unchanged.
+
+## 2.34-dev — 2026-12-17
+
+- Published A1–A3 physiological consolidation; 466 unit tests, 5 available integration tests and browser smoke. Frozen release commit 34bc980; deployment CI 50008616352.
+
 ## 2.33-dev — 2026-12-06
 
 ### Menu della Regia essenziale
