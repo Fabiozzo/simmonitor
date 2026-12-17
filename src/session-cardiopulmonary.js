@@ -144,6 +144,22 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   const drive=edema&&cardiorespiration.drive>0?
     Math.max(1,(cardiorespiration.drive+15*(edema.distress-0.65*edema.burden))*(1+0.35*change+0.15*acid)*
       (1+0.15*pattern)*(0.9+0.1*reserve)):cardiorespiration.drive;
+  // Embolic wasted ventilation can coexist with hypocapnia. A filtered
+  // vascular stimulus plus arterial chemoreflex augments spontaneous effort,
+  // without writing a target PaCO2 or overriding an explicit zero drive.
+  const embolism=state.disease?.config.profile==='pulmonary-embolism'&&!arrest?state.disease:null;
+  const gas=state.metabolism?.gas??cardiorespiration.gas;
+  const priorEmbolism=cardiorespiration.embolicDrive;
+  const embolicBurden=embolism?embolism.burden*embolism.source:0;
+  const embolicTarget=embolism&&cardiorespiration.drive>0?
+    clamp(22*embolicBurden+0.28*(gas.paco2-reference)+
+      0.24*Math.max(0,94-gas.sao2),-6,25):0;
+  const embolicBefore=embolism&&priorEmbolism?.generation===embolism.generation?
+    priorEmbolism.increment:0;
+  const embolicIncrement=embolicBefore+(embolicTarget-embolicBefore)*-Math.expm1(-dt/18);
+  const embolicDrive=embolism?{generation:embolism.generation,increment:embolicIncrement}:null;
+  const spontaneousDrive=embolicDrive&&cardiorespiration.drive>0?
+    boundedDrive(drive+embolicIncrement):drive;
   const muscles=state.disease?.config.profile==='copd'
     ?respiratory.muscleResponse(state,seconds,arrest):null;
   // Optional COPD experiment. Use arterial pools, never displayed SpO2 or assumed FiO2.
@@ -163,7 +179,7 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   }
   const {spontaneousVentilation,...ventilation} = respiratory.mechanics(lungInputs ? {...state,...lungInputs} : state,
     activeVentilator(state),{
-    drive:arrest?0:(muscles?.rate??drive)*(variation?.rate??1),
+    drive:arrest?0:(muscles?.rate??spontaneousDrive)*(variation?.rate??1),
     // Optional internal sensitivity input. No new instructor/device command.
     nivMaskMl:cardiorespiration.nivMaskMl,
     ...(edema?{neuromechanical:{depth}}:{}),
@@ -179,9 +195,9 @@ export function prepareRespiration(state,seconds,{arrest=false}={}) {
   }
   const mechanics = effectiveMetabolicMechanics(state,lungInputs ? {...ventilation,lungInputs} : ventilation);
   const neurology = describeNeurology(state,inputs,mechanics,spontaneousVentilation);
-  const {muscles:previous,variation:oldVariation,edemaEffort:oldEffort,edemaNeuro:oldNeuro,...rest}=cardiorespiration;
+  const {muscles:previous,variation:oldVariation,edemaEffort:oldEffort,edemaNeuro:oldNeuro,embolicDrive:oldEmbolism,...rest}=cardiorespiration;
   const balance=muscles&&!arrest?respiratory.muscleBalance(muscles,mechanics,seconds):muscles;
-  return {...rest,...(edemaEffort?{edemaEffort}:{}),...(edemaNeuro?{edemaNeuro}:{}),...(variation?{variation:advanceVariation(state,mechanics,variation,seconds)}:{}),
+  return {...rest,...(edemaEffort?{edemaEffort}:{}),...(edemaNeuro?{edemaNeuro}:{}),...(embolicDrive?{embolicDrive}:{}),...(variation?{variation:advanceVariation(state,mechanics,variation,seconds)}:{}),
     ...(balance?{muscles:balance}:{}),mechanics,neurology,
     oxygenBoostRemaining:Math.max(0,cardiorespiration.oxygenBoostRemaining-seconds)};
 }
