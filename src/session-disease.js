@@ -37,8 +37,8 @@ export function diseaseLungInputs(state) {
   }
   const modifiers = diseaseModifiers(state);
   if (!modifiers || (state.vevt==='pnx' && state.disease.config.profile==='tension-pneumothorax')) return null;
-  const {complianceMultiplier=1,shunt=0,alveolarDeadSpace=0,thoracicPressure=0} = modifiers;
-  if (complianceMultiplier===1 && shunt===0 && alveolarDeadSpace===0 && thoracicPressure===0 &&
+  const {complianceMultiplier=1,shunt=0,alveolarDeadSpace=0,thoracicPressure=0,lowVq=0} = modifiers;
+  if (complianceMultiplier===1 && shunt===0 && alveolarDeadSpace===0 && thoracicPressure===0 && lowVq===0 &&
       !(Number.isFinite(state.disease.edemaFluid)&&state.disease.edemaFluid>0)) return null;
   const edema=disease.leftProfile(state.disease.config.profile);
   // A fraction of the lung impairment persists after hydrostatic unloading.
@@ -56,7 +56,7 @@ export function diseaseLungInputs(state) {
   const effectiveLoss=loss*(1-0.35*recruited);
   return {...(edema?{lRecl:state.lRecl??65}:{}),lC:(state.lC??50)*(1-effectiveLoss),
     lShunt:(state.lShunt??5)+shunt+32*residual,
-    lVd:(state.lVd??5)+alveolarDeadSpace,thoracicPressure};
+    lVd:(state.lVd??5)+alveolarDeadSpace,...(lowVq>0?{lVq:Math.min(60,(state.lVq??0)+lowVq)}:{}),thoracicPressure};
 }
 
 function retainedCrystalloid(state) {
