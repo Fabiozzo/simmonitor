@@ -320,3 +320,24 @@ test('A2.6: advanced hemorrhage hybrid phases apply blood products once and reop
   run=command(run,'phase',{index:2},{id:'product-again'});
   assert.equal(run.state.disease.hemorrhage.productJournal.length,1);
 });
+
+test('A2.8: mixed hybrid scenario controls two sources separately and applies product phase once',()=>{
+  const doc=structuredClone(defined);
+  doc.diseaseScenario.initial={profile:'sepsis',sepsisModel:2,sepsisPhenotype:'vasoplegic',
+    mixedWith:'hemorrhage',mixedSeverity:'moderate',progression:true};
+  doc.fasi=[{nome:'Entry',stato:{hr:95,sys:117,dia:75}},
+    {nome:'Infection',stato:{},diseaseAction:{type:'control-infection'}},
+    {nome:'Bleeding',stato:{},diseaseAction:{type:'control'}},
+    {nome:'Product',stato:{},diseaseAction:{type:'transfuse',product:'rbc',ml:300,id:'mixed-phase-rbc'}}];
+  let run=advance(begin(doc),10);
+  run=command(run,'phase',{index:1},{id:'infection'});
+  assert.equal(run.state.disease.source,0);
+  assert.equal(run.state.disease.secondary.source,1);
+  run=command(run,'phase',{index:2},{id:'bleeding'});
+  assert.equal(run.state.disease.secondary.source,0);
+  run=command(run,'phase',{index:3},{id:'blood'});
+  assert.equal(run.state.disease.secondary.hemorrhage.productJournal.length,1);
+  run=command(run,'phase',{index:2},{id:'back'});
+  run=command(run,'phase',{index:3},{id:'again'});
+  assert.equal(run.state.disease.secondary.hemorrhage.productJournal.length,1);
+});

@@ -64,3 +64,12 @@ test('A2.8f: comparative multisystem trajectories, no duplicated fluid or red-ce
     assert.ok(get(p,'primaryControl').inflammation<get(p,'untreated').inflammation);
   }
 });
+
+test('A2.8: no-flow halts secondary bleeding without resetting primary inflammation or Hb mass',()=>{
+  const s=d.initialize({...base,mixedWith:'hemorrhage'});
+  const next=d.advance(s,60,{hemorrhageFlowFraction:0,sepsisContext:{map:0,flow:0,supply:0}});
+  assert.equal(next.secondary.hemorrhage.bloodLoss,s.secondary.hemorrhage.bloodLoss);
+  assert.equal(next.secondary.hemorrhage.redCellMass,s.secondary.hemorrhage.redCellMass);
+  assert.ok(next.mixedReserve<s.mixedReserve);
+  assert.equal(d.modifiers({...s,secondary:{...s.secondary,config:{...s.secondary.config,mixedWith:'hemorrhage'}}}),null);
+});
