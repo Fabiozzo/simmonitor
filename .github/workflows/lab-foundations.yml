@@ -23,5 +23,13 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: Medical integration regression
         run: node --test tests/{dev-room,device-telemetry,history-upgrade,observer-access,presentation-access}.integration.mjs
+      - name: Build isolated Lab assets
+        run: node lab/build.mjs
+      - name: Install pinned browser harness
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2 --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Lab browser smoke
+        run: node lab/tests/browser-smoke.mjs
       - name: Lab dry-run only
         run: npx --no-install wrangler deploy --config wrangler.lab.jsonc --dry-run --outdir lab-dry-run
